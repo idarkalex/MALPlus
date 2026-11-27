@@ -2666,8 +2666,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             if (delay <= TimeSpan.Zero)
             {
                 _currentVideoUrl = url;
-                webView.Source = VideoWebViewHelper.BuildSource(url);
-                VideoWebViewHelper.ApplyMediaSettings(webView);
+                VideoWebViewHelper.LoadSource(webView, url);
                 return;
             }
 
@@ -2696,8 +2695,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             _pendingBurstUrl = null;
             var webView = EnsureVideoWebView();
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (Exception ex)
         {
@@ -2808,8 +2806,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
                 return;
             var webView = EnsureVideoWebView();
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (OperationCanceledException)
         {
@@ -2962,13 +2959,8 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         var webView = EnsureVideoWebView();
         VideoOverlay.IsVisible = true;
         VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-                webView.Source = new HtmlWebViewSource
-                {
-                    Html = VideoWebViewHelper.BuildLoadingHtml(),
-                    BaseUrl = "https://myanimelist.net"
-                };
-                VideoWebViewHelper.ApplyMediaSettings(webView);
-                SetSystemBars(true);
+        VideoWebViewHelper.LoadLoadingHtml(webView);
+        SetSystemBars(true);
         }
         catch { }
     }

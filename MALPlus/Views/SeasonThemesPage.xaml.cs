@@ -291,8 +291,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         _currentVideoUrl = url;
         if (delay <= TimeSpan.Zero)
         {
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
             return;
         }
 
@@ -309,8 +308,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             var webView = EnsureVideoWebView();
             webView.IsVisible = true;
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (Exception ex)
         {
@@ -401,8 +399,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             var webView = EnsureVideoWebView();
             webView.IsVisible = true;
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (OperationCanceledException)
         {

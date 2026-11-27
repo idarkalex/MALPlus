@@ -142,8 +142,239 @@ public static class VideoWebViewHelper
         {
             global::Android.Util.Log.Warn("MALPlus Video", "ApplyMediaSettings: " + ex.GetType().Name);
         }
+#elif WINDOWS
+        AttachWindowsMediaBehavior(webView);
 #endif
     }
+
+#if WINDOWS
+    private const string PlayerVirtualUrlPrefix = "https://myanimelist.net/__malplus_player__";
+    private static int _winPlayerSeq;
+
+    private sealed class WinPlayerState
+    {
+        public string CurrentHtml;
+        public bool HandlerHooked;
+        public WeakReference<Microsoft.Web.WebView2.Core.CoreWebView2> HookedCore;
+        public WeakReference<Microsoft.UI.Xaml.Controls.WebView2> EnsuredWv2;
+        public WeakReference<Microsoft.UI.Xaml.Controls.WebView2> LoadedHookedWv2;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<global::Microsoft.Maui.Controls.WebView, WinPlayerState> WinPlayerStates = new();
+
+    public static void LoadSource(global::Microsoft.Maui.Controls.WebView webView, string url, bool autoplay = true)
+    {
+        if (webView == null)
+            return;
+#if WINDOWS
+        LoadHtml(webView, BuildPlayerHtml(url, autoplay));
+#else
+        webView.Source = BuildSource(url, autoplay);
+        ApplyMediaSettings(webView);
+#endif
+    }
+
+    public static void LoadLoadingHtml(global::Microsoft.Maui.Controls.WebView webView)
+    {
+        if (webView == null)
+            return;
+#if WINDOWS
+        LoadHtml(webView, BuildLoadingHtml());
+#else
+        webView.Source = new HtmlWebViewSource { Html = BuildLoadingHtml(), BaseUrl = PlaybackBaseUrl };
+#endif
+    }
+
+    public static void LoadHtml(global::Microsoft.Maui.Controls.WebView webView, string html)
+    {
+        if (webView == null)
+            return;
+        var state = WinPlayerStates.GetOrCreateValue(webView);
+        state.CurrentHtml = html ?? string.Empty;
+        AttachWindowsMediaBehavior(webView);
+        NavigateWindowsPlayer(webView, state);
+    }
+
+    private static void NavigateWindowsPlayer(global::Microsoft.Maui.Controls.WebView webView, WinPlayerState state)
+    {
+        try
+        {
+            if (webView?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 wv2 && wv2.CoreWebView2 != null)
+            {
+                var seq = System.Threading.Interlocked.Increment(ref _winPlayerSeq);
+                wv2.CoreWebView2.Navigate($"{PlayerVirtualUrlPrefix}?v={seq}");
+            }
+        }
+        catch { }
+    }
+
+    private static void HookWindowsCore(
+        global::Microsoft.Maui.Controls.WebView webView,
+        Microsoft.Web.WebView2.Core.CoreWebView2 core,
+        WinPlayerState state)
+    {
+        if (core == null)
+            return;
+        if (state.HookedCore != null && state.HookedCore.TryGetTarget(out var existingCore) && ReferenceEquals(existingCore, core))
+            return;
+        state.HookedCore = new WeakReference<Microsoft.Web.WebView2.Core.CoreWebView2>(core);
+
+        core.AddWebResourceRequestedFilter(
+            PlayerVirtualUrlPrefix + "*",
+            Microsoft.Web.WebView2.Core.CoreWebView2WebResourceContext.All);
+        core.AddWebResourceRequestedFilter(
+            "*youtube*",
+            Microsoft.Web.WebView2.Core.CoreWebView2WebResourceContext.All);
+
+        core.WebResourceRequested += async (_, args) =>
+        {
+            var uri = args.Request?.Uri ?? string.Empty;
+            if (uri.StartsWith(PlayerVirtualUrlPrefix, StringComparison.Ordinal))
+            {
+                var docHtml = string.IsNullOrEmpty(state.CurrentHtml) ? BuildLoadingHtml() : state.CurrentHtml;
+                var deferral = args.GetDeferral();
+                try
+                {
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(docHtml);
+                    var ras = new global::Windows.Storage.Streams.InMemoryRandomAccessStream();
+                    using (var writer = new global::Windows.Storage.Streams.DataWriter(ras))
+                    {
+                        writer.WriteBytes(bytes);
+                        await writer.StoreAsync();
+                        writer.DetachStream();
+                    }
+                    ras.Seek(0);
+                    args.Response = core.Environment.CreateWebResourceResponse(
+                        ras,
+                        200,
+                        "OK",
+                        "Content-Type: text/html; charset=utf-8\nCache-Control: no-store");
+                }
+                catch { }
+                finally
+                {
+                    deferral.Complete();
+                }
+                return;
+            }
+
+            try
+            {
+                if (uri.Contains("youtube.com", StringComparison.OrdinalIgnoreCase) ||
+                    uri.Contains("youtube-nocookie.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!args.Request.Headers.Contains("Referer"))
+                        args.Request.Headers.SetHeader("Referer", "https://myanimelist.net/");
+                }
+            }
+            catch { }
+        };
+
+        core.NewWindowRequested += (s, args) =>
+        {
+            try
+            {
+                args.Handled = true;
+                if (!string.IsNullOrWhiteSpace(args.Uri))
+                    s.Navigate(args.Uri);
+            }
+            catch { }
+        };
+
+        if (!string.IsNullOrEmpty(state.CurrentHtml))
+            NavigateWindowsPlayer(webView, state);
+    }
+
+    private static async System.Threading.Tasks.Task EnsureCoreAndHookAsync(
+        global::Microsoft.Maui.Controls.WebView webView,
+        Microsoft.UI.Xaml.Controls.WebView2 wv2,
+        WinPlayerState state)
+    {
+        try
+        {
+            await wv2.EnsureCoreWebView2Async();
+            if (wv2.CoreWebView2 != null)
+                HookWindowsCore(webView, wv2.CoreWebView2, state);
+        }
+        catch
+        {
+            if (state.EnsuredWv2 != null && state.EnsuredWv2.TryGetTarget(out var current) && ReferenceEquals(current, wv2))
+                state.EnsuredWv2 = null;
+        }
+    }
+
+    public static void AttachWindowsMediaBehavior(global::Microsoft.Maui.Controls.WebView webView)
+    {
+        if (webView == null)
+            return;
+
+        var state = WinPlayerStates.GetOrCreateValue(webView);
+
+        void TryHook()
+        {
+            try
+            {
+                if (webView.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 wv2)
+                    return;
+
+                if (state.LoadedHookedWv2 == null ||
+                    !state.LoadedHookedWv2.TryGetTarget(out var hookedLoaded) ||
+                    !ReferenceEquals(hookedLoaded, wv2))
+                {
+                    state.LoadedHookedWv2 = new WeakReference<Microsoft.UI.Xaml.Controls.WebView2>(wv2);
+                    wv2.Loaded += (_, _) => TryHook();
+                    wv2.CoreWebView2Initialized += (_, _) =>
+                    {
+                        if (wv2.CoreWebView2 != null)
+                            HookWindowsCore(webView, wv2.CoreWebView2, state);
+                    };
+                }
+
+                if (wv2.CoreWebView2 != null)
+                {
+                    HookWindowsCore(webView, wv2.CoreWebView2, state);
+                    return;
+                }
+
+                if (state.EnsuredWv2 == null ||
+                    !state.EnsuredWv2.TryGetTarget(out var ensuredWv2) ||
+                    !ReferenceEquals(ensuredWv2, wv2))
+                {
+                    // WinUI WebView2 does not initialize CoreWebView2 until Source is set or
+                    // EnsureCoreWebView2Async is called explicitly once the control enters the tree.
+                    if (wv2.IsLoaded || wv2.XamlRoot != null)
+                    {
+                        state.EnsuredWv2 = new WeakReference<Microsoft.UI.Xaml.Controls.WebView2>(wv2);
+                        _ = EnsureCoreAndHookAsync(webView, wv2, state);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        if (!state.HandlerHooked)
+        {
+            state.HandlerHooked = true;
+            webView.HandlerChanged += (_, _) => TryHook();
+        }
+        TryHook();
+    }
+#else
+    public static void LoadSource(global::Microsoft.Maui.Controls.WebView webView, string url, bool autoplay = true)
+    {
+        if (webView == null)
+            return;
+        webView.Source = BuildSource(url, autoplay);
+        ApplyMediaSettings(webView);
+    }
+
+    public static void LoadLoadingHtml(global::Microsoft.Maui.Controls.WebView webView)
+    {
+        if (webView == null)
+            return;
+        webView.Source = new HtmlWebViewSource { Html = BuildLoadingHtml(), BaseUrl = PlaybackBaseUrl };
+    }
+#endif
 
     /// <summary>
     ///     Silences and tears down the WebView's document.
@@ -185,6 +416,20 @@ public static class VideoWebViewHelper
         catch (Exception ex)
         {
             global::Android.Util.Log.Warn("MALPlus Video", "StopMediaAndClear url: " + ex.GetType().Name);
+        }
+#elif WINDOWS
+        if (webView != null && WinPlayerStates.TryGetValue(webView, out var st))
+            st.CurrentHtml = null;
+        if (webView?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 wv2 && wv2.CoreWebView2 != null)
+        {
+            try
+            {
+                _ = wv2.CoreWebView2.ExecuteScriptAsync(
+                    "(function(){try{var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){m[i].pause();m[i].src='';}}catch(e){}})()");
+                wv2.CoreWebView2.Stop();
+                wv2.CoreWebView2.Navigate("about:blank");
+            }
+            catch { }
         }
 #endif
         if (webView != null)
@@ -386,10 +631,10 @@ public static class VideoWebViewHelper
 
     public static string BuildEmbedHtml(string embedUrl)
     {
-        if (!embedUrl.Contains("?")) embedUrl += "?enablejsapi=1";
-        else embedUrl += "&enablejsapi=1";
+        if (!embedUrl.Contains("?")) embedUrl += "?enablejsapi=1&playsinline=1&origin=https%3A%2F%2Fmyanimelist.net";
+        else embedUrl += "&enablejsapi=1&playsinline=1&origin=https%3A%2F%2Fmyanimelist.net";
         return BuildPlayerShell(
-            "<iframe src='" + embedUrl + "' allow='autoplay;encrypted-media;fullscreen' allowfullscreen></iframe>",
+            "<iframe src='" + embedUrl + "' referrerpolicy='strict-origin-when-cross-origin' allow='autoplay;encrypted-media;fullscreen' allowfullscreen></iframe>",
             "<script>window.addEventListener('message',function(e){try{var d=e.data||{};if(typeof d==='string'){console.log('YTRAW '+d);}else if(d.event){console.log('YTEVT '+d.event+(d.info?JSON.stringify(d.info):''));}}catch(x){}});</script>");
     }
 
@@ -414,7 +659,7 @@ public static class VideoWebViewHelper
         return BuildPlayerShell(
             "<div id='splash'></div>" +
             "<div id='stage'><video id='video' src='" + url + "'" + autoplayAttr +
-            " controls preload='auto'></video></div>",
+            " playsinline controls preload='auto'></video></div>",
             "<script>" +
             "var v=document.getElementById('video'),splash=document.getElementById('splash');" +
             "v.addEventListener('dblclick',function(e){e.preventDefault();if(document.fullscreenElement||document.webkitFullscreenElement){if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();}else{if(v.requestFullscreen)v.requestFullscreen();else if(v.webkitRequestFullscreen)v.webkitRequestFullscreen();}});" +
@@ -475,10 +720,16 @@ public static class VideoWebViewHelper
               "#splash{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;z-index:20;transition:opacity 0.3s;pointer-events:none}"
             : "iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none}";
 
+        var wheelBridge =
+            "<script>(function(){try{if(window.chrome&&window.chrome.webview){" +
+            "window.addEventListener('wheel',function(e){try{window.chrome.webview.postMessage('WHEEL:'+Math.round(e.deltaY));}catch(err){}},{passive:true});" +
+            "}}catch(err){}})();</script>";
+
         return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'/>" +
                "<style>*{box-sizing:border-box}" +
-               "body{margin:0;padding:0;background:#000;overflow:hidden;font-family:sans-serif;user-select:none}" +
+               "html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;font-family:sans-serif;user-select:none}" +
                videoStyle + "</style></head><body>" + body +
+               wheelBridge +
                (string.IsNullOrEmpty(script) ? "" : script) +
                "</body></html>";
     }

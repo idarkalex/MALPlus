@@ -28,9 +28,24 @@ public partial class AppShell : Shell
         // nothing at all: the page view model ran and its tabs were built, but the entry came up black.
         BuildSections();
 
+#if WINDOWS
+        var sheetColor = MALPlus.Services.ThemeService.CurrentSheet;
+        FlyoutBehavior = FlyoutBehavior.Locked;
+        FlyoutWidth = Controls.Desktop.DesktopSidebar.ExpandedWidth;
+        FlyoutBackgroundColor = sheetColor;
+        _desktopSidebar = new Controls.Desktop.DesktopSidebar();
+        FlyoutContent = _desktopSidebar;
+        _desktopSidebar.AttachToShell(this);
+        Loaded += (_, _) => Platforms.Windows.DesktopInputHandler.Attach(Window ?? Application.Current?.Windows?.FirstOrDefault());
+        HandlerChanged += (_, _) => Platforms.Windows.DesktopInputHandler.Attach(Window ?? Application.Current?.Windows?.FirstOrDefault());
+#endif
 
         // Push routes
+#if WINDOWS
+        Routing.RegisterRoute("animedetails", typeof(Views.Desktop.DesktopAnimeDetailsPage));
+#else
         Routing.RegisterRoute("animedetails", typeof(AnimeDetailsPage));
+#endif
         // A second entry point for the same page, so a genre or studio filter can be PUSHED on top
         // of the details page. Navigating to the "///anime" section instead pops back down to the
         // section root, which is why pressing Back after filtering by genre used to close the app:
@@ -266,6 +281,10 @@ public partial class AppShell : Shell
     }
 
     private bool _sharedBarInstalled;
+#if WINDOWS
+    private Controls.Desktop.DesktopSidebar _desktopSidebar;
+    internal Controls.Desktop.DesktopSidebar DesktopSidebar => _desktopSidebar;
+#endif
 #if ANDROID
     private global::Android.Views.View _sharedBarView;
 #endif
@@ -294,6 +313,10 @@ public partial class AppShell : Shell
     public void RefreshTheme()
     {
         PaintPagers();
+#if WINDOWS
+        FlyoutBackgroundColor = MALPlus.Services.ThemeService.CurrentSheet;
+        _desktopSidebar?.RefreshSelection();
+#endif
 #if ANDROID
         if (_sharedBarView != null)
         {

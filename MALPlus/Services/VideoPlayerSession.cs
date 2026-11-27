@@ -155,8 +155,7 @@ public sealed class VideoPlayerSession : IDisposable
         }
 #endif
 
-        _webView.Source = VideoWebViewHelper.BuildSource(url);
-        VideoWebViewHelper.ApplyMediaSettings(_webView);
+        VideoWebViewHelper.LoadSource(_webView, url);
 
         // Registered here rather than once at startup: the back dispatcher runs the most recently
         // added callback first, and the Shell adds its own after MainActivity.OnCreate, so one added

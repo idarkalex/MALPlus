@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
              xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:desktop="clr-namespace:MALPlus.Controls.Desktop"
              xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
              xmlns:itemvm="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.AnimeListPage"
@@ -24,19 +25,25 @@
          into two stacked framed boxes and fought the grid underneath it. The fill alone is enough
          to separate them from EmBackground. -->
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="{OnPlatform WinUI=Auto, Android=0, iOS=0, Default=0}" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <controls:DesktopNavBar Grid.Row="0" />
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="QuickInspectorCol" Width="0" />
+        </Grid.ColumnDefinitions>
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="0" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
         <Border x:Name="StatusBar" Grid.Row="1"
                 BackgroundColor="{DynamicResource EmSheet}" Padding="14,0" HeightRequest="52"
                 HorizontalOptions="Fill">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" HorizontalOptions="Fill">
+                <HorizontalStackLayout x:Name="DesktopStatusPills" Grid.Column="0" Spacing="6"
+                                       VerticalOptions="Center" IsVisible="False" />
                 <!-- Left aligned, chevron tucked against the word so the pair reads as one control
                      instead of two things fighting for opposite ends of the bar. -->
                 <HorizontalStackLayout x:Name="StatusWordGroup" Grid.Column="0" Spacing="2"
@@ -132,9 +139,13 @@
                     <Border x:Name="PanelFilterBox" IsVisible="False"
                             StrokeShape="RoundRectangle 18" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                             BackgroundColor="{DynamicResource TabChipInactiveBg}" Padding="12,0,4,0" HeightRequest="36"
-                            VerticalOptions="Center" HorizontalOptions="Fill">
+                            WidthRequest="{OnPlatform WinUI=210, Default=-1}"
+                            VerticalOptions="Center"
+                            HorizontalOptions="{OnPlatform WinUI=End, Default=Fill}">
                         <Grid ColumnDefinitions="*,Auto">
                             <Entry x:Name="PanelFilterEntry" Grid.Column="0"
+                                   Placeholder="{OnPlatform WinUI='Filter this panel…', Default=''}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}"
                                    FontFamily="Inter" FontSize="14" TextColor="{StaticResource BrushText}"
                                    HeightRequest="34" VerticalOptions="Center"
                                    Text="{Binding PanelFilter}"
@@ -261,5 +272,23 @@
         <!-- RowSpan on purpose: with no row it lands in row 0, which is the grid, so the panel was
              clipped to the list area and could not centre itself on the page. -->
         <controls:OptionsSheet x:Name="PosterSheet" Grid.RowSpan="5" ZIndex="200" />
+        </Grid>
+        <desktop:AnimeQuickInspector x:Name="QuickInspector" Grid.Column="1" />
+
+        <!-- In-app Trailer / YouTube player overlay for Quick Inspector on Windows -->
+        <Grid x:Name="TrailerOverlay" Grid.ColumnSpan="2" IsVisible="False" BackgroundColor="#E6000000" ZIndex="250"
+              RowDefinitions="Auto,*">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="18,14" BackgroundColor="#CC000000" ZIndex="10">
+                <Label Text="Trailer" FontFamily="InterBold" FontSize="15" TextColor="White" VerticalOptions="Center" />
+                <Border Grid.Column="1" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 17"
+                        BackgroundColor="#33FFFFFF" StrokeThickness="0">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnCloseTrailerOverlayTapped" />
+                    </Border.GestureRecognizers>
+                    <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+            </Grid>
+        </Grid>
     </Grid>
 </ContentPage>

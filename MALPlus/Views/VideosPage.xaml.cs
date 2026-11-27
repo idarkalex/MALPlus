@@ -24,6 +24,8 @@ public partial class VideosPage : ContentPage
         BindingContext = ViewModelLocator.PopularVideos;
 #if ANDROID
         VideoWebView.HandlerChanged += OnVideoWebViewHandlerChanged;
+#elif WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(VideoWebView);
 #endif
     }
 
@@ -132,21 +134,21 @@ public partial class VideosPage : ContentPage
             {
                 ((CollectionView)sender).SelectedItem = null;
                 ResumeVideoWebView();
-                VideoWebView.Source = MALPlus.Services.VideoWebViewHelper.BuildSource(video.YtLink);
-                // MAUI re-applies MediaPlaybackRequiresUserGesture on every source update and puts
-                // it back to true, so the media element would never start without this.
-                MALPlus.Services.VideoWebViewHelper.ApplyMediaSettings(VideoWebView);
-MALPlus.Services.VideoWebViewHelper.BackHandler = OnVideoBackPressed;
-                  // Registered here rather than once at startup: OnBackPressedDispatcher runs the
-                  // most recently added callback first and the Shell adds its own after
-                  // MainActivity.OnCreate, so a callback added back then never sees the press.
-                  MainActivity.ArmVideoBackCallback();
-                  SetSystemBars(true);
-                  OrientationPolicy.SetVideoActive(true);
-                  VideoWebViewHelper.ActivePlatformWebView = VideoWebView?.Handler?.PlatformView as global::Android.Webkit.WebView;
                 VideoOverlayVisibility = true;
                 VideoOverlay.IsVisible = true;
                 VideoListRoot.IsVisible = false;
+                // MAUI re-applies MediaPlaybackRequiresUserGesture on every source update and puts
+                // it back to true, so LoadSource re-applies media settings right after (and serves
+                // a real https://myanimelist.net origin on Windows to avoid YouTube Error 153).
+                MALPlus.Services.VideoWebViewHelper.LoadSource(VideoWebView, video.YtLink);
+                MALPlus.Services.VideoWebViewHelper.BackHandler = OnVideoBackPressed;
+                // Registered here rather than once at startup: OnBackPressedDispatcher runs the
+                // most recently added callback first and the Shell adds its own after
+                // MainActivity.OnCreate, so a callback added back then never sees the press.
+                MainActivity.ArmVideoBackCallback();
+                SetSystemBars(true);
+                OrientationPolicy.SetVideoActive(true);
+                VideoWebViewHelper.ActivePlatformWebView = VideoWebView?.Handler?.PlatformView as global::Android.Webkit.WebView;
             }
         }
         catch (Exception ex)

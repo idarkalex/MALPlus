@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
              xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:desktop="clr-namespace:MALPlus.Controls.Desktop"
              x:Class="MALPlus.Views.MorePage"
              BackgroundColor="{DynamicResource EmBackground}">
     <ContentPage.Resources>
@@ -70,13 +71,11 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="{OnPlatform WinUI=Auto, Android=0, iOS=0, Default=0}" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <controls:DesktopNavBar Grid.Row="0" />
         <!-- Content: Scrollable List -->
-        <ScrollView Grid.Row="1">
+        <ScrollView Grid.Row="0">
             <VerticalStackLayout Spacing="0" Padding="14,0,14,24" x:Name="MainContent">
 
                 <!-- Header: profile summary -->
@@ -371,6 +370,6 @@
 
             </VerticalStackLayout>
         </ScrollView>
-        <controls:BottomNavBar x:Name="BottomNav" Grid.Row="2" />
+        <controls:BottomNavBar x:Name="BottomNav" Grid.Row="1" />
     </Grid>
 </ContentPage>

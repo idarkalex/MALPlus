@@ -28,9 +28,82 @@ public partial class App : Application
         window.Height = 720;
         window.MinimumWidth = 460;
         window.MinimumHeight = 550;
+
+        var brandLogo = new Image
+        {
+            Source = ImageSource.FromResource("MALPlus.Resources.Raw.brand_wordmark_primary.png", typeof(App).Assembly),
+            HeightRequest = 24,
+            WidthRequest = 48,
+            Aspect = Aspect.AspectFit,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Start,
+            Margin = new Thickness(12, 0, 8, 0)
+        };
+
+        var titleBar = new TitleBar
+        {
+            Title = string.Empty,
+            BackgroundColor = ThemeService.CurrentSheet,
+            ForegroundColor = Colors.White,
+            HeightRequest = 34,
+            LeadingContent = brandLogo
+        };
+        window.TitleBar = titleBar;
+
+        void ApplyNativeTitleBarColors()
+        {
+            try
+            {
+                var sheet = ThemeService.CurrentSheet;
+                var border = ThemeService.CurrentBorder;
+                titleBar.BackgroundColor = sheet;
+                titleBar.ForegroundColor = Colors.White;
+
+                if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWin)
+                {
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
+                    var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+                    var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
+                    if (appWin?.TitleBar is { } tb)
+                    {
+                        var sheetUi = ToWinColor(sheet);
+                        var hoverUi = ToWinColor(border);
+                        var whiteUi = global::Windows.UI.Color.FromArgb(255, 255, 255, 255);
+                        var mutedUi = global::Windows.UI.Color.FromArgb(200, 200, 214, 229);
+                        var transparentUi = global::Windows.UI.Color.FromArgb(0, 0, 0, 0);
+
+                        tb.BackgroundColor = sheetUi;
+                        tb.InactiveBackgroundColor = sheetUi;
+                        tb.ForegroundColor = whiteUi;
+                        tb.InactiveForegroundColor = mutedUi;
+                        tb.ButtonBackgroundColor = transparentUi;
+                        tb.ButtonInactiveBackgroundColor = transparentUi;
+                        tb.ButtonForegroundColor = whiteUi;
+                        tb.ButtonInactiveForegroundColor = mutedUi;
+                        tb.ButtonHoverBackgroundColor = hoverUi;
+                        tb.ButtonHoverForegroundColor = whiteUi;
+                        tb.ButtonPressedBackgroundColor = sheetUi;
+                        tb.ButtonPressedForegroundColor = whiteUi;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        window.HandlerChanged += (_, _) => ApplyNativeTitleBarColors();
+        ThemeService.ThemeChanged += () => MainThread.BeginInvokeOnMainThread(ApplyNativeTitleBarColors);
 #endif
         return window;
     }
+
+#if WINDOWS
+    private static global::Windows.UI.Color ToWinColor(Color c) =>
+        global::Windows.UI.Color.FromArgb(
+            (byte)Math.Clamp((int)Math.Round(c.Alpha * 255f), 0, 255),
+            (byte)Math.Clamp((int)Math.Round(c.Red * 255f), 0, 255),
+            (byte)Math.Clamp((int)Math.Round(c.Green * 255f), 0, 255),
+            (byte)Math.Clamp((int)Math.Round(c.Blue * 255f), 0, 255));
+#endif
 
     private static string TryPeekVaultUser()
     {

@@ -2,13 +2,41 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
-             xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:local="clr-namespace:MALPlus.Views"
              x:Class="MALPlus.Views.ForumsIndexPage"
+             x:Name="ForumsPageRoot"
              BackgroundColor="{DynamicResource EmBackground}">
     <ContentPage.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
         <converters:IntEqualityConverter x:Key="IntEq" />
         <converters:StringToImageSourceConverter x:Key="ImageConverter" />
+
+        <DataTemplate x:Key="BoardGroupTemplate">
+            <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="11" CharacterSpacing="1.2"
+                   TextColor="{DynamicResource TabChipInactiveText}" TextTransform="Uppercase"
+                   Margin="16,14,16,6" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="BoardItemTemplate">
+            <Border BackgroundColor="{DynamicResource EmSheet}"
+                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 14" Padding="14,12" Margin="12,3">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnBoardTapped" CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="{Binding Entry.Name}" FontFamily="InterBold" FontSize="14"
+                           TextColor="{StaticResource BrushText}" />
+                    <Label Text="{Binding Entry.Description}" FontFamily="Inter" FontSize="12"
+                           TextColor="#80FFFFFF" MaxLines="2"
+                           LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+
+        <local:ForumBoardTemplateSelector x:Key="BoardTemplateSelector"
+                                          GroupTemplate="{StaticResource BoardGroupTemplate}"
+                                          ItemTemplate="{StaticResource BoardItemTemplate}" />
     </ContentPage.Resources>
 
     <Grid>
@@ -17,58 +45,27 @@
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
-        <Grid RowDefinitions="Auto,*" IsVisible="{Binding LoadingSideContentVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert, FallbackValue=true}">
+        <Grid RowDefinitions="Auto,*">
             <!-- Tab strip -->
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="12,8,12,0">
-                <ScrollView Grid.Column="0" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                    <HorizontalStackLayout x:Name="TabStrip" Spacing="6" />
-                </ScrollView>
-                <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
-            </Grid>
+            <ScrollView Grid.Row="0" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="12,8,12,6">
+                <HorizontalStackLayout x:Name="TabStrip" Spacing="6" />
+            </ScrollView>
 
             <!-- Boards tab -->
-            <RefreshView Grid.Row="1" IsRefreshing="{Binding LoadingSideContentVisibility, FallbackValue=false}" Refreshing="OnRefreshing"
-                         IsVisible="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=ForumsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=0}">
-                <ScrollView>
-                    <VerticalStackLayout Padding="12,4">
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Boards}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate>
-                                    <VerticalStackLayout Spacing="8" Margin="0,0,0,8">
-                                        <Label Text="{Binding Group}" FontFamily="InterBold" FontSize="11" CharacterSpacing="1.2"
-                                               TextColor="{DynamicResource TabChipInactiveText}" TextTransform="Uppercase" Margin="4,8,4,4" />
-                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}">
-                                            <BindableLayout.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border BackgroundColor="{DynamicResource EmSheet}"
-                                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                                            StrokeShape="RoundRectangle 14" Padding="14,12" Margin="0,0,0,4">
-                                                        <Border.GestureRecognizers>
-                                                            <TapGestureRecognizer Tapped="OnBoardTapped" CommandParameter="{Binding .}" />
-                                                        </Border.GestureRecognizers>
-                                                        <VerticalStackLayout Spacing="4">
-                                                            <Label Text="{Binding Entry.Name}" FontFamily="InterBold" FontSize="14"
-                                                                   TextColor="{StaticResource BrushText}" />
-                                                            <Label Text="{Binding Entry.Description}" FontFamily="Inter" FontSize="12"
-                                                                   TextColor="#80FFFFFF" MaxLines="2"
-                                                                   LineBreakMode="TailTruncation" />
-                                                        </VerticalStackLayout>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </BindableLayout.ItemTemplate>
-                                        </VerticalStackLayout>
-                                    </VerticalStackLayout>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </ScrollView>
-            </RefreshView>
+            <Grid x:Name="BoardsTabHost" Grid.Row="1"
+                  IsVisible="{Binding Source={x:Reference ForumsPageRoot}, Path=ForumsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=0}">
+                <CollectionView x:Name="BoardsCollectionView"
+                                ItemsSource="{Binding Source={x:Reference ForumsPageRoot}, Path=FlatBoards}"
+                                ItemTemplate="{StaticResource BoardTemplateSelector}"
+                                SelectionMode="None" />
+            </Grid>
 
             <!-- Recent Posts tab -->
-            <RefreshView Grid.Row="1" IsRefreshing="{Binding LoadingSideContentVisibility, FallbackValue=false}" Refreshing="OnRefreshing"
-                         IsVisible="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=ForumsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=1}">
-                <CollectionView ItemsSource="{Binding RecentPosts}" SelectionMode="Single"
+            <Grid x:Name="RecentTabHost" Grid.Row="1"
+                  IsVisible="{Binding Source={x:Reference ForumsPageRoot}, Path=ForumsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=1}">
+                <CollectionView x:Name="RecentPostsCollectionView"
+                                ItemsSource="{Binding RecentPosts}"
+                                SelectionMode="Single"
                                 SelectionChanged="OnRecentPostTapped">
                     <CollectionView.EmptyView>
                         <Label Text="No recent posts" FontFamily="Inter" FontSize="13"
@@ -105,7 +102,7 @@
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                 </CollectionView>
-            </RefreshView>
+            </Grid>
         </Grid>
     </Grid>
 </ContentPage>

@@ -78,11 +78,30 @@ public class BlurHeroView : SKCanvasView
     private static SKBitmap BakeBlurred(SKBitmap src)
     {
         const int bakedWidth = 400;
+        const int pad = 64;
         var bakedHeight = Math.Max(1, (int)(bakedWidth * (float)src.Height / src.Width));
+        using var padded = new SKBitmap(bakedWidth + pad * 2, bakedHeight + pad * 2);
+        using (var padCanvas = new SKCanvas(padded))
+        {
+            // Draw source across the entire padded canvas first so outer pixels bleed with
+            // matching colors instead of transparent black, then draw crisp centered source.
+            padCanvas.DrawBitmap(src, new SKRect(0, 0, padded.Width, padded.Height));
+            padCanvas.DrawBitmap(src, new SKRect(pad, pad, pad + bakedWidth, pad + bakedHeight));
+        }
+
+        using var blurredPadded = new SKBitmap(padded.Width, padded.Height);
+        using (var blurCanvas = new SKCanvas(blurredPadded))
+        using (var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(25, 25) })
+        {
+            blurCanvas.DrawBitmap(padded, new SKRect(0, 0, padded.Width, padded.Height), paint);
+        }
+
         var dst = new SKBitmap(bakedWidth, bakedHeight);
-        using var canvas = new SKCanvas(dst);
-        using var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(25, 25) };
-        canvas.DrawBitmap(src, new SKRect(0, 0, bakedWidth, bakedHeight), paint);
+        using var dstCanvas = new SKCanvas(dst);
+        dstCanvas.DrawBitmap(
+            blurredPadded,
+            new SKRect(pad, pad, pad + bakedWidth, pad + bakedHeight),
+            new SKRect(0, 0, bakedWidth, bakedHeight));
         return dst;
     }
 
@@ -96,10 +115,10 @@ public class BlurHeroView : SKCanvasView
         var dst = e.Info.Rect;
         if (dst.Width <= 0 || dst.Height <= 0)
             return;
-        float scale = Math.Max(dst.Width / bmp.Width, dst.Height / bmp.Height);
+        float scale = Math.Max((float)dst.Width / bmp.Width, (float)dst.Height / bmp.Height);
         float w = bmp.Width * scale;
         float h = bmp.Height * scale;
-        canvas.DrawBitmap(bmp, new SKRect((dst.Width - w) / 2, (dst.Height - h) / 2,
-            (dst.Width + w) / 2, (dst.Height + h) / 2));
+        canvas.DrawBitmap(bmp, new SKRect((dst.Width - w) / 2f, (dst.Height - h) / 2f,
+            (dst.Width + w) / 2f, (dst.Height + h) / 2f));
     }
 }

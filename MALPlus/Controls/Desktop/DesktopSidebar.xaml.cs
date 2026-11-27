@@ -1,0 +1,677 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using MALPlus.Models.Enums;
+using MALPlus.Services;
+using MALPlus.XShared.BL;
+using MALPlus.XShared.Comm;
+using MALPlus.XShared.Comm.Anime;
+using MALPlus.XShared.Comm.Profile;
+using MALPlus.XShared.NavArgs;
+using MALPlus.XShared.Utils;
+using MALPlus.XShared.ViewModels;
+using MALPlus.XShared.ViewModels.Main;
+using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
+
+namespace MALPlus.Controls.Desktop;
+
+/// <summary>
+///     Persistent Windows Desktop left navigation rail replacing the mobile top tabs and More menu.
+///     Collapses completely on non-Windows platforms.
+/// </summary>
+public partial class DesktopSidebar : ContentView
+{
+    public const double ExpandedWidth = 220d;
+
+    private static readonly Color ActiveFill = Color.FromArgb("#0066FF");
+    private static readonly Color ParentFill = Color.FromArgb("#280066FF");
+    private static readonly Color ParentStroke = Color.FromArgb("#800066FF");
+    private static readonly Color DefaultLabelColor = Color.FromArgb("#C8D6E5");
+
+    private static string _cachedUserName;
+    private static string _cachedAvatarUrl;
+    private static int _cachedCompletedCount;
+    private static bool _isNavigating;
+
+    private Shell _subscribedShell;
+    private bool _profileRequested;
+
+    public static readonly BindableProperty ActiveKeyProperty =
+        BindableProperty.Create(nameof(ActiveKey), typeof(string), typeof(DesktopSidebar), default(string),
+            propertyChanged: (b, _, _) => ((DesktopSidebar)b).RefreshSelection());
+
+    public static readonly BindableProperty ParentHighlightProperty =
+        BindableProperty.Create(nameof(ParentHighlight), typeof(bool), typeof(DesktopSidebar), false,
+            propertyChanged: (b, _, _) => ((DesktopSidebar)b).RefreshSelection());
+
+    public string ActiveKey
+    {
+        get => (string)GetValue(ActiveKeyProperty);
+        set => SetValue(ActiveKeyProperty, value);
+    }
+
+    public bool ParentHighlight
+    {
+        get => (bool)GetValue(ParentHighlightProperty);
+        set => SetValue(ParentHighlightProperty, value);
+    }
+
+    public DesktopSidebar()
+    {
+        InitializeComponent();
+
+#if !WINDOWS
+        IsVisible = false;
+        WidthRequest = 0;
+        MinimumWidthRequest = 0;
+        MaximumWidthRequest = 0;
+        RootBorder.IsVisible = false;
+        RootBorder.WidthRequest = 0;
+#else
+        IsVisible = true;
+        WidthRequest = ExpandedWidth;
+        MinimumWidthRequest = ExpandedWidth;
+        MaximumWidthRequest = ExpandedWidth;
+        RootBorder.IsVisible = true;
+#endif
+        Loaded += (_, _) =>
+        {
+#if WINDOWS
+            AttachToShell(Shell.Current);
+            DisableSidebarKeyboardFocus();
+            RefreshSelection();
+            LoadProfileHeader();
+#endif
+        };
+    }
+
+#if WINDOWS
+    private void DisableSidebarKeyboardFocus()
+    {
+        try
+        {
+            if (RootBorder?.Handler?.PlatformView is Microsoft.UI.Xaml.UIElement rootEl)
+                rootEl.XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Disabled;
+            if (SidebarScroll?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ScrollViewer sv)
+            {
+                sv.IsTabStop = false;
+                sv.XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Disabled;
+            }
+        }
+        catch { }
+    }
+#endif
+
+    public void AttachToShell(Shell shell)
+    {
+#if WINDOWS
+        if (shell != null && !ReferenceEquals(_subscribedShell, shell))
+        {
+            Unsubscribe();
+            _subscribedShell = shell;
+            _subscribedShell.Navigated += OnShellNavigated;
+        }
+        ThemeService.ThemeChanged -= OnThemeChanged;
+        ThemeService.ThemeChanged += OnThemeChanged;
+        RefreshSelection();
+        LoadProfileHeader();
+#endif
+    }
+
+    protected override void OnParentSet()
+    {
+        base.OnParentSet();
+#if WINDOWS
+        if (Parent != null)
+        {
+            AttachToShell(Shell.Current);
+        }
+#endif
+    }
+
+    private void Subscribe() => AttachToShell(Shell.Current);
+
+    private void Unsubscribe()
+    {
+        if (_subscribedShell != null)
+        {
+            _subscribedShell.Navigated -= OnShellNavigated;
+            _subscribedShell = null;
+        }
+        ThemeService.ThemeChanged -= OnThemeChanged;
+    }
+
+    private void OnThemeChanged() => MainThread.BeginInvokeOnMainThread(RefreshSelection);
+
+    private static string _calendarContextKey = "cal_global";
+    private string _activeSubKey;
+    private readonly Dictionary<string, (Border Row, Label Label)> _subItemMap = new(StringComparer.Ordinal);
+
+    private void OnShellNavigated(object sender, ShellNavigatedEventArgs e)
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var loc = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
+            if (!loc.Contains("animedetails", StringComparison.OrdinalIgnoreCase))
+            {
+                ActiveKey = null;
+                ParentHighlight = false;
+            }
+            var resolved = !string.IsNullOrEmpty(ActiveKey) ? ActiveKey : ResolveActiveKeyFromShell();
+            if (resolved is not ("top_anime" or "top_manga" or "adapted"))
+            {
+                _activeSubKey = null;
+            }
+            RefreshSelection();
+            if (string.IsNullOrEmpty(_cachedUserName) || ProfileUsernameLabel.Text == "Log in")
+                LoadProfileHeader();
+        });
+
+    public void SetContextOverride(string activeKey, bool parentHighlight = false)
+    {
+        ActiveKey = activeKey;
+        ParentHighlight = parentHighlight;
+        RefreshSelection();
+    }
+
+    public void RefreshSelection()
+    {
+#if WINDOWS
+        try
+        {
+            var key = !string.IsNullOrEmpty(ActiveKey) ? ActiveKey : ResolveActiveKeyFromShell();
+            var items = new Dictionary<string, (Border Border, Label Label, Image Icon)>(StringComparer.Ordinal)
+            {
+                ["anime_list"] = (NavAnimeList, LabelAnimeList, IconAnimeList),
+                ["seasonal"] = (NavSeasonal, LabelSeasonal, IconSeasonal),
+                ["top_anime"] = (NavTopAnime, LabelTopAnime, IconTopAnime),
+                ["cal_global"] = (NavGlobalCal, LabelGlobalCal, IconGlobalCal),
+                ["cal_mine"] = (NavMySchedule, LabelMySchedule, IconMySchedule),
+                ["manga_list"] = (NavMangaList, LabelMangaList, IconMangaList),
+                ["top_manga"] = (NavTopManga, LabelTopManga, IconTopManga),
+                ["adapted"] = (NavAdapted, LabelAdapted, IconAdapted),
+                ["discover"] = (NavDiscover, LabelDiscover, IconDiscover),
+                ["recommendations"] = (NavRecommendations, LabelRecommendations, IconRecommendations),
+                ["articles"] = (NavArticles, LabelArticles, IconArticles),
+                ["forums"] = (NavForums, LabelForums, IconForums),
+                ["feeds"] = (NavFeeds, LabelFeeds, IconFeeds),
+                ["messaging"] = (NavMessages, LabelMessages, IconMessages),
+                ["settings"] = (NavSettings, LabelSettings, IconSettings),
+            };
+
+            foreach (var (itemKey, entry) in items)
+            {
+                var isSelected = string.Equals(itemKey, key, StringComparison.Ordinal);
+                if (isSelected)
+                {
+                    entry.Border.BackgroundColor = ParentHighlight ? ParentFill : ActiveFill;
+                    entry.Border.Stroke = ParentHighlight ? ParentStroke : Colors.Transparent;
+                    entry.Label.TextColor = Colors.White;
+                    entry.Icon.Opacity = 1.0;
+                }
+                else
+                {
+                    entry.Border.BackgroundColor = Colors.Transparent;
+                    entry.Border.Stroke = Colors.Transparent;
+                    entry.Label.TextColor = DefaultLabelColor;
+                    entry.Icon.Opacity = 0.78;
+                }
+            }
+
+            foreach (var (subKey, subEntry) in _subItemMap)
+            {
+                var subActive = string.Equals(subKey, _activeSubKey, StringComparison.Ordinal);
+                subEntry.Row.BackgroundColor = subActive ? ParentFill : Colors.Transparent;
+                subEntry.Row.Stroke = subActive ? ParentStroke : Colors.Transparent;
+                subEntry.Label.TextColor = subActive ? Colors.White : DefaultLabelColor;
+            }
+        }
+        catch { }
+#endif
+    }
+
+    private static string ResolveActiveKeyFromShell()
+    {
+        var currentPage = Shell.Current?.CurrentPage;
+        if (currentPage is Views.CalendarPage calPage)
+        {
+            if (string.Equals(calPage.InitialMode, "mine", StringComparison.OrdinalIgnoreCase))
+                return "cal_mine";
+            if (string.Equals(calPage.InitialMode, "global", StringComparison.OrdinalIgnoreCase))
+                return "cal_global";
+            return _calendarContextKey;
+        }
+        if (currentPage is Views.AnimeListPage listPage)
+        {
+            return (AnimeListWorkModes)listPage.CurrentWorkMode switch
+            {
+                AnimeListWorkModes.SeasonalAnime => "seasonal",
+                AnimeListWorkModes.TopAnime => "top_anime",
+                AnimeListWorkModes.TopManga => "top_manga",
+                AnimeListWorkModes.MangaAdapted => "adapted",
+                AnimeListWorkModes.Manga => "manga_list",
+                _ => "anime_list"
+            };
+        }
+
+        var location = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
+        var lower = location.ToLowerInvariant();
+        if (lower.Contains("discover"))
+            return "discover";
+        if (lower.Contains("settings"))
+            return "settings";
+        if (lower.Contains("calendar"))
+            return lower.Contains("mode=mine") ? "cal_mine" : _calendarContextKey;
+        if (lower.Contains("recommendations"))
+            return "recommendations";
+        if (lower.Contains("articles"))
+            return "articles";
+        if (lower.Contains("forum"))
+            return "forums";
+        if (lower.Contains("feeds"))
+            return "feeds";
+        if (lower.Contains("messag"))
+            return "messaging";
+
+        if (lower.Contains("manga"))
+        {
+            if (lower.Contains($"mode={(int)AnimeListWorkModes.TopManga}"))
+                return "top_manga";
+            if (lower.Contains($"mode={(int)AnimeListWorkModes.MangaAdapted}"))
+                return "adapted";
+            return "manga_list";
+        }
+
+        if (lower.Contains("anime"))
+        {
+            if (lower.Contains($"mode={(int)AnimeListWorkModes.SeasonalAnime}"))
+                return "seasonal";
+            if (lower.Contains($"mode={(int)AnimeListWorkModes.TopAnime}"))
+                return "top_anime";
+            return "anime_list";
+        }
+
+        return string.Empty;
+    }
+
+    private async void LoadProfileHeader()
+    {
+        try
+        {
+            // During cold boot, Authenticated can already be true from persisted settings while
+            // Credentials.UserName is still null until Credentials.Init() finishes inside InitApp().
+            if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
+            {
+                try { await InitializationRoutines.AwaitableCompletion.Task; } catch { }
+            }
+
+            if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    ProfileUsernameLabel.Text = "Log in";
+                    ProfileSubLabel.Text = "Connect MAL account";
+                    ApplyAvatar(null);
+                });
+                return;
+            }
+
+            var user = Credentials.UserName;
+            MainThread.BeginInvokeOnMainThread(() => ProfileUsernameLabel.Text = user);
+
+            if (string.Equals(_cachedUserName, user, StringComparison.OrdinalIgnoreCase) &&
+                (!string.IsNullOrEmpty(_cachedAvatarUrl) || _cachedCompletedCount > 0))
+            {
+                ApplyAvatar(_cachedAvatarUrl);
+                ProfileSubLabel.Text = _cachedCompletedCount > 0
+                    ? $"{_cachedCompletedCount} Completed"
+                    : "Profile & Stats";
+                return;
+            }
+
+            if (_profileRequested)
+                return;
+            _profileRequested = true;
+
+            var data = await DataCache.RetrieveProfileData(user);
+            if (data == null)
+                data = await new ProfileQuery(user).GetProfileData(false);
+
+            if (data != null)
+            {
+                _cachedUserName = user;
+                _cachedAvatarUrl = data.User?.ImgUrl;
+                _cachedCompletedCount = data.AnimeCompleted;
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    ApplyAvatar(_cachedAvatarUrl);
+                    ProfileSubLabel.Text = _cachedCompletedCount > 0
+                        ? $"{_cachedCompletedCount} Completed"
+                        : "Profile & Stats";
+                });
+            }
+        }
+        catch { }
+    }
+
+    private void ApplyAvatar(string url)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            ProfileAvatarImage.Source = new UriImageSource
+            {
+                Uri = new Uri(url),
+                CachingEnabled = true,
+                CacheValidity = TimeSpan.FromMinutes(10)
+            };
+            ProfileAvatarImage.IsVisible = true;
+            ProfileFallbackIcon.IsVisible = false;
+        }
+        else
+        {
+            ProfileAvatarImage.Source = null;
+            ProfileAvatarImage.IsVisible = false;
+            ProfileFallbackIcon.IsVisible = true;
+        }
+    }
+
+    private static void DismissActiveQuickInspector()
+    {
+        if (Shell.Current?.CurrentPage is Views.AnimeListPage listPage)
+            listPage.CloseQuickInspector();
+    }
+
+    private static async Task NavigateToRootAsync(string route, string section)
+    {
+        if (_isNavigating)
+            return;
+        _isNavigating = true;
+        try
+        {
+            DismissActiveQuickInspector();
+            var shell = Shell.Current;
+            if (shell == null)
+                return;
+
+            MALPlus.Services.Navigation.BackRouter.Clear();
+            var isList = string.Equals(section, "anime", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(section, "manga", StringComparison.OrdinalIgnoreCase);
+
+            if (isList)
+                Views.AnimeListPage.SetPendingRootRoute(route);
+
+            if (shell.Navigation?.NavigationStack?.Count > 1)
+            {
+                try { await shell.Navigation.PopToRootAsync(false); }
+                catch { }
+            }
+
+            await shell.GoToAsync(route);
+
+            if (isList)
+            {
+                if (shell.CurrentPage is Views.AnimeListPage listPage)
+                    listPage.ApplyRouteFromShell(route);
+                else
+                    Views.AnimeListPage.ClearPendingRootRoute(route);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"MALPLUS DesktopSidebar route '{route}' failed: {ex.Message}");
+        }
+        finally
+        {
+            _isNavigating = false;
+        }
+    }
+
+    private static void NavigateViaLocator(PageIndex page, object args = null, bool fromMore = false)
+    {
+        if (_isNavigating)
+            return;
+        _isNavigating = true;
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try
+            {
+                DismissActiveQuickInspector();
+                var shell = Shell.Current;
+                if (shell?.Navigation?.NavigationStack?.Count > 1)
+                {
+                    try { await shell.Navigation.PopToRootAsync(false); }
+                    catch { }
+                }
+
+                if (fromMore && args is AnimeListPageNavigationArgs animeArgs)
+                {
+                    animeArgs.FromMore = true;
+                    animeArgs.ResetBackNav = false;
+                }
+
+                ViewModelLocator.GeneralMain.Navigate(page, args);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"MALPLUS DesktopSidebar nav '{page}' failed: {ex.Message}");
+            }
+            finally
+            {
+                _isNavigating = false;
+            }
+        });
+    }
+
+    private static async void NavigateShellRelative(string route)
+    {
+        try
+        {
+            DismissActiveQuickInspector();
+            var shell = Shell.Current;
+            if (shell == null)
+                return;
+            if (shell.Navigation?.NavigationStack?.Count > 1)
+            {
+                try { await shell.Navigation.PopToRootAsync(false); }
+                catch { }
+            }
+            await shell.GoToAsync(route);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"MALPLUS DesktopSidebar relative route '{route}' failed: {ex.Message}");
+        }
+    }
+
+    private void OnProfileTapped(object sender, TappedEventArgs e)
+    {
+        if (!Credentials.Authenticated)
+        {
+            NavigateShellRelative("login");
+            return;
+        }
+        NavigateViaLocator(PageIndex.PageProfile, new ProfilePageNavigationArgs { TargetUser = Credentials.UserName });
+    }
+
+    private void OnSearchTapped(object sender, TappedEventArgs e) => NavigateShellRelative("search");
+    private void OnAnimeListTapped(object sender, TappedEventArgs e) => _ = NavigateToRootAsync("///anime?mode=0&status=0", "anime");
+    private void OnSeasonalTapped(object sender, TappedEventArgs e)
+    {
+        SetContextOverride("seasonal", parentHighlight: false);
+        NavigateViaLocator(PageIndex.PageSeasonal, AnimeListPageNavigationArgs.Seasonal, fromMore: true);
+    }
+
+    private void OnTopAnimeTapped(object sender, TappedEventArgs e)
+    {
+        EnsureTopAnimeSubmenu();
+        ToggleSubmenu(TopAnimeSubmenu, ArrowTopAnime);
+    }
+
+    private void OnGlobalCalendarTapped(object sender, TappedEventArgs e)
+    {
+        _calendarContextKey = "cal_global";
+        SetContextOverride("cal_global", parentHighlight: false);
+        NavigateShellRelative("calendar?mode=global");
+    }
+
+    private void OnMyScheduleTapped(object sender, TappedEventArgs e)
+    {
+        _calendarContextKey = "cal_mine";
+        SetContextOverride("cal_mine", parentHighlight: false);
+        NavigateShellRelative("calendar?mode=mine");
+    }
+
+    private void OnMangaListTapped(object sender, TappedEventArgs e) => _ = NavigateToRootAsync("///manga?mode=2&status=0", "manga");
+
+    private void OnTopMangaTapped(object sender, TappedEventArgs e)
+    {
+        EnsureTopMangaSubmenu();
+        ToggleSubmenu(TopMangaSubmenu, ArrowTopManga);
+    }
+
+    private void OnAdaptedTapped(object sender, TappedEventArgs e)
+    {
+        EnsureAdaptedSubmenu();
+        ToggleSubmenu(AdaptedSubmenu, ArrowAdapted);
+    }
+
+    private void ToggleSubmenu(VerticalStackLayout container, Image arrow)
+    {
+        if (container == null)
+            return;
+        container.IsVisible = !container.IsVisible;
+        if (arrow != null)
+            arrow.Rotation = container.IsVisible ? 180 : 0;
+    }
+
+    private void EnsureTopAnimeSubmenu()
+    {
+        if (TopAnimeSubmenu == null || TopAnimeSubmenu.Children.Count > 0)
+            return;
+
+        foreach (TopAnimeType t in Enum.GetValues(typeof(TopAnimeType)))
+        {
+            var picked = t;
+            var label = picked switch
+            {
+                TopAnimeType.General => "All time",
+                TopAnimeType.Airing => "Airing",
+                TopAnimeType.Upcoming => "Upcoming",
+                TopAnimeType.Tv => "TV",
+                TopAnimeType.Movies => "Movies",
+                TopAnimeType.Ovas => "OVAs",
+                TopAnimeType.Popular => "Popular",
+                TopAnimeType.Favourited => "Favourited",
+                _ => picked.ToString()
+            };
+            var subKey = $"top_anime_{picked}";
+            AddSubmenuRow(TopAnimeSubmenu, subKey, label, () =>
+            {
+                _activeSubKey = subKey;
+                NavigateViaLocator(PageIndex.PageTopAnime, AnimeListPageNavigationArgs.TopAnime(picked), fromMore: true);
+                RefreshSelection();
+            });
+        }
+    }
+
+    private void EnsureTopMangaSubmenu()
+    {
+        if (TopMangaSubmenu == null || TopMangaSubmenu.Children.Count > 0)
+            return;
+
+        foreach (MangaTopType t in Enum.GetValues(typeof(MangaTopType)))
+        {
+            if (!ContentFilter.AllowsMangaSubcategory(t))
+                continue;
+            var picked = t;
+            var label = picked switch
+            {
+                MangaTopType.All => "All time",
+                MangaTopType.Manga => "Manga",
+                MangaTopType.Novels => "Novels",
+                MangaTopType.LightNovels => "Light Novels",
+                MangaTopType.OneShots => "One-shots",
+                MangaTopType.Doujinshi => "Doujinshi",
+                MangaTopType.Manhwa => "Manhwa",
+                MangaTopType.Manhua => "Manhua",
+                MangaTopType.Popular => "Popular",
+                MangaTopType.Favourited => "Favourited",
+                _ => picked.ToString()
+            };
+            var subKey = $"top_manga_{picked}";
+            AddSubmenuRow(TopMangaSubmenu, subKey, label, () =>
+            {
+                _activeSubKey = subKey;
+                NavigateViaLocator(PageIndex.PageTopManga, AnimeListPageNavigationArgs.TopMangaCategory(picked), fromMore: true);
+                RefreshSelection();
+            });
+        }
+    }
+
+    private void EnsureAdaptedSubmenu()
+    {
+        if (AdaptedSubmenu == null || AdaptedSubmenu.Children.Count > 0)
+            return;
+
+        foreach (MangaAdaptedType t in Enum.GetValues(typeof(MangaAdaptedType)))
+        {
+            var picked = t;
+            var label = AnimeAdaptedToAnimeQuery.ToDisplayName(picked);
+            var subKey = $"adapted_{picked}";
+            AddSubmenuRow(AdaptedSubmenu, subKey, label, () =>
+            {
+                _activeSubKey = subKey;
+                NavigateViaLocator(PageIndex.PageMangaAdapted, AnimeListPageNavigationArgs.MangaAdapted(picked), fromMore: true);
+                RefreshSelection();
+            });
+        }
+    }
+
+    private void AddSubmenuRow(VerticalStackLayout parent, string subKey, string title, Action onTap)
+    {
+        var label = new Label
+        {
+            Text = title,
+            FontFamily = "InterMedium",
+            FontSize = 12,
+            TextColor = DefaultLabelColor,
+            VerticalOptions = LayoutOptions.Center,
+            MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+        var row = new Border
+        {
+            BackgroundColor = Colors.Transparent,
+            Stroke = Colors.Transparent,
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(7) },
+            HeightRequest = 29,
+            Padding = new Thickness(10, 0),
+            Content = label
+        };
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => onTap();
+        row.GestureRecognizers.Add(tap);
+        _subItemMap[subKey] = (row, label);
+        parent.Children.Add(row);
+    }
+    private void OnDiscoverTapped(object sender, TappedEventArgs e) => _ = NavigateToRootAsync("///discover", "discover");
+    private void OnRecommendationsTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageRecomendations);
+    private void OnArticlesTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageArticles, new MalArticlesPageNavigationArgs { WorkMode = ArticlePageWorkMode.Articles, Source = PageIndex.PageMore });
+    private void OnForumsTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageForumIndex);
+
+    private void OnFeedsTapped(object sender, TappedEventArgs e)
+    {
+        if (!Credentials.Authenticated) { NavigateShellRelative("login"); return; }
+        NavigateViaLocator(PageIndex.PageFeeds);
+    }
+
+    private void OnMessagingTapped(object sender, TappedEventArgs e)
+    {
+        if (!Credentials.Authenticated) { NavigateShellRelative("login"); return; }
+        NavigateViaLocator(PageIndex.PageMessanging);
+    }
+
+    private void OnSettingsTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageSettings);
+}

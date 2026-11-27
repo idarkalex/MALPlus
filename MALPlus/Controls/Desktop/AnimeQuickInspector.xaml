@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MALPlus.Controls.Desktop.AnimeQuickInspector"
+             BackgroundColor="{DynamicResource EmSheet}"
+             IsVisible="False">
+
+    <Border x:Name="RootBorder"
+            BackgroundColor="{DynamicResource EmSheet}"
+            Stroke="Transparent"
+            StrokeThickness="0"
+            Padding="0">
+        <Grid ColumnDefinitions="1,*">
+            <BoxView Grid.Column="0" WidthRequest="1" Color="{DynamicResource EmBorder}" VerticalOptions="Fill" />
+            <Grid Grid.Column="1" RowDefinitions="Auto,1,*,1,Auto">
+                <!-- Header: Poster thumb + Title + App-styled Chips (Type, Season leaf icon, Airing, Score) + Close -->
+                <Border Grid.Row="0"
+                        Padding="16,15"
+                        Stroke="Transparent"
+                        StrokeThickness="0">
+                    <Grid ColumnDefinitions="72,*,Auto" ColumnSpacing="12">
+                        <Border Grid.Column="0" WidthRequest="72" HeightRequest="108"
+                                StrokeShape="RoundRectangle 8"
+                                Stroke="{DynamicResource EmBorderBrush}"
+                                StrokeThickness="1"
+                                BackgroundColor="{DynamicResource EmBackground}">
+                            <Image x:Name="PosterThumb" Aspect="AspectFill" />
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Start">
+                            <Label x:Name="TitleLabel"
+                                   FontFamily="InterBold" FontSize="15.5"
+                                   TextColor="{StaticResource BrushText}"
+                                   MaxLines="2" LineBreakMode="TailTruncation" />
+
+                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
+                                <Border x:Name="TypeChip" Padding="7,2" Margin="0,0,5,4"
+                                        StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                                        StrokeThickness="0" IsVisible="False">
+                                    <Label x:Name="TypeLabel" FontFamily="InterBold" FontSize="10" TextColor="White" />
+                                </Border>
+
+                                <Border x:Name="SeasonChip" Padding="7,2" Margin="0,0,5,4"
+                                        StrokeShape="RoundRectangle 6"
+                                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        IsVisible="False">
+                                    <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                        <Image Source="icon_seasonal.png" WidthRequest="11" HeightRequest="11"
+                                               VerticalOptions="Center" />
+                                        <Label x:Name="SeasonLabel" FontFamily="InterSemiBold" FontSize="10"
+                                               TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Border>
+
+                                <Border x:Name="AirChip" Padding="7,2" Margin="0,0,5,4"
+                                        StrokeShape="RoundRectangle 6" BackgroundColor="#00C853"
+                                        StrokeThickness="0" IsVisible="False">
+                                    <Label x:Name="AirLabel" FontFamily="InterBold" FontSize="10" TextColor="White" />
+                                </Border>
+
+                                <Border x:Name="ScoreChip" Padding="7,2" Margin="0,0,5,4"
+                                        StrokeShape="RoundRectangle 6"
+                                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        IsVisible="False">
+                                    <Label x:Name="ScoreGlobalLabel" FontFamily="InterBold" FontSize="10"
+                                           TextColor="{StaticResource BrushText}" />
+                                </Border>
+                            </FlexLayout>
+
+                            <Label x:Name="MetaLineLabel"
+                                   FontFamily="Inter" FontSize="12"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   MaxLines="2" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+
+                        <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                StrokeShape="RoundRectangle 14"
+                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                VerticalOptions="Start">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCloseTapped" />
+                            </Border.GestureRecognizers>
+                            <Image Source="icon_close.png" WidthRequest="12" HeightRequest="12"
+                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <BoxView Grid.Row="1" HeightRequest="1" Color="{DynamicResource EmBorder}" />
+
+                <!-- Scrollable Controls + Series Info (2x2) + Genres + Full Synopsis -->
+                <ScrollView Grid.Row="2">
+                    <VerticalStackLayout Padding="16,14" Spacing="14">
+                        <!-- Option 3 Slim Single-Row Library Control Bar -->
+                        <Border x:Name="LibraryCard"
+                                BackgroundColor="{DynamicResource EmBackground}"
+                                Stroke="{DynamicResource EmBorderBrush}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="10"
+                                IsVisible="False">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" VerticalOptions="Center">
+                                    <Border Grid.Column="0" BackgroundColor="#0066FF" StrokeThickness="0"
+                                            StrokeShape="RoundRectangle 8" HeightRequest="32" Padding="10,0"
+                                            VerticalOptions="Center">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnStatusPillToggleTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label x:Name="StatusButtonLabel" FontFamily="InterBold" FontSize="11.5"
+                                               TextColor="White" VerticalOptions="Center"
+                                               MaxLines="1" LineBreakMode="TailTruncation" />
+                                    </Border>
+
+                                    <Border Grid.Column="1" StrokeShape="RoundRectangle 8"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            BackgroundColor="{DynamicResource EmSheet}" HeightRequest="32" Padding="0"
+                                            HorizontalOptions="Center" VerticalOptions="Center">
+                                        <Grid ColumnDefinitions="28,Auto,28" IsClippedToBounds="True">
+                                            <Button Grid.Column="0" Text="−" Clicked="OnDecrementClicked"
+                                                    FontFamily="InterBold" FontSize="14"
+                                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                                    TextColor="#D1D5DB" BorderWidth="0" CornerRadius="0" Padding="0" />
+                                            <Label x:Name="ProgressValueLabel" Grid.Column="1"
+                                                   FontFamily="InterBold" FontSize="12" TextColor="{StaticResource BrushText}"
+                                                   VerticalOptions="Center" HorizontalOptions="Center" Padding="10,0" />
+                                            <Button Grid.Column="2" Text="+" Clicked="OnIncrementClicked"
+                                                    FontFamily="InterBold" FontSize="15"
+                                                    BackgroundColor="#0066FF" TextColor="White"
+                                                    BorderWidth="0" CornerRadius="0" Padding="0" />
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Grid.Column="2" HeightRequest="32" Padding="10,0"
+                                            StrokeShape="RoundRectangle 8"
+                                            BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            VerticalOptions="Center">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnScorePillToggleTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label x:Name="MyScoreLabel" FontFamily="InterSemiBold" FontSize="12"
+                                               TextColor="{StaticResource BrushText}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+
+                                    <Border Grid.Column="3" WidthRequest="32" HeightRequest="32"
+                                            StrokeShape="RoundRectangle 8"
+                                            BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            VerticalOptions="Center">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnMoreOptionsTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="⋯" FontFamily="InterBold" FontSize="15"
+                                               TextColor="{StaticResource BrushText}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                </Grid>
+
+                                <FlexLayout x:Name="StatusPickerStrip" Wrap="Wrap" Direction="Row" IsVisible="False" />
+                                <FlexLayout x:Name="ScorePickerStrip" Wrap="Wrap" Direction="Row" IsVisible="False" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Non-Auth / Seasonal / Top Quick Add -->
+                        <Border x:Name="AddCard"
+                                BackgroundColor="{DynamicResource EmBackground}"
+                                Stroke="{DynamicResource EmBorderBrush}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="10"
+                                IsVisible="False">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                <Button Grid.Column="0" Text="+ Add to List" Clicked="OnAddToListClicked"
+                                        HeightRequest="34" CornerRadius="8" BackgroundColor="#0066FF"
+                                        TextColor="White" FontFamily="InterBold" FontSize="12.5" BorderWidth="0" />
+                                <Border Grid.Column="1" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnShareTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Image Source="icon_share.png" WidthRequest="15" HeightRequest="15"
+                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+                                <Border Grid.Column="2" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnMoreOptionsTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="⋯" FontFamily="InterBold" FontSize="15"
+                                           TextColor="{StaticResource BrushText}"
+                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- Option 1 Series Info (2x2 real metadata grid) -->
+                        <VerticalStackLayout x:Name="SeriesInfoSection" Spacing="6" IsVisible="False">
+                            <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                                <Label Text="SERIES INFO" FontFamily="InterBold" FontSize="10.5" CharacterSpacing="1"
+                                       TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
+                                <Border x:Name="TrailerPill" Grid.Column="1" Padding="8,3"
+                                        StrokeShape="RoundRectangle 6"
+                                        BackgroundColor="#1F0066FF" Stroke="#590066FF" StrokeThickness="1"
+                                        IsVisible="False">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnTrailerTapped" />
+                                    </Border.GestureRecognizers>
+                                    <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                        <Image Source="icon_video.png" WidthRequest="11" HeightRequest="11" VerticalOptions="Center" />
+                                        <Label Text="Trailer" FontFamily="InterSemiBold" FontSize="11"
+                                               TextColor="#80B4FF" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                                <Border Grid.Row="0" Grid.Column="0"
+                                        BackgroundColor="{DynamicResource EmBackground}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 9" Padding="10,7">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label x:Name="CreatorCaptionLabel" Text="STUDIO" FontFamily="InterBold" FontSize="9.5"
+                                               CharacterSpacing="0.7" TextColor="{DynamicResource TabChipInactiveText}" />
+                                        <Label x:Name="CreatorValueLabel" Text="—" FontFamily="InterSemiBold" FontSize="12"
+                                               TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                </Border>
+
+                                <Border Grid.Row="0" Grid.Column="1"
+                                        BackgroundColor="{DynamicResource EmBackground}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 9" Padding="10,7">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="SOURCE" FontFamily="InterBold" FontSize="9.5"
+                                               CharacterSpacing="0.7" TextColor="{DynamicResource TabChipInactiveText}" />
+                                        <Label x:Name="SourceValueLabel" Text="—" FontFamily="InterSemiBold" FontSize="12"
+                                               TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                </Border>
+
+                                <Border Grid.Row="1" Grid.Column="0"
+                                        BackgroundColor="{DynamicResource EmBackground}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 9" Padding="10,7">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="RANK &amp; POP" FontFamily="InterBold" FontSize="9.5"
+                                               CharacterSpacing="0.7" TextColor="{DynamicResource TabChipInactiveText}" />
+                                        <Label x:Name="RankValueLabel" Text="—" FontFamily="InterSemiBold" FontSize="12"
+                                               TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                </Border>
+
+                                <Border Grid.Row="1" Grid.Column="1"
+                                        BackgroundColor="{DynamicResource EmBackground}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 9" Padding="10,7">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label x:Name="ScheduleCaptionLabel" Text="DURATION" FontFamily="InterBold" FontSize="9.5"
+                                               CharacterSpacing="0.7" TextColor="{DynamicResource TabChipInactiveText}" />
+                                        <Label x:Name="ScheduleValueLabel" Text="—" FontFamily="InterSemiBold" FontSize="12"
+                                               TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <!-- Genres -->
+                        <VerticalStackLayout x:Name="GenresSection" Spacing="6" IsVisible="False">
+                            <Label Text="GENRES" FontFamily="InterBold" FontSize="10.5" CharacterSpacing="1"
+                                   TextColor="{DynamicResource TabChipInactiveText}" />
+                            <FlexLayout x:Name="GenresWrap" Wrap="Wrap" Direction="Row" JustifyContent="Start" />
+                        </VerticalStackLayout>
+
+                        <!-- Full Synopsis (no truncation / no Read more) -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="SYNOPSIS" FontFamily="InterBold" FontSize="10.5" CharacterSpacing="1"
+                                   TextColor="{DynamicResource TabChipInactiveText}" />
+                            <Label x:Name="SynopsisLabel"
+                                   FontFamily="Inter" FontSize="12.5" LineHeight="1.5"
+                                   TextColor="#DCE6F2" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <BoxView Grid.Row="3" HeightRequest="1" Color="{DynamicResource EmBorder}" />
+
+                <!-- Footer Actions -->
+                <Border Grid.Row="4"
+                        Padding="16,12,16,14"
+                        Stroke="Transparent"
+                        StrokeThickness="0">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="Open in MAL" Clicked="OnOpenInMalClicked"
+                                HeightRequest="38" Padding="14,0" CornerRadius="9"
+                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                BorderColor="{DynamicResource EmBorder}" BorderWidth="1"
+                                TextColor="{StaticResource BrushText}" FontFamily="InterSemiBold" FontSize="12" />
+                        <Button Grid.Column="1" Text="Open Full Details →" Clicked="OnOpenDetailsClicked"
+                                HeightRequest="38" CornerRadius="9"
+                                BackgroundColor="#0066FF" TextColor="White"
+                                FontFamily="InterBold" FontSize="13" BorderWidth="0" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Border>
+</ContentView>

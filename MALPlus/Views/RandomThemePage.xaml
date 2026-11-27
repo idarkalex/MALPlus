@@ -49,7 +49,7 @@
             </Grid>
         </Border>
 
-        <ScrollView Grid.Row="1">
+        <ScrollView x:Name="MainScrollView" Grid.Row="1">
             <!-- ONE child, and that is not a style preference. A ScrollView takes a single content
                  element, so the three blocks that used to sit directly inside it here were quietly
                  discarded except the last: the hero and the video never appeared, and only the text at

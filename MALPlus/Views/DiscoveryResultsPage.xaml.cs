@@ -212,10 +212,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
             // Opening in portrait too: the bars are visible and reserve space of their own.
             VideoOverlayInsets.Apply(null, OverlayControls);
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            // MAUI re-applies MediaPlaybackRequiresUserGesture on every source update and puts it
-            // back to true, so the media element would never start without this.
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
 VideoWebViewHelper.BackHandler = OnVideoBackPressed;
               // Registered here rather than once at startup: OnBackPressedDispatcher runs the most
               // recently added callback first and the Shell adds its own after
