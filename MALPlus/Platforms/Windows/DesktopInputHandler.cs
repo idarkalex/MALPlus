@@ -157,7 +157,12 @@ public static class DesktopInputHandler
 
             if (key is VirtualKey.Left or VirtualKey.Right)
             {
-                if (Shell.Current?.CurrentPage is Controls.ITabSwipeHost swipeHost &&
+                if (Shell.Current?.CurrentPage is Views.DiscoverHomeTestPage discoverHome &&
+                    discoverHome.TryScrollFocusedOrVisibleRail(key == VirtualKey.Right ? 1 : -1))
+                {
+                    e.Handled = true;
+                }
+                else if (Shell.Current?.CurrentPage is Controls.ITabSwipeHost swipeHost &&
                     swipeHost.TrySwipe(key == VirtualKey.Right ? 1 : -1))
                 {
                     e.Handled = true;

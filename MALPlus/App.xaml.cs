@@ -11,6 +11,8 @@ public partial class App : Application
         StartupTrace.Mark("app-ctor-begin");
         InitializeComponent();
         MALPlus.XShared.ViewModels.SettingsViewModelBase.OnAmoledThemeChanged = () => ThemeService.ApplyTheme();
+        MALPlus.XShared.Comm.Articles.AnnNewsQuery.UiDispatcher = action => MainThread.BeginInvokeOnMainThread(action);
+        MALPlus.XShared.Comm.Articles.AnnNewsQuery.ImagePrewarmer = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync;
         ThemeService.ApplyTheme();
         MauiCrashDiagnostics.Install();
         MainPage = new AppShell();
@@ -61,6 +63,16 @@ public partial class App : Application
 
                 if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWin)
                 {
+                    if (nativeWin.Content is Microsoft.UI.Xaml.Controls.Panel rootPanel)
+                    {
+                        var bg = ThemeService.CurrentBackground;
+                        rootPanel.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ToWinColor(bg));
+                    }
+                    else if (nativeWin.Content is Microsoft.UI.Xaml.Controls.Control rootControl)
+                    {
+                        var bg = ThemeService.CurrentBackground;
+                        rootControl.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ToWinColor(bg));
+                    }
                     var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
                     var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
                     var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
@@ -186,8 +198,13 @@ base.OnStart();
                             _ => "//anime"
                         };
                         StartupTrace.Mark("start-tab-" + (envRoute ?? startTab));
-                        await MainThread.InvokeOnMainThreadAsync(() =>
-                            Shell.Current?.GoToAsync(route));
+                        await MainThread.InvokeOnMainThreadAsync(async () =>
+                        {
+                            if (Shell.Current is AppShell appShell && AppShell.IsRootSectionLocation(route))
+                                await appShell.SwitchRootTabAsync(route);
+                            else if (Shell.Current != null)
+                                await Shell.Current.GoToAsync(route);
+                        });
                     }
                     catch (Exception ex)
                     {

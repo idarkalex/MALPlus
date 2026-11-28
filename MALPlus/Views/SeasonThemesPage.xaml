@@ -77,6 +77,7 @@
                                  title overlay and no badge. On a row it sits beside the words instead
                                  of carrying them. -->
                             <controls:AnimePosterCard Grid.Column="0"
+                                                       VerticalOptions="Start"
                                                        WidthRequest="96"
                                                        HeightRequest="144"
                                                        PosterUrl="{Binding ImgUrl}"
@@ -86,7 +87,7 @@
                                                        TypeTag=""
                                                        ScoreTag="" />
 
-                            <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Start">
                                 <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="15"
                                        TextColor="{StaticResource BrushText}" MaxLines="2"
                                        LineBreakMode="TailTruncation" />

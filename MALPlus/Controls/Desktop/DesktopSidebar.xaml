@@ -111,6 +111,15 @@
             <!-- Scrollable real navigation groups from MorePage + AppShell -->
             <ScrollView x:Name="SidebarScroll" Grid.Row="2" VerticalScrollBarVisibility="Never">
                 <VerticalStackLayout Spacing="0" Padding="0,2,0,8">
+                    <!-- DISCOVER (top priority above Anime & Manga) -->
+                    <Border x:Name="NavDiscover" Style="{StaticResource SidebarRowBorder}" Margin="0,2,0,4">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDiscoverTapped" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                            <Image x:Name="IconDiscover" Source="discover_compass.png" Style="{StaticResource SidebarRowIcon}" />
+                            <Label x:Name="LabelDiscover" Grid.Column="1" Text="Discover" Style="{StaticResource SidebarRowText}" />
+                        </Grid>
+                    </Border>
+
                     <!-- ANIME -->
                     <Label Text="Anime" Style="{StaticResource SidebarSectionLabel}" />
 
@@ -189,14 +198,6 @@
 
                     <!-- OTHER & ACCOUNT -->
                     <Label Text="Other &amp; Account" Style="{StaticResource SidebarSectionLabel}" />
-
-                    <Border x:Name="NavDiscover" Style="{StaticResource SidebarRowBorder}">
-                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDiscoverTapped" /></Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
-                            <Image x:Name="IconDiscover" Source="discover_compass.png" Style="{StaticResource SidebarRowIcon}" />
-                            <Label x:Name="LabelDiscover" Grid.Column="1" Text="Discover" Style="{StaticResource SidebarRowText}" />
-                        </Grid>
-                    </Border>
 
                     <Border x:Name="NavRecommendations" Style="{StaticResource SidebarRowBorder}">
                         <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnRecommendationsTapped" /></Border.GestureRecognizers>

@@ -23,6 +23,22 @@ namespace MALPlus.Views;
 public partial class AnimeListPage : ContentPage, ITabSwipeHost
 {
     private string _rootRoute;
+    internal BottomNavBar HostBottomNav { get; set; }
+    internal Func<string> HostLocationProvider { get; set; }
+    internal View HostedContent { get; set; }
+    private BottomNavBar EffectiveBottomNav => HostBottomNav ?? BottomNav;
+
+    internal void HandleHostAppearing() => OnAppearing();
+
+    internal void HandleHostDisappearing() => OnDisappearing();
+
+    protected override void OnBindingContextChanged()
+    {
+        base.OnBindingContextChanged();
+        if (HostedContent != null && !ReferenceEquals(HostedContent.BindingContext, BindingContext))
+            HostedContent.BindingContext = BindingContext;
+    }
+
     internal string RootRoute
     {
         get => _rootRoute;
@@ -45,6 +61,8 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
                 BindingContext = ViewModelLocator.AnimeList;
                 Vm.WorkMode = AnimeListWorkModes.Anime;
             }
+            if (HostedContent != null)
+                HostedContent.BindingContext = BindingContext;
 
             if (Vm != null)
             {
@@ -415,14 +433,13 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
     {
         base.OnAppearing();
         CloseStatusDropdown();
-        (Shell.Current as AppShell)?.UpdateSharedBarVisibility();
 #if ANDROID
         SetupChildScrollCallback();
 #endif
-        if (!_navConnected)
+        if (!_navConnected && EffectiveBottomNav != null)
         {
-            BottomNav.SectionActivated += OnSectionActivated;
-            BottomNav.SectionChanging += OnSectionChanging;
+            EffectiveBottomNav.SectionActivated += OnSectionActivated;
+            EffectiveBottomNav.SectionChanging += OnSectionChanging;
             _navConnected = true;
         }
 
@@ -485,7 +502,7 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
             return;
         }
 
-        var location = Shell.Current?.CurrentState?.Location?.OriginalString;
+        var location = HostLocationProvider?.Invoke() ?? Shell.Current?.CurrentState?.Location?.OriginalString;
         if (_returningFromDetails)
         {
             ApplyRoute(null);
@@ -507,6 +524,10 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
 
     private void OnSectionActivated(string route)
     {
+        if (!string.IsNullOrEmpty(RootRoute) &&
+            !string.Equals(AppShell.SectionOf(route), RootRoute, StringComparison.OrdinalIgnoreCase))
+            return;
+
         ApplyRouteFromShell(route);
     }
 
@@ -569,6 +590,10 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
     /// </summary>
     private void OnSectionChanging(string route)
     {
+        if (!string.IsNullOrEmpty(RootRoute) &&
+            !string.Equals(AppShell.SectionOf(route), RootRoute, StringComparison.OrdinalIgnoreCase))
+            return;
+
         try
         {
             var query = ParseQuery(route);
@@ -860,7 +885,7 @@ Season? routeSeason = null, int? routeYear = null)
             // themselves, so the tab bar is told to mark More instead. Genre and studio are not
             // in here even though they are panels too: they are opened from a details page and
             // back from them leads to that entry, so marking More would point the wrong way.
-            BottomNav?.SetSectionOverride(
+            EffectiveBottomNav?.SetSectionOverride(
                 PanelOriginOf(_lastMode) == PanelOrigin.More ? "more" : null);
             // Seasonal gets the same bar as the list, with the season and the year standing in for
             // the status word. There is no status to choose on this panel, and the bar exists to
@@ -1125,7 +1150,12 @@ Season? routeSeason = null, int? routeYear = null)
             Android.Util.Log.Info("MALPLUS", $"AnimeList leaving panel mode={_lastMode} origin={origin}");
             try
             {
-                await Shell.Current.GoToAsync(origin == PanelOrigin.Entry ? ".." : "///more");
+                if (origin == PanelOrigin.Entry)
+                    await Shell.Current.GoToAsync("..");
+                else if (Shell.Current is AppShell appShell)
+                    await appShell.SwitchRootTabAsync("///more");
+                else
+                    await Shell.Current.GoToAsync("///more");
             }
             catch (Exception ex)
             {
@@ -2283,10 +2313,10 @@ case AnimeListWorkModes.SeasonalAnime:
             SetLiveLibrary(false);
         }
         RestoreTabAfterFilterPush();
-        if (_navConnected)
+        if (_navConnected && EffectiveBottomNav != null)
         {
-            BottomNav.SectionActivated -= OnSectionActivated;
-            BottomNav.SectionChanging -= OnSectionChanging;
+            EffectiveBottomNav.SectionActivated -= OnSectionActivated;
+            EffectiveBottomNav.SectionChanging -= OnSectionChanging;
             _navConnected = false;
         }
 

@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
+             x:Class="MALPlus.Views.DiscoverHomeTestPage"
+             BackgroundColor="{DynamicResource EmBackground}">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Color x:Key="TintBlueBg">#1A0066FF</Color>
+            <Color x:Key="TintBlueIcon">#3B82F6</Color>
+
+            <Color x:Key="TintAmberBg">#20F2A93B</Color>
+            <Color x:Key="TintAmberIcon">#F59E0B</Color>
+
+            <Color x:Key="TintVioletBg">#209A7BFF</Color>
+            <Color x:Key="TintVioletIcon">#A855F7</Color>
+
+            <Style x:Key="ToolTileStyle" TargetType="Border" BasedOn="{StaticResource PanelStyle}">
+                <Setter Property="Padding" Value="10,8" />
+                <Setter Property="HeightRequest" Value="50" />
+            </Style>
+
+            <Style x:Key="ToolChipStyle" TargetType="Border">
+                <Setter Property="WidthRequest" Value="32" />
+                <Setter Property="HeightRequest" Value="32" />
+                <Setter Property="StrokeThickness" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="VerticalOptions" Value="Center" />
+                <Setter Property="StrokeShape">
+                    <Setter.Value>
+                        <RoundRectangle CornerRadius="9" />
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="ToolTitleLabel" TargetType="Label">
+                <Setter Property="FontFamily" Value="InterBold" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextColor" Value="{StaticResource BrushText}" />
+                <Setter Property="MaxLines" Value="2" />
+                <Setter Property="LineBreakMode" Value="WordWrap" />
+                <Setter Property="VerticalOptions" Value="Center" />
+            </Style>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid x:Name="PageRootGrid">
+        <RefreshView x:Name="HomeRefreshView"
+                     RefreshColor="{StaticResource EmAccent}"
+                     Refreshing="OnPullRefreshing">
+            <ScrollView x:Name="MainScroll">
+                <VerticalStackLayout Padding="14,14,14,24" Spacing="18">
+
+                    <!-- 1. Today's Picks: Zig-Zag horizontal MAL+ list cards with official AnimePosterCard -->
+                    <VerticalStackLayout Spacing="10">
+                        <HorizontalStackLayout Spacing="8" Margin="2,0,2,0" VerticalOptions="Center">
+                            <BoxView WidthRequest="3" HeightRequest="13" Color="{StaticResource EmAccent}" VerticalOptions="Center" />
+                            <Label Text="TODAY'S PICKS" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <Grid x:Name="PicksGrid" ColumnDefinitions="*" RowDefinitions="Auto,Auto"
+                              ColumnSpacing="12" RowSpacing="10">
+
+                        <!-- Left-Poster Card Placeholder -->
+                        <Border x:Name="DailyPickPlaceholder"
+                                Grid.Row="0" Grid.Column="0"
+                                Style="{StaticResource PanelStyle}" HeightRequest="217" Padding="10">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+                            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
+                                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}" WidthRequest="20" HeightRequest="20" />
+                                <Label Text="Loading…" FontFamily="Inter" FontSize="12"
+                                       TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </Border>
+
+                        <!-- Card 1: Today's Pick (Official 130x195 AnimePosterCard on Left) -->
+                        <Border x:Name="DailyPickCard" IsVisible="False"
+                                Grid.Row="0" Grid.Column="0"
+                                Style="{StaticResource PanelStyle}" Padding="10">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnDailyPickTapped" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <controls:AnimePosterCard x:Name="DailyPickPosterCard"
+                                                          Grid.Column="0"
+                                                          VerticalOptions="Center"
+                                                          CornerRadius="10"
+                                                          IsStandalone="True"
+                                                          WidthRequest="130"
+                                                          HeightRequest="195"
+                                                          TitleOverlay="False"
+                                                          BadgeVisible="True" />
+
+                                <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="6" VerticalOptions="Fill">
+                                    <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" VerticalOptions="Center">
+                                        <Border Grid.Column="0" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0"
+                                                Padding="7,2.5" VerticalOptions="Center">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label x:Name="DailyPickBadgeLabel" Text="TODAY'S PICK"
+                                                   FontFamily="InterBold" FontSize="9.5" CharacterSpacing="0.8"
+                                                   TextColor="White" MaxLines="1" />
+                                        </Border>
+
+                                        <Border x:Name="DailyPickScoreBadge" Grid.Column="1" BackgroundColor="#0066FF"
+                                                Stroke="Transparent" StrokeThickness="0"
+                                                Padding="6,2.5" VerticalOptions="Center" IsVisible="False">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label x:Name="DailyPickScoreLabel"
+                                                   FontFamily="InterBold" FontSize="9.5"
+                                                   TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                                        </Border>
+
+                                        <Label x:Name="DailyPickMetaLabel" Grid.Column="2"
+                                               FontFamily="InterMedium" FontSize="11.5"
+                                               TextColor="{DynamicResource TabChipInactiveText}"
+                                               MaxLines="1" LineBreakMode="TailTruncation"
+                                               VerticalOptions="Center" />
+                                    </Grid>
+
+                                    <Label x:Name="DailyPickTitleLabel" Grid.Row="1"
+                                           FontFamily="InterBold" FontSize="15.5"
+                                           TextColor="{StaticResource BrushText}"
+                                           MaxLines="2" LineBreakMode="TailTruncation" />
+
+                                    <Label x:Name="DailyPickSynopsisLabel" Grid.Row="2"
+                                           FontFamily="Inter" FontSize="12" LineHeight="1.32"
+                                           TextColor="#B8C7D8"
+                                           MaxLines="6" LineBreakMode="TailTruncation"
+                                           VerticalOptions="Start" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Right-Poster Card Placeholder -->
+                        <Border x:Name="DailyGemPlaceholder"
+                                Grid.Row="1" Grid.Column="0"
+                                Style="{StaticResource PanelStyle}" HeightRequest="217" Padding="10">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+                            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
+                                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}" WidthRequest="20" HeightRequest="20" />
+                                <Label Text="Loading…" FontFamily="Inter" FontSize="12"
+                                       TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </Border>
+
+                        <!-- Card 2: Daily Gem (Official 130x195 AnimePosterCard on Right) -->
+                        <Border x:Name="DailyGemCard" IsVisible="False"
+                                Grid.Row="1" Grid.Column="0"
+                                Style="{StaticResource PanelStyle}" Padding="10"
+                                AutomationId="DiscoverRandomGem" SemanticProperties.Description="Daily gem">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnDailyGemCardTapped" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="6" VerticalOptions="Fill">
+                                    <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" VerticalOptions="Center">
+                                        <Border Grid.Column="0" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0"
+                                                Padding="7,2.5" VerticalOptions="Center">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label Text="DAILY GEM"
+                                                   FontFamily="InterBold" FontSize="9.5" CharacterSpacing="0.8"
+                                                   TextColor="White" MaxLines="1" />
+                                        </Border>
+
+                                        <Border x:Name="DailyGemScoreBadge" Grid.Column="1" BackgroundColor="#0066FF"
+                                                Stroke="Transparent" StrokeThickness="0"
+                                                Padding="6,2.5" VerticalOptions="Center" IsVisible="False">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label x:Name="DailyGemScoreLabel"
+                                                   FontFamily="InterBold" FontSize="9.5"
+                                                   TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                                        </Border>
+
+                                        <Label x:Name="DailyGemMetaLabel" Grid.Column="2"
+                                               FontFamily="InterMedium" FontSize="11.5"
+                                               TextColor="{DynamicResource TabChipInactiveText}"
+                                               MaxLines="1" LineBreakMode="TailTruncation"
+                                               VerticalOptions="Center" />
+                                    </Grid>
+
+                                    <Label x:Name="DailyGemTitleLabel" Grid.Row="1"
+                                           FontFamily="InterBold" FontSize="15.5"
+                                           TextColor="{StaticResource BrushText}"
+                                           MaxLines="2" LineBreakMode="TailTruncation" />
+
+                                    <Label x:Name="DailyGemSynopsisLabel" Grid.Row="2"
+                                           FontFamily="Inter" FontSize="12" LineHeight="1.32"
+                                           TextColor="#B8C7D8"
+                                           MaxLines="6" LineBreakMode="TailTruncation"
+                                           VerticalOptions="Start" />
+                                </Grid>
+
+                                <controls:AnimePosterCard x:Name="DailyGemPosterCard"
+                                                          Grid.Column="1"
+                                                          VerticalOptions="Center"
+                                                          CornerRadius="10"
+                                                          IsStandalone="True"
+                                                          WidthRequest="130"
+                                                          HeightRequest="195"
+                                                          TitleOverlay="False"
+                                                          BadgeVisible="True" />
+                            </Grid>
+                        </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <!-- 2. Horizontal Poster Rails using app-native AnimePosterCard -->
+                    <VerticalStackLayout x:Name="RailsHost" Spacing="20" />
+
+                    <!-- 3. Explore & Tools (shown after rails begin populating so it never jumps down from top) -->
+                    <VerticalStackLayout x:Name="ToolsSection" Spacing="8" IsVisible="False">
+                        <HorizontalStackLayout Spacing="8" Margin="2,0,2,0" VerticalOptions="Center">
+                            <BoxView WidthRequest="3" HeightRequest="13" Color="{StaticResource TintBlueIcon}" VerticalOptions="Center" />
+                            <Label Text="EXPLORE &amp; TOOLS" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <Grid x:Name="ToolsGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto"
+                              ColumnSpacing="10" RowSpacing="10">
+
+                            <!-- Your Calendar -->
+                            <Border x:Name="ToolCalMine" Grid.Row="0" Grid.Column="0" Style="{StaticResource ToolTileStyle}"
+                                    AutomationId="DiscoverYourCalendar" SemanticProperties.Description="Your calendar">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnUpcomingMineTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" VerticalOptions="Center">
+                                    <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintBlueBg}">
+                                        <Label Text="&#xf073;" FontFamily="FontAwesome" FontSize="14"
+                                               TextColor="{StaticResource TintBlueIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Grid.Column="1" Text="Your Calendar" Style="{StaticResource ToolTitleLabel}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Global Calendar -->
+                            <Border x:Name="ToolCalGlobal" Grid.Row="0" Grid.Column="1" Style="{StaticResource ToolTileStyle}"
+                                    AutomationId="DiscoverUpcoming" SemanticProperties.Description="Upcoming">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnUpcomingAllTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" VerticalOptions="Center">
+                                    <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintBlueBg}">
+                                        <Label Text="&#xf0ac;" FontFamily="FontAwesome" FontSize="14"
+                                               TextColor="{StaticResource TintBlueIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Grid.Column="1" Text="Global Calendar" Style="{StaticResource ToolTitleLabel}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Random Anime + Filter Gear -->
+                            <Border x:Name="ToolRandAnime" Grid.Row="1" Grid.Column="0" Style="{StaticResource ToolTileStyle}" Padding="8,8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalOptions="Center">
+                                    <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalOptions="Center"
+                                          AutomationId="DiscoverRandomAnime" SemanticProperties.Description="Random anime">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnRandomAnimeTapped" />
+                                        </Grid.GestureRecognizers>
+                                        <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintAmberBg}">
+                                            <Label Text="&#xf008;" FontFamily="FontAwesome" FontSize="13"
+                                                   TextColor="{StaticResource TintAmberIcon}"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Random Anime" Style="{StaticResource ToolTitleLabel}" FontSize="12.5" />
+                                    </Grid>
+
+                                    <Border Grid.Column="1" WidthRequest="28" HeightRequest="28" StrokeThickness="0"
+                                            BackgroundColor="{StaticResource TintAmberBg}" Padding="0"
+                                            VerticalOptions="Center"
+                                            SemanticProperties.Description="Random anime filters">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="8" />
+                                        </Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnRandomAnimeFiltersTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="12.5"
+                                               TextColor="{StaticResource TintAmberIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Random Manga + Filter Gear -->
+                            <Border x:Name="ToolRandManga" Grid.Row="1" Grid.Column="1" Style="{StaticResource ToolTileStyle}" Padding="8,8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalOptions="Center">
+                                    <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalOptions="Center"
+                                          AutomationId="DiscoverRandomManga" SemanticProperties.Description="Random manga">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnRandomMangaTapped" />
+                                        </Grid.GestureRecognizers>
+                                        <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintAmberBg}">
+                                            <Label Text="&#xf02d;" FontFamily="FontAwesome" FontSize="13"
+                                                   TextColor="{StaticResource TintAmberIcon}"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="Random Manga" Style="{StaticResource ToolTitleLabel}" FontSize="12.5" />
+                                    </Grid>
+
+                                    <Border Grid.Column="1" WidthRequest="28" HeightRequest="28" StrokeThickness="0"
+                                            BackgroundColor="{StaticResource TintAmberBg}" Padding="0"
+                                            VerticalOptions="Center"
+                                            SemanticProperties.Description="Random manga filters">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="8" />
+                                        </Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnRandomMangaFiltersTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="12.5"
+                                               TextColor="{StaticResource TintAmberIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Season OP/ED -->
+                            <Border x:Name="ToolSeasonThemes" Grid.Row="2" Grid.Column="0" Style="{StaticResource ToolTileStyle}"
+                                    AutomationId="DiscoverSeasonThemes" SemanticProperties.Description="Season openings and endings">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnSeasonThemesTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" VerticalOptions="Center">
+                                    <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintVioletBg}">
+                                        <Label Text="&#xf001;" FontFamily="FontAwesome" FontSize="13.5"
+                                               TextColor="{StaticResource TintVioletIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Grid.Column="1" Text="Season OP/ED" Style="{StaticResource ToolTitleLabel}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Random Theme -->
+                            <Border x:Name="ToolRandTheme" Grid.Row="2" Grid.Column="1" Style="{StaticResource ToolTileStyle}"
+                                    AutomationId="DiscoverRandomTheme" SemanticProperties.Description="Random theme">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnRandomThemeTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" VerticalOptions="Center">
+                                    <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintVioletBg}">
+                                        <Label Text="&#xf074;" FontFamily="FontAwesome" FontSize="13.5"
+                                               TextColor="{StaticResource TintVioletIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Grid.Column="1" Text="Random Theme" Style="{StaticResource ToolTitleLabel}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- MAL News -->
+                            <Border x:Name="ToolMalNews" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource ToolTileStyle}"
+                                    AutomationId="DiscoverNews" SemanticProperties.Description="News">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnNewsTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                    <Border Grid.Column="0" Style="{StaticResource ToolChipStyle}" BackgroundColor="{StaticResource TintBlueBg}">
+                                        <Label Text="&#xf1ea;" FontFamily="FontAwesome" FontSize="14"
+                                               TextColor="{StaticResource TintBlueIcon}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Grid.Column="1" Text="MAL News" Style="{StaticResource ToolTitleLabel}" />
+                                    <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
+                                           Opacity="0.45" VerticalOptions="Center" InputTransparent="True" />
+                                </Grid>
+                            </Border>
+
+                        </Grid>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+            </ScrollView>
+        </RefreshView>
+
+        <ActivityIndicator x:Name="ToolSpinner" Color="{StaticResource EmAccent}"
+                           WidthRequest="22" HeightRequest="22" IsRunning="False"
+                           HorizontalOptions="End" VerticalOptions="Start"
+                           Margin="0,10,16,0" ZIndex="10" InputTransparent="True" />
+    </Grid>
+</ContentPage>

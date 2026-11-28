@@ -157,6 +157,8 @@ public static class OptionsSheetHost
     private static OptionsSheet ResolveCurrentPageSheet()
     {
         var current = Shell.Current?.CurrentPage;
+        if (current is Views.MainTabsPage tabs)
+            current = tabs.ActivePage;
         if (current is AnimeListPage listPage)
             return listPage.FindByName<OptionsSheet>("PosterSheet");
         if (current is AnimeDetailsPage detailsPage)

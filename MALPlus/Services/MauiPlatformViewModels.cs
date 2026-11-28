@@ -288,11 +288,19 @@ public class MauiMainViewModel : MainViewModelBase
 
                     if (IsListRootPage(index) && !isPushedList)
                         Views.AnimeListPage.SetPendingRootRoute(final);
-                    await Shell.Current.GoToAsync(final);
-                    if (Shell.Current.CurrentPage is Views.AnimeListPage listPage)
-                        listPage.ApplyRouteFromShell(final);
+
+                    if (AppShell.IsRootSectionLocation(final) && Shell.Current is AppShell appShell)
+                    {
+                        await appShell.SwitchRootTabAsync(final);
+                    }
                     else
-                        Views.AnimeListPage.ClearPendingRootRoute(final);
+                    {
+                        await Shell.Current.GoToAsync(final);
+                        if (Shell.Current.CurrentPage is Views.AnimeListPage listPage)
+                            listPage.ApplyRouteFromShell(final);
+                        else
+                            Views.AnimeListPage.ClearPendingRootRoute(final);
+                    }
                 }
             }
             catch (Exception ex)

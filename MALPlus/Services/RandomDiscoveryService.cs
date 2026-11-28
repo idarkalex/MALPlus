@@ -638,7 +638,7 @@ public static class RandomDiscoveryService
         }
         var scoreStr = ScoreLabel(filter);
         if (scoreStr != "any")
-            parts.Add("★" + scoreStr);
+            parts.Add("Score " + scoreStr);
         var yearStr = YearLabel(filter);
         if (yearStr != "any")
             parts.Add(yearStr);

@@ -119,10 +119,7 @@
                         <Border.StrokeShape>
                             <RoundRectangle CornerRadius="4" />
                         </Border.StrokeShape>
-                        <HorizontalStackLayout Spacing="3" VerticalOptions="Center">
-                            <Label Text="★" TextColor="#F59E0B" FontSize="11" VerticalOptions="Center" />
-                            <Label Text="{Binding Item.Payload.Score}" TextColor="#F59E0B" FontFamily="InterBold" FontSize="11" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
+                        <Label Text="{Binding Item.Payload.Score}" TextColor="#F59E0B" FontFamily="InterBold" FontSize="11" VerticalOptions="Center" />
                     </Border>
                 </Grid>
             </Border>

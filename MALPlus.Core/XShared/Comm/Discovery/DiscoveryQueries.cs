@@ -30,6 +30,12 @@ public class DiscoveryItem
             public int DurationMinutes { get; set; }
             public string AirStartDate { get; set; }
             public string Status { get; set; }
+            /// <summary>Higher-resolution poster URL when provided by Tenrai.</summary>
+            public string LargeImgUrl { get; set; }
+            public string Synopsis { get; set; }
+            public List<string> Genres { get; set; }
+            public List<string> Studios { get; set; }
+            public string ReasonBadge { get; set; }
         /// <summary>Direct media url, only set for the OP/ED discovery entries.</summary>
         public string ThemeUrl { get; set; }
     }
@@ -360,10 +366,46 @@ public class DiscoveryItem
                 string title = entry.TryGetProperty("title", out var t) ? t.GetString() : null;
                 string type = entry.TryGetProperty("type", out var ty) ? ty.GetString() : null;
                 string img = null;
+                string largeImg = null;
                 if (entry.TryGetProperty("images", out var images) &&
-                    images.TryGetProperty("jpg", out var jpg) &&
-                    jpg.TryGetProperty("image_url", out var imgProp) && imgProp.ValueKind == JsonValueKind.String)
-                    img = imgProp.GetString();
+                    images.TryGetProperty("jpg", out var jpg))
+                {
+                    if (jpg.TryGetProperty("image_url", out var imgProp) && imgProp.ValueKind == JsonValueKind.String)
+                        img = imgProp.GetString();
+                    if (jpg.TryGetProperty("large_image_url", out var largeProp) && largeProp.ValueKind == JsonValueKind.String)
+                        largeImg = largeProp.GetString();
+                }
+                string synopsis = null;
+                if (entry.TryGetProperty("synopsis", out var synProp) && synProp.ValueKind == JsonValueKind.String)
+                    synopsis = synProp.GetString();
+                List<string> genres = null;
+                if (entry.TryGetProperty("genres", out var genArr) && genArr.ValueKind == JsonValueKind.Array)
+                {
+                    genres = new List<string>();
+                    foreach (var g in genArr.EnumerateArray())
+                    {
+                        if (g.TryGetProperty("name", out var gn) && gn.ValueKind == JsonValueKind.String)
+                        {
+                            var name = gn.GetString();
+                            if (!string.IsNullOrWhiteSpace(name))
+                                genres.Add(name);
+                        }
+                    }
+                }
+                List<string> studios = null;
+                if (entry.TryGetProperty("studios", out var stArr) && stArr.ValueKind == JsonValueKind.Array)
+                {
+                    studios = new List<string>();
+                    foreach (var s in stArr.EnumerateArray())
+                    {
+                        if (s.TryGetProperty("name", out var sn) && sn.ValueKind == JsonValueKind.String)
+                        {
+                            var name = sn.GetString();
+                            if (!string.IsNullOrWhiteSpace(name))
+                                studios.Add(name);
+                        }
+                    }
+                }
                 int popularity = 0;
                 if (entry.TryGetProperty("popularity", out var pop) && pop.ValueKind == JsonValueKind.Number)
                     popularity = pop.GetInt32();
@@ -413,7 +455,11 @@ public class DiscoveryItem
                   {
                       Id = id,
                       Title = title,
-                      ImgUrl = img,
+                      ImgUrl = img ?? largeImg,
+                      LargeImgUrl = largeImg ?? img,
+                      Synopsis = synopsis,
+                      Genres = genres,
+                      Studios = studios,
                       Type = type,
                       IsManga = manga,
                       PopularityRank = popularity,
@@ -462,7 +508,7 @@ public class DiscoveryItem
             if (!string.IsNullOrEmpty(type))
                 parts.Add(type);
             if (score > 0)
-                parts.Add("★ " + score.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+                parts.Add(score.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             if (popularity > 0)
                 parts.Add($"#{popularity}");
             return string.Join(" · ", parts);
@@ -497,6 +543,9 @@ public class DiscoveryItem
         private const string TypeKey = "GemOfTheDay_Type";
         private const string ScoreKey = "GemOfTheDay_Score";
         private const string YearKey = "GemOfTheDay_Year";
+        private const string SynKey = "GemOfTheDay_Syn";
+        private const string EpsKey = "GemOfTheDay_Eps";
+        private const string GenresKey = "GemOfTheDay_Genres";
         private const string HistoryKey = "GemOfTheDay_History";
 
         private const int PageSize = 25;
@@ -506,10 +555,10 @@ public class DiscoveryItem
 
         private static readonly Random Rng = new();
 
-        /// <summary>UTC-based day key (yyyy-MM-dd), so the pick rolls over every day worldwide.</summary>
+        /// <summary>Local-date day key (yyyy-MM-dd), so the pick rolls over once at 0:00 local time.</summary>
         private static string CurrentDay()
         {
-            return DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            return DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         public static DiscoveryItem GetCachedGem()
@@ -526,6 +575,13 @@ public class DiscoveryItem
             var score = rawScore > 100 ? rawScore / 100.0 : rawScore / 10.0;
             var type = (string)store[TypeKey] ?? "";
             var year = (int)(store[YearKey] ?? 0);
+            var syn = store[SynKey] as string;
+            var eps = (int)(store[EpsKey] ?? 0);
+            var rawGenres = store[GenresKey] as string;
+            List<string> genres = null;
+            if (!string.IsNullOrWhiteSpace(rawGenres))
+                genres = rawGenres.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
+
             return new DiscoveryItem
             {
                 Id = id,
@@ -534,6 +590,9 @@ public class DiscoveryItem
                 Type = type,
                 Score = score,
                 Year = year,
+                Synopsis = syn,
+                AllEpisodes = eps,
+                Genres = genres,
                 Subtitle = BuildGemSubtitle(type, score, year)
             };
         }
@@ -542,7 +601,7 @@ public class DiscoveryItem
         {
             var parts = new List<string>();
             if (score > 0)
-                parts.Add("★ " + score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                parts.Add(score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
             if (!string.IsNullOrEmpty(type))
                 parts.Add(type);
             if (year > 0)
@@ -587,8 +646,28 @@ public class DiscoveryItem
             store[TypeKey] = gem.Type;
             store[ScoreKey] = (int)Math.Round(gem.Score * 100);
             store[YearKey] = gem.Year;
+            store[SynKey] = gem.Synopsis ?? "";
+            store[EpsKey] = gem.AllEpisodes;
+            store[GenresKey] = gem.Genres != null && gem.Genres.Count > 0 ? string.Join("|", gem.Genres) : "";
             store[DayKey] = CurrentDay();
             RecordHistory(gem.Id);
+        }
+
+        public static void UpdateCachedGemMetadata(DiscoveryItem gem)
+        {
+            if (gem == null || gem.Id <= 0)
+                return;
+            var store = ViewModels.ResourceLocator.ApplicationDataService;
+            if ((int)(store[IdKey] ?? 0) != gem.Id || (string)store[DayKey] != CurrentDay())
+                return;
+            if (gem.Year > 0)
+                store[YearKey] = gem.Year;
+            if (gem.AllEpisodes > 0)
+                store[EpsKey] = gem.AllEpisodes;
+            if (!string.IsNullOrWhiteSpace(gem.Synopsis))
+                store[SynKey] = gem.Synopsis;
+            if (gem.Genres != null && gem.Genres.Count > 0)
+                store[GenresKey] = string.Join("|", gem.Genres);
         }
 
         /// <summary>

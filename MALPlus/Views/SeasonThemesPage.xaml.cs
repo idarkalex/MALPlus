@@ -428,6 +428,9 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             BackgroundColor = Colors.Black,
             ZIndex = 1
         };
+#if WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
         VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += (s, e) =>

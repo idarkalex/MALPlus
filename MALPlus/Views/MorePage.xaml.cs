@@ -48,11 +48,14 @@ public partial class MorePage : ContentPage
 
     private bool _navigating;
 
+    internal void HandleHostAppearing() => OnAppearing();
+
+    internal void HandleHostDisappearing() => OnDisappearing();
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
         _navigating = false;
-        (Shell.Current as AppShell)?.UpdateSharedBarVisibility();
         ApplyTheme();
         if (_initialized)
         {

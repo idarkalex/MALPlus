@@ -516,12 +516,41 @@
 
                             <!-- Poster grid spacing -->
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
-                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickPosterGridSpacingClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                     <Label Text="Poster grid spacing" Style="{StaticResource SettingTitle}" />
-                                    <Label Text="Add empty spacing (8dp) between poster covers" Style="{StaticResource SettingDesc}" />
+                                    <Label Text="Empty gap between poster covers in grids" Style="{StaticResource SettingDesc}" />
                                 </VerticalStackLayout>
-                                <Switch Grid.Column="1" IsToggled="{Binding PosterGridSpacing}"
-                                        SemanticProperties.Description="Poster grid spacing" />
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="PosterGridSpacingValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Rounded poster corners -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Rounded poster corners" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Apply rounded corners to all poster covers across the app" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding RoundedPosters}"
+                                        SemanticProperties.Description="Rounded poster corners" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Title below posters -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Title below posters" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Show series titles under poster covers instead of overlaying them" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding PosterTitleBelow}"
+                                        SemanticProperties.Description="Title below posters" />
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
 

@@ -136,10 +136,56 @@ public class MainActivity : MauiAppCompatActivity
         }
     }
 
+    private static global::Android.Graphics.Color ResolveSavedBackgroundColor()
+    {
+        var isBlack = false;
+        try
+        {
+            var rawTheme = global::Microsoft.Maui.Storage.Preferences.Default.Get("AppTheme", (string)null);
+            if (!string.IsNullOrEmpty(rawTheme))
+            {
+                var idx = rawTheme.IndexOf(':');
+                var val = idx >= 0 ? rawTheme.Substring(idx + 1) : rawTheme;
+                if (int.TryParse(val, out var themeId) && (themeId == 1 || themeId == 2))
+                    isBlack = true;
+            }
+            if (!isBlack)
+            {
+                var rawAmoled = global::Microsoft.Maui.Storage.Preferences.Default.Get("DarkThemeAmoled", (string)null);
+                if (!string.IsNullOrEmpty(rawAmoled))
+                {
+                    var idx = rawAmoled.IndexOf(':');
+                    var val = idx >= 0 ? rawAmoled.Substring(idx + 1) : rawAmoled;
+                    if (bool.TryParse(val, out var amoled) && amoled)
+                        isBlack = true;
+                }
+            }
+        }
+        catch
+        {
+        }
+        return isBlack
+            ? new global::Android.Graphics.Color(0, 0, 0, 255)
+            : new global::Android.Graphics.Color(5, 21, 34, 255);
+    }
+
     protected override void OnCreate(Bundle savedInstanceState)
     {
+        try
+        {
+            var initialBg = ResolveSavedBackgroundColor();
+            Window?.SetBackgroundDrawable(new global::Android.Graphics.Drawables.ColorDrawable(initialBg));
+            Window?.SetStatusBarColor(initialBg);
+            Window?.SetNavigationBarColor(initialBg);
+        }
+        catch { }
         base.OnCreate(savedInstanceState);
         Instance = this;
+        try
+        {
+            Window?.DecorView?.SetBackgroundColor(ResolveSavedBackgroundColor());
+        }
+        catch { }
 
         // Unlock max display refresh rate (120Hz/144Hz)
         try
@@ -299,62 +345,8 @@ public class MainActivity : MauiAppCompatActivity
 
     private bool _swipeChildCancelSent;
 
-    // The root pager sits behind every page, including the custom bottom bar. A
-    // horizontal drag that starts on the bar must belong to the bar, not to the
-    // pager, so the bar tells its ancestors not to intercept for that gesture.
-    // The immediate call is cleared by the RecyclerView's own DOWN reset, hence
-    // the posted one, which lands before the first MOVE is intercepted.
-    private AndroidX.ViewPager2.Widget.ViewPager2 _bottomBarPager;
-    private static int _cachedPagerId;
-
-    private void DisallowRootSwipeOnBottomBar(MotionEvent e)
-    {
-        if (e.ActionMasked is MotionEventActions.Up or MotionEventActions.Cancel)
-        {
-            if (_bottomBarPager != null)
-            {
-                _bottomBarPager.UserInputEnabled = true;
-                _bottomBarPager = null;
-            }
-
-            return;
-        }
-
-        if (e.ActionMasked != MotionEventActions.Down)
-            return;
-
-        var decor = Window?.DecorView;
-        if (decor == null || decor.Height <= 0)
-            return;
-
-        // Fast bounds check: bottom bar is at the very bottom (last ~70dp).
-        // Any touch on cards, lists, headers skips the recursive hit-test instantly.
-        var density = Resources?.DisplayMetrics?.Density ?? 2.75f;
-        if (e.GetY() < decor.Height - (70 * density))
-            return;
-
-        var bar = Controls.BottomNavBar.FindPlatformAt(e.GetX(), e.GetY());
-        if (bar == null)
-            return;
-
-        if (_cachedPagerId == 0)
-        {
-            _cachedPagerId = Resources?.GetIdentifier(
-                "shellsection_viewpager", "id", PackageName) ?? 0;
-        }
-        var pager = _cachedPagerId > 0
-            ? decor.FindViewById(_cachedPagerId) as AndroidX.ViewPager2.Widget.ViewPager2
-            : null;
-        if (pager == null)
-            return;
-
-        _bottomBarPager = pager;
-        pager.UserInputEnabled = false;
-    }
-
     public override bool DispatchTouchEvent(MotionEvent e)
     {
-        DisallowRootSwipeOnBottomBar(e);
         var suppress = HorizontalSwipeObserver.Observe(this, e);
         if (suppress)
         {

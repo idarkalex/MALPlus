@@ -48,7 +48,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#000000" BaseSize="256,256" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#051522" BaseSize="256,256" />
   </ItemGroup>
 
   <ItemGroup>

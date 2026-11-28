@@ -646,6 +646,8 @@ private async void OnGenreStudioSelected(object sender, SelectionChangedEventArg
         {
             if (Navigation?.NavigationStack?.Count > 1)
                 await Navigation.PopAsync();
+            else if (Shell.Current is AppShell appShell)
+                await appShell.SwitchRootTabAsync("///discover");
             else
                 await Shell.Current.GoToAsync("///discover");
         }

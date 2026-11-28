@@ -31,43 +31,43 @@ public partial class WelcomeSetupPage : ContentPage
     {
         new("Frieren: Beyond Journey's End", "Sousou no Frieren",
             "res://MALPlus.Resources.Raw.welcome_poster_0.jpg",
-            "TV", "★ 9.2", "★ 10", "Fall 23",
+            "TV", "9.2", "10", "Fall 23",
             "W", Color.FromArgb("#4ADE80"), "18/28", null, null),
         new("Solo Leveling", "Ore dake Level Up na Ken",
             "res://MALPlus.Resources.Raw.welcome_poster_1.jpg",
-            "TV", "★ 8.3", "★ 9", "Win 24",
+            "TV", "8.3", "9", "Win 24",
             "W", Color.FromArgb("#4ADE80"), "8/12", "EP 10/12", "2D"),
         new("Your Name.", "Kimi no Na wa.",
             "res://MALPlus.Resources.Raw.welcome_poster_2.jpg",
-            "Movie", "★ 8.8", "★ 9", "Sum 16",
+            "Movie", "8.8", "9", "Sum 16",
             "C", Color.FromArgb("#60A5FA"), "1/1", null, null),
         new("The Apothecary Diaries", "Kusuriya no Hitorigoto",
             "res://MALPlus.Resources.Raw.welcome_poster_3.jpg",
-            "TV", "★ 8.9", "★ 8", "Fall 23",
+            "TV", "8.9", "8", "Fall 23",
             "W", Color.FromArgb("#4ADE80"), "12/24", "EP 20/24", "5D"),
         new("Dandadan", "Dandadan",
             "res://MALPlus.Resources.Raw.welcome_poster_4.jpg",
-            "ONA", "★ 8.6", "★ 9", "Fall 24",
+            "ONA", "8.6", "9", "Fall 24",
             "P", Color.FromArgb("#FFFFFF"), "0/12", "EP 6/12", "Airing"),
         new("Attack on Titan", "Shingeki no Kyojin",
             "res://MALPlus.Resources.Raw.welcome_poster_5.jpg",
-            "TV", "★ 8.6", "★ 10", "Spr 13",
+            "TV", "8.6", "10", "Spr 13",
             "C", Color.FromArgb("#60A5FA"), "25/25", null, null),
         new("Steins;Gate", "Steins;Gate",
             "res://MALPlus.Resources.Raw.welcome_poster_6.jpg",
-            "TV", "★ 9.1", "★ 10", "Spr 11",
+            "TV", "9.1", "10", "Spr 11",
             "C", Color.FromArgb("#60A5FA"), "24/24", null, null),
         new("Chainsaw Man", "Chainsaw Man",
             "res://MALPlus.Resources.Raw.welcome_poster_7.jpg",
-            "TV", "★ 8.4", "★ 9", "Fall 22",
+            "TV", "8.4", "9", "Fall 22",
             "W", Color.FromArgb("#4ADE80"), "9/12", null, null),
         new("Spy x Family", "Spy x Family",
             "res://MALPlus.Resources.Raw.welcome_poster_8.jpg",
-            "TV", "★ 8.4", "★ 8", "Spr 22",
+            "TV", "8.4", "8", "Spr 22",
             "W", Color.FromArgb("#4ADE80"), "6/12", "EP 9/12", "4D"),
         new("Demon Slayer", "Kimetsu no Yaiba",
             "res://MALPlus.Resources.Raw.welcome_poster_9.jpg",
-            "TV", "★ 8.4", "★ 9", "Spr 19",
+            "TV", "8.4", "9", "Spr 19",
             "C", Color.FromArgb("#60A5FA"), "26/26", null, null)
     };
 
@@ -240,8 +240,8 @@ public partial class WelcomeSetupPage : ContentPage
             availableW = Math.Max(280, Width - 32);
 
         int cols = ResolvePreviewColumns(availableW);
-        double spacing = Settings.PosterGridSpacing ? 8d : 0d;
-        double sidePadding = Settings.PosterGridSpacing ? 8d : 0d;
+        double spacing = Settings.PosterGridSpacingDp;
+        double sidePadding = spacing > 0 ? Math.Min(spacing, 12d) : 0d;
         double gridWidth = Math.Max(180, availableW - sidePadding * 2);
 
         double cardWidth = Math.Floor((gridWidth - spacing * (cols - 1)) / cols);
@@ -257,19 +257,22 @@ public partial class WelcomeSetupPage : ContentPage
             cardHeight = 92d;
         }
 
+        var titleFooter = Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cardWidth) : 0d;
+        var totalCardHeight = cardHeight + titleFooter;
+
         PreviewPosterGrid.Children.Clear();
         PreviewPosterGrid.RowDefinitions.Clear();
         PreviewPosterGrid.ColumnDefinitions.Clear();
         PreviewPosterGrid.ColumnSpacing = spacing;
         PreviewPosterGrid.RowSpacing = 0;
-        PreviewPosterGrid.RowDefinitions.Add(new RowDefinition { Height = cardHeight });
+        PreviewPosterGrid.RowDefinitions.Add(new RowDefinition { Height = totalCardHeight });
 
         for (int c = 0; c < cols && c < _previewCards.Count; c++)
         {
             PreviewPosterGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = cardWidth });
             var card = _previewCards[c];
             card.WidthRequest = cardWidth;
-            card.HeightRequest = cardHeight;
+            card.HeightRequest = totalCardHeight;
             Grid.SetRow(card, 0);
             Grid.SetColumn(card, c);
             PreviewPosterGrid.Children.Add(card);
@@ -361,6 +364,10 @@ public partial class WelcomeSetupPage : ContentPage
         for (int i = 0; i < colChips.Length; i++)
             ApplyChipVisual(colChips[i], i == vm.GridColumnsIndex);
 
+        var spaceChips = new[] { SpaceChip0, SpaceChip1, SpaceChip2, SpaceChip3, SpaceChip4 };
+        for (int i = 0; i < spaceChips.Length; i++)
+            ApplyChipVisual(spaceChips[i], i == vm.PosterGridSpacingIndex);
+
         var scoreChips = new[] { ScoreChip0, ScoreChip1, ScoreChip2 };
         for (int i = 0; i < scoreChips.Length; i++)
             ApplyChipVisual(scoreChips[i], i == vm.PosterScoreDisplayIndex);
@@ -391,7 +398,7 @@ public partial class WelcomeSetupPage : ContentPage
         var colLabel = DeviceInfo.Platform == DevicePlatform.WinUI || Settings.GridColumns == 0
             ? $"Auto ({ResolvePreviewColumns()} cols)"
             : $"{Settings.GridColumns} cols";
-        var spaceLabel = Settings.PosterGridSpacing ? "Spaced" : "Seamless";
+        var spaceLabel = Settings.PosterGridSpacingDp > 0 ? $"{Settings.PosterGridSpacingDp}dp" : "Seamless";
 
         if (PreviewSummaryLabel != null)
             PreviewSummaryLabel.Text = $"{themeLabel} · {colLabel} · {spaceLabel}";
@@ -440,6 +447,15 @@ public partial class WelcomeSetupPage : ContentPage
         }
     }
 
+    private void OnSpacingChipClicked(object sender, EventArgs e)
+    {
+        if (sender is Button b && b.CommandParameter is string s && int.TryParse(s, out int idx) && Vm != null)
+        {
+            Vm.PosterGridSpacingIndex = idx;
+            RefreshAllVisualState();
+        }
+    }
+
     private void OnScoreChipClicked(object sender, EventArgs e)
     {
         if (sender is Button b && b.CommandParameter is string s && int.TryParse(s, out int idx) && Vm != null)
@@ -470,7 +486,9 @@ public partial class WelcomeSetupPage : ContentPage
 
         vm.AppThemeIndex = 0; // Midnight Blue
         vm.GridColumnsIndex = 0; // Auto
-        vm.PosterGridSpacing = false;
+        vm.PosterGridSpacingIndex = 0; // 0 dp
+        vm.RoundedPosters = false;
+        vm.PosterTitleBelow = false;
         vm.PosterScoreDisplayIndex = 2; // Hidden
         vm.ShowFormatTag = false;
         vm.DisplaySeasonWithType = false;
@@ -479,8 +497,10 @@ public partial class WelcomeSetupPage : ContentPage
         vm.PreferEnglishTitles = false;
         vm.StartPageOption = "Anime list";
 
-        if (SpacingSwitch != null)
-            SpacingSwitch.IsToggled = false;
+        if (RoundedPostersSwitch != null)
+            RoundedPostersSwitch.IsToggled = false;
+        if (TitleBelowSwitch != null)
+            TitleBelowSwitch.IsToggled = false;
         RefreshAllVisualState();
     }
 

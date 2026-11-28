@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:MALPlus.Controls"
              x:Class="MALPlus.Controls.AnimePosterCard"
-             x:Name="PosterCard">
+             x:Name="PosterCard"
+             BackgroundColor="Transparent">
 
     <ContentView.Resources>
         <ResourceDictionary>
@@ -15,7 +16,9 @@
         </ResourceDictionary>
     </ContentView.Resources>
 
-    <Grid x:Name="RootGrid" BackgroundColor="{DynamicResource EmSheet}">
+    <Grid x:Name="OuterGrid" RowDefinitions="*,Auto" RowSpacing="0" BackgroundColor="Transparent">
+        <Border x:Name="CardClipBorder" Grid.Row="0" Padding="0" StrokeThickness="0" Stroke="Transparent" BackgroundColor="Transparent">
+            <Grid x:Name="RootGrid" BackgroundColor="{DynamicResource EmSheet}">
         <Image x:Name="PosterImage"
                Aspect="AspectFill" />
 
@@ -112,7 +115,9 @@
              Label. The outline used to come from an OutlinedLabel, i.e. an
              SKCanvasView, which on Android is a TextureView: the grid kept ~30 of
              them alive and each cell bind created and measured one. -->
-        <Border IsVisible="{Binding TitleOverlay}"
+        <Border x:Name="PosterScrimOverlay"
+                IsVisible="{Binding ShowOverlayTitle}"
+                Stroke="Transparent"
                 StrokeThickness="0"
                 Background="{StaticResource PosterScrimBrush}" />
 
@@ -145,7 +150,19 @@
                HeightRequest="32" VerticalOptions="End"
                VerticalTextAlignment="End"
                Margin="6,0,6,4" InputTransparent="True"
-               IsVisible="{Binding TitleOverlay}" />
+               IsVisible="{Binding ShowOverlayTitle}" />
+            </Grid>
+        </Border>
+
+        <Label x:Name="BelowTitleLabel" Grid.Row="1"
+               Text="{Binding Title}"
+               FontFamily="Inter" FontSize="12" LineHeight="1.15"
+               TextColor="{StaticResource BrushText}"
+               MaxLines="2" LineBreakMode="TailTruncation"
+               HeightRequest="34" VerticalOptions="Start"
+               VerticalTextAlignment="Start"
+               Margin="2,5,2,1" InputTransparent="True"
+               IsVisible="{Binding ShowBelowTitle}" />
     </Grid>
 
     <!-- The long press lives here, on the shared card, rather than in each grid's template: every

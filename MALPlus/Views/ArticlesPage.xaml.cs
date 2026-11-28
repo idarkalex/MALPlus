@@ -81,11 +81,11 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
         _initialized = true;
         try
         {
+            var hasExplicitMode = !string.IsNullOrWhiteSpace(InitialWorkMode);
             var requested = ResolveWorkMode(InitialWorkMode);
-            _currentMode = _lastVisitedMode ?? requested;
+            _currentMode = hasExplicitMode ? requested : (_lastVisitedMode ?? requested);
             _lastVisitedMode = _currentMode;
-            if (_currentMode != requested)
-                HighlightTab(_currentMode);
+            HighlightTab(_currentMode);
             Vm.Init(MakeArgs(_currentMode));
             for (int i = 0; i < 60; i++)
             {

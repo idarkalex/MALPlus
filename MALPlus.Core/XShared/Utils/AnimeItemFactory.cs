@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Library;
@@ -17,6 +18,57 @@ namespace MALPlus.XShared.Utils
     /// </summary>
     public static class AnimeItemFactory
     {
+        private static readonly object IndexLock = new();
+        private static IReadOnlyList<AnimeItemAbstraction> _cachedAnimeList;
+        private static int _cachedAnimeCount = -1;
+        private static Dictionary<int, AnimeItemAbstraction> _animeIndex;
+        private static IReadOnlyList<AnimeItemAbstraction> _cachedMangaList;
+        private static int _cachedMangaCount = -1;
+        private static Dictionary<int, AnimeItemAbstraction> _mangaIndex;
+
+        private static AnimeItemAbstraction FindInLibrary(IReadOnlyList<AnimeItemAbstraction> list, int id, bool isManga)
+        {
+            if (list == null || list.Count == 0 || id <= 0)
+                return null;
+
+            lock (IndexLock)
+            {
+                var cachedList = isManga ? _cachedMangaList : _cachedAnimeList;
+                var cachedCount = isManga ? _cachedMangaCount : _cachedAnimeCount;
+                var map = isManga ? _mangaIndex : _animeIndex;
+
+                if (!ReferenceEquals(cachedList, list) || cachedCount != list.Count || map == null)
+                {
+                    map = new Dictionary<int, AnimeItemAbstraction>(list.Count);
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var item = list[i];
+                        if (item == null)
+                            continue;
+                        if (item.MalId > 0)
+                            map.TryAdd(item.MalId, item);
+                        if (item.Id > 0)
+                            map.TryAdd(item.Id, item);
+                    }
+
+                    if (isManga)
+                    {
+                        _cachedMangaList = list;
+                        _cachedMangaCount = list.Count;
+                        _mangaIndex = map;
+                    }
+                    else
+                    {
+                        _cachedAnimeList = list;
+                        _cachedAnimeCount = list.Count;
+                        _animeIndex = map;
+                    }
+                }
+
+                return map.TryGetValue(id, out var found) ? found : null;
+            }
+        }
+
         public static AnimeItemViewModel Create(
             int id,
             string title,
@@ -42,9 +94,7 @@ namespace MALPlus.XShared.Utils
                     : storage.AllLoadedAnimeItemAbstractions;
 
                 if (list != null && list.Count > 0)
-                {
-                    existing = list.FirstOrDefault(a => a != null && (a.Id == id || a.MalId == id));
-                }
+                    existing = FindInLibrary(list, id, isManga);
             }
 
             AnimeItemViewModel vm;

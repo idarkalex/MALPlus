@@ -52,6 +52,8 @@ namespace MALPlus.Models.Models.MalSpecific
 
         public event PropertyChangedEventHandler PropertyChanged;
 
+        public void NotifyImgRefreshed() => OnPropertyChanged(nameof(ImgUrl));
+
         private void OnPropertyChanged([CallerMemberName] string name = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }

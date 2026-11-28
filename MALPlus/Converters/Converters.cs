@@ -80,7 +80,15 @@ public class StringToImageSourceConverter : IValueConverter
         });
     }
 
-    private static readonly HttpClient _downloadClient = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient _downloadClient = CreateDownloadClient();
+
+    private static HttpClient CreateDownloadClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+        return client;
+    }
 
     // A details page warms Related/Recommendations/Characters/Staff at once, which is
     // dozens of posters. Fetching them all at full speed saturated the connection and
@@ -95,19 +103,46 @@ public class StringToImageSourceConverter : IValueConverter
         return System.Convert.ToHexString(hash).ToLowerInvariant() + ".img";
     }
 
+    public static async Task PrewarmUrlAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (LocalSources.ContainsKey(url))
+            return;
+
+        var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
+        if (File.Exists(path))
+        {
+            LocalSources[url] = new FileImageSource { File = path };
+            return;
+        }
+
+        await DownloadToDiskAsync(url, path).ConfigureAwait(false);
+    }
+
     private static async Task DownloadToDiskAsync(string url, string path)
     {
         try
         {
             if (!File.Exists(path))
             {
-                await _downloadGate.WaitAsync();
+                await _downloadGate.WaitAsync().ConfigureAwait(false);
                 try
                 {
                     if (!File.Exists(path))
                     {
-                        var bytes = await _downloadClient.GetByteArrayAsync(url);
-                        await File.WriteAllBytesAsync(path, bytes);
+                        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                        if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
+                            req.Headers.Referrer = new Uri("https://www.animenewsnetwork.com/");
+                        using var resp = await _downloadClient.SendAsync(req).ConfigureAwait(false);
+                        if (!resp.IsSuccessStatusCode)
+                            return;
+                        var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                        if (bytes != null && bytes.Length > 0)
+                            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
                     }
                 }
                 finally
@@ -115,7 +150,8 @@ public class StringToImageSourceConverter : IValueConverter
                     _downloadGate.Release();
                 }
             }
-            LocalSources[url] = new FileImageSource { File = path };
+            if (File.Exists(path))
+                LocalSources[url] = new FileImageSource { File = path };
         }
         catch
         {

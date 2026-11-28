@@ -237,6 +237,9 @@ VideoWebViewHelper.BackHandler = OnVideoBackPressed;
         _videoWebView.HorizontalOptions = LayoutOptions.Fill;
         _videoWebView.VerticalOptions = LayoutOptions.Fill;
         _videoWebView.BackgroundColor = Colors.Black;
+#if WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
         VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += (s, e) =>

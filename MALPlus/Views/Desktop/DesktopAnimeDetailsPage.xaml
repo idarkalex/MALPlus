@@ -178,9 +178,9 @@
                         <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                             <Label Text="{Binding AnimeCharacter.Data.Name}" FontFamily="InterBold" FontSize="13"
                                    TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
-                            <Border Padding="6,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
+                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
                                     StrokeThickness="0" HorizontalOptions="Start" IsVisible="{Binding HasRole}">
-                                <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="9" TextColor="White" />
+                                <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
                             <Label Text="{Binding FavoritesText, StringFormat='★ {0}'}" FontFamily="Inter" FontSize="11"
                                    TextColor="{DynamicResource TabChipInactiveText}" IsVisible="{Binding HasFavorites}" />
@@ -198,9 +198,9 @@
                         <VerticalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center" HorizontalOptions="End">
                             <Label Text="{Binding JapaneseVoice.Data.Name}" FontFamily="InterBold" FontSize="13"
                                    TextColor="{StaticResource BrushText}" MaxLines="2" HorizontalTextAlignment="End" />
-                            <Border Padding="6,2" StrokeShape="RoundRectangle 6" BackgroundColor="#1A0066FF"
-                                    StrokeThickness="0" HorizontalOptions="End">
-                                <Label Text="JAPANESE" FontFamily="InterSemiBold" FontSize="9" TextColor="#60A5FA" />
+                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" HorizontalOptions="End">
+                                <Label Text="JAPANESE" FontFamily="InterSemiBold" FontSize="10" TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
                         </VerticalStackLayout>
                         <Border Grid.Column="1" WidthRequest="56" HeightRequest="80" StrokeShape="RoundRectangle 8"
@@ -227,9 +227,9 @@
                     <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                         <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13"
                                TextColor="{StaticResource BrushText}" />
-                        <Border Padding="6,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
+                        <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
                                 StrokeThickness="0" HorizontalOptions="Start" IsVisible="{Binding HasRole}">
-                            <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="9" TextColor="White" />
+                            <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                         </Border>
                     </VerticalStackLayout>
                 </Grid>
@@ -355,7 +355,7 @@
                             <!-- Left Meta + Stepper -->
                             <HorizontalStackLayout Spacing="18" VerticalOptions="Center" Margin="0,2,16,2">
                                 <VerticalStackLayout Spacing="1">
-                                    <Label Text="★ MAL" FontFamily="InterBold" FontSize="9.5" TextColor="#B3FFFFFF" />
+                                    <Label Text="MAL" FontFamily="InterBold" FontSize="9.5" TextColor="#B3FFFFFF" />
                                     <Label Text="{Binding GlobalScoreBind}" FontFamily="InterBold" FontSize="14" TextColor="White" />
                                 </VerticalStackLayout>
 
@@ -398,7 +398,7 @@
                                         FontFamily="InterSemiBold" FontSize="12"
                                         BackgroundColor="#0066FF" TextColor="White" BorderWidth="0"
                                         CornerRadius="8" HeightRequest="36" Padding="14,0" />
-                                <Button Text="{Binding MyScoreBind, StringFormat='★ {0}'}" Clicked="OnScoreClicked"
+                                <Button Text="{Binding MyScoreBind}" Clicked="OnScoreClicked"
                                         FontFamily="InterSemiBold" FontSize="12" Padding="14,0"
                                         Style="{StaticResource ActionButtonStyle}"
                                         IsVisible="{Binding AddAnimeVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert}" />

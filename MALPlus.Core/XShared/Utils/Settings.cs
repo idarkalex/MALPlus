@@ -544,22 +544,84 @@ namespace MALPlus.XShared.Utils
 
         public static event Action PosterGridSpacingChanged;
 
-        public static bool PosterGridSpacing
+        public static int PosterGridSpacingDp
         {
-            get => (bool)(ApplicationDataService[nameof(PosterGridSpacing)] ?? false);
+            get
+            {
+                var raw = ApplicationDataService[nameof(PosterGridSpacingDp)];
+                if (raw is int intVal)
+                    return Math.Clamp(intVal, 0, 24);
+                if (raw != null && int.TryParse(raw.ToString(), out var parsed))
+                    return Math.Clamp(parsed, 0, 24);
+
+                return (ApplicationDataService[nameof(PosterGridSpacing)] as bool?) == true ? 8 : 0;
+            }
             set
             {
-                var current = (bool)(ApplicationDataService[nameof(PosterGridSpacing)] ?? false);
+                var clamped = Math.Clamp(value, 0, 24);
+                if (PosterGridSpacingDp == clamped)
+                    return;
+
+                ApplicationDataService[nameof(PosterGridSpacingDp)] = clamped;
+                ApplicationDataService[nameof(PosterGridSpacing)] = clamped > 0;
+                try
+                {
+                    PosterGridSpacingChanged?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Settings] PosterGridSpacingChanged error: {ex.Message}");
+                }
+            }
+        }
+
+        public static bool PosterGridSpacing
+        {
+            get => PosterGridSpacingDp > 0;
+            set => PosterGridSpacingDp = value ? 8 : 0;
+        }
+
+        public static event Action RoundedPostersChanged;
+
+        public static bool RoundedPosters
+        {
+            get => (bool)(ApplicationDataService[nameof(RoundedPosters)] ?? false);
+            set
+            {
+                var current = (bool)(ApplicationDataService[nameof(RoundedPosters)] ?? false);
                 if (current != value)
                 {
-                    ApplicationDataService[nameof(PosterGridSpacing)] = value;
+                    ApplicationDataService[nameof(RoundedPosters)] = value;
                     try
                     {
-                        PosterGridSpacingChanged?.Invoke();
+                        RoundedPostersChanged?.Invoke();
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[Settings] PosterGridSpacingChanged error: {ex.Message}");
+                        System.Diagnostics.Debug.WriteLine($"[Settings] RoundedPostersChanged error: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        public static event Action PosterTitleBelowChanged;
+
+        public static bool PosterTitleBelow
+        {
+            get => (bool)(ApplicationDataService[nameof(PosterTitleBelow)] ?? false);
+            set
+            {
+                var current = (bool)(ApplicationDataService[nameof(PosterTitleBelow)] ?? false);
+                if (current != value)
+                {
+                    ApplicationDataService[nameof(PosterTitleBelow)] = value;
+                    try
+                    {
+                        PosterTitleBelowChanged?.Invoke();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Settings] PosterTitleBelowChanged error: {ex.Message}");
                     }
                 }
             }

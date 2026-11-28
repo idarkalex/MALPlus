@@ -535,9 +535,9 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     public void UpdateRelatedCardDimensions(double viewportWidth)
     {
         if (viewportWidth <= 0) return;
-        var spaced = MALPlus.XShared.Utils.Settings.PosterGridSpacing;
-        var outerPad = spaced ? 16d : 0d;
-        var marginPerCard = spaced ? 8d : 0d;
+        var gap = Math.Max(0d, MALPlus.XShared.Utils.Settings.PosterGridSpacingDp);
+        var outerPad = gap > 0d ? gap * 2d : 0d;
+        var marginPerCard = gap;
         var availableWidth = Math.Max(0, viewportWidth - outerPad);
         const double targetCardWidth = 135d;
 
@@ -554,13 +554,16 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
         var cardSlotWidth = availableWidth / span;
         var cardWidth = Math.Max(60d, Math.Floor(cardSlotWidth - marginPerCard));
-        var cardHeight = Math.Round(cardWidth * 1.5d);
+        var titleFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+            ? MALPlus.Controls.AnimePosterCard.GetTitleFooterHeight(cardWidth)
+            : 0d;
+        var cardHeight = Math.Round(cardWidth * 1.5d) + titleFooter;
 
         RelatedCardWidth = cardWidth;
         RelatedCardHeight = cardHeight;
         RelatedCardBasis = new Microsoft.Maui.Layouts.FlexBasis((float)cardSlotWidth, isRelative: false);
-        RelatedCardMargin = spaced ? new Thickness(4) : new Thickness(0);
-        RelatedPanelPadding = spaced ? new Thickness(8, 8, 8, 32) : new Thickness(0, 0, 0, 32);
+        RelatedCardMargin = gap > 0d ? new Thickness(gap / 2d) : new Thickness(0);
+        RelatedPanelPadding = gap > 0d ? new Thickness(gap, gap, gap, 32) : new Thickness(0, 0, 0, 32);
     }
 
     private void OnPosterGridSpacingChanged()
@@ -1337,6 +1340,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         VideoWebViewHelper.PlaybackStarted += OnVideoPlaybackStarted;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnPosterGridSpacingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnPosterGridSpacingChanged;
         if (PageScroll?.Width > 0)
             UpdateRelatedCardDimensions(PageScroll.Width);
         AttachSubscriptions();
@@ -1577,6 +1582,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         VideoWebViewHelper.PlaybackError -= OnVideoPlaybackError;
         VideoWebViewHelper.PlaybackStarted -= OnVideoPlaybackStarted;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
         DetachSubscriptions();
     }
 
@@ -2601,13 +2607,21 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         if (_videoWebView != null)
             return _videoWebView;
 
-            _videoWebView = new WebView();
+            _videoWebView = new WebView
+            {
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Fill,
+                BackgroundColor = Colors.Black
+            };
             // Spans rows 0 and 1, so it covers the WHOLE overlay instead of only the area below
             // the button row. Row 0 is left empty precisely so the buttons can float over the
             // video; sizing the video to row 1 left a dead band across the top of the picture.
             Grid.SetRow(_videoWebView, 0);
             Grid.SetRowSpan(_videoWebView, 2);
             _videoWebView.ZIndex = 1;
+#if WINDOWS
+            VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
             VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += OnVideoWebViewHandlerChanged;

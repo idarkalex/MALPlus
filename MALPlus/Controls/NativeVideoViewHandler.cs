@@ -63,16 +63,20 @@ public class NativeVideoViewHandler : ViewHandler<NativeVideoView, FrameLayout>
     {
     }
 
-protected override FrameLayout CreatePlatformView() =>
+protected override FrameLayout CreatePlatformView()
+    {
         // A FrameLayout rather than the PlayerView itself: the PlayerView is created and released
         // together with the player, so it cannot be the view the handler hands back for the whole
         // lifetime of the page.
-        new(Context)
+        var layout = new FrameLayout(Context)
         {
             LayoutParameters = MatchParent(),
             Clickable = true,
             Focusable = true,
         };
+        layout.SetBackgroundColor(global::Android.Graphics.Color.Black);
+        return layout;
+    }
 
     /// <summary>
     ///     Fills whatever the layout gives us, in both axes.
@@ -248,6 +252,8 @@ protected override FrameLayout CreatePlatformView() =>
 
         // Wire fullscreen button: Media3's PlayerView only displays exo_fullscreen if a listener/event is attached.
         _playerView.FullscreenButtonClick += OnFullscreenClicked;
+        _playerView.SetBackgroundColor(global::Android.Graphics.Color.Black);
+        _playerView.SetShutterBackgroundColor(global::Android.Graphics.Color.Black);
         _playerView.Player = _player;
         PlatformView.AddView(_playerView);
         // Re-asserted after the attach because FrameLayout converts the params into its own on add,

@@ -253,12 +253,39 @@
                         <BoxView Style="{StaticResource SetupDivider}"
                                  IsVisible="{OnPlatform WinUI=False, Default=True}" />
 
+                        <VerticalStackLayout Spacing="8" Padding="16,12">
+                            <Label Text="Poster grid spacing" Style="{StaticResource SetupTitle}" />
+                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
+                                <Button x:Name="SpaceChip0" Text="0 dp" Clicked="OnSpacingChipClicked" CommandParameter="0"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                <Button x:Name="SpaceChip1" Text="2 dp" Clicked="OnSpacingChipClicked" CommandParameter="1"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                <Button x:Name="SpaceChip2" Text="4 dp" Clicked="OnSpacingChipClicked" CommandParameter="2"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                <Button x:Name="SpaceChip3" Text="8 dp" Clicked="OnSpacingChipClicked" CommandParameter="3"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                <Button x:Name="SpaceChip4" Text="12 dp" Clicked="OnSpacingChipClicked" CommandParameter="4"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,0,6" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                             <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Poster grid spacing" Style="{StaticResource SetupTitle}" />
-                                <Label Text="Add 8dp empty spacing between poster covers" Style="{StaticResource SetupDesc}" />
+                                <Label Text="Rounded poster corners" Style="{StaticResource SetupTitle}" />
+                                <Label Text="Round corners on all poster covers across the app" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" x:Name="SpacingSwitch" IsToggled="{Binding PosterGridSpacing}"
+                            <Switch Grid.Column="1" x:Name="RoundedPostersSwitch" IsToggled="{Binding RoundedPosters}"
+                                    Toggled="OnOptionToggled" />
+                        </Grid>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Title below posters" Style="{StaticResource SetupTitle}" />
+                                <Label Text="Show series titles under poster covers instead of inside" Style="{StaticResource SetupDesc}" />
+                            </VerticalStackLayout>
+                            <Switch Grid.Column="1" x:Name="TitleBelowSwitch" IsToggled="{Binding PosterTitleBelow}"
                                     Toggled="OnOptionToggled" />
                         </Grid>
                     </VerticalStackLayout>

@@ -2,6 +2,8 @@ using System.Collections;
 using System.Globalization;
 using System.Windows.Input;
 using MALPlus.Converters;
+using MALPlus.XShared.Utils;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace MALPlus.Controls;
 
@@ -331,7 +333,58 @@ public partial class AnimePosterCard : ContentView
     }
 
     public static readonly BindableProperty TitleOverlayProperty =
-        BindableProperty.Create(nameof(TitleOverlay), typeof(bool), typeof(AnimePosterCard), true);
+        BindableProperty.Create(nameof(TitleOverlay), typeof(bool), typeof(AnimePosterCard), true,
+            propertyChanged: OnTitleOverlayChanged);
+
+    public static readonly BindableProperty ShowOverlayTitleProperty =
+        BindableProperty.Create(nameof(ShowOverlayTitle), typeof(bool), typeof(AnimePosterCard), true);
+
+    public static readonly BindableProperty ShowBelowTitleProperty =
+        BindableProperty.Create(nameof(ShowBelowTitle), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool ShowOverlayTitle
+    {
+        get => (bool)GetValue(ShowOverlayTitleProperty);
+        private set => SetValue(ShowOverlayTitleProperty, value);
+    }
+
+    public bool ShowBelowTitle
+    {
+        get => (bool)GetValue(ShowBelowTitleProperty);
+        private set => SetValue(ShowBelowTitleProperty, value);
+    }
+
+    private static void OnTitleOverlayChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        ((AnimePosterCard)bindable).UpdateTitlePlacement();
+    }
+
+    /// <summary>
+    ///     Returns the reserved footer height (dp) below a poster when titles are placed under cards.
+    /// </summary>
+    public static double GetTitleFooterHeight(double cardWidth)
+    {
+        if (cardWidth > 0 && cardWidth < 110d)
+            return 32d;
+        if (cardWidth >= 155d)
+            return 44d;
+        return 38d;
+    }
+
+    public static readonly BindableProperty CornerRadiusProperty =
+        BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(AnimePosterCard), -1d,
+            propertyChanged: OnCornerRadiusChanged);
+
+    public double CornerRadius
+    {
+        get => (double)GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
+    }
+
+    private static void OnCornerRadiusChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        ((AnimePosterCard)bindable).ApplyCornerRadius();
+    }
 
     public static readonly BindableProperty ChipSourceProperty =
         BindableProperty.Create(nameof(ChipSource), typeof(IEnumerable), typeof(AnimePosterCard), default(IEnumerable));
@@ -343,7 +396,105 @@ public partial class AnimePosterCard : ContentView
     public AnimePosterCard()
     {
         InitializeComponent();
-        RootGrid.BindingContext = this;
+        OuterGrid.BindingContext = this;
+        CardClipBorder.HandlerChanged += OnCardClipHandlerChanged;
+        Loaded += OnCardLoaded;
+        Unloaded += OnCardUnloaded;
+        UpdateTitlePlacement();
+        ApplyCornerRadius();
+    }
+
+    private void OnCardClipHandlerChanged(object sender, EventArgs e)
+    {
+        ApplyCornerRadius();
+    }
+
+    private void OnCardLoaded(object sender, EventArgs e)
+    {
+        Settings.RoundedPostersChanged -= OnRoundedPostersChanged;
+        Settings.RoundedPostersChanged += OnRoundedPostersChanged;
+        Settings.PosterTitleBelowChanged -= OnPosterTitleBelowChanged;
+        Settings.PosterTitleBelowChanged += OnPosterTitleBelowChanged;
+        UpdateTitlePlacement();
+        ApplyCornerRadius();
+    }
+
+    private void OnCardUnloaded(object sender, EventArgs e)
+    {
+        Settings.RoundedPostersChanged -= OnRoundedPostersChanged;
+        Settings.PosterTitleBelowChanged -= OnPosterTitleBelowChanged;
+    }
+
+    private void OnRoundedPostersChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(ApplyCornerRadius);
+    }
+
+    private void OnPosterTitleBelowChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(UpdateTitlePlacement);
+    }
+
+    private void UpdateTitlePlacement()
+    {
+        var showBelow = TitleOverlay && Settings.PosterTitleBelow;
+        ShowOverlayTitle = TitleOverlay && !Settings.PosterTitleBelow;
+        ShowBelowTitle = showBelow;
+        ApplyCardScale(_currentScaleMode);
+    }
+
+    private double ResolveEffectiveCornerRadius()
+    {
+        var explicitRadius = CornerRadius;
+        if (explicitRadius >= 0d)
+            return explicitRadius;
+        return Settings.RoundedPosters ? 10d : 0d;
+    }
+
+    private void ApplyCornerRadius()
+    {
+        var radiusDp = ResolveEffectiveCornerRadius();
+#if ANDROID
+        if (CardClipBorder.StrokeShape != null)
+            CardClipBorder.StrokeShape = null;
+
+        if (CardClipBorder.Handler?.PlatformView is Android.Views.View platformView)
+        {
+            if (radiusDp > 0.1d)
+            {
+                var density = platformView.Resources?.DisplayMetrics?.Density ?? 1f;
+                var radiusPx = (float)(radiusDp * density);
+                if (platformView.OutlineProvider is RoundedRectOutlineProvider existing &&
+                    Math.Abs(existing.RadiusPx - radiusPx) < 0.5f)
+                {
+                    if (!platformView.ClipToOutline)
+                        platformView.ClipToOutline = true;
+                }
+                else
+                {
+                    platformView.OutlineProvider = new RoundedRectOutlineProvider(radiusPx);
+                    platformView.ClipToOutline = true;
+                    platformView.InvalidateOutline();
+                }
+            }
+            else if (platformView.ClipToOutline)
+            {
+                platformView.ClipToOutline = false;
+                platformView.OutlineProvider = Android.Views.ViewOutlineProvider.Background;
+                platformView.InvalidateOutline();
+            }
+        }
+#else
+        if (radiusDp > 0.1d)
+        {
+            if (CardClipBorder.StrokeShape is not RoundRectangle rr || rr.CornerRadius.TopLeft != radiusDp)
+                CardClipBorder.StrokeShape = new RoundRectangle { CornerRadius = radiusDp };
+        }
+        else if (CardClipBorder.StrokeShape != null)
+        {
+            CardClipBorder.StrokeShape = null;
+        }
+#endif
     }
 
     private int _currentScaleMode = 1;
@@ -374,12 +525,16 @@ public partial class AnimePosterCard : ContentView
 
     private void ApplyCardScale(int mode)
     {
+        var titleBelow = ShowBelowTitle;
         switch (mode)
         {
             case 0: // Compact (e.g. 4-5 columns)
                 TitleLabel.FontSize = 9.5;
                 TitleLabel.HeightRequest = 26;
                 TitleLabel.Margin = new Thickness(4, 0, 4, 3);
+                BelowTitleLabel.FontSize = 10;
+                BelowTitleLabel.HeightRequest = 27;
+                BelowTitleLabel.Margin = new Thickness(3, 4, 3, 1);
 
                 var pad0 = new Thickness(4, 1.5);
                 LeftChipsLayout.Margin = new Thickness(4, 4, 0, 0);
@@ -406,7 +561,7 @@ public partial class AnimePosterCard : ContentView
                 NoteIndicatorIcon.HeightRequest = 9;
                 IndicatorsLayout.Margin = new Thickness(0, 24, 4, 0);
 
-                BottomBadgesLayout.Margin = new Thickness(0, 0, 4, 27);
+                BottomBadgesLayout.Margin = new Thickness(0, 0, 4, titleBelow ? 4 : 27);
                 BottomAirBorder.Padding = pad0;
                 BottomAirLabel.FontSize = 7.5;
                 RankBorder.Padding = pad0;
@@ -417,6 +572,9 @@ public partial class AnimePosterCard : ContentView
                 TitleLabel.FontSize = 13;
                 TitleLabel.HeightRequest = 38;
                 TitleLabel.Margin = new Thickness(8, 0, 8, 5);
+                BelowTitleLabel.FontSize = 13;
+                BelowTitleLabel.HeightRequest = 36;
+                BelowTitleLabel.Margin = new Thickness(3, 6, 3, 2);
 
                 var pad2 = new Thickness(7.5, 3);
                 LeftChipsLayout.Margin = new Thickness(8, 8, 0, 0);
@@ -443,7 +601,7 @@ public partial class AnimePosterCard : ContentView
                 NoteIndicatorIcon.HeightRequest = 13;
                 IndicatorsLayout.Margin = new Thickness(0, 35, 8, 0);
 
-                BottomBadgesLayout.Margin = new Thickness(0, 0, 8, 40);
+                BottomBadgesLayout.Margin = new Thickness(0, 0, 8, titleBelow ? 8 : 40);
                 BottomAirBorder.Padding = pad2;
                 BottomAirLabel.FontSize = 10.5;
                 RankBorder.Padding = pad2;
@@ -454,6 +612,9 @@ public partial class AnimePosterCard : ContentView
                 TitleLabel.FontSize = 11;
                 TitleLabel.HeightRequest = 32;
                 TitleLabel.Margin = new Thickness(6, 0, 6, 4);
+                BelowTitleLabel.FontSize = 11.5;
+                BelowTitleLabel.HeightRequest = 32;
+                BelowTitleLabel.Margin = new Thickness(3, 5, 3, 1);
 
                 var pad1 = new Thickness(6, 2);
                 LeftChipsLayout.Margin = new Thickness(6, 6, 0, 0);
@@ -480,7 +641,7 @@ public partial class AnimePosterCard : ContentView
                 NoteIndicatorIcon.HeightRequest = 11;
                 IndicatorsLayout.Margin = new Thickness(0, 30, 6, 0);
 
-                BottomBadgesLayout.Margin = new Thickness(0, 0, 6, 32);
+                BottomBadgesLayout.Margin = new Thickness(0, 0, 6, titleBelow ? 6 : 32);
                 BottomAirBorder.Padding = pad1;
                 BottomAirLabel.FontSize = 9;
                 RankBorder.Padding = pad1;
@@ -508,12 +669,11 @@ public partial class AnimePosterCard : ContentView
     /// </summary>
     public event EventHandler<object> LongPressed;
 
-#if WINDOWS
-    private Microsoft.UI.Xaml.UIElement _winElement;
-
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();
+        ApplyCornerRadius();
+#if WINDOWS
         if (_winElement != null)
         {
             _winElement.RightTapped -= OnWinRightTapped;
@@ -524,7 +684,30 @@ public partial class AnimePosterCard : ContentView
             _winElement = element;
             _winElement.RightTapped += OnWinRightTapped;
         }
+#endif
     }
+
+#if ANDROID
+    private sealed class RoundedRectOutlineProvider : Android.Views.ViewOutlineProvider
+    {
+        public float RadiusPx { get; }
+
+        public RoundedRectOutlineProvider(float radiusPx)
+        {
+            RadiusPx = radiusPx;
+        }
+
+        public override void GetOutline(Android.Views.View view, Android.Graphics.Outline outline)
+        {
+            if (view == null || outline == null || view.Width <= 0 || view.Height <= 0)
+                return;
+            outline.SetRoundRect(0, 0, view.Width, view.Height, RadiusPx);
+        }
+    }
+#endif
+
+#if WINDOWS
+    private Microsoft.UI.Xaml.UIElement _winElement;
 
     private void OnWinRightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
     {

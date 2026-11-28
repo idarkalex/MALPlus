@@ -29,7 +29,7 @@ namespace MALPlus.Models.Models.MalSpecific
             get
             {
                 var scorePart = Score > 0
-                    ? "★ " + Score.ToString("0.0", CultureInfo.InvariantCulture)
+                    ? Score.ToString("0.0", CultureInfo.InvariantCulture)
                     : "";
                 if (!string.IsNullOrEmpty(MediaType) && !string.IsNullOrEmpty(scorePart))
                     return $"{MediaType} · {scorePart}";

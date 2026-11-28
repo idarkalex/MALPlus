@@ -140,6 +140,20 @@ public partial class SettingsPage : ContentPage
                 };
             }
 
+            // Poster grid spacing
+            if (PosterGridSpacingValueLabel != null)
+            {
+                var idx = vm.PosterGridSpacingIndex;
+                PosterGridSpacingValueLabel.Text = idx switch
+                {
+                    1 => "2 dp",
+                    2 => "4 dp",
+                    3 => "8 dp",
+                    4 => "12 dp",
+                    _ => "Seamless (0 dp)"
+                };
+            }
+
             // 3. Default start page
             if (StartPageValueLabel != null)
             {
@@ -270,6 +284,32 @@ public partial class SettingsPage : ContentPage
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS OnPickGridColumnsClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickPosterGridSpacingClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var current = vm.PosterGridSpacingIndex;
+            var rows = vm.PosterGridSpacingOptions.Select((opt, idx) =>
+                new OptionsSheetItem(opt, null, value: idx == current ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Poster grid spacing",
+                "Empty gap between poster covers in grids", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = Array.IndexOf(vm.PosterGridSpacingOptions, picked);
+            if (newIndex >= 0 && newIndex != current)
+            {
+                vm.PosterGridSpacingIndex = newIndex;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS OnPickPosterGridSpacingClicked failed: " + ex.Message);
         }
     }
 

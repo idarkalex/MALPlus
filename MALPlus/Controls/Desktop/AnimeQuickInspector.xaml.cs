@@ -128,7 +128,7 @@ public partial class AnimeQuickInspector : ContentView
         AirLabel.Text = _item.TimeTillNextAirCache ?? string.Empty;
 
         ScoreChip.IsVisible = _item.GlobalScore > 0;
-        ScoreGlobalLabel.Text = _item.GlobalScore > 0 ? $"★ {_item.GlobalScore:0.00}" : string.Empty;
+        ScoreGlobalLabel.Text = _item.GlobalScore > 0 ? $"{_item.GlobalScore:0.00}" : string.Empty;
 
         UpdateMetaSubline();
 
@@ -139,7 +139,7 @@ public partial class AnimeQuickInspector : ContentView
         {
             StatusButtonLabel.Text = $"{_item.MyStatusBind} ▾";
             ProgressValueLabel.Text = _item.MyEpisodesBindShort;
-            MyScoreLabel.Text = _item.MyScore > 0 ? $"★ {_item.MyScore:0}" : "★ Rate";
+            MyScoreLabel.Text = _item.MyScore > 0 ? $"{_item.MyScore:0}" : "Rate";
         }
     }
 

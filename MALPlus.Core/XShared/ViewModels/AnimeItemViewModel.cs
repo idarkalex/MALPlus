@@ -1039,7 +1039,7 @@ private string _title;
                 switch (Settings.PosterScoreDisplay)
                 {
                     case 1: // Personal score
-                        return MyScore > 0 ? $"★ {MyScore:0.#}" : "";
+                        return MyScore > 0 ? $"{MyScore:0.#}" : "";
                     case 2: // Hidden
                         return "";
                     case 0: // Community mean score
@@ -1661,6 +1661,7 @@ private string _title;
                     Title = Title,
                     NewEpisodes = MyEpisodesFocused,
                     TotalEpisodes = AllEpisodesFocused,
+                    NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
                     IsVolumes = Settings.MangaFocusVolumes,
@@ -1707,6 +1708,7 @@ private string _title;
                     Title = Title,
                     NewEpisodes = MyEpisodes,
                     TotalEpisodes = AllEpisodes,
+                    NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
@@ -1763,6 +1765,7 @@ private string _title;
                         Title = Title,
                         NewEpisodes = MyEpisodesFocused,
                         TotalEpisodes = AllEpisodesFocused,
+                        NewScore = (int)MyScore,
                         Id = Id,
                         IsAnime = ParentAbstraction.RepresentsAnime,
                         IsVolumes = Settings.MangaFocusVolumes,
@@ -1861,6 +1864,7 @@ private string _title;
                 {
                     Title = Title,
                     NewStatus = MyStatus,
+                    NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
@@ -2152,6 +2156,7 @@ private string _title;
                                     Title = Title,
                                     NewEpisodes = MyEpisodes,
                                     TotalEpisodes = AllEpisodes,
+                                    NewScore = (int)MyScore,
                                     Id = Id,
                                     IsAnime = ParentAbstraction.RepresentsAnime,
                                     ImageUrl = ImgUrl,

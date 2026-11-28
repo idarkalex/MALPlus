@@ -98,6 +98,7 @@ public static class VideoWebViewHelper
         try
         {
             ActivePlatformWebView = wv;
+            wv.SetBackgroundColor(global::Android.Graphics.Color.Black);
             wv.SetLayerType(global::Android.Views.LayerType.Hardware, null);
             wv.Settings.JavaScriptEnabled = true;
             wv.Settings.DomStorageEnabled = true;
@@ -317,6 +318,12 @@ public static class VideoWebViewHelper
                 if (webView.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 wv2)
                     return;
 
+                try
+                {
+                    wv2.DefaultBackgroundColor = global::Windows.UI.Color.FromArgb(255, 0, 0, 0);
+                }
+                catch { }
+
                 if (state.LoadedHookedWv2 == null ||
                     !state.LoadedHookedWv2.TryGetTarget(out var hookedLoaded) ||
                     !ReferenceEquals(hookedLoaded, wv2))
@@ -410,8 +417,9 @@ public static class VideoWebViewHelper
         }
         try
         {
+            wv.SetBackgroundColor(global::Android.Graphics.Color.Black);
             wv.StopLoading();
-            wv.LoadUrl("about:blank");
+            wv.LoadData("<html><body style='margin:0;background:#000'></body></html>", "text/html", "utf-8");
         }
         catch (Exception ex)
         {
@@ -419,15 +427,19 @@ public static class VideoWebViewHelper
         }
 #elif WINDOWS
         if (webView != null && WinPlayerStates.TryGetValue(webView, out var st))
-            st.CurrentHtml = null;
-        if (webView?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 wv2 && wv2.CoreWebView2 != null)
+            st.CurrentHtml = "<html><body style='margin:0;background:#000'></body></html>";
+        if (webView?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 wv2)
         {
             try
             {
-                _ = wv2.CoreWebView2.ExecuteScriptAsync(
-                    "(function(){try{var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){m[i].pause();m[i].src='';}}catch(e){}})()");
-                wv2.CoreWebView2.Stop();
-                wv2.CoreWebView2.Navigate("about:blank");
+                wv2.DefaultBackgroundColor = global::Windows.UI.Color.FromArgb(255, 0, 0, 0);
+                if (wv2.CoreWebView2 != null)
+                {
+                    _ = wv2.CoreWebView2.ExecuteScriptAsync(
+                        "(function(){try{var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){m[i].pause();m[i].src='';}}catch(e){}})()");
+                    wv2.CoreWebView2.Stop();
+                    wv2.CoreWebView2.NavigateToString("<html><body style='margin:0;background:#000'></body></html>");
+                }
             }
             catch { }
         }
@@ -695,9 +707,9 @@ public static class VideoWebViewHelper
     /// <summary>Resolution spinner shown while we look for the OP/ED source.</summary>
     public static string BuildLoadingHtml()
     {
-        return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'/><style>" +
+        return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'/><meta name='color-scheme' content='dark'/><style>" +
                "@keyframes spin{to{transform:rotate(360deg)}}" +
-               "body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}" +
+               "html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}" +
                "#s{position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;" +
                "border:4px solid rgba(255,255,255,0.2);border-top-color:#0066FF;border-radius:50%;animation:spin 1s linear infinite}" +
                "</style></head><body><div id='s'></div></body></html>";
@@ -718,14 +730,14 @@ public static class VideoWebViewHelper
             ? "#stage{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#000}" +
               "#video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#000}" +
               "#splash{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;z-index:20;transition:opacity 0.3s;pointer-events:none}"
-            : "iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none}";
+            : "iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none;background:#000}";
 
         var wheelBridge =
             "<script>(function(){try{if(window.chrome&&window.chrome.webview){" +
             "window.addEventListener('wheel',function(e){try{window.chrome.webview.postMessage('WHEEL:'+Math.round(e.deltaY));}catch(err){}},{passive:true});" +
             "}}catch(err){}})();</script>";
 
-        return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'/>" +
+        return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'/><meta name='color-scheme' content='dark'/>" +
                "<style>*{box-sizing:border-box}" +
                "html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden;font-family:sans-serif;user-select:none}" +
                videoStyle + "</style></head><body>" + body +

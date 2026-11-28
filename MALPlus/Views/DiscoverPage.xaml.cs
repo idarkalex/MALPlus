@@ -302,7 +302,7 @@ public partial class DiscoverPage : ContentPage
         if (cached != null)
         {
             var scorePart = cached.Score > 0
-                ? "★ " + cached.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                ? cached.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                 : "Today's pick";
             DailyGemSubLabel.Text = string.IsNullOrEmpty(cached.Title)
                 ? scorePart
@@ -382,10 +382,13 @@ public partial class DiscoverPage : ContentPage
         finally { Release(); }
     }
 
+    internal void HandleHostAppearing() => OnAppearing();
+
+    internal void HandleHostDisappearing() => OnDisappearing();
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        (Shell.Current as AppShell)?.UpdateSharedBarVisibility();
         UpdateDailyGemTile();
 #if ANDROID
         StripEntryUnderline();

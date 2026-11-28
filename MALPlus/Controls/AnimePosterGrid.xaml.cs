@@ -380,15 +380,18 @@ public partial class AnimePosterGrid : ContentView
 
     private double EffectiveSpacing => Spacing > 0
         ? Spacing
-        : (MALPlus.XShared.Utils.Settings.PosterGridSpacing ? 8d : DefaultSpacing);
+        : MALPlus.XShared.Utils.Settings.PosterGridSpacingDp;
 
     public AnimePosterGrid()
     {
         InitializeComponent();
         var gap = EffectiveSpacing;
+        var initFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+            ? AnimePosterCard.GetTitleFooterHeight(130d)
+            : 0d;
         CellWidth = 130d;
-        CellHeight = DefaultCellHeight;
-        RowHeight = DefaultCellHeight + gap;
+        CellHeight = DefaultCellHeight + initFooter;
+        RowHeight = CellHeight + gap;
         ItemsView.Scrolled += OnItemsScrolled;
         SizeChanged += OnGridSizeChanged;
         Loaded += OnGridLoaded;
@@ -406,12 +409,15 @@ public partial class AnimePosterGrid : ContentView
         MALPlus.XShared.Utils.Settings.GridColumnsChanged += OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnGridLayoutSettingChanged;
     }
 
     private void UnsubscribeLayoutSettings()
     {
         MALPlus.XShared.Utils.Settings.GridColumnsChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
     }
 
     private void OnGridLayoutSettingChanged()
@@ -561,7 +567,11 @@ public partial class AnimePosterGrid : ContentView
         if (wantedCellWidth <= 0)
             return;
 
-        var wantedCellHeight = Math.Round(wantedCellWidth * 1.5d);
+        var posterHeight = Math.Round(wantedCellWidth * 1.5d);
+        var titleFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+            ? AnimePosterCard.GetTitleFooterHeight(wantedCellWidth)
+            : 0d;
+        var wantedCellHeight = posterHeight + titleFooter;
         var wantedRowHeight = wantedCellHeight + gap;
 
         if (Math.Abs(CellWidth - wantedCellWidth) > 0.5)

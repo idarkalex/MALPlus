@@ -274,6 +274,39 @@ protected ICommand _requestNavigationCommand;
             "Hidden (No score chip)"
         };
 
+        public static readonly int[] PosterGridSpacingValues = new[] { 0, 2, 4, 8, 12 };
+
+        public string[] PosterGridSpacingOptions { get; } = new[]
+        {
+            "None (0 dp · Seamless)",
+            "Minimal (2 dp)",
+            "Compact (4 dp)",
+            "Standard (8 dp)",
+            "Spacious (12 dp)"
+        };
+
+        public int PosterGridSpacingIndex
+        {
+            get
+            {
+                var dp = Settings.PosterGridSpacingDp;
+                var idx = Array.IndexOf(PosterGridSpacingValues, dp);
+                return idx >= 0 ? idx : (dp > 0 ? 3 : 0);
+            }
+            set
+            {
+                if (value < 0 || value >= PosterGridSpacingValues.Length)
+                    return;
+                var dp = PosterGridSpacingValues[value];
+                if (Settings.PosterGridSpacingDp == dp)
+                    return;
+                Settings.PosterGridSpacingDp = dp;
+                RaisePropertyChanged(() => PosterGridSpacingIndex);
+                RaisePropertyChanged(() => PosterGridSpacing);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
         public bool PosterGridSpacing
         {
             get => Settings.PosterGridSpacing;
@@ -283,6 +316,33 @@ protected ICommand _requestNavigationCommand;
                     return;
                 Settings.PosterGridSpacing = value;
                 RaisePropertyChanged(() => PosterGridSpacing);
+                RaisePropertyChanged(() => PosterGridSpacingIndex);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
+        public bool RoundedPosters
+        {
+            get => Settings.RoundedPosters;
+            set
+            {
+                if (Settings.RoundedPosters == value)
+                    return;
+                Settings.RoundedPosters = value;
+                RaisePropertyChanged(() => RoundedPosters);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
+        public bool PosterTitleBelow
+        {
+            get => Settings.PosterTitleBelow;
+            set
+            {
+                if (Settings.PosterTitleBelow == value)
+                    return;
+                Settings.PosterTitleBelow = value;
+                RaisePropertyChanged(() => PosterTitleBelow);
                 InvalidateSettings(resetData: false, refreshTitles: false);
             }
         }
