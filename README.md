@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="images/brand-header.png" width="280px" alt="MAL+ (MALPlus) Logo" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/brand-header.png" />
+    <source media="(prefers-color-scheme: light)" srcset="Branding/brand-wordmark-dark-alt.png" />
+    <img src="Branding/brand-wordmark-dark-alt.png" width="280px" alt="MAL+ (MALPlus) Logo" />
+  </picture>
 </p>
 
 <h1 align="center">MAL+ (MALPlus) — Enhanced MyAnimeList Client for Android &amp; Windows</h1>
