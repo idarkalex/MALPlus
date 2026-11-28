@@ -1,0 +1,17 @@
+<p><b>MAL+ (MALPlus)</b> is a fast, modern, open-source MyAnimeList client for Android built with native performance, zero ads, and zero telemetry.</p>
+
+<p>Manage your entire anime and manga library with instant offline startup, two-way MyAnimeList sync, native gesture navigation, and built-in creditless OP/ED streaming powered by AnimeThemes and AndroidX Media3 (ExoPlayer).</p>
+
+<p><b>Key Features</b></p>
+<ul>
+<li><b>Dual Anime &amp; Manga Library:</b> Track watching, completed, on-hold, dropped, and plan-to-watch/read lists with chapters, volumes, episodes, scores, tags, and private notes.</li>
+<li><b>Integrated AnimeThemes Player:</b> Stream creditless opening (OP) and ending (ED) video or audio directly inside anime details or through the seasonal OP/ED catalog.</li>
+<li><b>Customizable Poster Cards:</b> Choose grid density, spacing, score display modes (community, personal, or hidden), format chips (TV, OVA, Movie), and release season badges.</li>
+<li><b>Smart Discovery Hub:</b> Explore personalized "Because you liked..." recommendations, Hidden Gem finder, broadcast airing calendars, adapted-to-anime manga filters, and random OP/ED theme roulette.</li>
+<li><b>Native Forums &amp; Details:</b> Read and reply to MyAnimeList discussions, view cast, synopsis, franchise relations, and episode airing countdowns.</li>
+<li><b>Offline Seed Cache:</b> Opens your library instantly from local storage with zero blank loading screens.</li>
+<li><b>Privacy-First &amp; De-Googled Ready:</b> Zero ads, zero analytics, and zero Google Play Services dependency. Runs standalone on stock Android, GrapheneOS, CalyxOS, LineageOS, and microG.</li>
+</ul>
+
+<p><b>Permissions &amp; Data</b></p>
+<p>MAL+ stores your session credentials and library cache locally on your device and communicates only with MyAnimeList, Tenrai API, AnimeThemes, and GitHub Releases (when checking for updates).</p>

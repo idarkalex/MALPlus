@@ -12,6 +12,8 @@
 <p align="center">
   <a href="https://github.com/idarkalex/MALPlus/releases/latest"><img src="https://img.shields.io/badge/Android-Download%20APK-0066FF?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" /></a>
   &nbsp;
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.idarkalex.malplus%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fidarkalex%2FMALPlus%22%2C%22author%22%3A%22idarkalex%22%2C%22name%22%3A%22MAL%2B%22%7D"><img src="https://img.shields.io/badge/Get%20it%20on-Obtainium-6750A4?style=for-the-badge&logo=android&logoColor=white" alt="Get it on Obtainium" /></a>
+  &nbsp;
   <a href="https://github.com/idarkalex/MALPlus/releases/latest"><img src="https://img.shields.io/badge/Windows-Setup%20(.exe)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Setup" /></a>
   &nbsp;
   <a href="https://malplus.vercel.app"><img src="https://img.shields.io/badge/Website-malplus.vercel.app-101B2E?style=for-the-badge&logo=vercel&logoColor=white" alt="Official Website" /></a>
@@ -121,9 +123,10 @@ MAL+ is expanding to desktop! A dedicated Windows client built with .NET is curr
 Download the installer for your platform from the **[latest release](https://github.com/idarkalex/MALPlus/releases/latest)**:
 
 ### Android
-1. Download **`com.idarkalex.malplus-arm64.apk`** *(recommended for modern phones & tablets; use `x86_64.apk` for emulators/x64 devices)*.
-2. Open it on your device. If Android asks, allow *Install unknown apps* for your browser or file manager.
-3. Sign in with your MyAnimeList account. Future updates arrive through the built-in updater.
+1. **Recommended (auto-updates):** If you use [Obtainium](https://obtainium.imranr.dev/), **[Add MAL+ to Obtainium in one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.idarkalex.malplus%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fidarkalex%2FMALPlus%22%2C%22author%22%3A%22idarkalex%22%2C%22name%22%3A%22MAL%2B%22%7D)**.
+2. **Direct APK:** Download **`com.idarkalex.malplus-arm64.apk`** *(recommended for modern phones & tablets; use `x86_64.apk` for emulators/x64 devices)*.
+3. Open it on your device. If Android asks, allow *Install unknown apps* for your browser or file manager.
+4. Sign in with your MyAnimeList account. Future updates also arrive through the built-in updater.
 
 > **De-Googled friendly.** MAL+ needs no Google Play Services or proprietary frameworks. It runs on stock Android and on GrapheneOS, CalyxOS, LineageOS and microG.
 
@@ -200,8 +203,8 @@ MAL+ exists thanks to the open-source community:
 
 ---
 
-## License
+## License & Privacy
 
-MAL+ is open-source software under the **[GNU General Public License v3 (GPLv3)](LICENSE.md)**.
+MAL+ is open-source software under the **[GNU General Public License v3 (GPLv3)](LICENSE.md)**. See our **[Privacy Policy](PRIVACY_POLICY.md)** for full details on local storage and zero telemetry.
 
 <sub>MyAnimeList is a registered trademark of MyAnimeList, LLC. MAL+ is an independent open-source client and is not affiliated with or endorsed by MyAnimeList.</sub>

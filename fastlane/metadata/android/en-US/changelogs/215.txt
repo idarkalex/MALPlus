@@ -1,0 +1,4 @@
+• Visual Studio Live Preview: customize themes, grid columns, spacing, and poster badges in real time with offline bundled posters.
+• Dynamic Themes: Midnight Blue, Dark AMOLED, and Real Dark palettes.
+• Improved responsive grid & smoother poster loading.
+• Exportable local diagnostics bundle for bug reports.
