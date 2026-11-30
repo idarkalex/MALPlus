@@ -78,12 +78,14 @@
             </Border>
         </DataTemplate>
 
-        <!-- Templates for All (Everywhere) Tab -->
+        <!-- Templates for All (Everywhere) Tab. The section header is the same bar + InterBold 17
+             pair the Discover rails use, so both screens read as the same app. -->
         <DataTemplate x:Key="CategoryHeaderTemplate" x:DataType="search:SearchCategoryItem">
-            <HorizontalStackLayout Spacing="8" Margin="2,14,2,6" VerticalOptions="Center">
-                <BoxView WidthRequest="3" HeightRequest="13" Color="{StaticResource EmAccent}" VerticalOptions="Center" />
-                <Label Text="{Binding Name}" Style="{StaticResource SectionLabelStyle}"
-                       Margin="0" TextTransform="Uppercase" VerticalOptions="Center" />
+            <HorizontalStackLayout Spacing="8" Margin="0,16,0,4" VerticalOptions="Center">
+                <BoxView WidthRequest="3" HeightRequest="16" CornerRadius="2"
+                         Color="{StaticResource EmAccent}" VerticalOptions="Center" />
+                <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="17"
+                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
             </HorizontalStackLayout>
         </DataTemplate>
 
@@ -103,32 +105,22 @@
                     <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                         <Label Text="{Binding Item.Name}" FontFamily="InterSemiBold" FontSize="14"
                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
+                        <!-- Same blue/white PosterChip the poster cards use: format (TV/MOVIE),
+                             section (ANIME/MANGA/CHARACTER) and the score. -->
                         <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                            <Border BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 6" Padding="7,2"
-                                    IsVisible="{Binding Item.Payload.MediaType, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                                <Label Text="{Binding Item.Payload.MediaType}" FontFamily="InterSemiBold" FontSize="10"
-                                       TextColor="{StaticResource BrushText}" TextTransform="Uppercase" VerticalOptions="Center" />
-                            </Border>
-                            <Label Text="{Binding Item.Type}" FontFamily="Inter" FontSize="11.5"
-                                   TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
+                            <controls:PosterChip Text="{Binding FormatChipText}" ChipFontSize="10"
+                                                 IsVisible="{Binding FormatChipText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                            <controls:PosterChip Text="{Binding CategoryChipText}" ChipFontSize="10"
+                                                 IsVisible="{Binding CategoryChipText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
                             <Label Text="{Binding Item.Payload.StartYear}" FontFamily="Inter" FontSize="11.5"
                                    TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center"
                                    IsVisible="{Binding Item.Payload.StartYear, Converter={StaticResource BoolVis}}" />
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
-                    <Border Grid.Column="2" BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                            StrokeShape="RoundRectangle 8" Padding="8,4" VerticalOptions="Center"
-                            IsVisible="{Binding Item.Payload.Score, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                        <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                            <Label Text="&#xf005;" FontFamily="FontAwesome" FontSize="10"
-                                   TextColor="#F59E0B" VerticalOptions="Center" />
-                            <Label Text="{Binding Item.Payload.Score}" TextColor="{StaticResource BrushText}"
-                                   FontFamily="InterSemiBold" FontSize="11.5" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                    </Border>
+                    <controls:PosterChip Grid.Column="2" ChipFontSize="11"
+                                         Text="{Binding ScoreChipText}"
+                                         HorizontalOptions="End" VerticalOptions="Center"
+                                         IsVisible="{Binding ScoreChipText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
                 </Grid>
             </Border>
         </DataTemplate>
@@ -154,12 +146,7 @@
                         <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14"
                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
                         <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                            <Border BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 6" Padding="7,2">
-                                <Label Text="STUDIO" FontFamily="InterSemiBold" FontSize="10"
-                                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                            </Border>
+                            <controls:PosterChip Text="STUDIO" ChipFontSize="10" />
                             <Label Text="Anime catalogue" FontFamily="Inter" FontSize="11.5"
                                    TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
                         </HorizontalStackLayout>
@@ -193,12 +180,7 @@
                         <Label Text="{Binding Item.Name}" FontFamily="InterSemiBold" FontSize="14"
                                TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
                         <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                            <Border BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 6" Padding="7,2">
-                                <Label Text="USER" FontFamily="InterSemiBold" FontSize="10"
-                                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                            </Border>
+                            <controls:PosterChip Text="USER" ChipFontSize="10" />
                             <Label Text="MyAnimeList profile" FontFamily="Inter" FontSize="11.5"
                                    TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" />
                         </HorizontalStackLayout>

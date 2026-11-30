@@ -169,12 +169,12 @@ namespace MALPlus.XShared.ViewModels.Main
                 if (!studiosAdded && studioItems.Count > 0)
                     sections.Add(("Studios", studioItems.Cast<ISearchEverywhereItem>().ToList()));
 
+                // No separator rows: the section header already says where a group starts and
+                // ends, and the rule only added noise between them.
                 for (var si = 0; si < sections.Count; si++)
                 {
                     list.Add(new SearchCategoryItem { Name = sections[si].Header });
                     list.AddRange(sections[si].Items);
-                    if (si < sections.Count - 1)
-                        list.Add(new SearchEverywhereSeparator());
                 }
 
                 SearchResults.AddRange(list);
