@@ -155,6 +155,7 @@ public static class VideoWebViewHelper
     private sealed class WinPlayerState
     {
         public string CurrentHtml;
+        public string UserAgent;
         public bool HandlerHooked;
         public Action MouseMoved;
         public WeakReference<Microsoft.Web.WebView2.Core.CoreWebView2> HookedCore;
@@ -163,6 +164,31 @@ public static class VideoWebViewHelper
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<global::Microsoft.Maui.Controls.WebView, WinPlayerState> WinPlayerStates = new();
+
+#if WINDOWS
+    /// <summary>
+    ///     Overrides the WebView2 user agent. Needed by the article reader: ANN's image CDN
+    ///     answers 403 to every Edge user agent (the WebView2 default) and 200 to a plain
+    ///     Chrome one, which is why the pictures inside ANN stories never loaded.
+    /// </summary>
+    public static void SetWindowsUserAgent(global::Microsoft.Maui.Controls.WebView webView, string userAgent)
+    {
+        if (webView == null || string.IsNullOrWhiteSpace(userAgent))
+            return;
+
+        var state = WinPlayerStates.GetOrCreateValue(webView);
+        state.UserAgent = userAgent;
+        AttachWindowsMediaBehavior(webView);
+
+        try
+        {
+            if (webView.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 wv2 &&
+                wv2.CoreWebView2 != null)
+                wv2.CoreWebView2.Settings.UserAgent = userAgent;
+        }
+        catch { }
+    }
+#endif
 
     public static void LoadSource(global::Microsoft.Maui.Controls.WebView webView, string url, bool autoplay = true)
     {
@@ -220,6 +246,13 @@ public static class VideoWebViewHelper
         if (state.HookedCore != null && state.HookedCore.TryGetTarget(out var existingCore) && ReferenceEquals(existingCore, core))
             return;
         state.HookedCore = new WeakReference<Microsoft.Web.WebView2.Core.CoreWebView2>(core);
+
+        try
+        {
+            if (!string.IsNullOrEmpty(state.UserAgent))
+                core.Settings.UserAgent = state.UserAgent;
+        }
+        catch { }
 
         core.AddWebResourceRequestedFilter(
             PlayerVirtualUrlPrefix + "*",

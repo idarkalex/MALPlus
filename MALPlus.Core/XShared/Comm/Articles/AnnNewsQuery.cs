@@ -121,7 +121,7 @@ namespace MALPlus.XShared.Comm.Articles
                 return null;
             }
 
-            var cached = await DataCache.RetrieveArticleContentData($"ann_v4_{id}", MalNewsType.News);
+            var cached = await DataCache.RetrieveArticleContentData($"ann_v5_{id}", MalNewsType.News);
             if (cached != null)
             {
                 // Also on the cached path: the card only needs a cheap regex over the body we
@@ -238,6 +238,9 @@ namespace MALPlus.XShared.Comm.Articles
                     // Broken images must not leave giant empty blocks in the reader
                     img.SetAttributeValue("onerror", "this.style.display='none'");
                     img.SetAttributeValue("style", "max-width:100%;height:auto;");
+                    // Lazy loading defers anything below the fold, which inside the reader read as
+                    // "the pictures never load". The body is already small; load them eagerly.
+                    img.Attributes.Remove("loading");
                 }
 
                 // ANN keeps the hero image outside the body container: pull og:image
@@ -254,7 +257,7 @@ namespace MALPlus.XShared.Comm.Articles
                         inner = "<img src=\"" + ogUrl + "\" style=\"max-width:100%;height:auto;\" />" + inner;
                 }
 
-                DataCache.SaveArticleContentData($"ann_v4_{id}", inner, MalNewsType.News);
+                DataCache.SaveArticleContentData($"ann_v5_{id}", inner, MalNewsType.News);
                 RememberArticleThumb(id, inner);
                 return inner;
             }

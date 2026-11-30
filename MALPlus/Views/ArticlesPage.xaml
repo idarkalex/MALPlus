@@ -62,9 +62,13 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                 <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
             </Grid>
 
-            <RefreshView Grid.Row="1" IsRefreshing="{Binding LoadingVisibility}" Refreshing="OnRefreshing">
+            <!-- IsRefreshing is not bound to the view model any more: pointing it at
+                 LoadingVisibility made every load flip the control into refreshing, which
+                 raised Refreshing and fired a second Init on top of the first. The arrow is
+                 put away by OnRefreshing instead. -->
+            <RefreshView Grid.Row="1" x:Name="ArticlesRefresh" Refreshing="OnRefreshing">
                 <CollectionView x:Name="NewsList"
-                                ItemsSource="{Binding Articles}" SelectionMode="Single"
+                                SelectionMode="Single"
                                 SelectionChanged="OnArticleTapped">
                     <CollectionView.EmptyView>
                         <Label Text="No articles" FontFamily="Inter" FontSize="13"

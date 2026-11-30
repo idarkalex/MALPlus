@@ -61,6 +61,11 @@ public partial class DiscoverHomeTestPage : ContentPage
 #endif
         BentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
         BentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
+#if WINDOWS
+        // The Explore rail scrolls sideways exactly like a poster shelf, so it needs the same
+        // wheel/drag handling (and the same "a drag is not a tap" guard).
+        AttachDesktopCarouselHandlers(ExploreScroll);
+#endif
     }
 
     private static Color ThemeColor(string key, string fallbackHex) =>
@@ -683,7 +688,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         return true;
     }
 
-    private void AttachDesktopCarouselHandlers(ScrollView hScroll, RailRenderState state)
+    private void AttachDesktopCarouselHandlers(ScrollView hScroll, RailRenderState state = null)
     {
         if (hScroll == null)
             return;
@@ -702,15 +707,45 @@ public partial class DiscoverHomeTestPage : ContentPage
             sv.IsHorizontalScrollChainingEnabled = false;
             sv.IsVerticalScrollChainingEnabled = true;
 
+            // Mouse drag: WinUI only pans on touch by default, so the shelf could not be dragged
+            // with the pointer even though that is the obvious gesture on desktop. TranslateX
+            // manipulations also cover the mouse, and the delta is applied to the offset the
+            // gesture started from so the rail follows the pointer exactly.
+            sv.ManipulationMode = Microsoft.UI.Xaml.Input.ManipulationModes.TranslateX;
+            double manipulationStartOffset = 0;
+
+            sv.AddHandler(Microsoft.UI.Xaml.UIElement.ManipulationStartingEvent,
+                new Microsoft.UI.Xaml.Input.ManipulationStartingEventHandler((_, _) =>
+                {
+                    manipulationStartOffset = sv.HorizontalOffset;
+                    _suppressCardTapUntilTick = Environment.TickCount64 + 400;
+                }), handledEventsToo: true);
+
+            sv.AddHandler(Microsoft.UI.Xaml.UIElement.ManipulationDeltaEvent,
+                new Microsoft.UI.Xaml.Input.ManipulationDeltaEventHandler((_, args) =>
+                {
+                    if (sv.ScrollableWidth <= 0)
+                        return;
+                    var target = Math.Clamp(manipulationStartOffset - args.Cumulative.Translation.X,
+                        0d, sv.ScrollableWidth);
+                    sv.ChangeView(target, null, null, disableAnimation: true);
+                    _suppressCardTapUntilTick = Environment.TickCount64 + 400;
+                    args.Handled = true;
+                }), handledEventsToo: true);
+
             bool isPointerDown = false;
             bool isDragging = false;
             double dragStartX = 0;
             double dragStartOffset = 0;
 
-            sv.PointerEntered += (_, _) => _hoveredRail = state;
+            sv.PointerEntered += (_, _) =>
+            {
+                if (state != null)
+                    _hoveredRail = state;
+            };
             sv.PointerExited += (_, _) =>
             {
-                if (ReferenceEquals(_hoveredRail, state))
+                if (state != null && ReferenceEquals(_hoveredRail, state))
                     _hoveredRail = null;
             };
 
@@ -776,16 +811,31 @@ public partial class DiscoverHomeTestPage : ContentPage
                     }
 
                     var dx = pt.Position.X - dragStartX;
-                    if (!isDragging && Math.Abs(dx) > 6d)
+                    if (!isDragging && Math.Abs(dx) > 8d)
                     {
                         isDragging = true;
                         sv.CapturePointer(args.Pointer);
+                        // The card's Tapped is raised by the child before this parent handler
+                        // ever sees the release, so marking the suppression on release is too
+                        // late: the drag had already opened the details page. Mark it here,
+                        // the instant the drag is recognised.
+                        _suppressCardTapUntilTick = Environment.TickCount64 + 400;
                     }
 
                     if (isDragging && sv.ScrollableWidth > 0)
                     {
                         var nextX = Math.Clamp(dragStartOffset - dx, 0d, sv.ScrollableWidth);
                         sv.ChangeView(nextX, null, null, disableAnimation: true);
+                        args.Handled = true;
+                    }
+
+                    if (isDragging)
+                    {
+                        // Keep the window alive for as long as the drag lasts: the long-press
+                        // recognizer fires half a second into the gesture, while the pointer is
+                        // still down, and without this it opened the poster options sheet in
+                        // the middle of scrolling the rail.
+                        _suppressCardTapUntilTick = Environment.TickCount64 + 400;
                         args.Handled = true;
                     }
                 }), handledEventsToo: true);
@@ -796,7 +846,7 @@ public partial class DiscoverHomeTestPage : ContentPage
                     return;
                 if (isDragging)
                 {
-                    _suppressCardTapUntilTick = Environment.TickCount64 + 240;
+                    _suppressCardTapUntilTick = Environment.TickCount64 + 350;
                     try { sv.ReleasePointerCapture(args.Pointer); } catch { }
                     args.Handled = true;
                 }
@@ -986,6 +1036,11 @@ public partial class DiscoverHomeTestPage : ContentPage
     private async Task HandleCardLongPressAsync(DiscoveryItem item, AnimeItemViewModel vm)
     {
         if (item == null)
+            return;
+
+        // A long press that lands in the middle of a horizontal drag is not a request for the
+        // options sheet: the rail is being scrolled.
+        if (Environment.TickCount64 < _suppressCardTapUntilTick)
             return;
 
         var rows = new List<OptionsSheetItem>

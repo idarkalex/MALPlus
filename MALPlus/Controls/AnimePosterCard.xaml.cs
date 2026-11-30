@@ -402,6 +402,19 @@ public partial class AnimePosterCard : ContentView
         Unloaded += OnCardUnloaded;
         UpdateTitlePlacement();
         ApplyCornerRadius();
+#if WINDOWS
+        // Desktop has no touch hold: keeping the left button down is how a shelf is dragged, and
+        // the recognizer fired half a second into that drag and opened the poster options sheet
+        // over the page. Right-click opens the same menu, so the recognizer is removed here.
+        for (var i = GestureRecognizers.Count - 1; i >= 0; i--)
+        {
+            if (GestureRecognizers[i] is LongPressGestureRecognizer longPress)
+            {
+                longPress.LongPressed -= OnLongPressed;
+                GestureRecognizers.RemoveAt(i);
+            }
+        }
+#endif
     }
 
     private void OnCardClipHandlerChanged(object sender, EventArgs e)
