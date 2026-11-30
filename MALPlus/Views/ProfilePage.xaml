@@ -64,8 +64,10 @@
                     BorderColor="{DynamicResource EmBorder}" BorderWidth="1" CornerRadius="8" Padding="20,10" />
         </VerticalStackLayout>
 
-        <!-- Main RefreshView with ONE single outer ScrollView -->
-        <RefreshView IsRefreshing="{Binding LoadingVisibility}" Refreshing="OnRefreshing"
+        <!-- Main RefreshView with ONE single outer ScrollView. IsRefreshing is not bound to
+             LoadingVisibility any more: turning that flag on made the control raise Refreshing,
+             so every load fired a second forced fetch on top of itself. -->
+        <RefreshView x:Name="ProfileRefresh" Refreshing="OnRefreshing"
                      IsVisible="{Binding LoadingVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
             <ScrollView>
                 <VerticalStackLayout Spacing="14" Padding="16,8,16,36">
