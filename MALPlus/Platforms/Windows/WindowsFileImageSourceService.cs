@@ -30,8 +30,9 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
             return null;
 
         var filename = imageSource.File;
+        var useStaticCache = !filename.EndsWith(".img", StringComparison.OrdinalIgnoreCase);
 
-        if (Cache.TryGetValue(filename, out var cached))
+        if (useStaticCache && Cache.TryGetValue(filename, out var cached))
             return new ImageSourceServiceResult(cached);
 
         try
@@ -46,7 +47,7 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
                 {
                     try
                     {
-                        if (Cache.TryGetValue(filename, out var c))
+                        if (useStaticCache && Cache.TryGetValue(filename, out var c))
                         {
                             stream.Dispose();
                             return new ImageSourceServiceResult(c);
@@ -56,7 +57,8 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
                         {
                             var bitmap = new BitmapImage();
                             await bitmap.SetSourceAsync(stream);
-                            Cache[filename] = bitmap;
+                            if (useStaticCache)
+                                Cache[filename] = bitmap;
                             return (IImageSourceServiceResult<WImageSource>?)new ImageSourceServiceResult(bitmap);
                         }
                     }

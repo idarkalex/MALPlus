@@ -191,6 +191,69 @@ namespace MALPlus.XShared.Comm.Discovery
             return rail;
         }
 
+        public sealed class AiringTodayEntry
+        {
+            public int MalId { get; set; }
+            public string ImgUrl { get; set; }
+        }
+
+        public static async Task<List<AiringTodayEntry>> TryGetAiringTodayEntriesAsync(CancellationToken ct)
+        {
+            var entries = new List<AiringTodayEntry>();
+            try
+            {
+                var tag = CurrentCacheTag();
+                var cacheKey = $"airing_today_entries_{tag}";
+                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<AiringTodayEntry>>>(cacheKey, CacheFolder, 1);
+                if (cached != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl && cached.Payload != null)
+                    return cached.Payload;
+
+                var raw = await TenraiClient.GetRawJsonAsync(ContentFilter.Query("schedules?filter=today&page=1&limit=25"));
+                if (!string.IsNullOrEmpty(raw) && !ct.IsCancellationRequested)
+                {
+                    using var doc = JsonDocument.Parse(raw);
+                    if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+                    {
+                        var seen = new HashSet<int>();
+                        foreach (var entry in data.EnumerateArray())
+                        {
+                            if (!entry.TryGetProperty("mal_id", out var idProp) || idProp.ValueKind != JsonValueKind.Number)
+                                continue;
+                            var id = idProp.GetInt32();
+                            if (id <= 0 || !seen.Add(id))
+                                continue;
+
+                            string imgUrl = null;
+                            if (entry.TryGetProperty("images", out var images) &&
+                                images.TryGetProperty("jpg", out var jpg))
+                            {
+                                if (jpg.TryGetProperty("large_image_url", out var largeProp) && largeProp.ValueKind == JsonValueKind.String)
+                                    imgUrl = largeProp.GetString();
+                                if (string.IsNullOrWhiteSpace(imgUrl) &&
+                                    jpg.TryGetProperty("image_url", out var imgProp) && imgProp.ValueKind == JsonValueKind.String)
+                                    imgUrl = imgProp.GetString();
+                            }
+
+                            entries.Add(new AiringTodayEntry { MalId = id, ImgUrl = imgUrl });
+                        }
+                    }
+
+                    if (entries.Count > 0)
+                    {
+                        await DataCache.SaveData(new HomeCacheEnvelope<List<AiringTodayEntry>>
+                        {
+                            FetchedUtc = DateTime.UtcNow,
+                            Payload = entries
+                        }, cacheKey, CacheFolder);
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return entries;
+        }
+
         public static async Task<HashSet<int>> TryGetAiringTodayIdsAsync(CancellationToken ct)
         {
             var ids = new HashSet<int>();

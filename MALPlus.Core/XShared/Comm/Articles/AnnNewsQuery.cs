@@ -35,11 +35,20 @@ namespace MALPlus.XShared.Comm.Articles
                 action();
         }
 
-        private static readonly System.Net.Http.HttpClient AnnClient = new System.Net.Http.HttpClient();
+        private static readonly System.Net.Http.HttpClient AnnClient = CreateAnnClient();
 
-        static AnnNewsQuery()
+        private static System.Net.Http.HttpClient CreateAnnClient()
         {
-            AnnClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+            var handler = new System.Net.Http.HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip |
+                                         DecompressionMethods.Deflate |
+                                         DecompressionMethods.Brotli
+            };
+            var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+            return client;
         }
 
         public async Task<List<MalNewsUnitModel>> GetAnnNewsIndex(bool force = false)
@@ -296,27 +305,41 @@ namespace MALPlus.XShared.Comm.Articles
         {
             if (entries == null || entries.Count == 0)
                 return;
-            var pending = 0;
-            var warmed = 0;
-            var failures = 0;
-            foreach (var entry in entries)
+
+            // Warm already-known thumbnails first in parallel so visible cards appear immediately on Windows
+            // instead of queueing behind slow HTML article fetches.
+            if (ImagePrewarmer != null)
             {
-                if (!string.IsNullOrEmpty(entry.ImgUrl))
+                var knownTasks = new List<Task>();
+                foreach (var entry in entries)
                 {
-                    if (ImagePrewarmer != null && warmed < AnnThumbPrefetchCount)
+                    if (string.IsNullOrEmpty(entry.ImgUrl))
+                        continue;
+                    if (knownTasks.Count >= AnnThumbPrefetchCount)
+                        break;
+                    var captured = entry;
+                    knownTasks.Add(Task.Run(async () =>
                     {
-                        warmed++;
                         try
                         {
-                            await ImagePrewarmer(entry.ImgUrl);
-                            DispatchToUi(() => entry.NotifyImgRefreshed());
+                            await ImagePrewarmer(captured.ImgUrl).ConfigureAwait(false);
+                            DispatchToUi(() => captured.NotifyImgRefreshed());
                         }
                         catch
                         {
                         }
-                    }
-                    continue;
+                    }));
                 }
+                if (knownTasks.Count > 0)
+                    await Task.WhenAll(knownTasks).ConfigureAwait(false);
+            }
+
+            var pending = 0;
+            var failures = 0;
+            foreach (var entry in entries)
+            {
+                if (!string.IsNullOrEmpty(entry.ImgUrl))
+                    continue;
                 if (string.IsNullOrEmpty(entry.Id))
                     continue;
                 // The budget covers several screens. It used to stop at the twelfth story, which

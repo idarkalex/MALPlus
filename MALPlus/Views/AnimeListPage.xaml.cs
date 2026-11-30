@@ -78,7 +78,7 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
 
     internal void PreloadRootData()
     {
-        if (string.IsNullOrEmpty(RootRoute))
+        if (string.IsNullOrEmpty(RootRoute) || _applied || HasPendingRootRouteFor(RootRoute))
             return;
         var isManga = string.Equals(RootRoute, "manga", StringComparison.OrdinalIgnoreCase);
         var mode = isManga ? (int)AnimeListWorkModes.Manga : (int)AnimeListWorkModes.Anime;
@@ -93,6 +93,16 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
     private static DateTime _pendingRootRouteAt;
     private string _rootResetSuppressedFor;
     private DateTime _rootResetSuppressedAt;
+
+    private static bool HasPendingRootRouteFor(string rootRoute)
+    {
+        var pending = _pendingRootRoute;
+        if (string.IsNullOrEmpty(pending) || string.IsNullOrEmpty(rootRoute))
+            return false;
+        if ((DateTime.UtcNow - _pendingRootRouteAt).TotalSeconds > 5)
+            return false;
+        return RouteTargetsRoot(pending, rootRoute);
+    }
 
     internal static void SetPendingRootRoute(string route)
     {
@@ -630,7 +640,7 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
             _rootResetSuppressedFor = RootRoute;
             _rootResetSuppressedAt = DateTime.UtcNow;
         }
-        if (_applied && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
+        if (_applied && (Vm?.AnimeItems?.Count ?? 0) > 0 && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
             return;
         _lastShellRoute = route;
         ApplyRoute(route);
@@ -2832,7 +2842,6 @@ case AnimeListWorkModes.SeasonalAnime:
         QuickInspector?.CollapseDrawer();
         if (QuickInspectorCol != null)
             QuickInspectorCol.Width = new GridLength(0);
-        AnimeGrid?.ClearMinimumCardWidth();
 #endif
     }
 
@@ -2891,6 +2900,8 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         TrailerOverlay.IsVisible = true;
         _trailerWebView.IsVisible = true;
+        VideoWebViewHelper.AttachDesktopAutoHideControls(TrailerOverlay, TrailerOverlayControls, _trailerWebView);
+        VideoWebViewHelper.ShowDesktopControlsTemporarily(TrailerOverlayControls);
         VideoWebViewHelper.LoadSource(_trailerWebView, url);
         VideoWebViewHelper.BackHandler = CloseTrailerOverlayIfOpen;
     }
@@ -2994,10 +3005,6 @@ case AnimeListWorkModes.SeasonalAnime:
         if (QuickInspector != null &&
             (!QuickInspector.IsVisible || QuickInspector.CurrentItem?.Id != viewModel.Id))
         {
-            if (!QuickInspector.IsVisible && AnimeGrid != null && AnimeGrid.CellWidth > 80d)
-                AnimeGrid.LockMinimumCardWidth(AnimeGrid.CellWidth);
-            if (QuickInspectorCol != null)
-                QuickInspectorCol.Width = new GridLength(Controls.Desktop.AnimeQuickInspector.DrawerWidth);
             QuickInspector.ShowItem(viewModel, IsCurrentModeManga());
             return;
         }

@@ -501,7 +501,7 @@ public partial class AnimePosterGrid : ContentView
         {
             var gap = EffectiveSpacing;
             var usable = Math.Max(0, availableWidth - (FixedHeight ? 0d : 18d) - gap * 2);
-            var minCard = _lockedMinCardWidth > 80d ? _lockedMinCardWidth : 175d;
+            var minCard = _lockedMinCardWidth > 80d ? _lockedMinCardWidth : 144d;
             var desktopSpan = (int)Math.Floor((usable + gap) / (minCard + gap));
             return Math.Clamp(desktopSpan, 2, 8);
         }
@@ -634,6 +634,9 @@ public partial class AnimePosterGrid : ContentView
         var availableWidth = _lastWidth > 0 ? _lastWidth : (Width > 0 ? Width : 0);
         if (availableWidth <= 0)
         {
+            if (UseWinRowGrid)
+                return;
+
             try
             {
                 var displayWidth = DeviceDisplay.Current.MainDisplayInfo.Width / DeviceDisplay.Current.MainDisplayInfo.Density;
@@ -696,7 +699,7 @@ public partial class AnimePosterGrid : ContentView
             if (!ReferenceEquals(ItemsView.ItemTemplate, _winRowTemplate))
                 ItemsView.ItemTemplate = _winRowTemplate;
 
-            if (!wasApplied || spanChanged || sizeChanged || _winRowsRebuildNeeded || !ReferenceEquals(ItemsView.ItemsSource, _winRows))
+            if (!wasApplied || spanChanged || _winRowsRebuildNeeded || !ReferenceEquals(ItemsView.ItemsSource, _winRows))
             {
                 var savedItemIdx = spanChanged ? _firstVisibleItemIndex : 0;
                 _winRows = BuildPosterRows(_logicalItemsSource, span, CellWidth, CellHeight, gap);
@@ -720,6 +723,13 @@ public partial class AnimePosterGrid : ContentView
                         _isResettingWinLayout = false;
                     }
                 });
+            }
+            else if (sizeChanged && _winRows != null)
+            {
+                // Update existing row dimensions in place without replacing ItemsSource (prevents WinUI cell flash).
+                foreach (var row in _winRows)
+                    row.UpdateMetrics(CellWidth, CellHeight, gap);
+                _spanApplied = true;
             }
             else
             {
@@ -871,9 +881,11 @@ public partial class AnimePosterGrid : ContentView
     private sealed class PosterRow
     {
         public IReadOnlyList<object> Items { get; }
-        public double CellWidth { get; }
-        public double CellHeight { get; }
-        public double Gap { get; }
+        public double CellWidth { get; private set; }
+        public double CellHeight { get; private set; }
+        public double Gap { get; private set; }
+
+        public event Action MetricsChanged;
 
         public PosterRow(IReadOnlyList<object> items, double cellWidth, double cellHeight, double gap)
         {
@@ -882,11 +894,20 @@ public partial class AnimePosterGrid : ContentView
             CellHeight = cellHeight;
             Gap = gap;
         }
+
+        public void UpdateMetrics(double cellWidth, double cellHeight, double gap)
+        {
+            CellWidth = cellWidth;
+            CellHeight = cellHeight;
+            Gap = gap;
+            MetricsChanged?.Invoke();
+        }
     }
 
     private sealed class PosterRowView : HorizontalStackLayout
     {
         private readonly AnimePosterGrid _owner;
+        private PosterRow _boundRow;
 
         public PosterRowView(AnimePosterGrid owner)
         {
@@ -894,9 +915,35 @@ public partial class AnimePosterGrid : ContentView
             HorizontalOptions = LayoutOptions.Start;
         }
 
+        private void ApplyChildMetrics()
+        {
+            if (_boundRow == null)
+                return;
+            Spacing = _boundRow.Gap;
+            HeightRequest = _boundRow.CellHeight;
+            for (int i = 0; i < Children.Count; i++)
+            {
+                if (Children[i] is not View v)
+                    continue;
+                if (i < _boundRow.Items.Count)
+                {
+                    v.WidthRequest = _boundRow.CellWidth;
+                    v.HeightRequest = _boundRow.CellHeight;
+                }
+            }
+        }
+
+        private void OnRowMetricsChanged() => MainThread.BeginInvokeOnMainThread(ApplyChildMetrics);
+
         protected override void OnBindingContextChanged()
         {
             base.OnBindingContextChanged();
+            if (_boundRow != null)
+            {
+                _boundRow.MetricsChanged -= OnRowMetricsChanged;
+                _boundRow = null;
+            }
+
             if (BindingContext is not PosterRow row)
             {
                 foreach (var child in Children)
@@ -910,6 +957,8 @@ public partial class AnimePosterGrid : ContentView
                 return;
             }
 
+            _boundRow = row;
+            _boundRow.MetricsChanged += OnRowMetricsChanged;
             Spacing = row.Gap;
             HeightRequest = row.CellHeight;
             var template = _owner.ResolveCellTemplate();

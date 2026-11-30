@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using MALPlus.Models.Enums;
 using MALPlus.Models.Models.ApiResponses;
 
 namespace MALPlus.Models.Models.Search
@@ -47,6 +48,22 @@ namespace MALPlus.Models.Models.Search
     {
         public SearchEverywhereUserItem(Item item) : base(item)
         {
+        }
+    }
+
+    public class SearchEverywhereStudioItem : ISearchEverywhereItem
+    {
+        public AnimeStudios Studio { get; }
+        public int MalId { get; }
+        public string Name { get; }
+        public string IconUrl { get; set; }
+
+        public SearchEverywhereStudioItem(AnimeStudios studio, int malId, string name, string iconUrl = "")
+        {
+            Studio = studio;
+            MalId = malId;
+            Name = name;
+            IconUrl = iconUrl ?? "";
         }
     }
 }

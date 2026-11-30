@@ -145,7 +145,7 @@
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                <Label Text="Visual Studio" FontFamily="InterBold" FontSize="15"
+                                <Label Text="Visual setup" FontFamily="InterBold" FontSize="15"
                                        TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                                 <Border Padding="6,1" StrokeShape="RoundRectangle 5"
                                         BackgroundColor="#1F0066FF" StrokeThickness="0" VerticalOptions="Center">
@@ -180,7 +180,7 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf53f;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf1fc;" FontFamily="FontAwesome" FontSize="16"
                                        TextColor="{StaticResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
@@ -441,34 +441,6 @@
 
                 <!-- ==================== SUBCATEGORIA 1: APARIENCIA ==================== -->
                 <VerticalStackLayout x:Name="CategoryAppearanceContent" IsVisible="False" Spacing="0">
-                    <!-- Quick Visual Studio entry at top of Appearance -->
-                    <Border BackgroundColor="{DynamicResource EmSheet}"
-                            Stroke="#660066FF" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 14" Padding="14,12" Margin="0,6,0,4">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnOpenVisualSetupClicked" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" InputTransparent="True">
-                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
-                                    BackgroundColor="#1F0066FF" Stroke="#4D0066FF" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf06e;" FontFamily="FontAwesome" FontSize="15"
-                                       TextColor="#60A5FA" HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Interactive Visual Studio" FontFamily="InterBold" FontSize="14"
-                                       TextColor="{StaticResource BrushText}" />
-                                <Label Text="Preview theme, grid &amp; poster badges side-by-side" Style="{StaticResource SettingDesc}" />
-                            </VerticalStackLayout>
-                            <Border Grid.Column="2" BackgroundColor="#0066FF" StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 8" HeightRequest="28" Padding="10,0"
-                                    VerticalOptions="Center">
-                                <Label Text="Preview" FontFamily="InterSemiBold" FontSize="11"
-                                       TextColor="White" VerticalOptions="Center" HorizontalOptions="Center" />
-                            </Border>
-                        </Grid>
-                    </Border>
-
                     <HorizontalStackLayout Style="{StaticResource SectionHeader}">
                         <BoxView Style="{StaticResource SectionAccent}" />
                         <Label Text="THEME &amp; LAYOUT" Style="{StaticResource SectionLabel}" />
@@ -552,8 +524,16 @@
                                 <Switch Grid.Column="1" IsToggled="{Binding PosterTitleBelow}"
                                         SemanticProperties.Description="Title below posters" />
                             </Grid>
-                            <BoxView Style="{StaticResource SettingDivider}" />
+                        </VerticalStackLayout>
+                    </Border>
 
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="BEHAVIOR &amp; CONTENT" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <VerticalStackLayout Spacing="0">
                             <!-- Start Page -->
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                                 <Grid.GestureRecognizers>

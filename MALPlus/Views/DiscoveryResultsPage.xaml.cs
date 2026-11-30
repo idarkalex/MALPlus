@@ -207,6 +207,8 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
         {
             var webView = EnsureVideoWebView();
             VideoOverlay.IsVisible = true;
+            VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+            VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
             OrientationPolicy.SetVideoActive(true);
             VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
             // Opening in portrait too: the bars are visible and reserve space of their own.

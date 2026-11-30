@@ -170,6 +170,8 @@ protected override void OnDisappearing()
         SearchEntry?.Unfocus();
         CharSearchEntry?.Unfocus();
         AllSearchEntry?.Unfocus();
+        StudioSearchEntry?.Unfocus();
+        UserSearchEntry?.Unfocus();
         HideKeyboard();
         ScrollTabIntoView(idx);
         switch (idx)
@@ -202,7 +204,7 @@ protected override void OnDisappearing()
             case 5:
                 _catalogueModeIsGenre = false;
                 MainVm.Init(new SearchPageNavigationArgs { ByStudio = true, Anime = true, IsCatalogue = true });
-                var studioIds = MainVm.AvailableSelectionChoices
+                var studioIds = MainVm.AllStudioChoices
                     .Where(choice => choice.MalId > 0)
                     .Select(choice => choice.MalId);
                 StudioIconCache.WarmMap(studioIds);
@@ -221,6 +223,7 @@ protected override void OnDisappearing()
             3 => TabCharacters,
             4 => TabGenres,
             5 => TabStudios,
+            6 => TabUsers,
             _ => null
         };
         if (target != null && TabStripScroll != null)
@@ -238,7 +241,7 @@ protected override void OnDisappearing()
 
     private void UpdateTabChipStyles()
     {
-        if (TabAll == null || TabAnime == null || TabManga == null || TabCharacters == null || TabGenres == null || TabStudios == null)
+        if (TabAll == null || TabAnime == null || TabManga == null || TabCharacters == null || TabGenres == null || TabStudios == null || TabUsers == null)
             return;
 
         TabChipHelper.ApplyStyle(TabAll, _searchTabIndex == 0);
@@ -247,12 +250,13 @@ protected override void OnDisappearing()
         TabChipHelper.ApplyStyle(TabCharacters, _searchTabIndex == 3);
         TabChipHelper.ApplyStyle(TabGenres, _searchTabIndex == 4);
         TabChipHelper.ApplyStyle(TabStudios, _searchTabIndex == 5);
+        TabChipHelper.ApplyStyle(TabUsers, _searchTabIndex == 6);
     }
 
     bool ITabSwipeHost.TrySwipe(int direction)
     {
         var next = _searchTabIndex + (direction > 0 ? 1 : -1);
-        if (next < 0 || next > 5)
+        if (next < 0 || next > 6)
             return false;
 
         SelectTab(next);
@@ -267,6 +271,53 @@ protected override void OnDisappearing()
         AllSearchEntry?.Focus();
     }
 
+    private void OnClearCharQueryClicked(object sender, EventArgs e)
+    {
+        CharQuery = "";
+        CharSearchEntry?.Focus();
+    }
+
+    private void OnClearStudioQueryClicked(object sender, EventArgs e)
+    {
+        MainVm.StudioFilterQuery = string.Empty;
+        StudioSearchEntry?.Focus();
+    }
+
+    private void OnSearchEntryHandlerChanged(object sender, EventArgs e)
+    {
+        if (sender is not Entry entry || entry.Handler?.PlatformView == null)
+            return;
+
+#if ANDROID
+        if (entry.Handler.PlatformView is global::Android.Widget.EditText edit)
+        {
+            edit.Background = null;
+            edit.SetBackgroundColor(global::Android.Graphics.Color.Transparent);
+            edit.SetPadding(0, 0, 0, 0);
+            edit.SetMinimumHeight(0);
+            edit.Gravity = global::Android.Views.GravityFlags.CenterVertical |
+                           global::Android.Views.GravityFlags.Start;
+        }
+#elif WINDOWS
+        if (entry.Handler.PlatformView is Microsoft.UI.Xaml.Controls.TextBox textBox)
+        {
+            var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            textBox.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
+            textBox.Background = transparent;
+            textBox.Padding = new Microsoft.UI.Xaml.Thickness(0);
+            textBox.MinHeight = 0;
+            textBox.VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center;
+            textBox.VerticalContentAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center;
+            textBox.Resources["TextControlBackground"] = transparent;
+            textBox.Resources["TextControlBackgroundPointerOver"] = transparent;
+            textBox.Resources["TextControlBackgroundFocused"] = transparent;
+            textBox.Resources["TextControlBorderBrush"] = transparent;
+            textBox.Resources["TextControlBorderBrushPointerOver"] = transparent;
+            textBox.Resources["TextControlBorderBrushFocused"] = transparent;
+        }
+#endif
+    }
+
     private void ExecuteAllSearch()
     {
         var q = AllQuery?.Trim();
@@ -274,14 +325,20 @@ protected override void OnDisappearing()
         {
             EverywhereVm.Init(new SearchPageNavigationArgs { Query = q, ForceQuery = true });
             MainVm.InternalQuery = q;
+            MainVm.UserQuery = q;
             CharQuery = q;
         }
     }
 
-    private void OnEverywhereItemTapped(object sender, EventArgs e)
+    private async void OnEverywhereItemTapped(object sender, EventArgs e)
     {
         if (sender is not BindableObject bo || bo.BindingContext is not ISearchEverywhereItem item)
             return;
+        if (item is SearchEverywhereStudioItem studioItem)
+        {
+            await NavigateToStudioListAsync(studioItem.Studio);
+            return;
+        }
         if (item is SearchEverywhereAnimeItem anime)
             EverywhereVm.NavigateAnimeDetails(anime);
         else if (item is SearchEverywhereMangaItem manga)
@@ -289,9 +346,42 @@ protected override void OnDisappearing()
         else if (item is SearchEverywhereCharacterItem ch)
             EverywhereVm.NavigateCharacterDetails(ch);
         else if (item is SearchEverywhereUserItem u)
-            EverywhereVm.NavigateUserDetails(u);
+            await NavigateToUserProfileAsync(u.Item?.Name);
         else if (item is SearchEverywherePersonItem p)
             EverywhereVm.NavigatePersonDetails(p);
+    }
+
+    private async Task NavigateToUserProfileAsync(string username)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+            return;
+        try
+        {
+            AllSearchEntry?.Unfocus();
+            UserSearchEntry?.Unfocus();
+            HideKeyboard();
+            await Shell.Current.GoToAsync($"profile?user={Uri.EscapeDataString(username)}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS SearchPage user nav failed: " + ex.Message);
+        }
+    }
+
+    private async Task NavigateToStudioListAsync(AnimeStudios studio)
+    {
+        try
+        {
+            AllSearchEntry?.Unfocus();
+            StudioSearchEntry?.Unfocus();
+            HideKeyboard();
+            await Shell.Current.GoToAsync(
+                $"animelist?mode={(int)AnimeListWorkModes.AnimeByStudio}&type={Uri.EscapeDataString(studio.ToString())}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS SearchPage studio nav failed: " + ex.Message);
+        }
     }
 
     /// <summary>
@@ -300,7 +390,7 @@ protected override void OnDisappearing()
     /// </summary>
     private void OnStudioIconResolved(int malId, string url)
     {
-        var choices = MainVm.AvailableSelectionChoices;
+        var choices = MainVm.AllStudioChoices;
         if (choices == null || string.IsNullOrEmpty(url))
             return;
         foreach (var choice in choices)
@@ -319,7 +409,7 @@ protected override void OnDisappearing()
     /// </summary>
     private void OnStudioIconMapReady()
     {
-        var choices = MainVm.AvailableSelectionChoices;
+        var choices = MainVm.AllStudioChoices;
         if (choices == null)
             return;
         foreach (var choice in choices)
@@ -594,6 +684,12 @@ private async void OnGenreStudioSelected(object sender, SelectionChangedEventArg
             if (e.CurrentSelection.FirstOrDefault() is SearchChoiceItem choice)
             {
                 ((CollectionView)sender).SelectedItem = null;
+                if (choice.Value is AnimeStudios studio)
+                {
+                    await NavigateToStudioListAsync(studio);
+                    return;
+                }
+
                 var isGenre = SearchTabIndex == 4 || (IsMainTabVisible && _catalogueModeIsGenre);
                 var args = new SearchPageNavigationArgs
                 {
@@ -707,6 +803,42 @@ catch (Exception ex)
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS SearchPage character nav failed: " + ex.Message);
+        }
+    }
+
+    private void OnUserSearchCompleted(object sender, EventArgs e) => _ = ExecuteUserSearchAsync();
+    private void OnUserSearchClicked(object sender, EventArgs e) => _ = ExecuteUserSearchAsync();
+
+    private void OnClearUserQueryClicked(object sender, EventArgs e)
+    {
+        MainVm.ClearUserSearch();
+        UserSearchEntry?.Focus();
+    }
+
+    private async Task ExecuteUserSearchAsync()
+    {
+        var q = MainVm.UserQuery?.Trim();
+        if (string.IsNullOrEmpty(q) || q.Length < 2)
+            return;
+
+        UserSearchEntry?.Unfocus();
+        HideKeyboard();
+        await MainVm.SearchUsersAsync(q);
+    }
+
+    private async void OnUserSelected(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            if (e.CurrentSelection.FirstOrDefault() is MALPlus.Models.Models.MalSpecific.MalFriend selected)
+            {
+                ((CollectionView)sender).SelectedItem = null;
+                await NavigateToUserProfileAsync(selected.User?.Name);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS SearchPage user select failed: " + ex.Message);
         }
     }
 }

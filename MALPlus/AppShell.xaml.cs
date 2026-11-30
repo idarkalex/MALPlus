@@ -204,6 +204,17 @@ public partial class AppShell : Shell
 
 #if WINDOWS
         await GoToAsync(route);
+        var targetSection = SectionOf(route);
+        if (!string.IsNullOrEmpty(targetSection) &&
+            _rootListPages.TryGetValue(targetSection, out var listRef) &&
+            listRef.TryGetTarget(out var listPage))
+        {
+            listPage.ApplyRouteFromShell(route);
+        }
+        else if (CurrentPage is Views.AnimeListPage currentListPage)
+        {
+            currentListPage.ApplyRouteFromShell(route);
+        }
 #else
         if (CurrentPage is Views.MainTabsPage tabs)
         {

@@ -13,6 +13,7 @@ namespace MALPlus.Models.Models.MalSpecific
     public class MalNewsUnitModel : INotifyPropertyChanged
     {
         private string _imgUrl;
+        private int _imgRefreshGen;
 
         /// <summary>
         ///     Notifies because the ANN list fills the missing pictures in the background, once
@@ -27,9 +28,16 @@ namespace MALPlus.Models.Models.MalSpecific
                 if (_imgUrl == value)
                     return;
                 _imgUrl = value;
+                _imgRefreshGen = 0;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayImgUrl));
             }
         }
+
+        public string DisplayImgUrl =>
+            string.IsNullOrEmpty(_imgUrl)
+                ? string.Empty
+                : (_imgRefreshGen == 0 ? _imgUrl : $"{_imgUrl}#_r={_imgRefreshGen}");
 
         public string Url { get; set; }
         public string Title { get; set; }
@@ -52,7 +60,12 @@ namespace MALPlus.Models.Models.MalSpecific
 
         public event PropertyChangedEventHandler PropertyChanged;
 
-        public void NotifyImgRefreshed() => OnPropertyChanged(nameof(ImgUrl));
+        public void NotifyImgRefreshed()
+        {
+            _imgRefreshGen++;
+            OnPropertyChanged(nameof(ImgUrl));
+            OnPropertyChanged(nameof(DisplayImgUrl));
+        }
 
         private void OnPropertyChanged([CallerMemberName] string name = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

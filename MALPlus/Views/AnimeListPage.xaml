@@ -273,12 +273,13 @@
              clipped to the list area and could not centre itself on the page. -->
         <controls:OptionsSheet x:Name="PosterSheet" Grid.RowSpan="5" ZIndex="200" />
         </Grid>
-        <desktop:AnimeQuickInspector x:Name="QuickInspector" Grid.Column="1" />
+        <desktop:AnimeQuickInspector x:Name="QuickInspector" Grid.Column="0"
+                                      HorizontalOptions="End" ZIndex="180" />
 
         <!-- In-app Trailer / YouTube player overlay for Quick Inspector on Windows -->
         <Grid x:Name="TrailerOverlay" Grid.ColumnSpan="2" IsVisible="False" BackgroundColor="#E6000000" ZIndex="250"
               RowDefinitions="Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="18,14" BackgroundColor="#CC000000" ZIndex="10">
+            <Grid x:Name="TrailerOverlayControls" Grid.Row="0" ColumnDefinitions="*,Auto" Padding="18,14" BackgroundColor="#CC000000" ZIndex="10">
                 <Label Text="Trailer" FontFamily="InterBold" FontSize="15" TextColor="White" VerticalOptions="Center" />
                 <Border Grid.Column="1" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 17"
                         BackgroundColor="#33FFFFFF" StrokeThickness="0">

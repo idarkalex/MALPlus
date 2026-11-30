@@ -107,6 +107,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         }
 
+        private int _initSeq;
         private bool _loadingData;
         public ArticlePageWorkMode? PrevWorkMode;
         public int CurrentNews = -1;
@@ -139,13 +140,14 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 force = true;
             }
+            var seq = ++_initSeq;
             ArticleIndexVisibility = true;
             WebViewVisibility = false;
             ViewModelLocator.GeneralMain.CurrentStatus =
                 args.WorkMode == ArticlePageWorkMode.Articles ? "Articles" :
                 args.WorkMode == ArticlePageWorkMode.AnnNews ? "ANN News" : "News";
 
-            if (PrevWorkMode == args.WorkMode && !force)
+            if (PrevWorkMode == args.WorkMode && !force && Articles != null && Articles.Count > 0)
             {
                 try
                 {
@@ -158,6 +160,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 return;
             }
+            _loadingData = false;
             LoadingVisibility = true;
             _loadingData = true;
             try
@@ -189,22 +192,29 @@ namespace MALPlus.XShared.ViewModels.Main
                         ? await new Comm.Articles.AnnNewsQuery().GetAnnNewsIndex(force)
                         : await new MalArticlesIndexQuery(args.WorkMode).GetArticlesIndex(force);
                 });
+                if (seq != _initSeq)
+                    return;
                 Articles = data;
                 global::System.Diagnostics.Debug.WriteLine(
                     $"MALPLUS articles: mode={args.WorkMode} count={Articles?.Count ?? -1} force={force}");
             }
             catch (Exception ex)
             {
+                if (seq != _initSeq)
+                    return;
                 global::System.Diagnostics.Debug.WriteLine(
                     $"MALPLUS articles FAILED: mode={args.WorkMode} {ex.GetType().Name} {ex.Message}");
                 Articles = new List<MalNewsUnitModel>();
                 // Let a later Init retry instead of short-circuiting on _loadingData.
-                PrevWorkMode = ArticlePageWorkMode.News;
+                PrevWorkMode = null;
             }
             finally
             {
-                _loadingData = false;
-                LoadingVisibility = false;
+                if (seq == _initSeq)
+                {
+                    _loadingData = false;
+                    LoadingVisibility = false;
+                }
             }
         }
 

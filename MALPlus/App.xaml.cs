@@ -26,8 +26,13 @@ public partial class App : Application
             Title = "MAL+"
         };
 #if WINDOWS
-        window.Width = 1000;
-        window.Height = 720;
+        var savedW = Preferences.Default.Get("WinWindowWidth", 1080d);
+        var savedH = Preferences.Default.Get("WinWindowHeight", 740d);
+        if (double.IsNaN(savedW) || savedW < 460d || savedW > 4096d) savedW = 1080d;
+        if (double.IsNaN(savedH) || savedH < 550d || savedH > 2560d) savedH = 740d;
+
+        window.Width = savedW;
+        window.Height = savedH;
         window.MinimumWidth = 460;
         window.MinimumHeight = 550;
 
@@ -52,10 +57,108 @@ public partial class App : Application
         };
         window.TitleBar = titleBar;
 
+        bool boundsRestored = false;
+        CancellationTokenSource saveBoundsCts = null;
+
+        void PersistWindowBounds()
+        {
+            try
+            {
+                if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWin)
+                    return;
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
+                var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+                var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
+                if (appWin?.Presenter is Microsoft.UI.Windowing.OverlappedPresenter op)
+                {
+                    var maximized = op.State == Microsoft.UI.Windowing.OverlappedPresenterState.Maximized;
+                    Preferences.Default.Set("WinWindowMaximized", maximized);
+                    if (maximized)
+                        return;
+                }
+                if (window.Width >= 460d && window.Height >= 550d)
+                {
+                    Preferences.Default.Set("WinWindowWidth", window.Width);
+                    Preferences.Default.Set("WinWindowHeight", window.Height);
+                }
+                if (appWin != null)
+                {
+                    Preferences.Default.Set("WinWindowX", appWin.Position.X);
+                    Preferences.Default.Set("WinWindowY", appWin.Position.Y);
+                }
+            }
+            catch { }
+        }
+
+        void SchedulePersistWindowBounds()
+        {
+            if (!boundsRestored)
+                return;
+            saveBoundsCts?.Cancel();
+            saveBoundsCts = new CancellationTokenSource();
+            var token = saveBoundsCts.Token;
+            _ = Task.Delay(350, token).ContinueWith(t =>
+            {
+                if (!t.IsCanceled)
+                    MainThread.BeginInvokeOnMainThread(PersistWindowBounds);
+            });
+        }
+
+        void RestoreWindowBounds()
+        {
+            try
+            {
+                if (boundsRestored || window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWin)
+                    return;
+                boundsRestored = true;
+
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
+                var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+                var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
+                if (appWin == null)
+                    return;
+
+                appWin.Changed += (_, args) =>
+                {
+                    if (args.DidSizeChange || args.DidPositionChange || args.DidPresenterChange)
+                        SchedulePersistWindowBounds();
+                };
+
+                var savedX = Preferences.Default.Get("WinWindowX", int.MinValue);
+                var savedY = Preferences.Default.Get("WinWindowY", int.MinValue);
+                if (savedX != int.MinValue && savedY != int.MinValue)
+                {
+                    var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+                        winId, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest)?.WorkArea;
+                    if (area.HasValue)
+                    {
+                        var wa = area.Value;
+                        var maxX = wa.X + Math.Max(0, wa.Width - 200);
+                        var maxY = wa.Y + Math.Max(0, wa.Height - 150);
+                        var x = Math.Clamp(savedX, wa.X, maxX);
+                        var y = Math.Clamp(savedY, wa.Y, maxY);
+                        appWin.Move(new global::Windows.Graphics.PointInt32(x, y));
+                    }
+                }
+
+                if (Preferences.Default.Get("WinWindowMaximized", false) &&
+                    appWin.Presenter is Microsoft.UI.Windowing.OverlappedPresenter op)
+                {
+                    op.Maximize();
+                }
+            }
+            catch { }
+        }
+
+        window.Destroying += (_, _) => PersistWindowBounds();
+        window.Deactivated += (_, _) => PersistWindowBounds();
+        window.SizeChanged += (_, _) => SchedulePersistWindowBounds();
+
         void ApplyNativeTitleBarColors()
         {
             try
             {
+                RestoreWindowBounds();
                 var sheet = ThemeService.CurrentSheet;
                 var border = ThemeService.CurrentBorder;
                 titleBar.BackgroundColor = sheet;

@@ -800,7 +800,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <HorizontalStackLayout Grid.Row="0" HorizontalOptions="End" Margin="0,12,16,0" ZIndex="50">
+                <HorizontalStackLayout x:Name="OverlayControls" Grid.Row="0" HorizontalOptions="End" Margin="0,12,16,0" ZIndex="50">
                     <Border WidthRequest="38" HeightRequest="38"
                             BackgroundColor="#B3051522" Stroke="#4DFFFFFF" StrokeThickness="1"
                             StrokeShape="RoundRectangle 19">

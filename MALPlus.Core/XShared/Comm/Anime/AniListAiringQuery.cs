@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -6,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.Comm.Anime
 {
@@ -46,6 +48,143 @@ namespace MALPlus.XShared.Comm.Anime
 
         /// <summary>Last failure, so a caller can log why a list came back empty.</summary>
         public static string LastError { get; private set; } = "";
+
+        private static readonly ConcurrentDictionary<(int MalId, bool IsManga), string> BannerCache = new();
+
+        public sealed class CachedHeroBanner
+        {
+            public string Url { get; set; }
+        }
+
+        /// <summary>
+        ///     Resolves a horizontal banner image URL for a MAL ID (memory + persistent disk cache).
+        ///     Queries AniList directly without waiting behind background poster airing batches,
+        ///     falling back to Kitsu coverImage when AniList has none.
+        /// </summary>
+        public static async Task<string> GetBannerImageUrlAsync(int malId, bool isManga = false, CancellationToken ct = default)
+        {
+            if (malId <= 0)
+                return null;
+
+            var key = (malId, isManga);
+            if (BannerCache.TryGetValue(key, out var cached))
+                return string.IsNullOrEmpty(cached) ? null : cached;
+
+            var diskKey = $"hero_banner_{malId}_{(isManga ? "m" : "a")}";
+            try
+            {
+                var disk = await DataCache.RetrieveData<CachedHeroBanner>(diskKey, "HomeFeed", 7).ConfigureAwait(false);
+                if (disk != null)
+                {
+                    BannerCache[key] = disk.Url ?? string.Empty;
+                    return string.IsNullOrEmpty(disk.Url) ? null : disk.Url;
+                }
+            }
+            catch
+            {
+            }
+
+            string resolved = null;
+            bool aniListAnswered = false;
+
+            try
+            {
+                var mediaType = isManga ? "MANGA" : "ANIME";
+                var body = "{\"query\":\"query($id:Int,$type:MediaType){Media(idMal:$id,type:$type){bannerImage}}\",\"variables\":{\"id\":" +
+                           malId + ",\"type\":\"" + mediaType + "\"}}";
+                using var request = new HttpRequestMessage(HttpMethod.Post, "https://graphql.anilist.co")
+                {
+                    Content = new StringContent(body, Encoding.UTF8, "application/json")
+                };
+                request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
+                request.Headers.TryAddWithoutValidation("Accept", "application/json");
+
+                using var response = await Client.SendAsync(request, ct).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    aniListAnswered = true;
+                    var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    using var doc = JsonDocument.Parse(json);
+                    if (doc.RootElement.TryGetProperty("data", out var data) &&
+                        data.TryGetProperty("Media", out var media) &&
+                        media.ValueKind == JsonValueKind.Object &&
+                        media.TryGetProperty("bannerImage", out var bannerProp) &&
+                        bannerProp.ValueKind == JsonValueKind.String)
+                    {
+                        resolved = bannerProp.GetString();
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            if (string.IsNullOrWhiteSpace(resolved) && !ct.IsCancellationRequested)
+            {
+                resolved = await TryGetKitsuBannerAsync(malId, isManga, ct).ConfigureAwait(false);
+            }
+
+            if (!string.IsNullOrWhiteSpace(resolved))
+            {
+                BannerCache[key] = resolved;
+                _ = DataCache.SaveData(new CachedHeroBanner { Url = resolved }, diskKey, "HomeFeed");
+                return resolved;
+            }
+
+            if (aniListAnswered)
+            {
+                BannerCache[key] = string.Empty;
+                _ = DataCache.SaveData(new CachedHeroBanner { Url = string.Empty }, diskKey, "HomeFeed");
+            }
+
+            return null;
+        }
+
+        private static async Task<string> TryGetKitsuBannerAsync(int malId, bool isManga, CancellationToken ct)
+        {
+            try
+            {
+                var site = isManga ? "myanimelist/manga" : "myanimelist/anime";
+                var kind = isManga ? "manga" : "anime";
+                var url = $"https://kitsu.io/api/edge/mappings?filter[externalSite]={site}&filter[externalId]={malId}&include=item&fields[{kind}]=coverImage";
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.TryAddWithoutValidation("Accept", "application/vnd.api+json");
+                request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
+
+                using var response = await Client.SendAsync(request, ct).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                    return null;
+
+                var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(json);
+                if (!doc.RootElement.TryGetProperty("included", out var included) ||
+                    included.ValueKind != JsonValueKind.Array)
+                    return null;
+
+                foreach (var item in included.EnumerateArray())
+                {
+                    if (!item.TryGetProperty("attributes", out var attrs) ||
+                        !attrs.TryGetProperty("coverImage", out var cover) ||
+                        cover.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    if (cover.TryGetProperty("original", out var orig) && orig.ValueKind == JsonValueKind.String)
+                    {
+                        var s = orig.GetString();
+                        if (!string.IsNullOrWhiteSpace(s)) return s;
+                    }
+                    if (cover.TryGetProperty("large", out var large) && large.ValueKind == JsonValueKind.String)
+                    {
+                        var s = large.GetString();
+                        if (!string.IsNullOrWhiteSpace(s)) return s;
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
 
         private sealed class Entry
         {

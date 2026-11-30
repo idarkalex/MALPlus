@@ -792,6 +792,8 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         var webView = EnsureVideoWebView();
         VideoOverlay.IsVisible = true;
         webView.IsVisible = true;
+        VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+        VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
         VideoWebViewHelper.LoadLoadingHtml(webView);
     }
 
@@ -802,6 +804,8 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         var webView = EnsureVideoWebView();
         VideoOverlay.IsVisible = true;
         webView.IsVisible = true;
+        VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+        VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
         VideoWebViewHelper.LoadSource(webView, url);
     }
 

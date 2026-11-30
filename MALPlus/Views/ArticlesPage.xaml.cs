@@ -69,9 +69,33 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
 
     private int _firstVisibleIndex;
 
+    private bool _subscribedImageEvents;
+
+    private void OnImageDownloaded(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return;
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var items = Vm?.Articles;
+            if (items == null)
+                return;
+            foreach (var item in items)
+            {
+                if (string.Equals(item?.ImgUrl, url, StringComparison.Ordinal))
+                    item.NotifyImgRefreshed();
+            }
+        });
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!_subscribedImageEvents)
+        {
+            _subscribedImageEvents = true;
+            MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded += OnImageDownloaded;
+        }
         if (_initialized)
         {
             // Reused instance: the list is still loaded, so only the position is missing.
@@ -108,6 +132,11 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        if (_subscribedImageEvents)
+        {
+            _subscribedImageEvents = false;
+            MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded -= OnImageDownloaded;
+        }
         _lastVisitedMode = _currentMode;
         _savedScrollIndex = _firstVisibleIndex;
         _savedScrollMode = _currentMode;

@@ -24,32 +24,20 @@
 
         <VerticalStackLayout x:Name="LeftChipsLayout" Spacing="4" Margin="6,6,0,0"
                              HorizontalOptions="Start" VerticalOptions="Start">
-            <Border x:Name="TypeTagBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
-                    HorizontalOptions="Start"
-                    IsVisible="{Binding TypeTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                <Label x:Name="TypeTagLabel" Text="{Binding TypeTag}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-            </Border>
+            <controls:PosterChip x:Name="TypeTagBorder"
+                                 Text="{Binding TypeTag}"
+                                 IsVisible="{Binding TypeTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
 
             <!-- Mean score, same tag as the type, right under it. Tops and search used to print
                  "Score 8.72" in the counter pill instead. -->
-            <Border x:Name="ScoreTagBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
-                    HorizontalOptions="Start"
-                    IsVisible="{Binding ScoreTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                <Label x:Name="ScoreTagLabel" Text="{Binding ScoreTag}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-            </Border>
+            <controls:PosterChip x:Name="ScoreTagBorder"
+                                 Text="{Binding ScoreTag}"
+                                 IsVisible="{Binding ScoreTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
 
             <!-- Season chip (e.g. 'Fall 24'), 3rd tag under score -->
-            <Border x:Name="SeasonTagBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
-                    HorizontalOptions="Start"
-                    IsVisible="{Binding SeasonTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                <Label x:Name="SeasonTagLabel" Text="{Binding SeasonTag}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-            </Border>
+            <controls:PosterChip x:Name="SeasonTagBorder"
+                                 Text="{Binding SeasonTag}"
+                                 IsVisible="{Binding SeasonTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
 
             <VerticalStackLayout Spacing="0"
                                  HorizontalOptions="Start"

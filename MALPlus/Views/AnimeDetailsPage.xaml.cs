@@ -2670,6 +2670,8 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             StopDirectMedia();
             var webView = EnsureVideoWebView();
             webView.IsVisible = true;
+            VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+            VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
             VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
 

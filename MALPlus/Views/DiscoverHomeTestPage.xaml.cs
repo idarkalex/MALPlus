@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using MALPlus.Controls;
 using MALPlus.Models.Enums;
 using MALPlus.Services;
+using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Comm.Discovery;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.Utils;
@@ -42,10 +43,12 @@ public partial class DiscoverHomeTestPage : ContentPage
     private bool _isLoading;
     private bool _toolBusy;
 
-    private int _appliedPicksColumns = -1;
-    private int _appliedToolsColumns = -1;
     private long _suppressCardTapUntilTick;
     private RailRenderState _hoveredRail;
+    private HomeRail _rawRisingRail;
+
+    private const string IconicAnimeCoverUrl = "https://cdn.myanimelist.net/images/anime/1208/94745.jpg"; // Fullmetal Alchemist: Brotherhood
+    private const string IconicMangaCoverUrl = "https://cdn.myanimelist.net/images/manga/1/157897.jpg";  // Berserk
 
     public DiscoverHomeTestPage()
     {
@@ -55,134 +58,8 @@ public partial class DiscoverHomeTestPage : ContentPage
         PageRootGrid.Children.Remove(HomeRefreshView);
         PageRootGrid.Children.Insert(0, MainScroll);
 #endif
-        DailyPickPosterCard.LongPressed += async (_, ctx) => await HandleCardLongPressAsync(_dailyPickItem, ctx as AnimeItemViewModel);
-        DailyGemPosterCard.LongPressed += async (_, ctx) => await HandleCardLongPressAsync(_dailyGemItem, ctx as AnimeItemViewModel);
-        MainScroll.SizeChanged += (_, _) => UpdateResponsiveLayout(MainScroll.Width);
-    }
-
-    protected override void OnSizeAllocated(double width, double height)
-    {
-        base.OnSizeAllocated(width, height);
-        UpdateResponsiveLayout(width);
-    }
-
-    private void UpdateResponsiveLayout(double width)
-    {
-        if (width <= 0)
-            return;
-
-        int picksCols = width >= 760d ? 2 : 1;
-        if (picksCols != _appliedPicksColumns && PicksGrid != null)
-        {
-            _appliedPicksColumns = picksCols;
-            if (picksCols == 2)
-            {
-                PicksGrid.ColumnDefinitions = new ColumnDefinitionCollection
-                {
-                    new ColumnDefinition(GridLength.Star),
-                    new ColumnDefinition(GridLength.Star)
-                };
-                PicksGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto)
-                };
-                Grid.SetRow(DailyPickPlaceholder, 0);
-                Grid.SetColumn(DailyPickPlaceholder, 0);
-                Grid.SetRow(DailyPickCard, 0);
-                Grid.SetColumn(DailyPickCard, 0);
-                Grid.SetRow(DailyGemPlaceholder, 0);
-                Grid.SetColumn(DailyGemPlaceholder, 1);
-                Grid.SetRow(DailyGemCard, 0);
-                Grid.SetColumn(DailyGemCard, 1);
-                DailyPickCard.VerticalOptions = LayoutOptions.Fill;
-                DailyGemCard.VerticalOptions = LayoutOptions.Fill;
-            }
-            else
-            {
-                PicksGrid.ColumnDefinitions = new ColumnDefinitionCollection
-                {
-                    new ColumnDefinition(GridLength.Star)
-                };
-                PicksGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto)
-                };
-                Grid.SetRow(DailyPickPlaceholder, 0);
-                Grid.SetColumn(DailyPickPlaceholder, 0);
-                Grid.SetRow(DailyPickCard, 0);
-                Grid.SetColumn(DailyPickCard, 0);
-                Grid.SetRow(DailyGemPlaceholder, 1);
-                Grid.SetColumn(DailyGemPlaceholder, 0);
-                Grid.SetRow(DailyGemCard, 1);
-                Grid.SetColumn(DailyGemCard, 0);
-                DailyPickCard.VerticalOptions = LayoutOptions.Start;
-                DailyGemCard.VerticalOptions = LayoutOptions.Start;
-            }
-        }
-
-        int toolsCols = width >= 1340d ? 7 : (width >= 680d ? 4 : 2);
-        if (toolsCols != _appliedToolsColumns && ToolsGrid != null)
-        {
-            _appliedToolsColumns = toolsCols;
-            var cols = new ColumnDefinitionCollection();
-            for (int i = 0; i < toolsCols; i++)
-                cols.Add(new ColumnDefinition(GridLength.Star));
-            ToolsGrid.ColumnDefinitions = cols;
-
-            if (toolsCols == 7)
-            {
-                ToolsGrid.RowDefinitions = new RowDefinitionCollection { new RowDefinition(GridLength.Auto) };
-                SetToolPlacement(ToolCalMine, 0, 0);
-                SetToolPlacement(ToolCalGlobal, 0, 1);
-                SetToolPlacement(ToolRandAnime, 0, 2);
-                SetToolPlacement(ToolRandManga, 0, 3);
-                SetToolPlacement(ToolSeasonThemes, 0, 4);
-                SetToolPlacement(ToolRandTheme, 0, 5);
-                SetToolPlacement(ToolMalNews, 0, 6, colSpan: 1);
-            }
-            else if (toolsCols == 4)
-            {
-                ToolsGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto)
-                };
-                SetToolPlacement(ToolCalMine, 0, 0);
-                SetToolPlacement(ToolCalGlobal, 0, 1);
-                SetToolPlacement(ToolRandAnime, 0, 2);
-                SetToolPlacement(ToolRandManga, 0, 3);
-                SetToolPlacement(ToolSeasonThemes, 1, 0);
-                SetToolPlacement(ToolRandTheme, 1, 1);
-                SetToolPlacement(ToolMalNews, 1, 2, colSpan: 2);
-            }
-            else
-            {
-                ToolsGrid.RowDefinitions = new RowDefinitionCollection
-                {
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto),
-                    new RowDefinition(GridLength.Auto)
-                };
-                SetToolPlacement(ToolCalMine, 0, 0);
-                SetToolPlacement(ToolCalGlobal, 0, 1);
-                SetToolPlacement(ToolRandAnime, 1, 0);
-                SetToolPlacement(ToolRandManga, 1, 1);
-                SetToolPlacement(ToolSeasonThemes, 2, 0);
-                SetToolPlacement(ToolRandTheme, 2, 1);
-                SetToolPlacement(ToolMalNews, 3, 0, colSpan: 2);
-            }
-        }
-    }
-
-    private static void SetToolPlacement(BindableObject view, int row, int col, int colSpan = 1)
-    {
-        if (view == null)
-            return;
-        Grid.SetRow(view, row);
-        Grid.SetColumn(view, col);
-        Grid.SetColumnSpan(view, colSpan);
+        BentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
+        BentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
     }
 
     private static Color ThemeColor(string key, string fallbackHex) =>
@@ -202,7 +79,6 @@ public partial class DiscoverHomeTestPage : ContentPage
         RefreshRailCardHeights();
         if (!_hasLoadedOnce && !_isLoading)
         {
-            // Yield one UI frame so switching tabs paints immediately before mounting poster rails.
             Dispatcher.Dispatch(() =>
             {
                 if (!_hasLoadedOnce && !_isLoading)
@@ -254,17 +130,20 @@ public partial class DiscoverHomeTestPage : ContentPage
             ClearVmSubscriptions();
             _pendingRailQueue.Clear();
             _drainingRailQueue = false;
+            _rawRisingRail = null;
+            _dailyPickItem = null;
+            _dailyGemItem = null;
+            _airingCountLoaded = false;
+            ContinueHost.Children.Clear();
             RailsHost.Children.Clear();
             _railViews.Clear();
+            ResetHeroUi();
         }
-
-        if (_dailyPickItem == null)
-            DailyPickPlaceholder.IsVisible = true;
-        if (_dailyGemItem == null)
-            DailyGemPlaceholder.IsVisible = true;
 
         try
         {
+            TryLoadBentoAiringCount();
+
             var animeLib = await EnsureAnimeLibraryAsync();
             var mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
             if (ct.IsCancellationRequested)
@@ -276,7 +155,7 @@ public partial class DiscoverHomeTestPage : ContentPage
                 forceRefresh,
                 rail => MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail)),
                 pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
-                gem => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
+                gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
                 ct);
 
             _hasLoadedOnce = true;
@@ -287,16 +166,114 @@ public partial class DiscoverHomeTestPage : ContentPage
         }
         finally
         {
+            _isLoading = false;
             MainThread.BeginInvokeOnMainThread(() =>
             {
-                DailyPickPlaceholder.IsVisible = false;
-                DailyGemPlaceholder.IsVisible = false;
                 HomeRefreshView.IsRefreshing = false;
-                if (!_drainingRailQueue && _pendingRailQueue.Count == 0 && ToolsSection != null)
-                    ToolsSection.IsVisible = true;
             });
-            _isLoading = false;
         }
+    }
+
+    // ── Airing-today count for the Calendar bento card ──────────────────────
+    private bool _airingCountLoaded;
+
+    private void TryLoadBentoAiringCount()
+    {
+        if (_airingCountLoaded)
+            return;
+        _airingCountLoaded = true;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var entries = await HomeDiscoveryService.TryGetAiringTodayEntriesAsync(CancellationToken.None).ConfigureAwait(false);
+                if (entries == null)
+                    return;
+
+                var ids = entries.Select(e => e.MalId).ToHashSet();
+                var lib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
+                var myAiring = lib != null
+                    ? lib.Where(a => ids.Contains(a.Id) && a.MyStatus == AnimeStatus.Watching).ToList()
+                    : new List<AnimeItemAbstraction>();
+
+                int count = lib != null ? myAiring.Count : entries.Count;
+                var display = count == 0 ? "0" : count.ToString("D2", CultureInfo.InvariantCulture);
+
+                // Fan posters: prefer user's own airing-today shows; if 0 on list, use today's globally airing shows (never random)
+                var fanUrls = new List<string>(3);
+                if (myAiring.Count > 0)
+                {
+                    foreach (var mine in myAiring)
+                    {
+                        var url = !string.IsNullOrWhiteSpace(mine.ImgUrl)
+                            ? mine.ImgUrl
+                            : entries.FirstOrDefault(e => e.MalId == mine.Id)?.ImgUrl;
+                        if (!string.IsNullOrWhiteSpace(url) && !fanUrls.Contains(url))
+                        {
+                            fanUrls.Add(url);
+                            if (fanUrls.Count >= 3) break;
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (var entry in entries)
+                    {
+                        if (!string.IsNullOrWhiteSpace(entry.ImgUrl) && !fanUrls.Contains(entry.ImgUrl))
+                        {
+                            fanUrls.Add(entry.ImgUrl);
+                            if (fanUrls.Count >= 3) break;
+                        }
+                    }
+                }
+
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (BentoAiringCount != null)
+                        BentoAiringCount.Text = display;
+
+                    ApplyCalendarFan(fanUrls);
+                });
+            }
+            catch { }
+        });
+    }
+
+    private void ApplyCalendarFan(List<string> urls)
+    {
+        if (BentoCalendarFan == null)
+            return;
+
+        if (urls == null || urls.Count == 0)
+        {
+            BentoCalendarFan.IsVisible = false;
+            return;
+        }
+
+        var targets = new (Border Frame, Image Img)[]
+        {
+            (BentoCalPosterFrame1, BentoCalPoster1),
+            (BentoCalPosterFrame2, BentoCalPoster2),
+            (BentoCalPosterFrame3, BentoCalPoster3)
+        };
+
+        bool anyVisible = false;
+        for (int i = 0; i < targets.Length; i++)
+        {
+            var src = i < urls.Count ? BuildRemoteImageSource(urls[i]) : null;
+            if (src != null && targets[i].Frame != null && targets[i].Img != null)
+            {
+                targets[i].Img.Source = src;
+                targets[i].Frame.IsVisible = true;
+                anyVisible = true;
+            }
+            else if (targets[i].Frame != null)
+            {
+                targets[i].Frame.IsVisible = false;
+            }
+        }
+
+        BentoCalendarFan.IsVisible = anyVisible;
     }
 
     private static async Task<IReadOnlyList<AnimeItemAbstraction>> EnsureAnimeLibraryAsync()
@@ -320,75 +297,211 @@ public partial class DiscoverHomeTestPage : ContentPage
         return items ?? new List<AnimeItemAbstraction>();
     }
 
+    // ── Hero ────────────────────────────────────────────────────────────────
+
+    private static ImageSource BuildRemoteImageSource(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return null;
+        return new UriImageSource
+        {
+            Uri = uri,
+            CachingEnabled = true,
+            CacheValidity = TimeSpan.FromDays(3)
+        };
+    }
+
+    private void ResetHeroUi()
+    {
+        HeroTitleLabel.Text = string.Empty;
+        HeroPickChip.Text = "TODAY'S PICK";
+        HeroScoreChip.IsVisible = false;
+        HeroTypeChip.IsVisible = false;
+        HeroSeasonChip.IsVisible = false;
+        HeroEpsChip.IsVisible = false;
+        HeroSynopsisLabel.IsVisible = false;
+
+        HeroBannerImage.Source = null;
+        HeroBannerImage.IsVisible = false;
+
+        HeroBlurView.IsVisible = true;
+        HeroBlurView.ImageUrl = null;
+    }
+
     private void RenderDailyPick(DiscoveryItem item)
     {
         if (item == null)
             return;
 
         _dailyPickItem = item;
-        DailyPickPlaceholder.IsVisible = false;
-        DailyPickBadgeLabel.Text = string.Equals(item.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase)
+
+        // Resolve horizontal banner ASAP (disk cache -> direct AniList -> Kitsu)
+        var malId = item.Id;
+        var isManga = item.IsManga;
+        var ct = _loadCts?.Token ?? CancellationToken.None;
+        _ = Task.Run(async () =>
+        {
+            var bannerUrl = await AniListAiringQuery.GetBannerImageUrlAsync(malId, isManga, ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(bannerUrl) || ct.IsCancellationRequested)
+                return;
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (_dailyPickItem == null || _dailyPickItem.Id != malId)
+                    return;
+
+                var bannerSrc = BuildRemoteImageSource(bannerUrl);
+                if (bannerSrc == null)
+                    return;
+
+                HeroBannerImage.Source = bannerSrc;
+                HeroBannerImage.IsVisible = true;
+                HeroBlurView.IsVisible = false;
+            });
+        }, ct);
+
+        // BlurHeroView acts as backdrop until the horizontal banner resolves
+        var posterUrl = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
+        HeroBlurView.ImageUrl = posterUrl;
+        HeroBlurView.IsVisible = true;
+        HeroBannerImage.IsVisible = false;
+
+        // 1. Title
+        HeroTitleLabel.Text = item.Title ?? string.Empty;
+
+        // 2. PosterChips under title in order: TODAY'S PICK > Score > Type > Season > Episodes
+        HeroPickChip.Text = string.Equals(item.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase)
             ? "TODAY'S TOP"
             : "TODAY'S PICK";
-        PopulatePosterCard(DailyPickPosterCard, item, includeTitleOverlay: false);
-        ApplySpotlightScore(DailyPickScoreBadge, DailyPickScoreLabel, item);
-        DailyPickTitleLabel.Text = item.Title ?? string.Empty;
-        DailyPickMetaLabel.Text = BuildSpotlightMeta(item);
-        DailyPickSynopsisLabel.Text = item.Synopsis ?? string.Empty;
-        DailyPickSynopsisLabel.IsVisible = !string.IsNullOrWhiteSpace(item.Synopsis);
-        DailyPickCard.IsVisible = true;
+
+        if (item.Score > 0)
+        {
+            HeroScoreChip.Text = $"★ {item.Score:0.00}";
+            HeroScoreChip.IsVisible = true;
+        }
+        else
+        {
+            HeroScoreChip.IsVisible = false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Type))
+        {
+            HeroTypeChip.Text = item.Type.ToUpperInvariant();
+            HeroTypeChip.IsVisible = true;
+        }
+        else
+        {
+            HeroTypeChip.IsVisible = false;
+        }
+
+        var seasonText = BuildSeasonLabel(item);
+        if (!string.IsNullOrWhiteSpace(seasonText))
+        {
+            HeroSeasonChip.Text = seasonText.ToUpperInvariant();
+            HeroSeasonChip.IsVisible = true;
+        }
+        else
+        {
+            HeroSeasonChip.IsVisible = false;
+        }
+
+        if (item.AllEpisodes > 0)
+        {
+            HeroEpsChip.Text = $"{item.AllEpisodes} EPS";
+            HeroEpsChip.IsVisible = true;
+        }
+        else
+        {
+            HeroEpsChip.IsVisible = false;
+        }
+
+        // 3. Synopsis (2 lines)
+        if (!string.IsNullOrWhiteSpace(item.Synopsis))
+        {
+            HeroSynopsisLabel.Text = item.Synopsis;
+            HeroSynopsisLabel.IsVisible = true;
+        }
+        else
+        {
+            HeroSynopsisLabel.IsVisible = false;
+        }
+    }
+
+    private static string BuildSeasonLabel(DiscoveryItem item)
+    {
+        if (item.Year <= 0)
+            return string.Empty;
+
+        // Try to derive a season from AirStartDate month
+        if (!string.IsNullOrWhiteSpace(item.AirStartDate) &&
+            DateTime.TryParse(item.AirStartDate, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var dt))
+        {
+            var season = dt.Month switch
+            {
+                1 or 2 or 3   => "Winter",
+                4 or 5 or 6   => "Spring",
+                7 or 8 or 9   => "Summer",
+                _             => "Fall"
+            };
+            return $"{season} {item.Year}";
+        }
+        return item.Year.ToString(CultureInfo.InvariantCulture);
     }
 
     private void RenderDailyGem(DiscoveryItem item)
     {
         if (item == null)
             return;
-
         _dailyGemItem = item;
-        DailyGemPlaceholder.IsVisible = false;
-        PopulatePosterCard(DailyGemPosterCard, item, includeTitleOverlay: false);
-        ApplySpotlightScore(DailyGemScoreBadge, DailyGemScoreLabel, item);
-        DailyGemTitleLabel.Text = item.Title ?? string.Empty;
-        DailyGemMetaLabel.Text = BuildSpotlightMeta(item);
-        DailyGemSynopsisLabel.Text = item.Synopsis ?? string.Empty;
-        DailyGemSynopsisLabel.IsVisible = !string.IsNullOrWhiteSpace(item.Synopsis);
-        DailyGemCard.IsVisible = true;
+        // Gem is used only for the Rising rail fold-in on mobile; no separate card in new layout.
+        SyncGemPresentation();
     }
 
-    private static void ApplySpotlightScore(Border badge, Label label, DiscoveryItem item)
+    private bool GemFoldsIntoRail => _dailyGemItem != null;
+
+    private HomeRail WithGemFirst(HomeRail rail)
     {
-        if (badge == null || label == null)
-            return;
+        if (rail == null || rail.Id != "rising" || !GemFoldsIntoRail)
+            return rail;
+        if (rail.Items.Any(i => i.Id == _dailyGemItem.Id))
+            return rail;
 
-        if (item != null && item.Score > 0)
+        var items = new List<DiscoveryItem>(rail.Items.Count + 1) { _dailyGemItem };
+        items.AddRange(rail.Items);
+        return new HomeRail
         {
-            label.Text = $"{item.Score:0.00}";
-            badge.IsVisible = true;
-        }
-        else
-        {
-            badge.IsVisible = false;
-        }
+            Id = rail.Id,
+            Title = rail.Title,
+            Subtitle = rail.Subtitle,
+            AccentHex = rail.AccentHex,
+            DisplayOrder = rail.DisplayOrder,
+            IsFromLibrary = rail.IsFromLibrary,
+            Items = items
+        };
     }
 
-    private static string BuildSpotlightMeta(DiscoveryItem item)
+    private void SyncGemPresentation()
     {
-        var parts = new List<string>();
-        if (item.Year > 0)
-            parts.Add(item.Year.ToString(CultureInfo.InvariantCulture));
-        if (item.AllEpisodes > 0)
-            parts.Add($"{item.AllEpisodes} eps");
-        if (item.Genres != null && item.Genres.Count > 0)
-            parts.Add(item.Genres[0]);
-        return string.Join(" · ", parts);
+        // In the new layout the gem folds into the Rising rail (mobile-only folding).
+        if (_rawRisingRail != null && _dailyGemItem != null && _railViews.ContainsKey("rising"))
+            ApplyRail(WithGemFirst(_rawRisingRail));
     }
+
+    // ── Rails ───────────────────────────────────────────────────────────────
 
     private void EnqueueRail(HomeRail rail)
     {
         if (rail == null || rail.Items == null || rail.Items.Count == 0)
             return;
 
-        // First two rails sit near the fold and mount immediately; deeper rails yield across UI frames.
+        if (rail.Id == "rising")
+        {
+            _rawRisingRail = rail;
+            if (GemFoldsIntoRail)
+                rail = WithGemFirst(rail);
+        }
+
         if (rail.DisplayOrder <= 1 && !_drainingRailQueue)
         {
             ApplyRail(rail);
@@ -408,8 +521,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         if (_pendingRailQueue.Count == 0)
         {
             _drainingRailQueue = false;
-            if (ToolsSection != null)
-                ToolsSection.IsVisible = true;
+            SyncGemPresentation();
             return;
         }
 
@@ -421,8 +533,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         else
         {
             _drainingRailQueue = false;
-            if (ToolsSection != null)
-                ToolsSection.IsVisible = true;
+            SyncGemPresentation();
         }
     }
 
@@ -452,9 +563,7 @@ public partial class DiscoverHomeTestPage : ContentPage
             return;
         }
 
-        var accent = Color.TryParse(rail.AccentHex, out var parsedAccent)
-            ? parsedAccent
-            : ThemeColor("EmAccent", "#0066FF");
+        var accent = ThemeColor("EmAccent", "#0066FF");
 
         var cardsHost = new HorizontalStackLayout
         {
@@ -536,10 +645,11 @@ public partial class DiscoverHomeTestPage : ContentPage
 #endif
 
         _railViews[rail.Id] = state;
-        InsertRailSorted(root);
+        if (rail.Id == "continue")
+            ContinueHost.Children.Add(root);
+        else
+            InsertRailSorted(root);
         EnsureRailFillsViewport(state);
-        if (ToolsSection != null && !_drainingRailQueue && _pendingRailQueue.Count == 0 && !_isLoading)
-            ToolsSection.IsVisible = true;
     }
 
 #if WINDOWS
@@ -573,6 +683,9 @@ public partial class DiscoverHomeTestPage : ContentPage
 
     private void AttachDesktopCarouselHandlers(ScrollView hScroll, RailRenderState state)
     {
+        if (hScroll == null)
+            return;
+
         void Hook()
         {
             if (hScroll.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.ScrollViewer sv)
@@ -580,8 +693,11 @@ public partial class DiscoverHomeTestPage : ContentPage
 
             sv.VerticalScrollMode = Microsoft.UI.Xaml.Controls.ScrollMode.Disabled;
             sv.VerticalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Hidden;
+            sv.HorizontalScrollMode = Microsoft.UI.Xaml.Controls.ScrollMode.Disabled;
             sv.HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Hidden;
             sv.IsVerticalRailEnabled = false;
+            sv.IsHorizontalRailEnabled = false;
+            sv.IsHorizontalScrollChainingEnabled = false;
             sv.IsVerticalScrollChainingEnabled = true;
 
             bool isPointerDown = false;
@@ -596,7 +712,8 @@ public partial class DiscoverHomeTestPage : ContentPage
                     _hoveredRail = null;
             };
 
-            sv.PointerWheelChanged += (_, args) =>
+            sv.AddHandler(Microsoft.UI.Xaml.UIElement.PointerWheelChangedEvent,
+                new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) =>
             {
                 try
                 {
@@ -624,12 +741,12 @@ public partial class DiscoverHomeTestPage : ContentPage
                     {
                         var deltaY = -props.MouseWheelDelta * 0.9d;
                         var nextY = Math.Clamp(mainSv.VerticalOffset + deltaY, 0d, mainSv.ScrollableHeight);
-                        mainSv.ChangeView(null, nextY, null, disableAnimation: true);
+                        mainSv.ChangeView(null, nextY, null, disableAnimation: false);
                         args.Handled = true;
                     }
                 }
                 catch { }
-            };
+            }), handledEventsToo: true);
 
             sv.AddHandler(Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
                 new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) =>
@@ -737,6 +854,7 @@ public partial class DiscoverHomeTestPage : ContentPage
     private void InsertRailSorted(VerticalStackLayout railRoot)
     {
         var orderedRoots = _railViews.Values
+            .Where(v => v.Rail.Id != "continue")
             .OrderBy(v => v.Rail.DisplayOrder)
             .Select(v => v.Root)
             .ToList();
@@ -905,40 +1023,67 @@ public partial class DiscoverHomeTestPage : ContentPage
         }
     }
 
-    // ---------- Today's Picks & Explore Tools ----------
+    // ── Tap Handlers ─────────────────────────────────────────────────────────
 
-    private async void OnDailyPickTapped(object sender, EventArgs e)
+    private async void OnHeroTapped(object sender, EventArgs e)
     {
         await NavigateToDetailsAsync(_dailyPickItem);
     }
 
-    private async void OnDailyGemCardTapped(object sender, EventArgs e)
+    private async void OnSearchTapped(object sender, EventArgs e)
     {
-        await NavigateToDetailsAsync(_dailyGemItem);
-    }
-
-    private async void OnNewsTapped(object sender, EventArgs e)
-    {
-        try { await Shell.Current.GoToAsync("articles?mode=News"); } catch { }
+        try { await Shell.Current.GoToAsync("search"); } catch { }
     }
 
     private async void OnUpcomingAllTapped(object sender, EventArgs e)
     {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
         try { await Shell.Current.GoToAsync("calendar?mode=global"); } catch { }
     }
 
     private async void OnUpcomingMineTapped(object sender, EventArgs e)
     {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
         try { await Shell.Current.GoToAsync("calendar?mode=mine"); } catch { }
     }
 
-    private async void OnRandomAnimeTapped(object sender, EventArgs e) => await JumpToRandomAsync(false);
+    private async void OnRandomAnimeTapped(object sender, EventArgs e)
+    {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
+        await JumpToRandomAsync(false);
+    }
 
-    private async void OnRandomMangaTapped(object sender, EventArgs e) => await JumpToRandomAsync(true);
+    private async void OnRandomMangaTapped(object sender, EventArgs e)
+    {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
+        await JumpToRandomAsync(true);
+    }
 
-    private async void OnRandomAnimeFiltersTapped(object sender, EventArgs e) => await RandomDiscoveryService.EditFilterAsync(false);
+    private async void OnRandomFiltersTapped(object sender, EventArgs e)
+    {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
+        var picked = await OptionsSheetHost.PickAsync("Random Roulette Filters", null, new[]
+        {
+            new OptionsSheetItem("Anime filters", "icon_anime"),
+            new OptionsSheetItem("Manga filters", "icon_search")
+        });
+        if (picked == "Anime filters")
+            await RandomDiscoveryService.EditFilterAsync(false);
+        else if (picked == "Manga filters")
+            await RandomDiscoveryService.EditFilterAsync(true);
+    }
 
-    private async void OnRandomMangaFiltersTapped(object sender, EventArgs e) => await RandomDiscoveryService.EditFilterAsync(true);
+    private async void OnRandomAnimeFiltersTapped(object sender, EventArgs e)
+    {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
+        await RandomDiscoveryService.EditFilterAsync(false);
+    }
+
+    private async void OnRandomMangaFiltersTapped(object sender, EventArgs e)
+    {
+        if (Environment.TickCount64 < _suppressCardTapUntilTick) return;
+        await RandomDiscoveryService.EditFilterAsync(true);
+    }
 
     private async Task JumpToRandomAsync(bool manga)
     {
@@ -969,7 +1114,7 @@ public partial class DiscoverHomeTestPage : ContentPage
 
     private async void OnSeasonThemesTapped(object sender, EventArgs e)
     {
-        if (_toolBusy)
+        if (_toolBusy || Environment.TickCount64 < _suppressCardTapUntilTick)
             return;
         _toolBusy = true;
         try
@@ -989,7 +1134,7 @@ public partial class DiscoverHomeTestPage : ContentPage
 
     private async void OnRandomThemeTapped(object sender, EventArgs e)
     {
-        if (_toolBusy)
+        if (_toolBusy || Environment.TickCount64 < _suppressCardTapUntilTick)
             return;
         _toolBusy = true;
         ToolSpinner.IsRunning = true;

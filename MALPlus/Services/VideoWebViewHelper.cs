@@ -156,6 +156,7 @@ public static class VideoWebViewHelper
     {
         public string CurrentHtml;
         public bool HandlerHooked;
+        public Action MouseMoved;
         public WeakReference<Microsoft.Web.WebView2.Core.CoreWebView2> HookedCore;
         public WeakReference<Microsoft.UI.Xaml.Controls.WebView2> EnsuredWv2;
         public WeakReference<Microsoft.UI.Xaml.Controls.WebView2> LoadedHookedWv2;
@@ -282,8 +283,134 @@ public static class VideoWebViewHelper
             catch { }
         };
 
+        core.WebMessageReceived += (_, args) =>
+        {
+            try
+            {
+                var msg = args.TryGetWebMessageAsString();
+                if (string.Equals(msg, "MOUSEMOVE", StringComparison.Ordinal))
+                    state.MouseMoved?.Invoke();
+            }
+            catch { }
+        };
+
         if (!string.IsNullOrEmpty(state.CurrentHtml))
             NavigateWindowsPlayer(webView, state);
+    }
+
+    private sealed class AutoHideControlsState
+    {
+        public bool PointerInsideControls;
+        public CancellationTokenSource HideCts;
+        public bool Hooked;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<global::Microsoft.Maui.Controls.View, AutoHideControlsState> AutoHideStates = new();
+
+    public static void ShowDesktopControlsTemporarily(global::Microsoft.Maui.Controls.View controls)
+    {
+        if (controls == null)
+            return;
+
+        var st = AutoHideStates.GetOrCreateValue(controls);
+        st.HideCts?.Cancel();
+        st.HideCts?.Dispose();
+        st.HideCts = new CancellationTokenSource();
+        var token = st.HideCts.Token;
+
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            controls.InputTransparent = false;
+            controls.Opacity = 1;
+        });
+
+        _ = System.Threading.Tasks.Task.Delay(2200, token).ContinueWith(t =>
+        {
+            if (t.IsCanceled)
+                return;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (token.IsCancellationRequested || st.PointerInsideControls)
+                    return;
+                controls.Opacity = 0;
+                controls.InputTransparent = true;
+            });
+        });
+    }
+
+    public static void AttachDesktopAutoHideControls(
+        global::Microsoft.Maui.Controls.View overlayRoot,
+        global::Microsoft.Maui.Controls.View controls,
+        global::Microsoft.Maui.Controls.WebView webView = null)
+    {
+        if (overlayRoot == null || controls == null)
+            return;
+
+        if (webView != null && WinPlayerStates.TryGetValue(webView, out var playerState))
+            playerState.MouseMoved = () => ShowDesktopControlsTemporarily(controls);
+        else if (webView != null)
+            WinPlayerStates.GetOrCreateValue(webView).MouseMoved = () => ShowDesktopControlsTemporarily(controls);
+
+        var st = AutoHideStates.GetOrCreateValue(controls);
+        if (st.Hooked)
+            return;
+        st.Hooked = true;
+
+        void HookRoot()
+        {
+            if (overlayRoot.Handler?.PlatformView is Microsoft.UI.Xaml.UIElement rootEl)
+            {
+                rootEl.PointerMoved += (_, _) => ShowDesktopControlsTemporarily(controls);
+                rootEl.PointerEntered += (_, _) => ShowDesktopControlsTemporarily(controls);
+                rootEl.PointerExited += (_, _) =>
+                {
+                    if (!st.PointerInsideControls)
+                        ShowDesktopControlsTemporarily(controls);
+                };
+            }
+        }
+
+        void HookControls()
+        {
+            if (controls.Handler?.PlatformView is Microsoft.UI.Xaml.UIElement ctrlEl)
+            {
+                ctrlEl.PointerEntered += (_, _) =>
+                {
+                    st.PointerInsideControls = true;
+                    st.HideCts?.Cancel();
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        controls.InputTransparent = false;
+                        controls.Opacity = 1;
+                    });
+                };
+                ctrlEl.PointerExited += (_, _) =>
+                {
+                    st.PointerInsideControls = false;
+                    ShowDesktopControlsTemporarily(controls);
+                };
+                ctrlEl.GotFocus += (_, _) =>
+                {
+                    st.PointerInsideControls = true;
+                    st.HideCts?.Cancel();
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        controls.InputTransparent = false;
+                        controls.Opacity = 1;
+                    });
+                };
+                ctrlEl.LostFocus += (_, _) =>
+                {
+                    st.PointerInsideControls = false;
+                    ShowDesktopControlsTemporarily(controls);
+                };
+            }
+        }
+
+        overlayRoot.HandlerChanged += (_, _) => HookRoot();
+        controls.HandlerChanged += (_, _) => HookControls();
+        HookRoot();
+        HookControls();
     }
 
     private static async System.Threading.Tasks.Task EnsureCoreAndHookAsync(
@@ -367,6 +494,13 @@ public static class VideoWebViewHelper
         TryHook();
     }
 #else
+    public static void ShowDesktopControlsTemporarily(global::Microsoft.Maui.Controls.View controls) { }
+
+    public static void AttachDesktopAutoHideControls(
+        global::Microsoft.Maui.Controls.View overlayRoot,
+        global::Microsoft.Maui.Controls.View controls,
+        global::Microsoft.Maui.Controls.WebView webView = null) { }
+
     public static void LoadSource(global::Microsoft.Maui.Controls.WebView webView, string url, bool autoplay = true)
     {
         if (webView == null)
@@ -735,6 +869,7 @@ public static class VideoWebViewHelper
         var wheelBridge =
             "<script>(function(){try{if(window.chrome&&window.chrome.webview){" +
             "window.addEventListener('wheel',function(e){try{window.chrome.webview.postMessage('WHEEL:'+Math.round(e.deltaY));}catch(err){}},{passive:true});" +
+            "var _lastMove=0;document.addEventListener('mousemove',function(){var now=Date.now();if(now-_lastMove>160){_lastMove=now;try{window.chrome.webview.postMessage('MOUSEMOVE');}catch(err){}}},{passive:true});" +
             "}}catch(err){}})();</script>";
 
         return "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'/><meta name='color-scheme' content='dark'/>" +

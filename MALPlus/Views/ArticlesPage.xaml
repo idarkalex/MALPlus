@@ -85,7 +85,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                         <Label Text="▪" FontSize="20" TextColor="#29FFFFFF"
                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Grid>
-                                    <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                    <Image Grid.Column="0" Source="{Binding DisplayImgUrl, Converter={StaticResource ImageConverter}}"
                                            Aspect="AspectFill" HeightRequest="80" WidthRequest="100"
                                            IsVisible="{Binding ImgUrl, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
                                     <VerticalStackLayout Grid.Column="1" Padding="10,8" Spacing="4">

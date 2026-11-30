@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using GalaSoft.MvvmLight;
 using GalaSoft.MvvmLight.Command;
@@ -109,15 +110,28 @@ namespace MALPlus.XShared.ViewModels.Main
             var list = new List<ISearchEverywhereItem>();
             try
             {
-                var searchResultsQuery = await new EverywhereSearchQuery().GetResult(query);
+                var remoteTask = new EverywhereSearchQuery().GetResult(query);
+                var studiosTask = SearchLocalStudiosAsync(query);
+                await Task.WhenAll(remoteTask, studiosTask);
 
-                for (int ci = 0; ci < searchResultsQuery.Categories.Count; ci++)
+                var searchResultsQuery = await remoteTask;
+                var studioItems = await studiosTask;
+                var categories = searchResultsQuery?.Categories ?? new List<Models.Models.ApiResponses.Category>();
+
+                var sections = new List<(string Header, List<ISearchEverywhereItem> Items)>();
+                var studiosAdded = false;
+
+                foreach (var category in categories)
                 {
-                    var category = searchResultsQuery.Categories[ci];
-                    list.Add(new SearchCategoryItem
+                    if (!studiosAdded &&
+                        string.Equals(category.Type, "user", StringComparison.OrdinalIgnoreCase) &&
+                        studioItems.Count > 0)
                     {
-                        Name = char.ToUpper(category.Type[0]) + category.Type.Substring(1)
-                    });
+                        sections.Add(("Studios", studioItems.Cast<ISearchEverywhereItem>().ToList()));
+                        studiosAdded = true;
+                    }
+
+                    var catItems = new List<ISearchEverywhereItem>();
                     foreach (var item in category.Items.OrderByDescending(item => item.EsScore))
                     {
                         ISearchEverywhereItem listItem;
@@ -142,9 +156,24 @@ namespace MALPlus.XShared.ViewModels.Main
                                 continue;
                         }
 
-                        list.Add(listItem);
+                        catItems.Add(listItem);
                     }
-                    if (ci < searchResultsQuery.Categories.Count - 1)
+
+                    if (catItems.Count > 0)
+                    {
+                        var header = char.ToUpper(category.Type[0]) + category.Type.Substring(1);
+                        sections.Add((header, catItems));
+                    }
+                }
+
+                if (!studiosAdded && studioItems.Count > 0)
+                    sections.Add(("Studios", studioItems.Cast<ISearchEverywhereItem>().ToList()));
+
+                for (var si = 0; si < sections.Count; si++)
+                {
+                    list.Add(new SearchCategoryItem { Name = sections[si].Header });
+                    list.AddRange(sections[si].Items);
+                    if (si < sections.Count - 1)
                         list.Add(new SearchEverywhereSeparator());
                 }
 
@@ -160,6 +189,22 @@ namespace MALPlus.XShared.ViewModels.Main
             Loading = false;
         }
 
+        private static Task<List<SearchEverywhereStudioItem>> SearchLocalStudiosAsync(string query)
+        {
+            return System.Threading.Tasks.Task.Run(async () =>
+            {
+                await StudioIconCache.EnsureLocalAssetsReadyAsync().ConfigureAwait(false);
+                var matches = StudioCatalog.Search(query, maxResults: 8);
+                var results = new List<SearchEverywhereStudioItem>(matches.Count);
+                foreach (var entry in matches)
+                {
+                    var iconUrl = StudioIconCache.TryGetLocalOrMappedIconUrl(entry.MalId);
+                    results.Add(new SearchEverywhereStudioItem(entry.Studio, entry.MalId, entry.Name, iconUrl));
+                }
+                return results;
+            });
+        }
+
         public void OnNavigatedFrom()
         {
             if (!ViewModelLocator.Mobile)
@@ -168,7 +213,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 _prevQuery = "";
             }
 
-            ViewModelLocator.GeneralMain.OnSearchQuerySubmitted -= OnOnSearchQuerySubmitted;
+            ViewModelLocator.GeneralMain.OnSearchDelayedQuerySubmitted -= OnOnSearchQuerySubmitted;
             _queryHandler = false;
         }
 

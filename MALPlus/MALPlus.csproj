@@ -21,6 +21,7 @@
     <AndroidIncludeDebugSymbols Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">false</AndroidIncludeDebugSymbols>
     <EmbedAssembliesIntoApk Condition="'$(Configuration)' == 'Debug' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">true</EmbedAssembliesIntoApk>
     <AndroidLinkMode Condition="'$(Configuration)' == 'Debug' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">SdkOnly</AndroidLinkMode>
+    <AndroidLinkTool Condition="'$(Configuration)' == 'Release' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">r8</AndroidLinkTool>
 
     <!-- Windows platform properties -->
     <WindowsPackageType>None</WindowsPackageType>
@@ -41,9 +42,9 @@
   <ItemGroup>
     <MauiFont Include="Resources\Fonts\*" />
     <MauiImage Include="Resources\Images\*" />
-    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg;Resources\Raw\brand_wordmark_primary.png;Resources\Raw\studios.zip;Resources\Raw\producers.json" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Raw\brand_wordmark_primary.png" />
-    <EmbeddedResource Include="Resources\Raw\inter_*.ttf" />
+    <EmbeddedResource Include="Resources\Raw\inter_*.ttf" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
     <EmbeddedResource Include="Resources\Raw\welcome_poster_*.jpg" />
   </ItemGroup>
 

@@ -137,6 +137,8 @@ public partial class VideosPage : ContentPage
                 VideoOverlayVisibility = true;
                 VideoOverlay.IsVisible = true;
                 VideoListRoot.IsVisible = false;
+                VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, VideoWebView);
+                VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
                 // MAUI re-applies MediaPlaybackRequiresUserGesture on every source update and puts
                 // it back to true, so LoadSource re-applies media settings right after (and serves
                 // a real https://myanimelist.net origin on Windows to avoid YouTube Error 153).

@@ -20,10 +20,20 @@ public class StringToImageSourceConverter : IValueConverter
     private static readonly ConcurrentDictionary<string, string> UrlToPath = new(StringComparer.Ordinal);
     private static readonly Lazy<string> CacheDir = new(() => FileSystem.CacheDirectory);
 
+    public static event Action<string> ImageDownloaded;
+
+    private static string CleanCacheKeyUrl(string url)
+    {
+        var idx = url.IndexOf("#_r=", StringComparison.Ordinal);
+        return idx >= 0 ? url.Substring(0, idx) : url;
+    }
+
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is not string url || string.IsNullOrWhiteSpace(url))
             return null;
+
+        url = CleanCacheKeyUrl(url);
 
         if (url.StartsWith("res://", StringComparison.Ordinal))
             return ImageSource.FromResource(url.Substring(6), typeof(StringToImageSourceConverter).Assembly);
@@ -35,6 +45,10 @@ public class StringToImageSourceConverter : IValueConverter
         // without blocking the UI thread on repeated synchronous disk stat calls.
         if (DownloadStarted.ContainsKey(url))
         {
+#if WINDOWS
+            if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
+                return null;
+#endif
             return Sources.GetOrAdd(url, static key => new UriImageSource
             {
                 Uri = new Uri(key),
@@ -69,6 +83,10 @@ public class StringToImageSourceConverter : IValueConverter
         if (DownloadStarted.TryAdd(url, 0))
             _ = DownloadToDiskAsync(url, path);
 
+#if WINDOWS
+        if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
+            return null;
+#endif
         return Sources.GetOrAdd(url, static key => new UriImageSource
         {
             Uri = new Uri(key),
@@ -84,9 +102,16 @@ public class StringToImageSourceConverter : IValueConverter
 
     private static HttpClient CreateDownloadClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var handler = new HttpClientHandler
+        {
+            AutomaticDecompression = System.Net.DecompressionMethods.GZip |
+                                     System.Net.DecompressionMethods.Deflate |
+                                     System.Net.DecompressionMethods.Brotli
+        };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
         return client;
     }
 
@@ -107,6 +132,7 @@ public class StringToImageSourceConverter : IValueConverter
     {
         if (string.IsNullOrWhiteSpace(url))
             return;
+        url = CleanCacheKeyUrl(url);
         if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
             !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             return;
@@ -123,10 +149,21 @@ public class StringToImageSourceConverter : IValueConverter
         await DownloadToDiskAsync(url, path).ConfigureAwait(false);
     }
 
+    private static bool LooksLikeHtml(byte[] bytes)
+    {
+        if (bytes == null || bytes.Length < 6)
+            return true;
+        int i = 0;
+        while (i < bytes.Length && i < 32 && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r' || bytes[i] == '\n'))
+            i++;
+        return i < bytes.Length && bytes[i] == '<';
+    }
+
     private static async Task DownloadToDiskAsync(string url, string path)
     {
         try
         {
+            var downloadedNow = false;
             if (!File.Exists(path))
             {
                 await _downloadGate.WaitAsync().ConfigureAwait(false);
@@ -140,9 +177,14 @@ public class StringToImageSourceConverter : IValueConverter
                         using var resp = await _downloadClient.SendAsync(req).ConfigureAwait(false);
                         if (!resp.IsSuccessStatusCode)
                             return;
+                        var mediaType = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
+                        if (mediaType.Contains("html", StringComparison.OrdinalIgnoreCase))
+                            return;
                         var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-                        if (bytes != null && bytes.Length > 0)
-                            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                        if (bytes == null || bytes.Length == 0 || LooksLikeHtml(bytes))
+                            return;
+                        await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                        downloadedNow = true;
                     }
                 }
                 finally
@@ -151,7 +193,11 @@ public class StringToImageSourceConverter : IValueConverter
                 }
             }
             if (File.Exists(path))
+            {
                 LocalSources[url] = new FileImageSource { File = path };
+                if (downloadedNow)
+                    ImageDownloaded?.Invoke(url);
+            }
         }
         catch
         {

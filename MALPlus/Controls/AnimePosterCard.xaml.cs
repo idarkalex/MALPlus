@@ -539,11 +539,11 @@ public partial class AnimePosterCard : ContentView
                 var pad0 = new Thickness(4, 1.5);
                 LeftChipsLayout.Margin = new Thickness(4, 4, 0, 0);
                 TypeTagBorder.Padding = pad0;
-                TypeTagLabel.FontSize = 7.5;
+                TypeTagBorder.ChipFontSize = 7.5;
                 ScoreTagBorder.Padding = pad0;
-                ScoreTagLabel.FontSize = 7.5;
+                ScoreTagBorder.ChipFontSize = 7.5;
                 SeasonTagBorder.Padding = pad0;
-                SeasonTagLabel.FontSize = 7.5;
+                SeasonTagBorder.ChipFontSize = 7.5;
 
                 BadgeBorder.Padding = pad0;
                 BadgeBorder.Margin = new Thickness(0, 4, 4, 0);
@@ -579,11 +579,11 @@ public partial class AnimePosterCard : ContentView
                 var pad2 = new Thickness(7.5, 3);
                 LeftChipsLayout.Margin = new Thickness(8, 8, 0, 0);
                 TypeTagBorder.Padding = pad2;
-                TypeTagLabel.FontSize = 10.5;
+                TypeTagBorder.ChipFontSize = 10.5;
                 ScoreTagBorder.Padding = pad2;
-                ScoreTagLabel.FontSize = 10.5;
+                ScoreTagBorder.ChipFontSize = 10.5;
                 SeasonTagBorder.Padding = pad2;
-                SeasonTagLabel.FontSize = 10.5;
+                SeasonTagBorder.ChipFontSize = 10.5;
 
                 BadgeBorder.Padding = pad2;
                 BadgeBorder.Margin = new Thickness(0, 8, 8, 0);
@@ -619,11 +619,11 @@ public partial class AnimePosterCard : ContentView
                 var pad1 = new Thickness(6, 2);
                 LeftChipsLayout.Margin = new Thickness(6, 6, 0, 0);
                 TypeTagBorder.Padding = pad1;
-                TypeTagLabel.FontSize = 9;
+                TypeTagBorder.ChipFontSize = 9;
                 ScoreTagBorder.Padding = pad1;
-                ScoreTagLabel.FontSize = 9;
+                ScoreTagBorder.ChipFontSize = 9;
                 SeasonTagBorder.Padding = pad1;
-                SeasonTagLabel.FontSize = 9;
+                SeasonTagBorder.ChipFontSize = 9;
 
                 BadgeBorder.Padding = pad1;
                 BadgeBorder.Margin = new Thickness(0, 6, 6, 0);
