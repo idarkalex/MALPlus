@@ -118,6 +118,17 @@
                                    InputTransparent="True" />
                         </Border>
 
+                        <!-- Today's Pick: top-left eyebrow, no rail bar -->
+                        <Label x:Name="HeroPickLabel"
+                               Text="Today's Pick"
+                               FontFamily="InterBold" FontSize="24"
+                               TextColor="{StaticResource BrushText}"
+                               HorizontalOptions="Start" VerticalOptions="Start"
+                               Margin="16,14,0,0"
+                               MaxLines="1" LineBreakMode="NoWrap"
+                               InputTransparent="True"
+                               ZIndex="3" />
+
                         <!-- Hero content overlay -->
                         <VerticalStackLayout VerticalOptions="End"
                                              Padding="16,0,16,12"
@@ -125,28 +136,13 @@
                                              InputTransparent="True"
                                              ZIndex="2">
 
-                            <!-- 1. Section header, same bar + label as the rails, a touch larger -->
-                            <HorizontalStackLayout Spacing="8"
-                                                   Margin="0,0,0,2"
-                                                   HorizontalOptions="Start">
-                                <BoxView WidthRequest="3" HeightRequest="19" CornerRadius="2"
-                                         Color="{StaticResource EmAccent}"
-                                         VerticalOptions="Center" />
-                                <Label x:Name="HeroPickLabel"
-                                       Text="Today's Pick"
-                                       FontFamily="InterBold" FontSize="19"
-                                       TextColor="{StaticResource BrushText}"
-                                       VerticalOptions="Center"
-                                       MaxLines="1" LineBreakMode="NoWrap" />
-                            </HorizontalStackLayout>
-
-                            <!-- 2. Series title -->
+                            <!-- 1. Series title -->
                             <Label x:Name="HeroTitleLabel"
                                    FontFamily="InterBold" FontSize="22"
                                    TextColor="{StaticResource BrushText}"
                                    MaxLines="2" LineBreakMode="TailTruncation" />
 
-                            <!-- 3. PosterChips from AnimePosterCard: Score > TV > SEASON > Episodes -->
+                            <!-- 2. PosterChips from AnimePosterCard: Score > TV > SEASON > Episodes -->
                             <HorizontalStackLayout Spacing="5"
                                                    Margin="0,1,0,1"
                                                    HorizontalOptions="Start">
@@ -348,10 +344,11 @@
                                                    TextColor="{StaticResource BrushText}"
                                                    LineBreakMode="NoWrap" />
 
-                                            <!-- Same height and type size as the Anime / Manga buttons -->
+                                            <!-- Same height and type size as the Anime / Manga buttons,
+                                                 but sized to its own text instead of filling the column -->
                                             <Border Style="{StaticResource BentoActionBtnStyle}"
                                                     BackgroundColor="#30FFFFFF"
-                                                    HorizontalOptions="Fill">
+                                                    HorizontalOptions="Start">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="16" />
                                                 </Border.StrokeShape>
