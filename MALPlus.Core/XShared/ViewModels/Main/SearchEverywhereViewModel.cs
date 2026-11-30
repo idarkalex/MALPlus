@@ -17,6 +17,12 @@ namespace MALPlus.XShared.ViewModels.Main
 {
     public class SearchEverywhereViewModel : ViewModelBase
     {
+        /// <summary>
+        ///     The All tab is an index, not a list to scroll through: five rows per section are
+        ///     enough to send the reader to the Anime/Manga/Users tab for the rest.
+        /// </summary>
+        private const int MaxItemsPerSection = 5;
+
         private bool _queryHandler;
         private bool _loading;
         private bool _isEmptyNoticeVisible;
@@ -127,13 +133,19 @@ namespace MALPlus.XShared.ViewModels.Main
                         string.Equals(category.Type, "user", StringComparison.OrdinalIgnoreCase) &&
                         studioItems.Count > 0)
                     {
-                        sections.Add(("Studios", studioItems.Cast<ISearchEverywhereItem>().ToList()));
+                        sections.Add(("Studios", studioItems
+                            .Take(MaxItemsPerSection)
+                            .Cast<ISearchEverywhereItem>()
+                            .ToList()));
                         studiosAdded = true;
                     }
 
                     var catItems = new List<ISearchEverywhereItem>();
                     foreach (var item in category.Items.OrderByDescending(item => item.EsScore))
                     {
+                        if (catItems.Count >= MaxItemsPerSection)
+                            break;
+
                         ISearchEverywhereItem listItem;
                         switch (category.Type)
                         {
@@ -167,7 +179,10 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
 
                 if (!studiosAdded && studioItems.Count > 0)
-                    sections.Add(("Studios", studioItems.Cast<ISearchEverywhereItem>().ToList()));
+                    sections.Add(("Studios", studioItems
+                        .Take(MaxItemsPerSection)
+                        .Cast<ISearchEverywhereItem>()
+                        .ToList()));
 
                 // No separator rows: the section header already says where a group starts and
                 // ends, and the rule only added noise between them.
