@@ -183,11 +183,10 @@ namespace MALPlus.XShared.Comm.Discovery
 
                 var allWatched = d.AllEpisodes > 0 && d.MyEpisodes >= d.AllEpisodes;
 
-                // "New" is exactly the episode the reader is due next: the series is still
-                // releasing and the one right after their progress just came out. A finished
-                // show, or an airing one they are several episodes behind on, is backlog and
-                // was what put "new" on every card.
-                var hasNewEpisode = !allWatched && airing != null && latestAired == d.MyEpisodes + 1;
+                // Only a series that is still releasing can have a new episode. A finished show
+                // with episodes left to watch is backlog, not news, and flagging those was what
+                // put a badge on every card.
+                var hasNewEpisode = !allWatched && airing != null && latestAired > d.MyEpisodes;
                 var airingToday = IsAiringOnLocalDay(airing, today);
 
                 var priority = allWatched ? 3 : hasNewEpisode ? 0 : airingToday ? 1 : 2;
