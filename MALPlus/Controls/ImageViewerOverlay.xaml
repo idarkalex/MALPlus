@@ -8,27 +8,60 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Top bar: title on the left, save and close on the right -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"
+        <!-- Clipped host: the zoomed image must never spill over the top bar.
+             Declared first so the bar below is drawn (and hit tested) on top of it. -->
+        <Grid Grid.Row="1" x:Name="ZoomHost" IsClippedToBounds="True">
+            <Image x:Name="FullImage" Aspect="AspectFit"
+                   Scale="1" TranslationX="0" TranslationY="0">
+                <Image.GestureRecognizers>
+                    <PinchGestureRecognizer PinchUpdated="OnPinchUpdated" />
+                    <PanGestureRecognizer PanUpdated="OnPanUpdated" />
+                    <TapGestureRecognizer NumberOfTapsRequired="2" Tapped="OnDoubleTapped" />
+                </Image.GestureRecognizers>
+            </Image>
+        </Grid>
+
+        <!-- Top bar: title on the left, share, save and close on the right.
+             Borders with a tap recognizer rather than Buttons: they sit inside an overlay
+             that is shown programmatically, and the buttons were not taking the tap. -->
+        <Grid x:Name="TopBar" Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8"
               Padding="16,12" BackgroundColor="#CC000000">
             <Label x:Name="TitleLabel"
                    FontFamily="InterBold" FontSize="14" TextColor="White"
                    VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation" />
-            <Button x:Name="SaveButton" Grid.Column="1" Text="Save"
-                    Clicked="OnSaveClicked"
-                    FontFamily="InterSemiBold" FontSize="13"
-                    BackgroundColor="#330066FF" TextColor="White"
-                    BorderColor="#660066FF" BorderWidth="1"
-                    CornerRadius="16" HeightRequest="34" Padding="14,0" />
-            <Button x:Name="CloseButton" Grid.Column="2" Text="✕"
-                    Clicked="OnCloseClicked"
-                    FontFamily="InterBold" FontSize="15"
-                    BackgroundColor="Transparent" TextColor="White"
-                    HeightRequest="34" WidthRequest="34" Padding="0" />
-        </Grid>
 
-        <!-- The cover itself, at the original resolution -->
-        <Image Grid.Row="1" x:Name="FullImage" Aspect="AspectFit" />
+            <Border x:Name="ShareButton" Grid.Column="1"
+                    BackgroundColor="#330066FF" Stroke="#660066FF" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 17" HeightRequest="34" Padding="12,0"
+                    VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnShareTapped" />
+                </Border.GestureRecognizers>
+                <Label Text="Share" FontFamily="InterSemiBold" FontSize="13" TextColor="White"
+                       VerticalOptions="Center" InputTransparent="True" />
+            </Border>
+
+            <Border x:Name="SaveButton" Grid.Column="2"
+                    BackgroundColor="#330066FF" Stroke="#660066FF" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 17" HeightRequest="34" Padding="12,0"
+                    VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnSaveTapped" />
+                </Border.GestureRecognizers>
+                <Label Text="Save" FontFamily="InterSemiBold" FontSize="13" TextColor="White"
+                       VerticalOptions="Center" InputTransparent="True" />
+            </Border>
+
+            <Border x:Name="CloseButton" Grid.Column="3"
+                    BackgroundColor="Transparent" StrokeThickness="0"
+                    HeightRequest="34" WidthRequest="34" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseTapped" />
+                </Border.GestureRecognizers>
+                <Label Text="✕" FontFamily="InterBold" FontSize="15" TextColor="White"
+                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+            </Border>
+        </Grid>
 
         <!-- Inline feedback, so no dialog is needed -->
         <Label x:Name="StatusLabel" Grid.Row="1"

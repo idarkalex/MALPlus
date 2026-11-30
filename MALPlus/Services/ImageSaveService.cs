@@ -46,6 +46,7 @@ public static class ImageSaveService
         try
         {
             var bytes = await Client.GetByteArrayAsync(uri).ConfigureAwait(false);
+            Console.WriteLine($"MALPLUS save downloaded bytes={(bytes == null ? 0 : bytes.Length)}");
             if (bytes == null || bytes.Length == 0)
                 return false;
 
@@ -60,9 +61,40 @@ public static class ImageSaveService
             return false;
 #endif
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Console.WriteLine("MALPLUS save failed: " + ex);
             return false;
+        }
+    }
+
+    /// <summary>
+    ///     Downloads the picture into the app cache and returns its path, ready to be shared.
+    ///     Returns null when it cannot be fetched.
+    /// </summary>
+    public static async Task<string> DownloadToCacheAsync(string url, string title)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return null;
+
+        try
+        {
+            var bytes = await Client.GetByteArrayAsync(uri).ConfigureAwait(false);
+            if (bytes == null || bytes.Length == 0)
+                return null;
+
+            var ext = GuessExtension(uri, bytes);
+            var name = BuildFileName(title, ext);
+            var path = Path.Combine(Microsoft.Maui.Storage.FileSystem.CacheDirectory, name);
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS share failed: " + ex);
+            return null;
         }
     }
 
@@ -123,20 +155,31 @@ public static class ImageSaveService
                 // Column names as literals: the typed constants live under namespaces the
                 // .NET Android bindings do not expose for every API level.
                 var values = new Android.Content.ContentValues();
-                values.Put("display_name", name);
+                // The images table names the column _display_name (the media table uses
+                // display_name); the provider rejects the latter on insert.
+                values.Put("_display_name", name);
                 values.Put("mime_type", Mime(ext));
                 values.Put("relative_path", "Pictures/MALPlus");
+                values.Put("is_pending", 1);
 
                 var item = resolver.Insert(collection, values);
+                Console.WriteLine($"MALPLUS save insert sdk={Android.OS.Build.VERSION.SdkInt} item={item} name={name}");
                 if (item == null)
                     return false;
 
                 using (var stream = resolver.OpenOutputStream(item))
                 {
                     if (stream == null)
+                    {
+                        Console.WriteLine("MALPLUS save stream null");
                         return false;
+                    }
                     stream.Write(bytes, 0, bytes.Length);
                 }
+
+                var done = new Android.Content.ContentValues();
+                done.Put("is_pending", 0);
+                resolver.Update(item, done, null, null);
                 return true;
             }
 
@@ -160,8 +203,9 @@ public static class ImageSaveService
                 null);
             return true;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Console.WriteLine("MALPLUS save android failed: " + ex);
             return false;
         }
     }
