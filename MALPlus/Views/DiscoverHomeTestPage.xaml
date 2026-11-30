@@ -506,28 +506,31 @@
                                             <GradientStop Color="{StaticResource BentoMusicBot}" Offset="1" />
                                         </LinearGradientBrush>
                                     </Border.Background>
-                                    <Grid ColumnDefinitions="*,Auto" Padding="12,10">
-                                        <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                            <Label Text="Shuffle themes"
-                                                   FontFamily="InterBold" FontSize="13"
-                                                   TextColor="{StaticResource BrushText}"
-                                                   LineBreakMode="NoWrap" />
-                                            <Label Text="Random OP/ED"
-                                                   FontFamily="Inter" FontSize="10.5"
-                                                   TextColor="#99FFFFFF" />
-                                            <Border Style="{StaticResource ExploreChipStyle}"
-                                                    HorizontalOptions="Start" Margin="0,6,0,0">
+                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="Shuffle themes"
+                                                       FontFamily="InterBold" FontSize="13"
+                                                       TextColor="{StaticResource BrushText}"
+                                                       LineBreakMode="NoWrap" />
+                                                <Label Text="Random OP/ED"
+                                                       FontFamily="Inter" FontSize="10.5"
+                                                       TextColor="#99FFFFFF" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="&#xf074;"
+                                                   FontFamily="FontAwesome" FontSize="26"
+                                                   TextColor="#8CFFFFFF"
+                                                   VerticalOptions="Center" />
+                                        </Grid>
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
+                                            <Border Style="{StaticResource ExploreChipStyle}">
                                                 <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
                                                 <Border.GestureRecognizers>
                                                     <TapGestureRecognizer Tapped="OnRandomThemeTapped" />
                                                 </Border.GestureRecognizers>
                                                 <Label Text="Shuffle" Style="{StaticResource ExploreChipLabelStyle}" />
                                             </Border>
-                                        </VerticalStackLayout>
-                                        <Label Grid.Column="1" Text="&#xf074;"
-                                               FontFamily="FontAwesome" FontSize="26"
-                                               TextColor="#8CFFFFFF"
-                                               VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
                                     </Grid>
                                 </Border>
                             </HorizontalStackLayout>

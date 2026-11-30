@@ -560,9 +560,9 @@ public partial class DiscoverHomeTestPage : ContentPage
 
             existing.CardsHost.Children.Clear();
             existing.Rail = rail;
-            var initial = OperatingSystem.IsWindows()
-                ? rail.Items.Count
-                : Math.Min(InitialRailCardCount, rail.Items.Count);
+            // A handful to start with, the viewport is filled right after: building every
+            // item of every rail up front is what made the page take seconds to appear.
+            var initial = Math.Min(InitialRailCardCount, rail.Items.Count);
             for (int i = 0; i < initial; i++)
                 existing.CardsHost.Children.Add(BuildAppPosterCard(rail.Items[i]));
             existing.RenderedCount = initial;
@@ -577,9 +577,7 @@ public partial class DiscoverHomeTestPage : ContentPage
             Spacing = 10,
             Padding = new Thickness(0, 2, 0, 4)
         };
-        var initialCount = OperatingSystem.IsWindows()
-            ? rail.Items.Count
-            : Math.Min(InitialRailCardCount, rail.Items.Count);
+        var initialCount = Math.Min(InitialRailCardCount, rail.Items.Count);
         for (int i = 0; i < initialCount; i++)
             cardsHost.Children.Add(BuildAppPosterCard(rail.Items[i]));
 
@@ -877,7 +875,8 @@ public partial class DiscoverHomeTestPage : ContentPage
             return;
 
         var cardStep = Math.Round(AnimePosterGrid.DefaultCellHeight * AnimePosterGrid.PosterAspect) + 10d;
-        var needed = (int)Math.Ceiling((viewportW + 240d) / cardStep);
+        // Only what the viewport can show (plus a small margin): the rest is appended on scroll.
+        var needed = (int)Math.Ceiling((viewportW + 60d) / cardStep);
         if (needed > state.RenderedCount)
             AppendNextRailCards(state, needed - state.RenderedCount);
     }
