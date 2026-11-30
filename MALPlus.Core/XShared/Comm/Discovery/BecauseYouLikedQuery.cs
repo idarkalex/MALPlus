@@ -67,9 +67,6 @@ namespace MALPlus.XShared.Comm.Discovery
                 .Take(MaxAnchors)
                 .ToList();
 
-            Console.WriteLine($"MALPLUS foryou: consultando {chosen.Count} anclas distintas en paralelo: " +
-                              string.Join(", ", chosen.Select(c => c.Title)));
-
             // Fetch recommendations in parallel
             var tasks = chosen.Select(async anchor =>
             {

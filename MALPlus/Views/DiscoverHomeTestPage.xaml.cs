@@ -142,12 +142,12 @@ public partial class DiscoverHomeTestPage : ContentPage
 
         try
         {
-            TryLoadBentoAiringCount();
-
             var animeLib = await EnsureAnimeLibraryAsync();
             var mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
             if (ct.IsCancellationRequested)
                 return;
+
+            TryLoadBentoAiringCount();
 
             await HomeDiscoveryService.LoadHomeFeedAsync(
                 animeLib,
@@ -186,44 +186,33 @@ public partial class DiscoverHomeTestPage : ContentPage
         {
             try
             {
-                var entries = await HomeDiscoveryService.TryGetAiringTodayEntriesAsync(CancellationToken.None).ConfigureAwait(false);
-                if (entries == null)
+                var lib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
+                if (lib == null || lib.Count == 0)
                     return;
 
-                var ids = entries.Select(e => e.MalId).ToHashSet();
-                var lib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
-                var myAiring = lib != null
-                    ? lib.Where(a => ids.Contains(a.Id) && a.MyStatus == AnimeStatus.Watching).ToList()
-                    : new List<AnimeItemAbstraction>();
+                // Real next-episode dates only: today's weekly broadcast slot is not a release.
+                var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(lib, CancellationToken.None).ConfigureAwait(false);
+                if (airing.Count == 0)
+                    return;
 
-                int count = lib != null ? myAiring.Count : entries.Count;
-                var display = count == 0 ? "0" : count.ToString("D2", CultureInfo.InvariantCulture);
+                var today = CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date;
+                var myAiring = lib
+                    .Where(a => a != null &&
+                                a.MyStatus == AnimeStatus.Watching &&
+                                airing.TryGetValue(a.Id, out var info) &&
+                                HomeDiscoveryService.IsAiringOnLocalDay(info, today))
+                    .ToList();
 
-                // Fan posters: prefer user's own airing-today shows; if 0 on list, use today's globally airing shows (never random)
+                var display = myAiring.Count.ToString("D2", CultureInfo.InvariantCulture);
+
+                // Fan posters come from the reader's own shows; never pad with the global slot list.
                 var fanUrls = new List<string>(3);
-                if (myAiring.Count > 0)
+                foreach (var mine in myAiring)
                 {
-                    foreach (var mine in myAiring)
+                    if (!string.IsNullOrWhiteSpace(mine.ImgUrl) && !fanUrls.Contains(mine.ImgUrl))
                     {
-                        var url = !string.IsNullOrWhiteSpace(mine.ImgUrl)
-                            ? mine.ImgUrl
-                            : entries.FirstOrDefault(e => e.MalId == mine.Id)?.ImgUrl;
-                        if (!string.IsNullOrWhiteSpace(url) && !fanUrls.Contains(url))
-                        {
-                            fanUrls.Add(url);
-                            if (fanUrls.Count >= 3) break;
-                        }
-                    }
-                }
-                else
-                {
-                    foreach (var entry in entries)
-                    {
-                        if (!string.IsNullOrWhiteSpace(entry.ImgUrl) && !fanUrls.Contains(entry.ImgUrl))
-                        {
-                            fanUrls.Add(entry.ImgUrl);
-                            if (fanUrls.Count >= 3) break;
-                        }
+                        fanUrls.Add(mine.ImgUrl);
+                        if (fanUrls.Count >= 3) break;
                     }
                 }
 
@@ -902,10 +891,11 @@ public partial class DiscoverHomeTestPage : ContentPage
         if (vm != null && (vm.Airing || string.Equals(item.ReasonBadge, "Airing today", StringComparison.OrdinalIgnoreCase) || vm.MyStatus == AnimeStatus.Watching))
             vm.RefreshTimeTillNextAirInBackground();
 
-        var isAiringToday = string.Equals(item.ReasonBadge, "Airing today", StringComparison.OrdinalIgnoreCase);
-        var bottomAirTag = !string.IsNullOrWhiteSpace(vm?.BottomAirTag)
-            ? vm.BottomAirTag
-            : (isAiringToday ? "● Airing today" : null);
+        // Continue Watching carries its own priority badge ("EP 12 new", "All watched"); it
+        // wins over the generic countdown so the new episode is what the card shouts about.
+        var reasonOverride = BuildContinueBadgeTag(item.ReasonBadge);
+        var bottomAirTag = reasonOverride
+            ?? (!string.IsNullOrWhiteSpace(vm?.BottomAirTag) ? vm.BottomAirTag : null);
 
         var accentColor = !string.IsNullOrWhiteSpace(vm?.LibraryBadgeAccentColor) &&
                           Color.TryParse(vm.LibraryBadgeAccentColor, out var parsedColor)
@@ -936,7 +926,7 @@ public partial class DiscoverHomeTestPage : ContentPage
                     args.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeAccent) ||
                     args.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeAccentColor))
                 {
-                    MainThread.BeginInvokeOnMainThread(() => SyncPosterCardFromVm(posterCard, vm, isAiringToday));
+                    MainThread.BeginInvokeOnMainThread(() => SyncPosterCardFromVm(posterCard, vm, reasonOverride));
                 }
             };
             vm.PropertyChanged += handler;
@@ -951,14 +941,26 @@ public partial class DiscoverHomeTestPage : ContentPage
         _vmSubscriptions.Clear();
     }
 
-    private static void SyncPosterCardFromVm(AnimePosterCard card, AnimeItemViewModel vm, bool isAiringToday)
+    private static string BuildContinueBadgeTag(string reasonBadge)
+    {
+        if (string.IsNullOrWhiteSpace(reasonBadge))
+            return null;
+        if (string.Equals(reasonBadge, "Airing today", StringComparison.OrdinalIgnoreCase))
+            return "● Airing today";
+        if (string.Equals(reasonBadge, "All watched", StringComparison.OrdinalIgnoreCase))
+            return "● All watched";
+        if (reasonBadge.StartsWith("EP ", StringComparison.Ordinal))
+            return "● " + reasonBadge + " new";
+        return null;
+    }
+
+    private static void SyncPosterCardFromVm(AnimePosterCard card, AnimeItemViewModel vm, string reasonOverride)
     {
         if (card == null || vm == null)
             return;
 
-        card.BottomAirTag = !string.IsNullOrWhiteSpace(vm.BottomAirTag)
-            ? vm.BottomAirTag
-            : (isAiringToday ? "● Airing today" : null);
+        card.BottomAirTag = reasonOverride
+            ?? (!string.IsNullOrWhiteSpace(vm.BottomAirTag) ? vm.BottomAirTag : null);
         card.BadgeAccent = vm.LibraryBadgeAccent;
         card.BadgeMain = vm.LibraryBadgeMain;
         if (!string.IsNullOrWhiteSpace(vm.LibraryBadgeAccentColor) &&

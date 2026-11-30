@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Anime;
 using MALPlus.Models.Models.Library;
+using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 
@@ -141,9 +142,13 @@ namespace MALPlus.XShared.Comm.Discovery
 
         /// <summary>
         ///     Builds the local Continue Watching rail immediately from in-memory library data.
-        ///     Leaves progress and airing status strictly inside the official AnimePosterCard badges.
+        ///     Priority is "has an unwatched episode", then "airs today", then in-progress by
+        ///     recency, and finally everything already watched so finished shows do not crowd
+        ///     the top of the rail.
         /// </summary>
-        public static HomeRail BuildContinueWatchingRail(IReadOnlyList<AnimeItemAbstraction> animeLibrary, HashSet<int> airingTodayIds = null)
+        public static HomeRail BuildContinueWatchingRail(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary,
+            IReadOnlyDictionary<int, LibraryAiringInfo> airingInfo = null)
         {
             var rail = new HomeRail
             {
@@ -158,32 +163,67 @@ namespace MALPlus.XShared.Comm.Discovery
             if (animeLibrary == null || animeLibrary.Count == 0)
                 return rail;
 
-            var watching = animeLibrary
-                .Select(a => a?.EntryData as AnimeLibraryItemData)
-                .Where(d => d != null && d.MalId > 0 && (d.MyStatus == AnimeStatus.Watching || d.IsRewatching))
-                .OrderByDescending(d => airingTodayIds != null && airingTodayIds.Contains(d.MalId) ? 1 : 0)
-                .ThenByDescending(d => d.LastWatched >= MinValidLastWatchedUtc ? d.LastWatched.Ticks : 0L)
-                .ThenByDescending(d => d.MyEpisodes > 0 ? 1 : 0)
-                .ThenByDescending(d => d.AllEpisodes > 0 ? (double)d.MyEpisodes / d.AllEpisodes : 0.0)
-                .ThenByDescending(d => d.MyScore)
-                .ThenByDescending(d => d.GlobalScore)
-                .ThenByDescending(d => d.MyEpisodes)
-                .Take(20)
-                .ToList();
+            var today = CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date;
+            var watching = new List<(AnimeLibraryItemData Data, int Priority, bool HasNewEpisode, bool AiringToday, bool AllWatched, int LatestAired)>();
 
-            foreach (var item in watching)
+            foreach (var abs in animeLibrary)
             {
-                var isToday = airingTodayIds != null && airingTodayIds.Contains(item.MalId);
+                if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+
+                LibraryAiringInfo airing = null;
+                airingInfo?.TryGetValue(d.MalId, out airing);
+
+                var nextEpisode = airing?.NextEpisodeNumber;
+                var latestAired = nextEpisode.HasValue && nextEpisode.Value > 0
+                    ? nextEpisode.Value - 1
+                    : 0;
+
+                // A finished show has no nextAiringEpisode, but once it is known to have ended
+                // every announced episode is out, so a half-watched one still has a new one.
+                if (latestAired <= 0 && d.AllEpisodes > 0 &&
+                    DataCache.TryRetrieveDataForId(d.MalId, out var volatileData) &&
+                    !string.IsNullOrEmpty(volatileData.LastKnownStatus) &&
+                    !AirTimeUtils.IsCurrentlyAiringStatus(volatileData.LastKnownStatus))
+                {
+                    latestAired = d.AllEpisodes;
+                }
+
+                var allWatched = d.AllEpisodes > 0 && d.MyEpisodes >= d.AllEpisodes;
+                var hasNewEpisode = !allWatched && latestAired > d.MyEpisodes;
+                var airingToday = IsAiringOnLocalDay(airing, today);
+
+                var priority = allWatched ? 3 : hasNewEpisode ? 0 : airingToday ? 1 : 2;
+                watching.Add((d, priority, hasNewEpisode, airingToday, allWatched, latestAired));
+            }
+
+            foreach (var entry in watching
+                .OrderBy(x => x.Priority)
+                .ThenByDescending(x => x.Data.LastWatched >= MinValidLastWatchedUtc ? x.Data.LastWatched.Ticks : 0L)
+                .ThenByDescending(x => x.Data.MyEpisodes > 0 ? 1 : 0)
+                .ThenByDescending(x => x.Data.AllEpisodes > 0 ? (double)x.Data.MyEpisodes / x.Data.AllEpisodes : 0.0)
+                .ThenByDescending(x => x.Data.MyScore)
+                .ThenByDescending(x => x.Data.GlobalScore)
+                .ThenByDescending(x => x.Data.MyEpisodes)
+                .Take(20))
+            {
+                var badge = entry.AllWatched ? "All watched"
+                    : entry.HasNewEpisode ? $"EP {entry.LatestAired} new"
+                    : entry.AiringToday ? "Airing today"
+                    : null;
+
                 rail.Items.Add(new DiscoveryItem
                 {
-                    Id = item.MalId,
-                    Title = item.Title,
-                    ImgUrl = item.ImgUrl,
-                    LargeImgUrl = item.ImgUrl,
-                    Score = item.GlobalScore > 0 ? Math.Round(item.GlobalScore, 2) : 0,
-                    AllEpisodes = item.AllEpisodes,
+                    Id = entry.Data.MalId,
+                    Title = entry.Data.Title,
+                    ImgUrl = entry.Data.ImgUrl,
+                    LargeImgUrl = entry.Data.ImgUrl,
+                    Score = entry.Data.GlobalScore > 0 ? Math.Round(entry.Data.GlobalScore, 2) : 0,
+                    AllEpisodes = entry.Data.AllEpisodes,
                     IsManga = false,
-                    ReasonBadge = isToday ? "Airing today" : null,
+                    ReasonBadge = badge,
                     Subtitle = null
                 });
             }
@@ -191,115 +231,119 @@ namespace MALPlus.XShared.Comm.Discovery
             return rail;
         }
 
-        public sealed class AiringTodayEntry
+        /// <summary>
+        ///     Cheap comparison so the silent airing refresh only re-renders when an id order or a
+        ///     badge actually changed, not on every feed load.
+        /// </summary>
+        private static bool ContinueRailChanged(HomeRail before, HomeRail after)
+        {
+            if (before == null || after == null)
+                return false;
+            if (before.Items.Count != after.Items.Count)
+                return true;
+
+            for (var i = 0; i < before.Items.Count; i++)
+            {
+                if (before.Items[i].Id != after.Items[i].Id ||
+                    !string.Equals(before.Items[i].ReasonBadge, after.Items[i].ReasonBadge, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
+
+        public sealed class LibraryAiringInfo
         {
             public int MalId { get; set; }
-            public string ImgUrl { get; set; }
+            public DateTime? NextAirUtc { get; set; }
+            public int? NextEpisodeNumber { get; set; }
         }
 
-        public static async Task<List<AiringTodayEntry>> TryGetAiringTodayEntriesAsync(CancellationToken ct)
+        /// <summary>
+        ///     Real next-episode dates for the shows the user is currently watching, from AniList.
+        ///     A weekly broadcast slot is not a release date: it says when the slot exists, not
+        ///     whether an episode lands in it. Reading it as a release is what flagged a show on a
+        ///     month-long break as "Airing today" just because today matched its old slot.
+        /// </summary>
+        public static async Task<Dictionary<int, LibraryAiringInfo>> TryGetLibraryAiringInfoAsync(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary,
+            CancellationToken ct)
         {
-            var entries = new List<AiringTodayEntry>();
-            try
-            {
-                var tag = CurrentCacheTag();
-                var cacheKey = $"airing_today_entries_{tag}";
-                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<AiringTodayEntry>>>(cacheKey, CacheFolder, 1);
-                if (cached != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl && cached.Payload != null)
-                    return cached.Payload;
+            var result = new Dictionary<int, LibraryAiringInfo>();
+            if (animeLibrary == null || animeLibrary.Count == 0)
+                return result;
 
-                var raw = await TenraiClient.GetRawJsonAsync(ContentFilter.Query("schedules?filter=today&page=1&limit=25"));
-                if (!string.IsNullOrEmpty(raw) && !ct.IsCancellationRequested)
-                {
-                    using var doc = JsonDocument.Parse(raw);
-                    if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
-                    {
-                        var seen = new HashSet<int>();
-                        foreach (var entry in data.EnumerateArray())
-                        {
-                            if (!entry.TryGetProperty("mal_id", out var idProp) || idProp.ValueKind != JsonValueKind.Number)
-                                continue;
-                            var id = idProp.GetInt32();
-                            if (id <= 0 || !seen.Add(id))
-                                continue;
-
-                            string imgUrl = null;
-                            if (entry.TryGetProperty("images", out var images) &&
-                                images.TryGetProperty("jpg", out var jpg))
-                            {
-                                if (jpg.TryGetProperty("large_image_url", out var largeProp) && largeProp.ValueKind == JsonValueKind.String)
-                                    imgUrl = largeProp.GetString();
-                                if (string.IsNullOrWhiteSpace(imgUrl) &&
-                                    jpg.TryGetProperty("image_url", out var imgProp) && imgProp.ValueKind == JsonValueKind.String)
-                                    imgUrl = imgProp.GetString();
-                            }
-
-                            entries.Add(new AiringTodayEntry { MalId = id, ImgUrl = imgUrl });
-                        }
-                    }
-
-                    if (entries.Count > 0)
-                    {
-                        await DataCache.SaveData(new HomeCacheEnvelope<List<AiringTodayEntry>>
-                        {
-                            FetchedUtc = DateTime.UtcNow,
-                            Payload = entries
-                        }, cacheKey, CacheFolder);
-                    }
-                }
-            }
-            catch
-            {
-            }
-            return entries;
-        }
-
-        public static async Task<HashSet<int>> TryGetAiringTodayIdsAsync(CancellationToken ct)
-        {
             var ids = new HashSet<int>();
+            foreach (var abs in animeLibrary)
+            {
+                if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+                ids.Add(d.MalId);
+            }
+
+            if (ids.Count == 0)
+                return result;
+
+            var tag = CurrentCacheTag();
+            var cacheKey = $"library_airing_{CurrentDayKey()}_{tag}";
             try
             {
-                var tag = CurrentCacheTag();
-                var cacheKey = $"airing_today_{tag}";
-                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<int>>>(cacheKey, CacheFolder, 1);
-                if (cached != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl && cached.Payload != null)
+                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<LibraryAiringInfo>>>(cacheKey, CacheFolder, 1);
+                if (cached?.Payload != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl)
                 {
-                    foreach (var id in cached.Payload)
-                        ids.Add(id);
-                    return ids;
-                }
-
-                var raw = await TenraiClient.GetRawJsonAsync(ContentFilter.Query("schedules?filter=today&page=1&limit=25"));
-                if (!string.IsNullOrEmpty(raw) && !ct.IsCancellationRequested)
-                {
-                    using var doc = JsonDocument.Parse(raw);
-                    if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+                    foreach (var entry in cached.Payload)
                     {
-                        foreach (var entry in data.EnumerateArray())
-                        {
-                            if (entry.TryGetProperty("mal_id", out var idProp) && idProp.ValueKind == JsonValueKind.Number)
-                            {
-                                var id = idProp.GetInt32();
-                                if (id > 0)
-                                    ids.Add(id);
-                            }
-                        }
+                        if (entry != null && ids.Contains(entry.MalId))
+                            result[entry.MalId] = entry;
                     }
-
-                    if (ids.Count > 0)
-                    {
-                        await DataCache.SaveData(new HomeCacheEnvelope<List<int>>
-                        {
-                            FetchedUtc = DateTime.UtcNow,
-                            Payload = ids.ToList()
-                        }, cacheKey, CacheFolder);
-                    }
+                    return result;
                 }
             }
-            catch
+            catch { }
+
+            if (ct.IsCancellationRequested)
+                return result;
+
+            try
             {
+                var next = await AniListAiringQuery.GetNextAiringInfoAsync(ids).ConfigureAwait(false);
+                if (ct.IsCancellationRequested)
+                    return result;
+
+                foreach (var pair in next)
+                {
+                    result[pair.Key] = new LibraryAiringInfo
+                    {
+                        MalId = pair.Key,
+                        NextAirUtc = pair.Value.NextAirUtc,
+                        NextEpisodeNumber = pair.Value.NextEpisodeNumber
+                    };
+                }
+
+                if (result.Count > 0)
+                {
+                    await DataCache.SaveData(new HomeCacheEnvelope<List<LibraryAiringInfo>>
+                    {
+                        FetchedUtc = DateTime.UtcNow,
+                        Payload = result.Values.ToList()
+                    }, cacheKey, CacheFolder).ConfigureAwait(false);
+                }
             }
-            return ids;
+            catch { }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     True when the declared next episode lands on the user's local calendar day.
+        /// </summary>
+        public static bool IsAiringOnLocalDay(LibraryAiringInfo info, DateTime localDay)
+        {
+            if (info?.NextAirUtc is not DateTime nextUtc)
+                return false;
+            return CalendarTimeZone.ToZone(nextUtc, CalendarTimeZone.Resolved).Date == localDay.Date;
         }
 
         public static Task WarmFeedCacheAsync(
@@ -528,16 +572,16 @@ namespace MALPlus.XShared.Comm.Discovery
 
             if (allRailsCached && !forceRefresh)
             {
-                // Still refresh "Airing today" highlight silently without delaying initial render
+                // Still refresh the real airing badges silently without delaying initial render
                 if (continueRail.Items.Count > 0)
                 {
                     _ = Task.Run(async () =>
                     {
-                        var todayIds = await TryGetAiringTodayIdsAsync(ct).ConfigureAwait(false);
-                        if (todayIds.Count > 0 && !ct.IsCancellationRequested)
+                        var airing = await TryGetLibraryAiringInfoAsync(animeLibrary, ct).ConfigureAwait(false);
+                        if (airing.Count > 0 && !ct.IsCancellationRequested)
                         {
-                            var updated = BuildContinueWatchingRail(animeLibrary, todayIds);
-                            if (updated.Items.Any(i => string.Equals(i.ReasonBadge, "Airing today", StringComparison.Ordinal)))
+                            var updated = BuildContinueWatchingRail(animeLibrary, airing);
+                            if (ContinueRailChanged(continueRail, updated))
                                 onRailReady?.Invoke(updated);
                         }
                     }, ct);
@@ -629,11 +673,11 @@ namespace MALPlus.XShared.Comm.Discovery
             var airingTask = continueRail.Items.Count > 0
                 ? Task.Run(async () =>
                 {
-                    var todayIds = await TryGetAiringTodayIdsAsync(ct).ConfigureAwait(false);
-                    if (todayIds.Count > 0 && !ct.IsCancellationRequested)
+                    var airing = await TryGetLibraryAiringInfoAsync(animeLibrary, ct).ConfigureAwait(false);
+                    if (airing.Count > 0 && !ct.IsCancellationRequested)
                     {
-                        var updated = BuildContinueWatchingRail(animeLibrary, todayIds);
-                        if (updated.Items.Any(i => string.Equals(i.ReasonBadge, "Airing today", StringComparison.Ordinal)))
+                        var updated = BuildContinueWatchingRail(animeLibrary, airing);
+                        if (ContinueRailChanged(continueRail, updated))
                             onRailReady?.Invoke(updated);
                     }
                 }, ct)
@@ -852,10 +896,20 @@ namespace MALPlus.XShared.Comm.Discovery
                 else if (d.MyStatus == AnimeStatus.Watching && d.MyEpisodes >= 2)
                 {
                     tasteWeight = 1.1;
-                    anchorWeight = 15;
+                    // A show barely started says very little about taste, so the anchor weight
+                    // grows with how much of it was actually seen instead of a flat 15.
+                    var progress = d.AllEpisodes > 0
+                        ? Math.Min(1.0, (double)d.MyEpisodes / d.AllEpisodes)
+                        : 0.35;
+                    anchorWeight = 9 + (6 * progress);
                 }
 
-                if (anchorWeight > 0 && d.LastWatched >= MinValidLastWatchedUtc && d.LastWatched > DateTime.UtcNow.AddDays(-60))
+                if (anchorWeight > 0 &&
+                    d.LastWatched >= MinValidLastWatchedUtc &&
+                    d.LastWatched > DateTime.UtcNow.AddDays(-60) &&
+                    (d.MyStatus != AnimeStatus.Watching ||
+                     d.AllEpisodes <= 0 ||
+                     d.MyEpisodes >= Math.Max(4, d.AllEpisodes * 0.25)))
                     anchorWeight += 4;
 
                 if (tasteWeight != 0 || anchorWeight > 0)
@@ -1234,7 +1288,7 @@ namespace MALPlus.XShared.Comm.Discovery
                         break;
                     if (res.AnchorRails.Any(r => r.Id == $"anchor_{anchor.MalId}"))
                         continue;
-                    if (!perAnchorPools.TryGetValue(anchor.MalId, out var ap) || ap.Pool.Count < 4)
+                    if (!perAnchorPools.TryGetValue(anchor.MalId, out var ap) || ap.Pool.Count < 3)
                         continue;
 
                     var anchorGenre = profile.AnchorPrimaryGenres != null &&
@@ -1317,36 +1371,21 @@ namespace MALPlus.XShared.Comm.Discovery
             Random dayRng,
             int count)
         {
-            var maxWeight = anchors.Max(a => a.Weight);
-            var topTier = anchors.Where(a => a.Weight >= maxWeight - 4).OrderBy(_ => dayRng.Next()).ToList();
-            var remaining = anchors.Where(a => a.Weight < maxWeight - 4).OrderBy(_ => dayRng.Next()).ToList();
-            var orderedPool = topTier.Concat(remaining).ToList();
+            // Weighted daily shuffle of the whole anchor set. A hard "weight >= maxWeight - 4"
+            // tier kept locking the rail onto the same two or three heavy hitters every day;
+            // weighting instead lets lower anchors rotate in without turning the rail random.
+            var orderedPool = WeightedShuffle(anchors, dayRng);
 
             var chosen = new List<RecommendationAnchor>();
             var chosenIds = new HashSet<int>();
             var usedGenres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            // Pick up to 2 from top tier first, preferring different genres
-            foreach (var a in topTier)
-            {
-                if (chosen.Count >= 2)
-                    break;
-                var genre = primaryGenres != null && primaryGenres.TryGetValue(a.MalId, out var g) ? g : null;
-                if (!string.IsNullOrEmpty(genre) && usedGenres.Contains(genre) && topTier.Count > 2)
-                    continue;
-                chosen.Add(a);
-                chosenIds.Add(a.MalId);
-                if (!string.IsNullOrEmpty(genre))
-                    usedGenres.Add(genre);
-            }
-
-            // Fill remaining anchor slots preferring unseen genres
+            // First pass: one anchor per primary genre, so the two "Because you liked" rails
+            // and Picked For You are not all about the same genre.
             foreach (var a in orderedPool)
             {
                 if (chosen.Count >= count)
                     break;
-                if (chosenIds.Contains(a.MalId))
-                    continue;
                 var genre = primaryGenres != null && primaryGenres.TryGetValue(a.MalId, out var g) ? g : null;
                 if (!string.IsNullOrEmpty(genre) && usedGenres.Contains(genre))
                     continue;
@@ -1356,6 +1395,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     usedGenres.Add(genre);
             }
 
+            // Second pass: fill the remaining slots without the genre constraint.
             foreach (var a in orderedPool)
             {
                 if (chosen.Count >= count)
@@ -1365,6 +1405,30 @@ namespace MALPlus.XShared.Comm.Discovery
             }
 
             return chosen;
+        }
+
+        /// <summary>
+        ///     Efraimidis–Spirakis weighted shuffle: every anchor can be drawn, heavier ones
+        ///     more often, and the same daily seed produces the same order for the whole day.
+        /// </summary>
+        private static List<RecommendationAnchor> WeightedShuffle(List<RecommendationAnchor> anchors, Random rng)
+        {
+            if (anchors == null || anchors.Count == 0)
+                return new List<RecommendationAnchor>();
+
+            var minWeight = anchors.Min(a => a.Weight);
+            var offset = minWeight <= 0 ? 1.0 - minWeight : 1.0;
+
+            return anchors
+                .Select(a =>
+                {
+                    var weight = Math.Max(0.6, a.Weight + offset);
+                    var key = Math.Pow(rng.NextDouble(), 1.0 / weight);
+                    return (Anchor: a, Key: key);
+                })
+                .OrderByDescending(x => x.Key)
+                .Select(x => x.Anchor)
+                .ToList();
         }
 
         private static string BuildAnchorCardSubtitle(DiscoveryItem item, int votes)
@@ -1752,6 +1816,12 @@ namespace MALPlus.XShared.Comm.Discovery
                 queryParts.Add("exclude_ids=" + string.Join(",", profile.ExcludeIds.Take(MaxTenraiExcludeIds)));
         }
 
+        /// <summary>
+        ///     Catalog pages are 25 rows, so a single page leaves a rail starved once the library
+        ///     and recently-shown ids are removed.
+        /// </summary>
+        private const int MaxCatalogPages = 4;
+
         private static async Task<List<DiscoveryItem>> FetchCatalogItemsAsync(
             string rawEndpoint,
             HashSet<int> excludeIds,
@@ -1760,29 +1830,114 @@ namespace MALPlus.XShared.Comm.Discovery
             CancellationToken ct)
         {
             var items = new List<DiscoveryItem>();
-            try
+            var seen = new HashSet<int>();
+
+            for (var page = 1; page <= MaxCatalogPages; page++)
             {
-                var raw = await TenraiClient.GetRawJsonAsync(ContentFilter.Query(rawEndpoint));
-                if (!string.IsNullOrEmpty(raw) && !ct.IsCancellationRequested)
+                if (page > 1 && items.Count >= maxItems)
+                    break;
+                if (ct.IsCancellationRequested)
+                    break;
+
+                var rows = await FetchCatalogPageAsync(
+                    page == 1 ? rawEndpoint : AppendQueryParam(rawEndpoint, "page", page),
+                    excludeIds,
+                    configureItem,
+                    maxItems,
+                    items,
+                    seen);
+
+                // An empty page means the catalog has no more rows; a page that was fully
+                // filtered is still worth advancing past.
+                if (rows == 0)
+                    break;
+            }
+
+            // Still too short: the score/member floors are the only thing left to relax, and
+            // only here, so the "acclaimed" character survives the normal path.
+            if (items.Count < 6 && !ct.IsCancellationRequested)
+            {
+                var relaxed = RelaxMinScoredBy(rawEndpoint);
+                if (!string.Equals(relaxed, rawEndpoint, StringComparison.Ordinal))
                 {
-                    using var doc = JsonDocument.Parse(raw);
-                    if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+                    for (var page = 1; page <= 2 && items.Count < maxItems; page++)
                     {
-                        foreach (var entry in data.EnumerateArray())
-                        {
-                            var item = DiscoveryRandomQuery.ParseCatalogEntry(entry, false);
-                            if (item == null || excludeIds.Contains(item.Id))
-                                continue;
-                            configureItem?.Invoke(item);
-                            items.Add(item);
-                            if (items.Count >= maxItems)
-                                break;
-                        }
+                        var rows = await FetchCatalogPageAsync(
+                            page == 1 ? relaxed : AppendQueryParam(relaxed, "page", page),
+                            excludeIds,
+                            configureItem,
+                            maxItems,
+                            items,
+                            seen);
+                        if (rows == 0)
+                            break;
                     }
                 }
             }
-            catch { }
+
             return items;
+        }
+
+        private static async Task<int> FetchCatalogPageAsync(
+            string endpoint,
+            HashSet<int> excludeIds,
+            Action<DiscoveryItem> configureItem,
+            int maxItems,
+            List<DiscoveryItem> items,
+            HashSet<int> seen)
+        {
+            var rows = 0;
+            try
+            {
+                var raw = await TenraiClient.GetRawJsonAsync(ContentFilter.Query(endpoint));
+                if (string.IsNullOrEmpty(raw))
+                    return 0;
+
+                using var doc = JsonDocument.Parse(raw);
+                if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+                    return 0;
+
+                foreach (var entry in data.EnumerateArray())
+                {
+                    rows++;
+                    var item = DiscoveryRandomQuery.ParseCatalogEntry(entry, false);
+                    if (item == null || excludeIds.Contains(item.Id) || !seen.Add(item.Id))
+                        continue;
+
+                    configureItem?.Invoke(item);
+                    items.Add(item);
+
+                    if (items.Count >= maxItems)
+                        break;
+                }
+            }
+            catch { }
+
+            return rows;
+        }
+
+        private static string AppendQueryParam(string endpoint, string name, int value)
+        {
+            if (string.IsNullOrEmpty(endpoint))
+                return endpoint;
+            var separator = endpoint.Contains("?") ? "&" : "?";
+            return endpoint + separator + name + "=" + value.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string RelaxMinScoredBy(string endpoint)
+        {
+            if (string.IsNullOrEmpty(endpoint))
+                return endpoint;
+
+            var match = Regex.Match(endpoint, @"min_scored_by=(\d+)");
+            if (!match.Success)
+                return endpoint;
+
+            var current = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            var relaxed = Math.Max(1000, current / 4);
+            return endpoint.Substring(0, match.Index) +
+                   "min_scored_by=" + relaxed.ToString(CultureInfo.InvariantCulture) +
+                   endpoint.Substring(match.Index + match.Length);
         }
 
         private static (double Score, string MatchedStudio) ComputeProfileAffinity(
