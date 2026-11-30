@@ -163,8 +163,9 @@ namespace MALPlus.XShared.Comm.Discovery
             if (animeLibrary == null || animeLibrary.Count == 0)
                 return rail;
 
-            var today = CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date;
-            var watching = new List<(AnimeLibraryItemData Data, int Priority, bool HasNewEpisode, bool AiringToday, bool AllWatched, int LatestAired)>();
+            var nowUtc = DateTime.UtcNow;
+            var today = CalendarTimeZone.ToZone(nowUtc, CalendarTimeZone.Resolved).Date;
+            var watching = new List<(AnimeLibraryItemData Data, int Priority, bool HasNewEpisode, bool AiringToday, bool AllWatched, int LatestAired, string NextIn)>();
 
             foreach (var abs in animeLibrary)
             {
@@ -189,8 +190,14 @@ namespace MALPlus.XShared.Comm.Discovery
                 var hasNewEpisode = !allWatched && airing != null && latestAired > d.MyEpisodes;
                 var airingToday = IsAiringOnLocalDay(airing, today);
 
-                var priority = allWatched ? 3 : hasNewEpisode ? 0 : airingToday ? 1 : 2;
-                watching.Add((d, priority, hasNewEpisode, airingToday, allWatched, latestAired));
+                // Caught up but still releasing: tell the reader when the next one lands
+                // ("New EP in 4D") instead of leaving the card silent.
+                var nextIn = airing?.NextAirUtc is DateTime nextUtc && nextUtc > nowUtc
+                    ? AirTimeUtils.FormatAirCountdown(nextUtc, nowUtc)
+                    : null;
+
+                var priority = allWatched ? 3 : hasNewEpisode ? 0 : airing != null ? 1 : 2;
+                watching.Add((d, priority, hasNewEpisode, airingToday, allWatched, latestAired, nextIn));
             }
 
             foreach (var entry in watching
@@ -206,6 +213,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 var badge = entry.AllWatched ? "All watched"
                     : entry.HasNewEpisode ? $"New EP {entry.LatestAired}"
                     : entry.AiringToday ? "Airing today"
+                    : !string.IsNullOrEmpty(entry.NextIn) ? $"New EP in {entry.NextIn}"
                     : null;
 
                 rail.Items.Add(new DiscoveryItem
