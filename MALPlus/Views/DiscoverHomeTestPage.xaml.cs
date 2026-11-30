@@ -316,7 +316,7 @@ public partial class DiscoverHomeTestPage : ContentPage
     private void ResetHeroUi()
     {
         HeroTitleLabel.Text = string.Empty;
-        HeroPickChip.Text = "TODAY'S PICK";
+        HeroPickLabel.Text = "Today's Pick";
         HeroScoreChip.IsVisible = false;
         HeroTypeChip.IsVisible = false;
         HeroSeasonChip.IsVisible = false;
@@ -371,10 +371,10 @@ public partial class DiscoverHomeTestPage : ContentPage
         // 1. Title
         HeroTitleLabel.Text = item.Title ?? string.Empty;
 
-        // 2. PosterChips under title in order: TODAY'S PICK > Score > Type > Season > Episodes
-        HeroPickChip.Text = string.Equals(item.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase)
-            ? "TODAY'S TOP"
-            : "TODAY'S PICK";
+        // 2. Section header above the title, then Score > Type > Season > Episodes chips
+        HeroPickLabel.Text = string.Equals(item.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase)
+            ? "Today's Top"
+            : "Today's Pick";
 
         if (item.Score > 0)
         {

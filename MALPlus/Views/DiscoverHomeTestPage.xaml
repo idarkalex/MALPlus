@@ -125,20 +125,31 @@
                                              InputTransparent="True"
                                              ZIndex="2">
 
-                            <!-- 1. Series title -->
+                            <!-- 1. Section header, same bar + label as the rails, a touch larger -->
+                            <HorizontalStackLayout Spacing="8"
+                                                   Margin="0,0,0,2"
+                                                   HorizontalOptions="Start">
+                                <BoxView WidthRequest="3" HeightRequest="19" CornerRadius="2"
+                                         Color="{StaticResource EmAccent}"
+                                         VerticalOptions="Center" />
+                                <Label x:Name="HeroPickLabel"
+                                       Text="Today's Pick"
+                                       FontFamily="InterBold" FontSize="19"
+                                       TextColor="{StaticResource BrushText}"
+                                       VerticalOptions="Center"
+                                       MaxLines="1" LineBreakMode="NoWrap" />
+                            </HorizontalStackLayout>
+
+                            <!-- 2. Series title -->
                             <Label x:Name="HeroTitleLabel"
                                    FontFamily="InterBold" FontSize="22"
                                    TextColor="{StaticResource BrushText}"
                                    MaxLines="2" LineBreakMode="TailTruncation" />
 
-                            <!-- 2. Exact same PosterChip class as AnimePosterCard:
-                                 TODAY'S PICK > Score > TV > SEASON > Episodes -->
+                            <!-- 3. PosterChips from AnimePosterCard: Score > TV > SEASON > Episodes -->
                             <HorizontalStackLayout Spacing="5"
                                                    Margin="0,1,0,1"
                                                    HorizontalOptions="Start">
-                                <controls:PosterChip x:Name="HeroPickChip"
-                                                     Text="TODAY'S PICK" />
-
                                 <controls:PosterChip x:Name="HeroScoreChip"
                                                      IsVisible="False" />
 
@@ -323,34 +334,37 @@
 
                                 <Grid RowDefinitions="*,Auto"
                                       Padding="10"
-                                      RowSpacing="6"
+                                      RowSpacing="5"
                                       IsClippedToBounds="True">
 
                                     <!-- Top area separated into 2 columns so text never overlaps posters -->
                                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                         <VerticalStackLayout Grid.Column="0"
-                                                             Spacing="4"
+                                                             Spacing="3"
                                                              VerticalOptions="Start">
                                             <Label Text="Random&#10;Roulette"
-                                                   FontFamily="InterBold" FontSize="13.5"
-                                                   LineHeight="1.05"
+                                                   FontFamily="InterBold" FontSize="13"
+                                                   LineHeight="1.0"
                                                    TextColor="{StaticResource BrushText}"
                                                    LineBreakMode="NoWrap" />
 
-                                            <Border BackgroundColor="#2CFFFFFF"
-                                                    StrokeThickness="1" Stroke="#26FFFFFF"
-                                                    HeightRequest="22" Padding="7,0"
-                                                    HorizontalOptions="Start">
+                                            <!-- Same height and type size as the Anime / Manga buttons -->
+                                            <Border Style="{StaticResource BentoActionBtnStyle}"
+                                                    BackgroundColor="#30FFFFFF"
+                                                    HorizontalOptions="Fill">
                                                 <Border.StrokeShape>
-                                                    <RoundRectangle CornerRadius="11" />
+                                                    <RoundRectangle CornerRadius="16" />
                                                 </Border.StrokeShape>
                                                 <Border.GestureRecognizers>
                                                     <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
                                                 </Border.GestureRecognizers>
-                                                <HorizontalStackLayout Spacing="4" VerticalOptions="Center" InputTransparent="True">
-                                                    <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="10"
+                                                <HorizontalStackLayout Spacing="6"
+                                                                       HorizontalOptions="Center"
+                                                                       VerticalOptions="Center"
+                                                                       InputTransparent="True">
+                                                    <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="12"
                                                            TextColor="White" VerticalOptions="Center" />
-                                                    <Label Text="Filters" FontFamily="InterSemiBold" FontSize="10"
+                                                    <Label Text="Filters" FontFamily="InterSemiBold" FontSize="12"
                                                            TextColor="White" VerticalOptions="Center" />
                                                 </HorizontalStackLayout>
                                             </Border>
@@ -442,20 +456,27 @@
                                                TextColor="#99FFFFFF" />
                                     </VerticalStackLayout>
 
-                                    <!-- Equaliser bars sized safely inside row 1 -->
-                                    <HorizontalStackLayout Grid.Row="1"
-                                                           HeightRequest="18"
-                                                           Spacing="4"
-                                                           VerticalOptions="Center"
-                                                           HorizontalOptions="Start">
-                                        <BoxView WidthRequest="4" HeightRequest="14" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.9" VerticalOptions="End" />
-                                        <BoxView WidthRequest="4" HeightRequest="9"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.6" VerticalOptions="End" />
-                                        <BoxView WidthRequest="4" HeightRequest="18" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
-                                        <BoxView WidthRequest="4" HeightRequest="7"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.5" VerticalOptions="End" />
-                                        <BoxView WidthRequest="4" HeightRequest="15" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.75" VerticalOptions="End" />
-                                        <BoxView WidthRequest="4" HeightRequest="8"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.45" VerticalOptions="End" />
-                                        <BoxView WidthRequest="4" HeightRequest="16" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.85" VerticalOptions="End" />
-                                    </HorizontalStackLayout>
+                                    <!-- Equaliser bars stretched across the whole card width -->
+                                    <Grid Grid.Row="1"
+                                          ColumnDefinitions="*,*,*,*,*,*,*,*,*,*,*,*,*,*"
+                                          ColumnSpacing="3"
+                                          HeightRequest="28"
+                                          VerticalOptions="Center">
+                                        <BoxView Grid.Column="0"  HeightRequest="12" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.90" VerticalOptions="End" />
+                                        <BoxView Grid.Column="1"  HeightRequest="20" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.65" VerticalOptions="End" />
+                                        <BoxView Grid.Column="2"  HeightRequest="8"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
+                                        <BoxView Grid.Column="3"  HeightRequest="24" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.55" VerticalOptions="End" />
+                                        <BoxView Grid.Column="4"  HeightRequest="15" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.80" VerticalOptions="End" />
+                                        <BoxView Grid.Column="5"  HeightRequest="27" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.70" VerticalOptions="End" />
+                                        <BoxView Grid.Column="6"  HeightRequest="10" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.50" VerticalOptions="End" />
+                                        <BoxView Grid.Column="7"  HeightRequest="22" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.85" VerticalOptions="End" />
+                                        <BoxView Grid.Column="8"  HeightRequest="14" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.60" VerticalOptions="End" />
+                                        <BoxView Grid.Column="9"  HeightRequest="26" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.90" VerticalOptions="End" />
+                                        <BoxView Grid.Column="10" HeightRequest="9"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.45" VerticalOptions="End" />
+                                        <BoxView Grid.Column="11" HeightRequest="18" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.75" VerticalOptions="End" />
+                                        <BoxView Grid.Column="12" HeightRequest="23" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.65" VerticalOptions="End" />
+                                        <BoxView Grid.Column="13" HeightRequest="13" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
+                                    </Grid>
 
                                     <!-- Full-width 2-button row -->
                                     <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="6">
