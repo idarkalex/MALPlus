@@ -9,8 +9,6 @@ namespace MALPlus.Views;
 [QueryProperty(nameof(TargetUser), "user")]
 public partial class ProfilePage : ContentPage, ITabSwipeHost
 {
-    private bool _initialized;
-
     public string TargetUser { get; set; }
 
     private ProfilePageViewModel Vm => (ProfilePageViewModel)BindingContext;
@@ -26,10 +24,10 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         base.OnAppearing();
         BackgroundColor = MALPlus.Services.ThemeService.CurrentBackground;
         ApplyProfileTabColors();
-        if (_initialized)
-            return;
-        _initialized = true;
 
+        // Always revalidate. The view model is a singleton, so coming back to a page that was
+        // left open on another user (A -> B -> back) used to keep showing B's profile because
+        // this page had already done its one load. The VM no-ops when the user is unchanged.
         var user = TargetUser ?? Credentials.UserName;
         var args = new ProfilePageNavigationArgs
         {
