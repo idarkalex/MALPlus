@@ -620,6 +620,17 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     }
 
     private void OnSynopsisTapped(object sender, TappedEventArgs e) => Vm?.SetSynopsisExpanded();
+
+    /// <summary>
+    ///     Opens the cover at its original size, with the save action.
+    /// </summary>
+    private void OnPosterTapped(object sender, TappedEventArgs e)
+    {
+        var vm = Vm;
+        if (vm == null || string.IsNullOrWhiteSpace(vm.DetailImage))
+            return;
+        ImageViewer.Show(vm.DetailImage, vm.Title);
+    }
     private void OnMoreInfoTapped(object sender, TappedEventArgs e) => Vm?.SetMoreInfoExpanded();
 
     private void OnToggleFillerTapped(object sender, TappedEventArgs e)
@@ -836,6 +847,11 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
     internal bool TryCloseTopOverlay()
     {
+        if (ImageViewer != null && ImageViewer.IsOpen)
+        {
+            ImageViewer.Hide();
+            return true;
+        }
         if (VideoOverlay != null && VideoOverlay.IsVisible)
         {
             HideVideoOverlay();
@@ -853,7 +869,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     {
         if (Vm == null || direction == 0)
             return false;
-        if ((VideoOverlay?.IsVisible ?? false) || (DetailsSheet?.IsVisible ?? false))
+        if ((ImageViewer?.IsOpen ?? false) || (VideoOverlay?.IsVisible ?? false) || (DetailsSheet?.IsVisible ?? false))
             return false;
 
         var step = direction > 0 ? 1 : -1;

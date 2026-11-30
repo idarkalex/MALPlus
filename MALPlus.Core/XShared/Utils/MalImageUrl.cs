@@ -73,5 +73,36 @@ namespace MALPlus.XShared.Utils
 
             return stem + "l" + url.Substring(dot);
         }
+
+        /// <summary>
+        ///     The file MAL keeps at full size: no /r/WxH/ resize segment, no cache buster and no
+        ///     trailing size letter. The cover viewer needs this one, because the "large" variant
+        ///     the cards use is still a downscale of the original.
+        /// </summary>
+        public static string Original(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                return url;
+
+            url = ResizeSegment.Replace(url, "/");
+
+            var query = url.IndexOf('?');
+            if (query > 0)
+                url = url.Substring(0, query);
+
+            var dot = url.LastIndexOf('.');
+            if (dot <= 0 || dot >= url.Length - 1)
+                return url;
+
+            var stem = url.Substring(0, dot);
+            if (stem.Length == 0)
+                return url;
+
+            var last = stem[stem.Length - 1];
+            if (Array.IndexOf(SizeSuffixes, last) >= 0)
+                stem = stem.Substring(0, stem.Length - 1);
+
+            return stem + url.Substring(dot);
+        }
     }
 }

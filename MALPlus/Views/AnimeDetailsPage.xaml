@@ -1001,6 +1001,16 @@
                             <PanGestureRecognizer PanUpdated="OnHeaderPanUpdated" />
                         </BoxView.GestureRecognizers>
                     </BoxView>
+
+                    <!-- Sits above the pan surface so a tap on the cover opens the viewer. -->
+                    <Border x:Name="PosterTapTarget"
+                            HorizontalOptions="Center" VerticalOptions="Center"
+                            WidthRequest="340" HeightRequest="380"
+                            BackgroundColor="Transparent" StrokeThickness="0">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPosterTapped" />
+                        </Border.GestureRecognizers>
+                    </Border>
                     <BoxView InputTransparent="True">
                         <BoxView.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1282,6 +1292,7 @@
             </HorizontalStackLayout>
 
             <controls:OptionsSheet x:Name="DetailsSheet" ZIndex="300" />
+            <controls:ImageViewerOverlay x:Name="ImageViewer" ZIndex="400" />
         </Grid>
   </ContentPage>
 

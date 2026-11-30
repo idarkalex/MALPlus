@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MALPlus.Controls.ImageViewerOverlay">
+    <Grid x:Name="Root" IsVisible="False" BackgroundColor="#FF000000">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top bar: title on the left, save and close on the right -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10"
+              Padding="16,12" BackgroundColor="#CC000000">
+            <Label x:Name="TitleLabel"
+                   FontFamily="InterBold" FontSize="14" TextColor="White"
+                   VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation" />
+            <Button x:Name="SaveButton" Grid.Column="1" Text="Save"
+                    Clicked="OnSaveClicked"
+                    FontFamily="InterSemiBold" FontSize="13"
+                    BackgroundColor="#330066FF" TextColor="White"
+                    BorderColor="#660066FF" BorderWidth="1"
+                    CornerRadius="16" HeightRequest="34" Padding="14,0" />
+            <Button x:Name="CloseButton" Grid.Column="2" Text="✕"
+                    Clicked="OnCloseClicked"
+                    FontFamily="InterBold" FontSize="15"
+                    BackgroundColor="Transparent" TextColor="White"
+                    HeightRequest="34" WidthRequest="34" Padding="0" />
+        </Grid>
+
+        <!-- The cover itself, at the original resolution -->
+        <Image Grid.Row="1" x:Name="FullImage" Aspect="AspectFit" />
+
+        <!-- Inline feedback, so no dialog is needed -->
+        <Label x:Name="StatusLabel" Grid.Row="1"
+               FontFamily="InterSemiBold" FontSize="13" TextColor="White"
+               BackgroundColor="#CC000000" Padding="14,8"
+               HorizontalOptions="Center" VerticalOptions="End"
+               Margin="0,0,0,24" IsVisible="False" />
+    </Grid>
+</ContentView>

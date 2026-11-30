@@ -3738,6 +3738,27 @@ private void HideVideoLoading()
         Dispatcher.Dispatch(UpdateHeaderSpacer);
     }
 
+    /// <summary>
+    ///     Opens the cover at its original size, with the save action.
+    /// </summary>
+    private void OnPosterTapped(object sender, TappedEventArgs e)
+    {
+        var vm = Vm;
+        if (vm == null || string.IsNullOrWhiteSpace(vm.DetailImage))
+            return;
+        ImageViewer.Show(vm.DetailImage, vm.Title);
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (ImageViewer != null && ImageViewer.IsOpen)
+        {
+            ImageViewer.Hide();
+            return true;
+        }
+        return base.OnBackButtonPressed();
+    }
+
     private void OnHeaderPanUpdated(object sender, PanUpdatedEventArgs e)
     {
         switch (e.StatusType)

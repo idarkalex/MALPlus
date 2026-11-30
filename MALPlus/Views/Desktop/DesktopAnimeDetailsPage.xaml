@@ -313,6 +313,9 @@
                     <Border Grid.Column="0" WidthRequest="132" HeightRequest="198"
                             StrokeShape="RoundRectangle 10" Stroke="#33FFFFFF" StrokeThickness="1"
                             BackgroundColor="{DynamicResource EmSheet}" VerticalOptions="End">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPosterTapped" />
+                        </Border.GestureRecognizers>
                         <Image Source="{Binding DetailImage, Converter={StaticResource ImageConverter}}"
                                Aspect="AspectFill" />
                     </Border>
@@ -818,5 +821,6 @@
                                           Margin="0,0,24,24" />
 
             <controls:OptionsSheet x:Name="DetailsSheet" Grid.Row="0" Grid.RowSpan="3" ZIndex="300" />
+            <controls:ImageViewerOverlay x:Name="ImageViewer" Grid.Row="0" Grid.RowSpan="3" ZIndex="400" />
     </Grid>
 </ContentPage>
