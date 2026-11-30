@@ -963,8 +963,12 @@ Season? routeSeason = null, int? routeYear = null)
 
             PanelFilterBox.IsVisible = StatusBar.IsVisible && _panelFilterOpen;
             PanelFilterButton.IsVisible = StatusBar.IsVisible && !_panelFilterOpen;
+            // The bar names one genre or studio and there is nothing else to switch to, so the
+            // status chevron goes away and the sort control takes its place.
+            if (StatusChevronButton != null)
+                StatusChevronButton.IsVisible = !(byGenre || byStudio);
             if (SortButton != null)
-                SortButton.IsVisible = StatusBar.IsVisible && isList;
+                SortButton.IsVisible = StatusBar.IsVisible && (isList || byGenre || byStudio);
             UpdatePanelBackNavigation();
         }
         catch (Exception ex)
@@ -1185,19 +1189,35 @@ Season? routeSeason = null, int? routeYear = null)
 
             var isManga = _lastMode == (int)AnimeListWorkModes.Manga;
             var unitsLabel = isManga ? "Volumes / Chapters" : "Episodes";
+            var catalogue = _lastMode == (int)AnimeListWorkModes.AnimeByGenre ||
+                            _lastMode == (int)AnimeListWorkModes.AnimeByStudio;
 
-            var choices = new (string Label, SortOptions Option, bool Descending)[]
-            {
-                ("Title (A → Z)", SortOptions.SortTitle, false),
-                ("Title (Z → A)", SortOptions.SortTitle, true),
-                ("Personal score (Highest first)", SortOptions.SortScore, true),
-                ("Personal score (Lowest first)", SortOptions.SortScore, false),
-                ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
-                ("Last updated (Most recent first)", SortOptions.SortLastWatched, true),
-                ($"{unitsLabel} (Most first)", SortOptions.SortWatched, true),
-                ("Start date (Newest first)", SortOptions.SortStartDate, true),
-                ("Completion date (Newest first)", SortOptions.SortEndDate, true)
-            };
+            // A catalogue has no personal score, watch history or completion date, so those rows
+            // would sort every card by the same zero. Only the fields the source actually fills
+            // are offered.
+            var choices = catalogue
+                ? new (string Label, SortOptions Option, bool Descending)[]
+                {
+                    ("Default order", SortOptions.SortNothing, false),
+                    ("Title (A → Z)", SortOptions.SortTitle, false),
+                    ("Title (Z → A)", SortOptions.SortTitle, true),
+                    ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
+                    ("Community score (Lowest first)", SortOptions.SortGlobalScore, false),
+                    ("Newest first", SortOptions.SortSeason, true),
+                    ("Oldest first", SortOptions.SortSeason, false)
+                }
+                : new (string Label, SortOptions Option, bool Descending)[]
+                {
+                    ("Title (A → Z)", SortOptions.SortTitle, false),
+                    ("Title (Z → A)", SortOptions.SortTitle, true),
+                    ("Personal score (Highest first)", SortOptions.SortScore, true),
+                    ("Personal score (Lowest first)", SortOptions.SortScore, false),
+                    ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
+                    ("Last updated (Most recent first)", SortOptions.SortLastWatched, true),
+                    ($"{unitsLabel} (Most first)", SortOptions.SortWatched, true),
+                    ("Start date (Newest first)", SortOptions.SortStartDate, true),
+                    ("Completion date (Newest first)", SortOptions.SortEndDate, true)
+                };
 
             var rows = choices.Select(c =>
             {
@@ -1219,11 +1239,13 @@ Season? routeSeason = null, int? routeYear = null)
             }).ToList();
 
             var currentStatusLabel = StatusLabel?.Text;
-            var subtitle = Settings.IndividualSortPerList && !string.IsNullOrWhiteSpace(currentStatusLabel)
-                ? $"Sort order for {currentStatusLabel}"
-                : "Temporarily change the order of this list";
+            var subtitle = catalogue
+                ? $"Change the order of {currentStatusLabel}".TrimEnd()
+                : Settings.IndividualSortPerList && !string.IsNullOrWhiteSpace(currentStatusLabel)
+                    ? $"Sort order for {currentStatusLabel}"
+                    : "Temporarily change the order of this list";
 
-            PosterSheet.OpenCompactWithSubtitle("Sort list", subtitle, rows);
+            PosterSheet.OpenCompactWithSubtitle(catalogue ? "Sort catalogue" : "Sort list", subtitle, rows);
             MainActivity.ArmMenuBackCallback(() => PosterSheet.Dismiss());
         }
         catch (Exception ex)
@@ -1936,30 +1958,10 @@ Season? routeSeason = null, int? routeYear = null)
 
             if (byGenre || byStudio)
             {
-                // A filtered panel offers the way back first, then every genre or every studio, so
-                // the filter can be changed or dropped without walking back through the details page.
+                // The panel names exactly one genre or studio and the chevron that used to list
+                // every other one is hidden, so the only row left is the way back.
                 AddDropdownRow("Back to my list", _lastStatus == DefaultStatusIndex,
                     () => LoadPanelAsync((int)AnimeListWorkModes.Anime, null));
-
-                if (byGenre)
-                {
-                    foreach (var genre in System.Enum.GetValues(typeof(AnimeGenreSearch)).Cast<AnimeGenreSearch>())
-                    {
-                        var picked = genre;
-                        AddDropdownRow(genre.ToString(), picked == _genreFilter,
-                            () => LoadPanelAsync((int)AnimeListWorkModes.AnimeByGenre, picked.ToString()));
-                    }
-                }
-                else
-                {
-                    foreach (var studio in System.Enum.GetValues(typeof(AnimeStudios)).Cast<AnimeStudios>())
-                    {
-                        var picked = studio;
-                        AddDropdownRow(picked.ToString(), picked == _studioFilter,
-                            () => LoadPanelAsync((int)AnimeListWorkModes.AnimeByStudio, picked.ToString()));
-                    }
-                }
-
                 return;
             }
 

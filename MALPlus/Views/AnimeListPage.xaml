@@ -52,8 +52,11 @@
                            FontFamily="InterSemiBold" FontSize="16" TextColor="{StaticResource BrushText}"
                            VerticalOptions="Center" LineBreakMode="TailTruncation" />
                     <!-- A solid 28dp chevron inside a soft circle. It used to be the "▾" glyph at
-                         14sp in #A0FFFFFF, which read as a dim smudge next to a 16sp label. -->
-                    <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
+                         14sp in #A0FFFFFF, which read as a dim smudge next to a 16sp label.
+                         Hidden on a genre/studio panel: those name one filter and offer no other
+                         status to switch to; the sort button is the control that belongs there. -->
+                    <Border x:Name="StatusChevronButton" WidthRequest="32" HeightRequest="32"
+                            StrokeShape="RoundRectangle 16"
                             BackgroundColor="#14FFFFFF" Padding="0" VerticalOptions="Center">
                         <Image Source="icon_arrow_down_solid.png" WidthRequest="28" HeightRequest="28"
                                HorizontalOptions="Center" VerticalOptions="Center" />
