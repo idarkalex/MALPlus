@@ -171,6 +171,7 @@ protected override void OnDisappearing()
         CharSearchEntry?.Unfocus();
         AllSearchEntry?.Unfocus();
         StudioSearchEntry?.Unfocus();
+        GenreSearchEntry?.Unfocus();
         UserSearchEntry?.Unfocus();
         HideKeyboard();
         ScrollTabIntoView(idx);
@@ -198,7 +199,7 @@ protected override void OnDisappearing()
                 break;
             case 4:
                 _catalogueModeIsGenre = true;
-                MainVm.Init(new SearchPageNavigationArgs { ByGenre = true, Anime = true, IsCatalogue = true });
+                MainVm.EnsureGenresLoaded();
                 RestoreListScroll(GenreList, _genreListScrollIndex);
                 break;
             case 5:
@@ -283,6 +284,12 @@ protected override void OnDisappearing()
         StudioSearchEntry?.Focus();
     }
 
+    private void OnClearGenreQueryClicked(object sender, EventArgs e)
+    {
+        MainVm.GenreFilterQuery = string.Empty;
+        GenreSearchEntry?.Focus();
+    }
+
     private void OnSearchEntryHandlerChanged(object sender, EventArgs e)
     {
         if (sender is not Entry entry || entry.Handler?.PlatformView == null)
@@ -320,6 +327,7 @@ protected override void OnDisappearing()
 
     private void ExecuteAllSearch()
     {
+        CloseRecentSearches();
         var q = AllQuery?.Trim();
         if (!string.IsNullOrEmpty(q))
         {
@@ -384,6 +392,22 @@ protected override void OnDisappearing()
         }
     }
 
+    private async Task NavigateToGenreListAsync(AnimeGenreSearch genre)
+    {
+        try
+        {
+            AllSearchEntry?.Unfocus();
+            SearchEntry?.Unfocus();
+            HideKeyboard();
+            await Shell.Current.GoToAsync(
+                $"animelist?mode={(int)AnimeListWorkModes.AnimeByGenre}&type={Uri.EscapeDataString(genre.ToString())}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS SearchPage genre nav failed: " + ex.Message);
+        }
+    }
+
     /// <summary>
     ///     A studio's logo arrived after the row that asked for it had already been bound, so it
     ///     gets pushed back in. One subscription for the whole list rather than one per studio.
@@ -432,6 +456,11 @@ protected override void OnDisappearing()
     private void OpenRecentSearches()
     {
         if (IsRecentSearchesOpen)
+            return;
+
+        // Only an empty bar gets the list. With a query already typed it landed on top of the
+        // results as an unexplained dark block whenever the entry regained focus.
+        if (!string.IsNullOrWhiteSpace(SearchEntry?.Text))
             return;
 
         try
@@ -690,32 +719,11 @@ private async void OnGenreStudioSelected(object sender, SelectionChangedEventArg
                     return;
                 }
 
-                var isGenre = SearchTabIndex == 4 || (IsMainTabVisible && _catalogueModeIsGenre);
-                var args = new SearchPageNavigationArgs
-                {
-                    Anime = true,
-                    IsCatalogue = true,
-                    CatalogueTitle = choice.Name,
-                    ByGenre = isGenre,
-                    ByStudio = !isGenre
-                };
-                if (isGenre)
-                    args.Genre = (AnimeGenreSearch)choice.Value;
-                else
-                    args.Studio = (AnimeStudios)choice.Value;
-
-                // Remembered so back can unwind the catalogue rather than leaving search.
-                _catalogueOpen = true;
-                _tabBeforeCatalogue = IsMainTabVisible ? SearchTabIndex : 1;
-
-                // Mode and tab first, catalogue second, and the order matters. Setting AnimeSearch
-                // repopulates from the search lists, and setting the tab does not; doing either of
-                // them after the catalogue load would reset the browse and leave the empty state
-                // showing on top of the results that had just loaded.
-                SearchTabIndex = 1;
-                MainVm.AnimeSearch = true;
-
-                await MainVm.LoadCatalogue(args);
+                // Genres go to the same poster grid as studios, which brings the panel filter
+                // and the sort control with it instead of the inline catalogue this page used
+                // to paint.
+                if (choice.Value is AnimeGenreSearch genre)
+                    await NavigateToGenreListAsync(genre);
             }
         }
         catch (Exception ex)

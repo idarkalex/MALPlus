@@ -574,25 +574,73 @@
             </Grid>
         </Grid>
 
-        <!-- ============ Genres tab (3) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â reuses Main tab's catalogue by setting mode=Genres ============ -->
+        <!-- ============ Genres tab (4) — same shape and card style as Studios ============ -->
         <Grid Grid.Row="1"
               IsVisible="{Binding SearchTabIndex, Source={x:Reference Page}, Converter={StaticResource IntEq}, ConverterParameter=4}">
-            <!-- Two rows but the list spans both. With the title gone there is nothing in row0, and
-                 leaving it as a star row handed it half the height and pushed the grid down. -->
-            <Grid RowDefinitions="*,*" Padding="16,8">
-                <CollectionView x:Name="GenreList" Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding AvailableSelectionChoices}"
+            <Grid RowDefinitions="Auto,*" Padding="16,10,16,8">
+                <Border Grid.Row="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0"
+                        Margin="0,2,0,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                        <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                               TextColor="{DynamicResource TabChipInactiveText}"
+                               VerticalOptions="Center" InputTransparent="True" />
+                        <Entry x:Name="GenreSearchEntry" Grid.Column="1"
+                               Placeholder="Filter genres..."
+                               Text="{Binding GenreFilterQuery, Mode=TwoWay}"
+                               FontFamily="Inter" FontSize="14"
+                               HeightRequest="38"
+                               VerticalOptions="Center"
+                               VerticalTextAlignment="Center"
+                               BackgroundColor="Transparent"
+                               TextColor="{StaticResource BrushText}"
+                               PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                               ReturnType="Done"
+                               HandlerChanged="OnSearchEntryHandlerChanged" />
+                        <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                VerticalOptions="Center"
+                                IsVisible="{Binding GenreFilterQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnClearGenreQueryClicked" />
+                            </Border.GestureRecognizers>
+                            <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                   HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <CollectionView x:Name="GenreList" Grid.Row="1" ItemsSource="{Binding FilteredGenreChoices}"
                                 SelectionMode="Single" SelectionChanged="OnGenreStudioSelected">
                     <CollectionView.ItemsLayout>
                         <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="12" VerticalItemSpacing="12" />
                     </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,32,0,0">
+                            <Label Text="No genres match your filter" FontFamily="InterSemiBold" FontSize="14"
+                                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
+                            <Label Text="Try another genre name" FontFamily="Inter" FontSize="12.5"
+                                   TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <Border BackgroundColor="{DynamicResource EmSheet}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 8" Padding="16,12">
-                                <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="16"
-                                       TextColor="{StaticResource BrushText}"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            <Border Style="{StaticResource PanelStyle}" Padding="12,10">
+                                <VerticalStackLayout Spacing="8">
+                                    <Border WidthRequest="52" HeightRequest="52"
+                                            StrokeShape="RoundRectangle 10"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                            Padding="4" HorizontalOptions="Center">
+                                        <Label Text="&#xf02b;" FontFamily="FontAwesome" FontSize="18"
+                                               TextColor="{DynamicResource TabChipInactiveText}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="13"
+                                           TextColor="{StaticResource BrushText}"
+                                           MaxLines="2" LineBreakMode="TailTruncation"
+                                           HorizontalOptions="Center"
+                                           HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
                             </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>

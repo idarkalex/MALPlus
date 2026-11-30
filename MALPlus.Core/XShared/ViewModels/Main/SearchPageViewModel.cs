@@ -52,9 +52,11 @@ namespace MALPlus.XShared.ViewModels.Main
 
 
                 if (args.ByGenre)
-                    AvailableSelectionChoices = Enum.GetValues(typeof(AnimeGenreSearch)).Cast<Enum>()
-                        .OrderBy(val => val.ToString())
-                        .Select(val => new SearchChoiceItem(val, val.ToString())).ToList();
+                    AvailableSelectionChoices = Enum.GetValues(typeof(AnimeGenreSearch))
+                        .Cast<AnimeGenreSearch>()
+                        .Select(val => new SearchChoiceItem(val, FormatGenreLabel(val)))
+                        .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase)
+                        .ToList();
                 else
                     EnsureStudiosLoaded();
 
@@ -122,7 +124,6 @@ namespace MALPlus.XShared.ViewModels.Main
         public string ActiveCatalogueTitle { get; set; }
         public int CatalogueScrollPosition { get; set; }
         public int CatalogueScrollOffset { get; set; }
-        public string GenreFilterQuery { get; set; }
 
         private string _studioFilterQuery = string.Empty;
         private CancellationTokenSource _studioFilterCts;
@@ -221,6 +222,78 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
             }, token);
         }
+        private List<SearchChoiceItem> _allGenreChoices;
+        private List<SearchChoiceItem> _filteredGenreChoices = new();
+        private string _genreTabFilterQuery = string.Empty;
+
+        /// <summary>
+        ///     Turns an enum member into the name MAL shows: SliceOfLife reads as "Slice of Life",
+        ///     SciFi as "Sci-Fi". The raw enum name was what made the Genres tab look unfinished.
+        /// </summary>
+        public static string FormatGenreLabel(AnimeGenreSearch genre)
+        {
+            var raw = genre.ToString();
+            var spaced = System.Text.RegularExpressions.Regex.Replace(raw, "(?<=[a-z])(?=[A-Z])", " ");
+            switch (spaced)
+            {
+                case "Sci Fi":
+                    return "Sci-Fi";
+                case "Avante Garde":
+                    return "Avant Garde";
+                case "Shoujo Ai":
+                case "Girls Love":
+                    return "Girls Love";
+                case "Shounen Ai":
+                case "Boys Love":
+                    return "Boys Love";
+                default:
+                    return spaced;
+            }
+        }
+
+        public List<SearchChoiceItem> FilteredGenreChoices
+        {
+            get => _filteredGenreChoices;
+            private set
+            {
+                _filteredGenreChoices = value ?? new List<SearchChoiceItem>();
+                RaisePropertyChanged(() => FilteredGenreChoices);
+            }
+        }
+
+        public string GenreFilterQuery
+        {
+            get => _genreTabFilterQuery;
+            set
+            {
+                var next = value ?? string.Empty;
+                if (string.Equals(_genreTabFilterQuery, next, StringComparison.Ordinal))
+                    return;
+                _genreTabFilterQuery = next;
+                RaisePropertyChanged(() => GenreFilterQuery);
+                EnsureGenresLoaded();
+            }
+        }
+
+        public void EnsureGenresLoaded()
+        {
+            if (_allGenreChoices == null)
+            {
+                _allGenreChoices = Enum.GetValues(typeof(AnimeGenreSearch))
+                    .Cast<AnimeGenreSearch>()
+                    .Select(genre => new SearchChoiceItem(genre, FormatGenreLabel(genre)))
+                    .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+            }
+
+            var query = _genreTabFilterQuery?.Trim();
+            FilteredGenreChoices = string.IsNullOrEmpty(query)
+                ? new List<SearchChoiceItem>(_allGenreChoices)
+                : _allGenreChoices
+                    .Where(choice => choice.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                    .ToList();
+        }
+
         public int GenreListScrollPosition { get; set; }
         public int StudioListScrollPosition { get; set; }
 
