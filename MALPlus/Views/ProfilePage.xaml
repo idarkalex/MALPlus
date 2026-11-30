@@ -78,8 +78,15 @@
                                     StrokeShape="RoundRectangle 36"
                                     Stroke="{StaticResource EmAccent}" StrokeThickness="2"
                                     BackgroundColor="{DynamicResource EmBackground}">
-                                <Image Source="{Binding CurrentData.User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                       Aspect="AspectFill" />
+                                <!-- Default accounts have no image URL, so the glyph underneath
+                                     is what makes the avatar read as a person instead of a hole. -->
+                                <Grid>
+                                    <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="28"
+                                           TextColor="{DynamicResource TabChipInactiveText}"
+                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                                    <Image Source="{Binding CurrentData.User.ImgUrl, Converter={StaticResource ImageConverter}}"
+                                           Aspect="AspectFill" />
+                                </Grid>
                             </Border>
 
                             <!-- User Info -->
@@ -194,9 +201,16 @@
                                                         <TapGestureRecognizer Tapped="OnFriendItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
                                                     <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Border StrokeShape="RoundRectangle 18" WidthRequest="36" HeightRequest="36">
-                                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                                   Aspect="AspectFill" />
+                                                        <Border StrokeShape="RoundRectangle 18" WidthRequest="36" HeightRequest="36"
+                                                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                                            <Grid>
+                                                                <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="14"
+                                                                       TextColor="{DynamicResource TabChipInactiveText}"
+                                                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                                                                <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                                       Aspect="AspectFill" />
+                                                            </Grid>
                                                         </Border>
                                                         <Label Grid.Column="1" Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
@@ -224,9 +238,15 @@
                                                         StrokeShape="RoundRectangle 8" Padding="12">
                                                     <VerticalStackLayout Spacing="6">
                                                         <HorizontalStackLayout Spacing="8">
-                                                            <Border StrokeShape="RoundRectangle 14" WidthRequest="28" HeightRequest="28">
-                                                                <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                                       Aspect="AspectFill" />
+                                                            <Border StrokeShape="RoundRectangle 14" WidthRequest="28" HeightRequest="28"
+                                                                    BackgroundColor="{DynamicResource TabChipInactiveBg}">
+                                                                <Grid>
+                                                                    <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="11"
+                                                                           TextColor="{DynamicResource TabChipInactiveText}"
+                                                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                                                                    <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                                           Aspect="AspectFill" />
+                                                                </Grid>
                                                             </Border>
                                                             <Label Text="{Binding User.Name}" FontFamily="InterBold" FontSize="13"
                                                                    TextColor="{StaticResource BrushText}" VerticalOptions="Center" />

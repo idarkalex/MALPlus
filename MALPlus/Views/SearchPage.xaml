@@ -180,7 +180,14 @@
                             StrokeShape="RoundRectangle 22"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                             BackgroundColor="{DynamicResource TabChipInactiveBg}">
-                        <controls:RecycledPosterImage ImageUrl="{Binding Item.ImageUrl}" />
+                        <!-- Default accounts carry no avatar URL; the glyph keeps the row from
+                             reading as a blank circle. -->
+                        <Grid>
+                            <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                            <controls:RecycledPosterImage ImageUrl="{Binding Item.ImageUrl}" />
+                        </Grid>
                     </Border>
                     <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                         <Label Text="{Binding Item.Name}" FontFamily="InterSemiBold" FontSize="14"
@@ -314,9 +321,10 @@
                     </CollectionView.EmptyView>
                 </CollectionView>
 
-                <!-- Loading overlay for All tab -->
+                <!-- Loading overlay for All tab. No scrim: the dark wash read as a blue box
+                     staining the results while a search ran. -->
                 <Grid Grid.Row="1" IsVisible="{Binding EverywhereVm.Loading, Source={x:Reference Page}}"
-                      BackgroundColor="#80000000" VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
+                      VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
                     <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                        WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Grid>
@@ -790,7 +798,12 @@
                                             StrokeShape="RoundRectangle 22"
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                             BackgroundColor="{DynamicResource TabChipInactiveBg}">
-                                        <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}" />
+                                        <Grid>
+                                            <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
+                                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                            <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}" />
+                                        </Grid>
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding User.Name}" FontFamily="InterSemiBold" FontSize="14"
@@ -807,7 +820,7 @@
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
-                <Grid Grid.Row="1" IsVisible="{Binding UsersLoading}" BackgroundColor="#80000000"
+                <Grid Grid.Row="1" IsVisible="{Binding UsersLoading}"
                       VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
                     <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                        WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
@@ -815,8 +828,9 @@
             </Grid>
         </Grid>
 
-        <!-- Loading overlay -->
-        <Grid IsVisible="{Binding Loading}" BackgroundColor="#80000000"
+        <!-- Loading overlay. No scrim: the spinner alone says it is loading without washing
+             the grid in a dark blue box. -->
+        <Grid IsVisible="{Binding Loading}"
               Grid.Row="1" VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
