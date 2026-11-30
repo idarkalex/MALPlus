@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MALPlus.Controls;
 using MALPlus.Models.Enums;
+using MALPlus.Models.Models.Library;
 using MALPlus.Services;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Comm.Discovery;
@@ -147,7 +148,7 @@ public partial class DiscoverHomeTestPage : ContentPage
             if (ct.IsCancellationRequested)
                 return;
 
-            TryLoadBentoAiringCount();
+            TryLoadBentoAiringCount(animeLib);
 
             await HomeDiscoveryService.LoadHomeFeedAsync(
                 animeLib,
@@ -177,37 +178,42 @@ public partial class DiscoverHomeTestPage : ContentPage
     // ── Airing-today count for the Calendar bento card ──────────────────────
     private bool _airingCountLoaded;
 
-    private void TryLoadBentoAiringCount()
+    private void TryLoadBentoAiringCount(IReadOnlyList<AnimeItemAbstraction> lib)
     {
         if (_airingCountLoaded)
             return;
         _airingCountLoaded = true;
+        if (lib == null || lib.Count == 0)
+            return;
+
         _ = Task.Run(async () =>
         {
             try
             {
-                var lib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
-                if (lib == null || lib.Count == 0)
-                    return;
-
                 // Real next-episode dates only: today's weekly broadcast slot is not a release.
                 var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(lib, CancellationToken.None).ConfigureAwait(false);
                 if (airing.Count == 0)
                     return;
 
                 var today = CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date;
-                var myAiring = lib
-                    .Where(a => a != null &&
-                                a.MyStatus == AnimeStatus.Watching &&
-                                airing.TryGetValue(a.Id, out var info) &&
-                                HomeDiscoveryService.IsAiringOnLocalDay(info, today))
+                var watching = lib.Where(IsWatchingEntry).ToList();
+                var myAiring = watching
+                    .Where(a => airing.TryGetValue(a.Id, out var info) && HomeDiscoveryService.IsAiringOnLocalDay(info, today))
                     .ToList();
 
                 var display = myAiring.Count.ToString("D2", CultureInfo.InvariantCulture);
 
-                // Fan posters come from the reader's own shows; never pad with the global slot list.
+                // Fan posters always come from the reader's own shows. When none airs today the
+                // fan shows the next ones due, so the card is never left visually blank.
+                var fanSource = myAiring.Count > 0
+                    ? myAiring
+                    : watching
+                        .Where(a => airing.ContainsKey(a.Id))
+                        .OrderBy(a => airing[a.Id].NextAirUtc ?? DateTime.MaxValue)
+                        .ToList();
+
                 var fanUrls = new List<string>(3);
-                foreach (var mine in myAiring)
+                foreach (var mine in fanSource)
                 {
                     if (!string.IsNullOrWhiteSpace(mine.ImgUrl) && !fanUrls.Contains(mine.ImgUrl))
                     {
@@ -226,6 +232,13 @@ public partial class DiscoverHomeTestPage : ContentPage
             }
             catch { }
         });
+    }
+
+    private static bool IsWatchingEntry(AnimeItemAbstraction abst)
+    {
+        if (abst?.EntryData is AnimeLibraryItemData d)
+            return d.MyStatus == AnimeStatus.Watching || d.IsRewatching;
+        return abst != null && abst.MyStatus == AnimeStatus.Watching;
     }
 
     private void ApplyCalendarFan(List<string> urls)
@@ -949,8 +962,8 @@ public partial class DiscoverHomeTestPage : ContentPage
             return "● Airing today";
         if (string.Equals(reasonBadge, "All watched", StringComparison.OrdinalIgnoreCase))
             return "● All watched";
-        if (reasonBadge.StartsWith("EP ", StringComparison.Ordinal))
-            return "● " + reasonBadge + " new";
+        if (reasonBadge.StartsWith("New EP ", StringComparison.Ordinal))
+            return "● " + reasonBadge;
         return null;
     }
 

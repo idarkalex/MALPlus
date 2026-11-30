@@ -181,18 +181,13 @@ namespace MALPlus.XShared.Comm.Discovery
                     ? nextEpisode.Value - 1
                     : 0;
 
-                // A finished show has no nextAiringEpisode, but once it is known to have ended
-                // every announced episode is out, so a half-watched one still has a new one.
-                if (latestAired <= 0 && d.AllEpisodes > 0 &&
-                    DataCache.TryRetrieveDataForId(d.MalId, out var volatileData) &&
-                    !string.IsNullOrEmpty(volatileData.LastKnownStatus) &&
-                    !AirTimeUtils.IsCurrentlyAiringStatus(volatileData.LastKnownStatus))
-                {
-                    latestAired = d.AllEpisodes;
-                }
-
                 var allWatched = d.AllEpisodes > 0 && d.MyEpisodes >= d.AllEpisodes;
-                var hasNewEpisode = !allWatched && latestAired > d.MyEpisodes;
+
+                // "New" is exactly the episode the reader is due next: the series is still
+                // releasing and the one right after their progress just came out. A finished
+                // show, or an airing one they are several episodes behind on, is backlog and
+                // was what put "new" on every card.
+                var hasNewEpisode = !allWatched && airing != null && latestAired == d.MyEpisodes + 1;
                 var airingToday = IsAiringOnLocalDay(airing, today);
 
                 var priority = allWatched ? 3 : hasNewEpisode ? 0 : airingToday ? 1 : 2;
@@ -210,7 +205,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 .Take(20))
             {
                 var badge = entry.AllWatched ? "All watched"
-                    : entry.HasNewEpisode ? $"EP {entry.LatestAired} new"
+                    : entry.HasNewEpisode ? $"New EP {entry.LatestAired}"
                     : entry.AiringToday ? "Airing today"
                     : null;
 
