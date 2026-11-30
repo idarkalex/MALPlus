@@ -14,7 +14,7 @@ public partial class OptionsSheet : ContentView
     private static readonly Color _colorDestructive  = Color.FromArgb("#F87171");
     private static Color _colorMuted =>
         Application.Current?.Resources.TryGetValue("TabChipInactiveText", out var val) == true && val is Color c ? c : Color.FromArgb("#8FA8C0");
-    private static readonly Color _colorBorder       = Color.FromArgb("#29FFFFFF");
+    private static readonly Color _colorBorder       = Color.FromArgb("#3DFFFFFF");
     private static readonly Color _colorBackChip     = Color.FromArgb("#1A94A3B8");
     private static readonly Color _colorNoteHint     = Color.FromArgb("#66FFFFFF");
     private static readonly Color _colorConfirmOk    = Color.FromArgb("#0066FF");
@@ -1075,13 +1075,12 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                 // at the last row of pixels of the screen, so there is nothing left to take off.
                 Panel.Margin = new Thickness(0);
                 Panel.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(28, 28, 0, 0) };
-                // Flush to the bottom means flush to the bottom, and none of the card's chrome comes
-                // with it: the centred shape's padding, its hairline and its header margin are all
-                // restored to the XAML values here. Without this, opening a prompt and then the
-                // overflow left the full sheet lifted off the screen edge and wearing a border.
+                // Flush to the bottom, and none of the card's padding or header margin comes with
+                // it. The hairline DOES stay: without it the panel fill and the page behind it are
+                // two nearby navies and the menu had no visible edge to start from.
                 Panel.Padding = new Thickness(0);
-                Panel.Stroke = Colors.Transparent;
-                Panel.StrokeThickness = 0;
+                Panel.Stroke = _colorBorder;
+                Panel.StrokeThickness = 1;
                 Header.Margin = new Thickness(20, 6, 12, 10);
                 RowsScroll.MaximumHeightRequest = 620;
                 Handle.IsVisible = true;

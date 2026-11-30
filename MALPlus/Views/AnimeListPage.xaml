@@ -255,7 +255,7 @@
             </Grid>
             <Border HorizontalOptions="Start" VerticalOptions="Start" WidthRequest="266"
                     Margin="0,-3,0,0" Padding="0,6,0,6"
-                    StrokeThickness="0" Stroke="{x:Null}"
+                    StrokeThickness="1" Stroke="{DynamicResource EmBorderBrush}"
                     BackgroundColor="{DynamicResource EmSheet}" StrokeShape="RoundRectangle 0 0 0 16">
                 <VerticalStackLayout x:Name="StatusDropdownList" Spacing="0" />
             </Border>
