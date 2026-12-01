@@ -1002,13 +1002,14 @@
                         </BoxView.GestureRecognizers>
                     </BoxView>
 
-                    <!-- Sits above the pan surface so a tap on the cover opens the viewer. -->
+                    <!-- Sits above the pan surface so a tap opens the viewer and vertical pan scrolls the page. -->
                     <Border x:Name="PosterTapTarget"
                             HorizontalOptions="Center" VerticalOptions="Center"
                             WidthRequest="340" HeightRequest="380"
                             BackgroundColor="Transparent" StrokeThickness="0">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnPosterTapped" />
+                            <PanGestureRecognizer PanUpdated="OnHeaderPanUpdated" />
                         </Border.GestureRecognizers>
                     </Border>
                     <BoxView InputTransparent="True">
@@ -1040,56 +1041,53 @@
                                 <Shadow Brush="#CC000000" Offset="0,2" Radius="6" Opacity="0.9" />
                             </Label.Shadow>
                         </Label>
-                        <HorizontalStackLayout Grid.Row="1" Spacing="6" Margin="0,0,0,8">
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0">
-                                <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" />
+                        <FlexLayout Grid.Row="1" Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Center" Margin="0,0,0,6">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                                <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#00C853" StrokeThickness="0"
-                                   IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
-                                <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" />
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
+                                <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
                                 <Border.IsVisible>
                                     <MultiBinding Converter="{StaticResource MultiAnd}">
                                         <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
                                         <Binding Path="TimeTillNextAir" Converter="{StaticResource BoolVis}" ConverterParameter="nonempty" />
                                     </MultiBinding>
                                 </Border.IsVisible>
-                                <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" />
+                                <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Label Text="•" FontFamily="Inter" FontSize="11" TextColor="#B3FFFFFF" VerticalOptions="Center" Margin="6,0" />
-                            <Label Text="{Binding StartYear}" FontFamily="Inter" FontSize="12" TextColor="#E6FFFFFF" VerticalOptions="Center" />
-                            <Label Text="•" FontFamily="Inter" FontSize="11" TextColor="#B3FFFFFF" VerticalOptions="Center" Margin="6,0" />
-                            <Label Text="{Binding AllEpisodesBind, StringFormat='{0} Episodes'}" IsVisible="{Binding AnimeMode}"
-                                   FontFamily="Inter" FontSize="12" TextColor="#E6FFFFFF" VerticalOptions="Center" />
-                            <Label Text="{Binding AllEpisodesBind, StringFormat='{0} Chapters'}"
-                                   IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
-                                   FontFamily="Inter" FontSize="12" TextColor="#E6FFFFFF" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding AnimeMode}">
+                                <Label Text="{Binding AllEpisodesBind, StringFormat='{0} EPS'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+                                <Label Text="{Binding AllEpisodesBind, StringFormat='{0} CHS'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                        </FlexLayout>
                         <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                            <!-- Two rows instead of a FlexLayout: a flex row aligns the groups by
-                                 their own edges, so the value line drifted depending on whether a
-                                 group had one line or two. Rows put every header on row 0 and every
-                                 value on row 1, which is what makes the values and the stepper
-                                 share a baseline. -->
                             <Grid x:Name="HeroMetaLayout" Grid.Column="0" ColumnSpacing="16"
-                                  ColumnDefinitions="Auto,Auto,Auto"
+                                  ColumnDefinitions="Auto,Auto"
                                   RowDefinitions="Auto,Auto" HorizontalOptions="Start"
                                   VerticalOptions="Center">
-                                <HorizontalStackLayout x:Name="ScoreHeaderGroup" Grid.Row="0" Grid.Column="0" Spacing="3">
-                                    <Label Text="MAL" FontFamily="InterBold" FontSize="9" TextColor="#B3FFFFFF" />
-                                </HorizontalStackLayout>
-                                <Label x:Name="ScoreMetaGroup" Grid.Row="1" Grid.Column="0"
-                                       Text="{Binding GlobalScoreBind}" FontFamily="InterBold" FontSize="14" TextColor="White" />
-
-                                <Label x:Name="StatusHeaderGroup" Grid.Row="0" Grid.Column="1"
+                                <Label x:Name="StatusHeaderGroup" Grid.Row="0" Grid.Column="0"
                                        Text="STATUS" FontFamily="InterBold" FontSize="9" TextColor="#B3FFFFFF" />
-                                <Button x:Name="StatusMetaGroup" Grid.Row="1" Grid.Column="1"
+                                <Button x:Name="StatusMetaGroup" Grid.Row="1" Grid.Column="0"
                                         Text="{Binding MyStatusBind, StringFormat='{0} ▾'}" Clicked="OnStatusClicked"
                                         FontFamily="InterBold" FontSize="14" BackgroundColor="Transparent" TextColor="White"
                                         BorderWidth="0" Padding="0" HeightRequest="20" HorizontalOptions="Start" />
 
-                                <Grid x:Name="LastAiredMetaGroup" Grid.Row="0" Grid.RowSpan="2" Grid.Column="2">
+                                <Grid x:Name="LastAiredMetaGroup" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1">
                                 <VerticalStackLayout Spacing="2">
                                     <Label Text="{Binding LastAiredHeader}" FontFamily="InterBold" FontSize="9" TextColor="#B3FFFFFF">
                                         <Label.IsVisible>

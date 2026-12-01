@@ -146,6 +146,11 @@ public partial class WelcomeSetupPage : ContentPage
     {
         base.OnDisappearing();
         ThemeService.ThemeChanged -= RefreshAllVisualState;
+        lock (SessionLock)
+        {
+            _pendingSession?.TrySetResult(true);
+            _pendingSession = null;
+        }
     }
 
     protected override bool OnBackButtonPressed()
@@ -161,22 +166,14 @@ public partial class WelcomeSetupPage : ContentPage
 
         if (_fromSettings)
         {
-            if (IntroBadgeLabel != null)
-                IntroBadgeLabel.Text = "VISUAL STUDIO · LIVE PREVIEW";
             if (ApplyButton != null)
                 ApplyButton.Text = "Apply & Save";
         }
         else
         {
-            var isUpdate = !string.IsNullOrWhiteSpace(Settings.LastOnboardingVersion) || Credentials.HasStoredAccount();
-            if (IntroBadgeLabel != null)
-                IntroBadgeLabel.Text = isUpdate ? "WHAT'S NEW · VISUAL SETUP" : "WELCOME TO MAL+";
             if (ApplyButton != null)
                 ApplyButton.Text = "Apply & Continue";
         }
-
-        if (VersionPillLabel != null)
-            VersionPillLabel.Text = $"v{AppInfo.VersionString}";
     }
 
     private void BuildPreviewCards()
@@ -189,6 +186,7 @@ public partial class WelcomeSetupPage : ContentPage
                 PosterUrl = Samples[i].BundledPosterResource,
                 TitleOverlay = true,
                 BadgeVisible = true,
+                QuickStepPreview = true,
                 InputTransparent = true,
                 IsStandalone = true,
             };
@@ -227,12 +225,12 @@ public partial class WelcomeSetupPage : ContentPage
 
         const double targetCardWidth = 128d;
         var calculated = (int)Math.Round(hostW / targetCardWidth);
-        return Math.Clamp(calculated, 4, Samples.Length);
+        return Math.Clamp(calculated, 3, Math.Min(5, Samples.Length));
     }
 
     private void LayoutPreviewGrid()
     {
-        if (PreviewPosterGrid == null || PreviewGridHost == null)
+        if (PreviewGridHost == null)
             return;
 
         var availableW = PreviewGridHost.Width;
@@ -245,40 +243,281 @@ public partial class WelcomeSetupPage : ContentPage
         double gridWidth = Math.Max(180, availableW - sidePadding * 2);
 
         double cardWidth = Math.Floor((gridWidth - spacing * (cols - 1)) / cols);
-        double maxH = DeviceInfo.Platform == DevicePlatform.WinUI ? 184d : 176d;
+        double maxTotalH = DeviceInfo.Platform == DevicePlatform.WinUI ? 156d : 168d;
+        var titleFooter = Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cardWidth) : 0d;
+        double maxPosterH = Math.Max(88d, maxTotalH - titleFooter);
         double cardHeight = Math.Round(cardWidth * 1.42);
-        if (cardHeight > maxH)
+        if (cardHeight > maxPosterH)
         {
-            cardHeight = maxH;
-            cardWidth = Math.Round(cardHeight / 1.42);
+            cardHeight = maxPosterH;
+            cardWidth = Math.Floor(cardHeight / 1.42);
+            titleFooter = Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cardWidth) : 0d;
         }
-        else if (cardHeight < 92d)
+        else if (cardHeight < 88d)
         {
-            cardHeight = 92d;
+            cardHeight = 88d;
         }
 
-        var titleFooter = Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cardWidth) : 0d;
         var totalCardHeight = cardHeight + titleFooter;
 
-        PreviewPosterGrid.Children.Clear();
-        PreviewPosterGrid.RowDefinitions.Clear();
-        PreviewPosterGrid.ColumnDefinitions.Clear();
-        PreviewPosterGrid.ColumnSpacing = spacing;
-        PreviewPosterGrid.RowSpacing = 0;
-        PreviewPosterGrid.RowDefinitions.Add(new RowDefinition { Height = totalCardHeight });
-
-        for (int c = 0; c < cols && c < _previewCards.Count; c++)
+        // Detach any existing preview cards from the previous Grid before building a fresh one
+        // so WinUI never throws 0xc000027b ("element is already the child of another element").
+        foreach (var existingChild in PreviewGridHost.Children)
         {
-            PreviewPosterGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = cardWidth });
+            if (existingChild is Layout existingLayout)
+                existingLayout.Children.Clear();
+        }
+        PreviewGridHost.Children.Clear();
+
+        // Build a fresh Grid inside PreviewGridHost each time so WinUI never reuses stale
+        // ColumnDefinitions/RowDefinitions measure caches when switching between presets.
+        var freshGrid = new Grid
+        {
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center,
+            InputTransparent = true
+        };
+
+        if (Settings.PosterListLayoutMode == 1)
+        {
+            var rowWidth = Math.Min(Math.Max(220d, availableW - 24d), 440d);
+            var rowHeight = Math.Min(76d, Math.Max(64d, (maxTotalH - 8d) / 2d));
+            var listTotalH = rowHeight * 2 + 8d;
+            freshGrid.WidthRequest = rowWidth;
+            freshGrid.HeightRequest = listTotalH;
+            freshGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = rowWidth });
+            freshGrid.ColumnSpacing = 0;
+            freshGrid.RowSpacing = 8;
+
+            for (int r = 0; r < 2 && r < Samples.Length; r++)
+            {
+                freshGrid.RowDefinitions.Add(new RowDefinition { Height = rowHeight });
+                var rowView = BuildDetailedPreviewRow(Samples[r], rowHeight);
+                Grid.SetRow(rowView, r);
+                Grid.SetColumn(rowView, 0);
+                freshGrid.Children.Add(rowView);
+            }
+
+            PreviewGridHost.HeightRequest = listTotalH;
+            PreviewGridHost.Children.Add(freshGrid);
+            UpdateMiniChrome();
+            return;
+        }
+
+        // Rebuild the 5 preview cards whenever laying out the grid so WinUI never keeps
+        // stale measure/CornerRadius state from a previous preset (e.g. Modern -> Compact).
+        BuildPreviewCards();
+        UpdatePreviewCardMetadata();
+
+        int shownCols = Math.Min(cols, _previewCards.Count);
+        var gridW = shownCols * cardWidth + Math.Max(0, shownCols - 1) * spacing;
+        freshGrid.WidthRequest = gridW;
+        freshGrid.HeightRequest = totalCardHeight;
+        freshGrid.ColumnSpacing = spacing;
+        freshGrid.RowSpacing = 0;
+        freshGrid.RowDefinitions.Add(new RowDefinition { Height = totalCardHeight });
+
+        for (int c = 0; c < shownCols; c++)
+        {
+            freshGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = cardWidth });
             var card = _previewCards[c];
             card.WidthRequest = cardWidth;
             card.HeightRequest = totalCardHeight;
             Grid.SetRow(card, 0);
             Grid.SetColumn(card, c);
-            PreviewPosterGrid.Children.Add(card);
+            freshGrid.Children.Add(card);
         }
 
+        PreviewGridHost.HeightRequest = totalCardHeight;
+        PreviewGridHost.Children.Add(freshGrid);
+
         UpdateMiniChrome();
+    }
+
+    private View BuildDetailedPreviewRow(PreviewAnimeSample s, double rowHeight)
+    {
+        var english = Settings.PreferEnglishTitles;
+        var thumbW = Math.Round(rowHeight * 0.70d);
+        var thumb = new Border
+        {
+            WidthRequest = thumbW,
+            Padding = 0,
+            StrokeThickness = 0,
+            VerticalOptions = LayoutOptions.Fill,
+            HorizontalOptions = LayoutOptions.Fill,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(10, 0, 10, 0) },
+            Content = new Image
+            {
+                Source = ImageSource.FromResource(s.BundledPosterResource.Substring("res://".Length), typeof(WelcomeSetupPage).Assembly),
+                Aspect = Aspect.AspectFill
+            }
+        };
+
+        var titleLabel = new Label
+        {
+            Padding = new Thickness(8, 6, 8, 2),
+            Text = english ? s.EnglishTitle : s.RomajiTitle,
+            FontFamily = "InterBold",
+            FontSize = 11,
+            TextColor = Colors.White,
+            MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+
+        var chips = new HorizontalStackLayout { Spacing = 4 };
+        if (!string.IsNullOrEmpty(s.Format))
+            chips.Children.Add(new PosterChip { Text = s.Format, ChipFontSize = 8, Padding = new Thickness(5, 1) });
+        if (!string.IsNullOrEmpty(s.CommunityScore) || !string.IsNullOrEmpty(s.PersonalScore))
+        {
+            var scoreStack = new HorizontalStackLayout { Spacing = 3, VerticalOptions = LayoutOptions.Center };
+            if (!string.IsNullOrEmpty(s.CommunityScore))
+                scoreStack.Children.Add(new Label { Text = $"★ {s.CommunityScore}", FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
+            if (!string.IsNullOrEmpty(s.CommunityScore) && !string.IsNullOrEmpty(s.PersonalScore))
+                scoreStack.Children.Add(new BoxView { WidthRequest = 1, HeightRequest = 8, Color = Color.FromArgb("#59FFFFFF"), VerticalOptions = LayoutOptions.Center });
+            if (!string.IsNullOrEmpty(s.PersonalScore))
+            {
+                scoreStack.Children.Add(new Label { Text = "\uf007", FontFamily = "FontAwesome", FontSize = 7, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
+                scoreStack.Children.Add(new Label { Text = s.PersonalScore, FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
+            }
+
+            chips.Children.Add(new Border
+            {
+                Padding = new Thickness(5, 1),
+                BackgroundColor = Color.FromArgb("#0066FF"),
+                StrokeThickness = 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
+                Content = scoreStack
+            });
+        }
+        var airText = !string.IsNullOrEmpty(s.AiredBadge) && !string.IsNullOrEmpty(s.Countdown)
+            ? $"{s.AiredBadge} · {s.Countdown}"
+            : (s.AiredBadge ?? s.Countdown);
+        if (!string.IsNullOrEmpty(airText))
+        {
+            chips.Children.Add(new Border
+            {
+                Padding = new Thickness(5, 1),
+                BackgroundColor = Color.FromArgb("#E11D48"),
+                StrokeThickness = 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
+                Content = new Label { Text = airText, FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White }
+            });
+        }
+
+        var statusChip = new Border
+        {
+            Padding = new Thickness(6, 2),
+            BackgroundColor = Color.FromArgb("#15293D"),
+            Stroke = Color.FromArgb("#33FFFFFF"),
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
+            Content = new HorizontalStackLayout
+            {
+                Spacing = 3,
+                VerticalOptions = LayoutOptions.Center,
+                Children =
+                {
+                    new Label { Text = "\uf03a", FontFamily = "FontAwesome", FontSize = 7.5, TextColor = Color.FromArgb("#C0E0FF"), VerticalOptions = LayoutOptions.Center },
+                    new Label { Text = s.StatusShort == "C" ? "Completed" : "Watching", FontFamily = "InterSemiBold", FontSize = 8.5, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center },
+                    new Label { Text = "▾", FontFamily = "InterBold", FontSize = 8, TextColor = Color.FromArgb("#B3FFFFFF"), VerticalOptions = LayoutOptions.Center }
+                }
+            }
+        };
+
+        var progressChip = new Border
+        {
+            Padding = new Thickness(6, 2),
+            BackgroundColor = Color.FromArgb("#0066FF"),
+            StrokeThickness = 0,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
+            Content = new Label { Text = s.Progress, FontFamily = "InterBold", FontSize = 8.5, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center }
+        };
+
+        var bottomRow = new HorizontalStackLayout
+        {
+            Spacing = 4,
+            VerticalOptions = LayoutOptions.End,
+            Children = { statusChip, progressChip }
+        };
+
+        var leftContent = new Grid
+        {
+            Padding = new Thickness(8, 0, 6, 6),
+            RowSpacing = 3,
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Star),
+                new RowDefinition(GridLength.Auto)
+            }
+        };
+        leftContent.Add(chips, 0, 0);
+        leftContent.Add(bottomRow, 0, 2);
+
+        var stepper = new VerticalStackLayout
+        {
+            Margin = new Thickness(0),
+            Spacing = 0,
+            VerticalOptions = LayoutOptions.End,
+            HorizontalOptions = LayoutOptions.End,
+            Children =
+            {
+                new Border
+                {
+                    WidthRequest = 20,
+                    HeightRequest = 20,
+                    BackgroundColor = Color.FromArgb("#15293D"),
+                    StrokeThickness = 0,
+                    HorizontalOptions = LayoutOptions.End,
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(6, 0, 0, 0) },
+                    Content = new Label { Text = "\uf068", FontFamily = "FontAwesome", FontSize = 8, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
+                },
+                new Border
+                {
+                    WidthRequest = 28,
+                    HeightRequest = 28,
+                    BackgroundColor = Color.FromArgb("#0066FF"),
+                    StrokeThickness = 0,
+                    HorizontalOptions = LayoutOptions.End,
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(7, 0, 0, 10) },
+                    Content = new Label { Text = "\uf067", FontFamily = "FontAwesome", FontSize = 10, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
+                }
+            }
+        };
+
+        var grid = new Grid
+        {
+            ColumnSpacing = 0,
+            RowSpacing = 0,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(thumbW),
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            },
+            RowDefinitions =
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Star)
+            }
+        };
+        grid.Add(thumb, 0, 0);
+        Grid.SetRowSpan(thumb, 2);
+        grid.Add(titleLabel, 1, 0);
+        Grid.SetColumnSpan(titleLabel, 2);
+        grid.Add(leftContent, 1, 1);
+        grid.Add(stepper, 2, 1);
+
+        return new Border
+        {
+            HeightRequest = rowHeight,
+            Padding = new Thickness(0),
+            BackgroundColor = Color.FromArgb("#1AFFFFFF"),
+            StrokeThickness = 1,
+            Stroke = Color.FromArgb("#26FFFFFF"),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
+            Content = grid
+        };
     }
 
     private void UpdatePreviewCardMetadata()
@@ -296,17 +535,16 @@ public partial class WelcomeSetupPage : ContentPage
             var card = _previewCards[i];
             card.Title = english ? s.EnglishTitle : s.RomajiTitle;
             card.TypeTag = showFormat ? s.Format : string.Empty;
-            card.ScoreTag = scoreMode switch
-            {
-                0 => s.CommunityScore,
-                1 => s.PersonalScore,
-                _ => string.Empty
-            };
+            card.ScoreTag = (scoreMode == 0 || scoreMode == 3) ? s.CommunityScore : string.Empty;
+            card.PersonalScoreTag = (scoreMode == 1 || scoreMode == 3) ? s.PersonalScore : string.Empty;
             card.SeasonTag = showSeason ? s.Season : string.Empty;
             card.BadgeAccent = s.StatusShort;
             card.BadgeAccentColor = s.StatusColor;
             card.BadgeMain = s.Progress;
             card.BadgeExtra = string.Empty;
+            card.IndicatorsVisible = true;
+            card.TagsPresent = i == 0 || i == 3;
+            card.NotePresent = i == 0 || i == 1;
 
             // Mirror AnimeItemViewModel.BottomAirTag: bottom-right red pill combining
             // aired episode count and/or broadcast countdown according to settings.
@@ -353,12 +591,40 @@ public partial class WelcomeSetupPage : ContentPage
             cards[i].Stroke = new SolidColorBrush(selected ? accent : normalBorder);
             cards[i].StrokeThickness = selected ? 2.0 : 1.0;
         }
+
+        var presetCards = new[] { PresetCard0, PresetCard1, PresetCard2 };
+        int activePreset = -1;
+        if (Settings.PosterListLayoutMode == 1)
+            activePreset = 2; // List View
+        else if (Settings.RoundedPosters && Settings.PosterTitleBelow && Settings.PosterGridSpacingDp > 0)
+            activePreset = 0; // Modern View
+        else if (!Settings.RoundedPosters && !Settings.PosterTitleBelow && Settings.PosterGridSpacingDp == 0)
+            activePreset = 1; // Compact View
+
+        for (int i = 0; i < presetCards.Length; i++)
+        {
+            if (presetCards[i] == null) continue;
+            bool selected = i == activePreset;
+            presetCards[i].Stroke = new SolidColorBrush(selected ? accent : normalBorder);
+            presetCards[i].StrokeThickness = selected ? 2.0 : 1.0;
+        }
     }
 
     private void UpdateOptionChips()
     {
         var vm = Vm;
         if (vm == null) return;
+
+        var listLayoutChips = new[] { ListLayoutChip0, ListLayoutChip1 };
+        for (int i = 0; i < listLayoutChips.Length; i++)
+            ApplyChipVisual(listLayoutChips[i], i == vm.PosterListLayoutModeIndex);
+
+        bool isGrid = vm.PosterListLayoutModeIndex == 0;
+        ApplyGridRestriction(GridColumnsRow, isGrid);
+        ApplyGridRestriction(GridSpacingRow, isGrid);
+        ApplyGridRestriction(TitleBelowRow, isGrid);
+        ApplyGridRestriction(ScoreChipRow, isGrid);
+        ApplyGridRestriction(QuickStepRow, isGrid);
 
         var colChips = new[] { ColChip0, ColChip1, ColChip2, ColChip3, ColChip4 };
         for (int i = 0; i < colChips.Length; i++)
@@ -368,11 +634,16 @@ public partial class WelcomeSetupPage : ContentPage
         for (int i = 0; i < spaceChips.Length; i++)
             ApplyChipVisual(spaceChips[i], i == vm.PosterGridSpacingIndex);
 
-        var scoreChips = new[] { ScoreChip0, ScoreChip1, ScoreChip2 };
+        var activeScoreMode = isGrid ? vm.PosterScoreDisplayIndex : 3;
+        var scoreChips = new[] { ScoreChip0, ScoreChip1, ScoreChip2, ScoreChip3 };
         for (int i = 0; i < scoreChips.Length; i++)
-            ApplyChipVisual(scoreChips[i], i == vm.PosterScoreDisplayIndex);
+            ApplyChipVisual(scoreChips[i], i == activeScoreMode);
 
-        var startNames = new[] { "Anime list", "Manga list", "Discover" };
+        var quickStepChips = new[] { QuickStepChip0, QuickStepChip1, QuickStepChip2, QuickStepChip3 };
+        for (int i = 0; i < quickStepChips.Length; i++)
+            ApplyChipVisual(quickStepChips[i], i == vm.PosterQuickStepModeIndex);
+
+        var startNames = new[] { "Discover", "Anime list", "Manga list" };
         var startChips = new[] { StartChip0, StartChip1, StartChip2 };
         for (int i = 0; i < startChips.Length; i++)
             ApplyChipVisual(startChips[i], string.Equals(vm.StartPageOption, startNames[i], StringComparison.OrdinalIgnoreCase));
@@ -389,44 +660,37 @@ public partial class WelcomeSetupPage : ContentPage
 
     private void UpdateMiniChrome()
     {
-        var themeLabel = Settings.AppTheme switch
-        {
-            1 => "Dark AMOLED",
-            2 => "Real Dark",
-            _ => "Midnight Blue"
-        };
-        var colLabel = DeviceInfo.Platform == DevicePlatform.WinUI || Settings.GridColumns == 0
-            ? $"Auto ({ResolvePreviewColumns()} cols)"
-            : $"{Settings.GridColumns} cols";
-        var spaceLabel = Settings.PosterGridSpacingDp > 0 ? $"{Settings.PosterGridSpacingDp}dp" : "Seamless";
-
-        if (PreviewSummaryLabel != null)
-            PreviewSummaryLabel.Text = $"{themeLabel} · {colLabel} · {spaceLabel}";
-
-        var start = Settings.DefaultMenuTab ?? "anime";
-        if (PreviewBarTitleLabel != null)
-        {
-            PreviewBarTitleLabel.Text = start switch
-            {
-                "manga" => "Reading",
-                "discover" => "Discover",
-                _ => "Watching"
-            };
-        }
-
-        var accent = Color.FromArgb("#0066FF");
-        var inactive = ThemeService.CurrentChipText;
-        UpdateMiniTab(MiniNavDiscover, start == "discover", accent, inactive);
-        UpdateMiniTab(MiniNavAnime, start != "discover" && start != "manga", accent, inactive);
-        UpdateMiniTab(MiniNavManga, start == "manga", accent, inactive);
-        UpdateMiniTab(MiniNavMore, false, accent, inactive);
     }
 
-    private static void UpdateMiniTab(Label lbl, bool active, Color accent, Color inactive)
+    private void OnPresetCardTapped(object sender, TappedEventArgs e)
     {
-        if (lbl == null) return;
-        lbl.TextColor = active ? accent : inactive;
-        lbl.FontFamily = active ? "InterBold" : "InterSemiBold";
+        if (e.Parameter is string s && int.TryParse(s, out int preset) && Vm != null)
+        {
+            switch (preset)
+            {
+                case 0: // Modern View
+                    Vm.PosterListLayoutModeIndex = 0;
+                    Vm.RoundedPosters = true;
+                    Vm.PosterTitleBelow = true;
+                    Vm.PosterGridSpacingIndex = 3; // 8 dp
+                    Vm.PosterQuickStepModeIndex = 0; // Off
+                    break;
+                case 1: // Compact View
+                    Vm.PosterListLayoutModeIndex = 0;
+                    Vm.RoundedPosters = false;
+                    Vm.PosterTitleBelow = false;
+                    Vm.PosterGridSpacingIndex = 0; // 0 dp
+                    break;
+                case 2: // List View
+                    Vm.PosterListLayoutModeIndex = 1;
+                    break;
+            }
+            if (RoundedPostersSwitch != null)
+                RoundedPostersSwitch.IsToggled = Vm.RoundedPosters;
+            if (TitleBelowSwitch != null)
+                TitleBelowSwitch.IsToggled = Vm.PosterTitleBelow;
+            RefreshAllVisualState();
+        }
     }
 
     private void OnThemeCardTapped(object sender, TappedEventArgs e)
@@ -434,6 +698,22 @@ public partial class WelcomeSetupPage : ContentPage
         if (e.Parameter is string s && int.TryParse(s, out int idx) && Vm != null)
         {
             Vm.AppThemeIndex = idx;
+            RefreshAllVisualState();
+        }
+    }
+
+    private static void ApplyGridRestriction(VisualElement row, bool isGrid)
+    {
+        if (row == null) return;
+        row.IsEnabled = isGrid;
+        row.Opacity = isGrid ? 1.0 : 0.42;
+    }
+
+    private void OnListLayoutChipClicked(object sender, EventArgs e)
+    {
+        if (sender is Button b && b.CommandParameter is string s && int.TryParse(s, out int idx) && Vm != null)
+        {
+            Vm.PosterListLayoutModeIndex = idx;
             RefreshAllVisualState();
         }
     }
@@ -465,6 +745,15 @@ public partial class WelcomeSetupPage : ContentPage
         }
     }
 
+    private void OnQuickStepChipClicked(object sender, EventArgs e)
+    {
+        if (sender is Button b && b.CommandParameter is string s && int.TryParse(s, out int idx) && Vm != null)
+        {
+            Vm.PosterQuickStepModeIndex = idx;
+            RefreshAllVisualState();
+        }
+    }
+
     private void OnStartPageChipClicked(object sender, EventArgs e)
     {
         if (sender is Button b && b.CommandParameter is string opt && Vm != null)
@@ -485,22 +774,30 @@ public partial class WelcomeSetupPage : ContentPage
         if (vm == null) return;
 
         vm.AppThemeIndex = 0; // Midnight Blue
+        vm.PosterListLayoutModeIndex = 0; // Grid
         vm.GridColumnsIndex = 0; // Auto
-        vm.PosterGridSpacingIndex = 0; // 0 dp
-        vm.RoundedPosters = false;
-        vm.PosterTitleBelow = false;
+        vm.PosterGridSpacingIndex = 3; // 8 dp (Modern View default)
+        vm.RoundedPosters = true;
+        vm.PosterTitleBelow = true;
         vm.PosterScoreDisplayIndex = 2; // Hidden
+        vm.PosterQuickStepModeIndex = 0; // Off
         vm.ShowFormatTag = false;
         vm.DisplaySeasonWithType = false;
         vm.ShowAiredEpisodes = false;
         vm.ShowAiringCountdown = false;
+        vm.ShowPosterTags = true;
+        vm.ShowPosterNotes = true;
         vm.PreferEnglishTitles = false;
-        vm.StartPageOption = "Anime list";
+        vm.StartPageOption = "Discover";
 
         if (RoundedPostersSwitch != null)
-            RoundedPostersSwitch.IsToggled = false;
+            RoundedPostersSwitch.IsToggled = true;
         if (TitleBelowSwitch != null)
-            TitleBelowSwitch.IsToggled = false;
+            TitleBelowSwitch.IsToggled = true;
+        if (ShowPosterTagsSwitch != null)
+            ShowPosterTagsSwitch.IsToggled = true;
+        if (ShowPosterNotesSwitch != null)
+            ShowPosterNotesSwitch.IsToggled = true;
         RefreshAllVisualState();
     }
 

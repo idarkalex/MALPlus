@@ -9,6 +9,7 @@ using MALPlus.Controls;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Library;
 using MALPlus.Services;
+using MALPlus.XShared.BL;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Comm.Discovery;
 using MALPlus.XShared.NavArgs;
@@ -59,8 +60,14 @@ public partial class DiscoverHomeTestPage : ContentPage
         PageRootGrid.Children.Remove(HomeRefreshView);
         PageRootGrid.Children.Insert(0, MainScroll);
 #endif
-        BentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
-        BentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
+        if (BentoRouletteMangaPoster != null)
+            BentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
+        if (BentoRouletteAnimePoster != null)
+            BentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
+        if (WinBentoRouletteMangaPoster != null)
+            WinBentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
+        if (WinBentoRouletteAnimePoster != null)
+            WinBentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
 #if WINDOWS
         // The Explore rail scrolls sideways exactly like a poster shelf, so it needs the same
         // wheel/drag handling (and the same "a drag is not a tap" guard).
@@ -85,7 +92,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         RefreshRailCardHeights();
         if (!_hasLoadedOnce && !_isLoading)
         {
-            Dispatcher.Dispatch(() =>
+            MainThread.BeginInvokeOnMainThread(() =>
             {
                 if (!_hasLoadedOnce && !_isLoading)
                     _ = LoadFeedAsync(forceRefresh: false);
@@ -148,12 +155,15 @@ public partial class DiscoverHomeTestPage : ContentPage
 
         try
         {
-            var animeLib = await EnsureAnimeLibraryAsync();
+            var animeLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
             var mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
             if (ct.IsCancellationRequested)
                 return;
 
-            TryLoadBentoAiringCount(animeLib);
+            if (animeLib != null && animeLib.Count > 0)
+            {
+                TryLoadBentoAiringCount(animeLib);
+            }
 
             await HomeDiscoveryService.LoadHomeFeedAsync(
                 animeLib,
@@ -164,6 +174,41 @@ public partial class DiscoverHomeTestPage : ContentPage
                 gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
                 ct);
 
+            if ((animeLib == null || animeLib.Count == 0) && !ct.IsCancellationRequested)
+            {
+                // Hydrate the Anime library only after the primary Discover view is ready so
+                // Continue Watching & personalized refresh land cleanly with zero startup contention.
+                _ = Task.Run(async () =>
+                {
+                    await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                    await Task.Delay(200).ConfigureAwait(false);
+                    if (ct.IsCancellationRequested)
+                        return;
+
+                    var loadedLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
+                    if (ct.IsCancellationRequested || loadedLib == null || loadedLib.Count == 0)
+                        return;
+                    TryLoadBentoAiringCount(loadedLib);
+                    var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(loadedLib, CancellationToken.None).ConfigureAwait(false);
+                    var continueRail = HomeDiscoveryService.BuildContinueWatchingRail(loadedLib, airing.Count > 0 ? airing : null);
+                    if (continueRail.Items.Count > 0 && !ct.IsCancellationRequested)
+                        MainThread.BeginInvokeOnMainThread(() => EnqueueRail(continueRail));
+
+                    if (string.Equals(_dailyPickItem?.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase) &&
+                        !ct.IsCancellationRequested)
+                    {
+                        await HomeDiscoveryService.LoadHomeFeedAsync(
+                            loadedLib,
+                            ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions,
+                            forceRefresh: false,
+                            rail => MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail)),
+                            pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
+                            gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
+                            ct).ConfigureAwait(false);
+                    }
+                }, ct);
+            }
+
             _hasLoadedOnce = true;
         }
         catch (Exception ex)
@@ -173,6 +218,8 @@ public partial class DiscoverHomeTestPage : ContentPage
         finally
         {
             _isLoading = false;
+            if (!_drainingRailQueue)
+                InitializationRoutines.MarkPrimaryTabReady();
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 HomeRefreshView.IsRefreshing = false;
@@ -231,6 +278,8 @@ public partial class DiscoverHomeTestPage : ContentPage
                 {
                     if (BentoAiringCount != null)
                         BentoAiringCount.Text = display;
+                    if (WinBentoAiringCount != null)
+                        WinBentoAiringCount.Text = display;
 
                     ApplyCalendarFan(fanUrls);
                 });
@@ -248,21 +297,26 @@ public partial class DiscoverHomeTestPage : ContentPage
 
     private void ApplyCalendarFan(List<string> urls)
     {
-        if (BentoCalendarFan == null)
+        ApplyCalendarFanToTargets(BentoCalendarFan, urls,
+            (BentoCalPosterFrame1, BentoCalPoster1),
+            (BentoCalPosterFrame2, BentoCalPoster2),
+            (BentoCalPosterFrame3, BentoCalPoster3));
+        ApplyCalendarFanToTargets(WinBentoCalendarFan, urls,
+            (WinBentoCalPosterFrame1, WinBentoCalPoster1),
+            (WinBentoCalPosterFrame2, WinBentoCalPoster2),
+            (WinBentoCalPosterFrame3, WinBentoCalPoster3));
+    }
+
+    private static void ApplyCalendarFanToTargets(Grid fanGrid, List<string> urls, params (Border Frame, Image Img)[] targets)
+    {
+        if (fanGrid == null)
             return;
 
         if (urls == null || urls.Count == 0)
         {
-            BentoCalendarFan.IsVisible = false;
+            fanGrid.IsVisible = false;
             return;
         }
-
-        var targets = new (Border Frame, Image Img)[]
-        {
-            (BentoCalPosterFrame1, BentoCalPoster1),
-            (BentoCalPosterFrame2, BentoCalPoster2),
-            (BentoCalPosterFrame3, BentoCalPoster3)
-        };
 
         bool anyVisible = false;
         for (int i = 0; i < targets.Length; i++)
@@ -280,7 +334,7 @@ public partial class DiscoverHomeTestPage : ContentPage
             }
         }
 
-        BentoCalendarFan.IsVisible = anyVisible;
+        fanGrid.IsVisible = anyVisible;
     }
 
     private static async Task<IReadOnlyList<AnimeItemAbstraction>> EnsureAnimeLibraryAsync()
@@ -329,7 +383,8 @@ public partial class DiscoverHomeTestPage : ContentPage
         HeroSynopsisLabel.IsVisible = false;
 
         HeroBannerImage.Source = null;
-        HeroBannerImage.IsVisible = false;
+        HeroBannerImage.Opacity = 0;
+        HeroBannerImage.IsVisible = true;
 
         HeroBlurView.IsVisible = true;
         HeroBlurView.ImageUrl = null;
@@ -363,23 +418,22 @@ public partial class DiscoverHomeTestPage : ContentPage
 
                 HeroBannerImage.Source = bannerSrc;
                 HeroBannerImage.IsVisible = true;
-                HeroBlurView.IsVisible = false;
+                HeroBannerImage.Opacity = 1;
             });
         }, ct);
 
-        // BlurHeroView acts as backdrop until the horizontal banner resolves
+        // BlurHeroView acts as backdrop until the horizontal banner fades in over it
         var posterUrl = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
         HeroBlurView.ImageUrl = posterUrl;
         HeroBlurView.IsVisible = true;
-        HeroBannerImage.IsVisible = false;
+        HeroBannerImage.Opacity = 0;
+        HeroBannerImage.IsVisible = true;
 
         // 1. Title
         HeroTitleLabel.Text = item.Title ?? string.Empty;
 
         // 2. Section header above the title, then Score > Type > Season > Episodes chips
-        HeroPickLabel.Text = string.Equals(item.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase)
-            ? "Today's Top"
-            : "Today's Pick";
+        HeroPickLabel.Text = "Today's Pick";
 
         if (item.Score > 0)
         {
@@ -509,7 +563,7 @@ public partial class DiscoverHomeTestPage : ContentPage
                 rail = WithGemFirst(rail);
         }
 
-        if (rail.DisplayOrder <= 1 && !_drainingRailQueue)
+        if (rail.DisplayOrder <= 2 && !_drainingRailQueue)
         {
             ApplyRail(rail);
             return;
@@ -520,7 +574,7 @@ public partial class DiscoverHomeTestPage : ContentPage
             return;
 
         _drainingRailQueue = true;
-        Dispatcher.Dispatch(DrainNextQueuedRail);
+        MainThread.BeginInvokeOnMainThread(DrainNextQueuedRail);
     }
 
     private void DrainNextQueuedRail()
@@ -529,18 +583,21 @@ public partial class DiscoverHomeTestPage : ContentPage
         {
             _drainingRailQueue = false;
             SyncGemPresentation();
+            InitializationRoutines.MarkPrimaryTabReady();
             return;
         }
 
-        var next = _pendingRailQueue.Dequeue();
-        ApplyRail(next);
+        // Batch 2 below-the-fold rails per UI turn so initial scroll population finishes in 1-2 frames.
+        for (int i = 0; i < 2 && _pendingRailQueue.Count > 0; i++)
+            ApplyRail(_pendingRailQueue.Dequeue());
 
         if (_pendingRailQueue.Count > 0)
-            Dispatcher.Dispatch(DrainNextQueuedRail);
+            MainThread.BeginInvokeOnMainThread(DrainNextQueuedRail);
         else
         {
             _drainingRailQueue = false;
             SyncGemPresentation();
+            InitializationRoutines.MarkPrimaryTabReady();
         }
     }
 
@@ -558,14 +615,31 @@ public partial class DiscoverHomeTestPage : ContentPage
                 return;
             }
 
-            existing.CardsHost.Children.Clear();
+            var oldItems = existing.Rail?.Items;
             existing.Rail = rail;
-            // A handful to start with, the viewport is filled right after: building every
-            // item of every rail up front is what made the page take seconds to appear.
-            var initial = Math.Min(InitialRailCardCount, rail.Items.Count);
-            for (int i = 0; i < initial; i++)
-                existing.CardsHost.Children.Add(BuildAppPosterCard(rail.Items[i]));
-            existing.RenderedCount = initial;
+            var targetCount = Math.Min(Math.Max(existing.RenderedCount, InitialRailCardCount), rail.Items.Count);
+            for (int i = 0; i < targetCount; i++)
+            {
+                var nextItem = rail.Items[i];
+                if (i < existing.CardsHost.Children.Count &&
+                    existing.CardsHost.Children[i] is AnimePosterCard existingCard &&
+                    oldItems != null && i < oldItems.Count && oldItems[i].Id == nextItem.Id)
+                {
+                    if (!string.Equals(oldItems[i].ReasonBadge, nextItem.ReasonBadge, StringComparison.Ordinal))
+                        PopulatePosterCard(existingCard, nextItem, includeTitleOverlay: true);
+                }
+                else if (i < existing.CardsHost.Children.Count)
+                {
+                    existing.CardsHost.Children[i] = BuildAppPosterCard(nextItem);
+                }
+                else
+                {
+                    existing.CardsHost.Children.Add(BuildAppPosterCard(nextItem));
+                }
+            }
+            while (existing.CardsHost.Children.Count > targetCount)
+                existing.CardsHost.Children.RemoveAt(existing.CardsHost.Children.Count - 1);
+            existing.RenderedCount = targetCount;
             EnsureRailFillsViewport(existing);
             return;
         }
@@ -716,13 +790,12 @@ public partial class DiscoverHomeTestPage : ContentPage
                 new Microsoft.UI.Xaml.Input.ManipulationStartingEventHandler((_, _) =>
                 {
                     manipulationStartOffset = sv.HorizontalOffset;
-                    _suppressCardTapUntilTick = Environment.TickCount64 + 400;
                 }), handledEventsToo: true);
 
             sv.AddHandler(Microsoft.UI.Xaml.UIElement.ManipulationDeltaEvent,
                 new Microsoft.UI.Xaml.Input.ManipulationDeltaEventHandler((_, args) =>
                 {
-                    if (sv.ScrollableWidth <= 0)
+                    if (sv.ScrollableWidth <= 0 || Math.Abs(args.Cumulative.Translation.X) <= 6)
                         return;
                     var target = Math.Clamp(manipulationStartOffset - args.Cumulative.Translation.X,
                         0d, sv.ScrollableWidth);
@@ -925,6 +998,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         var posterCard = new AnimePosterCard
         {
             IsStandalone = true,
+            QuickStepEnabled = false,
             CornerRadius = 10,
             WidthRequest = cellWidth,
             HeightRequest = cellHeight,
@@ -1072,7 +1146,7 @@ public partial class DiscoverHomeTestPage : ContentPage
 
         try
         {
-            MauiDetailsNavigationHandoff.Set(new AnimeDetailsPageNavigationArgs(
+            var args = new AnimeDetailsPageNavigationArgs(
                 item.Id,
                 item.Title ?? string.Empty,
                 null,
@@ -1081,11 +1155,12 @@ public partial class DiscoverHomeTestPage : ContentPage
             {
                 AnimeMode = !item.IsManga,
                 Source = PageIndex.PageDiscover
-            });
+            };
 
             var qs = item.IsManga ? "&manga=true" : "";
-            await Shell.Current.GoToAsync(
-                $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? string.Empty)}{qs}");
+            await MauiDetailsNavigationHandoff.NavigateAsync(
+                $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? string.Empty)}{qs}",
+                args);
         }
         catch
         {
@@ -1169,7 +1244,8 @@ public partial class DiscoverHomeTestPage : ContentPage
                 return;
             }
             var qs = manga ? "&manga=true&random=true" : "&random=true";
-            await Shell.Current.GoToAsync($"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
+            await MauiDetailsNavigationHandoff.NavigateAsync(
+                $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
         }
         catch
         {

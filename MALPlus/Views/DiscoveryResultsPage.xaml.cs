@@ -164,7 +164,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
         {
             var isManga = !vm.ParentAbstraction.RepresentsAnime;
             var qs = isManga ? "&manga=true" : "";
-            await Shell.Current.GoToAsync(
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync(
                 $"animedetails?id={vm.Id}&title={Uri.EscapeDataString(vm.Title ?? "")}{qs}");
         }
         else if (e.Parameter is DiscoveryItem item)
@@ -193,7 +193,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
                 return;
             }
             var qs = item.IsManga ? "&manga=true" : "";
-            await Shell.Current.GoToAsync(
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync(
                 $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
         }
         catch

@@ -12,9 +12,9 @@ public partial class SettingsPage : ContentPage
 {
     private static readonly (string Title, string Desc)[] ContentFilterOptions = new[]
     {
-        ("Safe", "Hides mild nudity & adult content"),
-        ("Mature", "Allows mild nudity, drops explicit"),
-        ("Unfiltered", "Allow all adult content (18+)")
+        ("Safe", "Strict: hides suggestive (ecchi) and explicit (18+) titles"),
+        ("Mature", "Default: allows suggestive titles, hides explicit (18+)"),
+        ("Unfiltered", "Shows all content, including explicit (18+)")
     };
 
     private static readonly (string ShortLabel, string SheetTitle, string SheetDesc)[] LibrarySortDisplayOptions = new[]
@@ -113,16 +113,50 @@ public partial class SettingsPage : ContentPage
                     : "Midnight Blue";
             }
 
+            bool isGrid = vm.PosterListLayoutModeIndex == 0;
+
             // 2. Score chip on posters
             if (ScoreChipValueLabel != null)
             {
-                var idx = vm.PosterScoreDisplayIndex;
-                ScoreChipValueLabel.Text = idx switch
+                if (!isGrid)
                 {
-                    0 => "Community score",
-                    1 => "Personal score",
-                    2 => "Hidden",
-                    _ => "Community score"
+                    ScoreChipValueLabel.Text = "Both";
+                }
+                else
+                {
+                    var idx = vm.PosterScoreDisplayIndex;
+                    ScoreChipValueLabel.Text = idx switch
+                    {
+                        0 => "Community score",
+                        1 => "Personal score",
+                        2 => "Hidden",
+                        3 => "Both",
+                        _ => "Community score"
+                    };
+                }
+            }
+
+            // Library list layout
+            if (ListLayoutModeValueLabel != null)
+            {
+                ListLayoutModeValueLabel.Text = vm.PosterListLayoutModeIndex == 1 ? "Detailed List" : "Grid";
+            }
+
+            ApplyGridRestriction(GridColumnsRow, isGrid);
+            ApplyGridRestriction(GridSpacingRow, isGrid);
+            ApplyGridRestriction(TitleBelowRow, isGrid);
+            ApplyGridRestriction(ScoreChipRow, isGrid);
+            ApplyGridRestriction(QuickStepModeRow, isGrid);
+
+            // Quick +/- buttons on posters
+            if (QuickStepModeValueLabel != null)
+            {
+                QuickStepModeValueLabel.Text = vm.PosterQuickStepModeIndex switch
+                {
+                    1 => "+ large only",
+                    2 => "+ large / - small",
+                    3 => "+ and - equal",
+                    _ => "Off"
                 };
             }
 
@@ -166,7 +200,7 @@ public partial class SettingsPage : ContentPage
                 var idx = vm.ContentFilterIndex;
                 ContentFilterValueLabel.Text = (idx >= 0 && idx < ContentFilterOptions.Length)
                     ? ContentFilterOptions[idx].Title
-                    : "Safe";
+                    : "Mature";
             }
 
             // 5. Start week on
@@ -258,6 +292,65 @@ public partial class SettingsPage : ContentPage
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS OnPickScoreChipClicked failed: " + ex.Message);
+        }
+    }
+
+    private static void ApplyGridRestriction(VisualElement row, bool isGrid)
+    {
+        if (row == null) return;
+        row.IsEnabled = isGrid;
+        row.Opacity = isGrid ? 1.0 : 0.45;
+    }
+
+    private async void OnPickListLayoutModeClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var current = vm.PosterListLayoutModeIndex;
+            var rows = vm.PosterListLayoutModeOptions.Select((opt, idx) =>
+                new OptionsSheetItem(opt, null, value: idx == current ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Library list layout",
+                "Choose between Poster Grid or Detailed List for Anime & Manga lists", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = Array.IndexOf(vm.PosterListLayoutModeOptions, picked);
+            if (newIndex >= 0 && newIndex != current)
+            {
+                vm.PosterListLayoutModeIndex = newIndex;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS OnPickListLayoutModeClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickQuickStepModeClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var current = vm.PosterQuickStepModeIndex;
+            var rows = vm.PosterQuickStepModeOptions.Select((opt, idx) =>
+                new OptionsSheetItem(opt, null, value: idx == current ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Quick +/- buttons on posters",
+                "Choose whether and how + / - episode buttons appear on library posters", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = Array.IndexOf(vm.PosterQuickStepModeOptions, picked);
+            if (newIndex >= 0 && newIndex != current)
+            {
+                vm.PosterQuickStepModeIndex = newIndex;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS OnPickQuickStepModeClicked failed: " + ex.Message);
         }
     }
 
@@ -398,7 +491,7 @@ public partial class SettingsPage : ContentPage
                 new OptionsSheetItem(opt.Title, null, description: opt.Desc, value: idx == current ? "✓" : null)
             ).ToList();
             var picked = await OptionsSheetHost.PickAsync("Content rating filter",
-                "Filter mature or adult content across search, discovery, and library", rows);
+                "Filter suggestive or explicit content across search and discovery", rows);
             if (string.IsNullOrEmpty(picked)) return;
             var newIndex = -1;
             for (int i = 0; i < ContentFilterOptions.Length; i++)

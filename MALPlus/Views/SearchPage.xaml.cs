@@ -699,11 +699,10 @@ protected override void OnDisappearing()
             Source = item.AnimeMode ? PageIndex.PageSearch : PageIndex.PageMangaSearch,
             AnimeMode = item.AnimeMode
         };
-        MauiDetailsNavigationHandoff.Set(handoffArgs);
         var route = manga
             ? $"animedetails?id={item.Id}&title={titleQs}&manga=true"
             : $"animedetails?id={item.Id}&title={titleQs}";
-        await Shell.Current.GoToAsync(route);
+        await MauiDetailsNavigationHandoff.NavigateAsync(route, handoffArgs);
     }
 
 private async void OnGenreStudioSelected(object sender, SelectionChangedEventArgs e)

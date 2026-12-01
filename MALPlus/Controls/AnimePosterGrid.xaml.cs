@@ -65,7 +65,9 @@ public partial class AnimePosterGrid : ContentView
     private ObservableCollection<PosterRow> _winRows;
     private DataTemplate _winRowTemplate;
 
-    private bool UseWinRowGrid => OperatingSystem.IsWindows() && !FixedHeight;
+    private bool UseWinRowGrid => OperatingSystem.IsWindows() && !FixedHeight && !IsDetailedListActive;
+
+    private bool IsDetailedListActive => DetailedListEnabled && MALPlus.XShared.Utils.Settings.PosterListLayoutMode == 1;
 
     public int MapVisibleIndexToItemIndex(int visibleIndex)
     {
@@ -202,7 +204,9 @@ public partial class AnimePosterGrid : ContentView
             var target = Math.Min(count, _airWarmed + AirWarmWindow);
             for (var i = _airWarmed; i < target; i++)
             {
-                if (list[i] is AnimeItemViewModel item && item.ParentAbstraction?.RepresentsAnime == true)
+                if (list[i] is AnimeItemViewModel item &&
+                    item.ParentAbstraction?.RepresentsAnime == true &&
+                    (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
                     item.RefreshTimeTillNextAirInBackground();
             }
             _airWarmed = target;
@@ -218,7 +222,9 @@ public partial class AnimePosterGrid : ContentView
                     break;
                 if (index >= warmed)
                 {
-                    if (obj is AnimeItemViewModel item && item.ParentAbstraction?.RepresentsAnime == true)
+                    if (obj is AnimeItemViewModel item &&
+                        item.ParentAbstraction?.RepresentsAnime == true &&
+                        (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
                         item.RefreshTimeTillNextAirInBackground();
                 }
                 index++;
@@ -307,8 +313,50 @@ public partial class AnimePosterGrid : ContentView
         set => SetValue(ShowEntryIndicatorsProperty, value);
     }
 
+    public static readonly BindableProperty QuickStepEnabledProperty =
+        BindableProperty.Create(nameof(QuickStepEnabled), typeof(bool), typeof(AnimePosterGrid), true);
+
+    /// <summary>
+    ///     Enables the quick +/- episode buttons and moves airing/rank badges to the top-right.
+    ///     True only on the user's own anime/manga library lists; false on rankings, seasonal, adapted, etc.
+    /// </summary>
+    public bool QuickStepEnabled
+    {
+        get => (bool)GetValue(QuickStepEnabledProperty);
+        set => SetValue(QuickStepEnabledProperty, value);
+    }
+
+    public static readonly BindableProperty DetailedListEnabledProperty =
+        BindableProperty.Create(nameof(DetailedListEnabled), typeof(bool), typeof(AnimePosterGrid), false,
+            propertyChanged: (b, o, n) =>
+            {
+                if ((bool)o != (bool)n)
+                    ((AnimePosterGrid)b).ScheduleApplyLayout(force: true, refreshAdapter: true);
+            });
+
+    /// <summary>
+    ///     Allows switching to Detailed List layout when Settings.PosterListLayoutMode == 1.
+    ///     True only on the user's own anime/manga library lists.
+    /// </summary>
+    public bool DetailedListEnabled
+    {
+        get => (bool)GetValue(DetailedListEnabledProperty);
+        set => SetValue(DetailedListEnabledProperty, value);
+    }
+
     /// <summary>Raised with the bound item when a card is tapped.</summary>
     public event EventHandler<object> ItemTapped;
+
+    /// <summary>
+    ///     Enables or disables hit-testing across the grid wrapper and its underlying CollectionView
+    ///     so a double-click cannot hit cells mid-navigation.
+    /// </summary>
+    public void SetInteractionEnabled(bool enabled)
+    {
+        InputTransparent = !enabled;
+        if (ItemsView != null)
+            ItemsView.InputTransparent = !enabled;
+    }
 
     /// <summary>
     ///     Raised with the bound item on a long press.
@@ -411,6 +459,8 @@ public partial class AnimePosterGrid : ContentView
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged += OnGridLayoutSettingChanged;
     }
 
     private void UnsubscribeLayoutSettings()
@@ -418,6 +468,7 @@ public partial class AnimePosterGrid : ContentView
         MALPlus.XShared.Utils.Settings.GridColumnsChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged -= OnGridLayoutSettingChanged;
     }
 
     private void OnGridLayoutSettingChanged()
@@ -644,6 +695,60 @@ public partial class AnimePosterGrid : ContentView
                     availableWidth = displayWidth;
             }
             catch { }
+        }
+
+        if (IsDetailedListActive)
+        {
+            if (Padding != Thickness.Zero)
+                Padding = Thickness.Zero;
+
+            var listTemplate = (DataTemplate)Root.Resources["DetailedListCellTemplate"];
+            bool layoutChanged = ItemsView.ItemsLayout is not LinearItemsLayout || !ReferenceEquals(_appliedTemplate, listTemplate);
+
+            if (ItemsView.ItemsLayout is not LinearItemsLayout)
+            {
+                ItemsView.ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical)
+                {
+                    ItemSpacing = 0
+                };
+            }
+
+            if (!ReferenceEquals(_appliedTemplate, listTemplate))
+            {
+                _appliedTemplate = listTemplate;
+                ItemsView.ItemTemplate = listTemplate;
+            }
+
+            if (_logicalItemsSource != null && !ReferenceEquals(ItemsView.ItemsSource, _logicalItemsSource))
+            {
+                ItemsView.ItemsSource = _logicalItemsSource;
+            }
+
+            _appliedSpan = 1;
+            _spanApplied = true;
+
+#if ANDROID
+            if (layoutChanged || refreshAdapter)
+            {
+                if (ItemsView.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
+                {
+                    rv.Post(() =>
+                    {
+                        try
+                        {
+                            rv.GetAdapter()?.NotifyDataSetChanged();
+                            rv.RequestLayout();
+                            rv.Invalidate();
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[AnimePosterGrid] RV detailed update failed: {ex.Message}");
+                        }
+                    });
+                }
+            }
+#endif
+            return;
         }
 
         var gap = EffectiveSpacing;

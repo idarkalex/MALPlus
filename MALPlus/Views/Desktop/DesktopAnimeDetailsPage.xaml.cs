@@ -418,7 +418,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         }
     }
 
-    private async void OnDesktopBackTapped(object sender, TappedEventArgs e)
+    private async void OnDesktopBackTapped(object sender, EventArgs e)
     {
         try
         {
@@ -892,7 +892,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
     private void CloseVideoOverlay(object sender, TappedEventArgs e) => HideVideoOverlay();
 
-    private async void OnRandomFiltersTapped(object sender, TappedEventArgs e)
+    private async void OnRandomFiltersTapped(object sender, EventArgs e)
     {
         if (_randomBusy)
             return;
@@ -901,7 +901,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         finally { _randomBusy = false; }
     }
 
-    private async void OnRandomRerollTapped(object sender, TappedEventArgs e)
+    private async void OnRandomRerollTapped(object sender, EventArgs e)
     {
         if (_randomBusy)
             return;

@@ -16,15 +16,16 @@ public static class MauiDetailsNavigationHandoff
 {
     private static readonly object Sync = new();
     private static readonly Dictionary<(int Id, bool AnimeMode), AnimeDetailsPageNavigationArgs> Pending = new();
+    private static bool _navigating;
+    private static long _lastNavTick;
 
-        public static void Set(AnimeDetailsPageNavigationArgs args)
-        {
-            if (args == null)
-                return;
-            lock (Sync)
-                Pending[(args.Id, args.AnimeMode)] = args;
-        }
-
+    public static void Set(AnimeDetailsPageNavigationArgs args)
+    {
+        if (args == null)
+            return;
+        lock (Sync)
+            Pending[(args.Id, args.AnimeMode)] = args;
+    }
 
     public static AnimeDetailsPageNavigationArgs Take(int id, bool animeMode)
     {
@@ -34,6 +35,45 @@ public static class MauiDetailsNavigationHandoff
                 return null;
             Pending.Remove((id, animeMode));
             return args;
+        }
+    }
+
+    /// <summary>
+    ///     Guards details route pushes against double-clicks and overlapping WinUI Frame transitions.
+    ///     Returns true if navigation ran, false if ignored by the debounce guard.
+    /// </summary>
+    public static async Task<bool> NavigateAsync(string route, AnimeDetailsPageNavigationArgs handoffArgs = null)
+    {
+        if (string.IsNullOrWhiteSpace(route))
+            return false;
+
+        lock (Sync)
+        {
+            var now = Environment.TickCount64;
+            if (_navigating || now - _lastNavTick < 600)
+                return false;
+            _navigating = true;
+            _lastNavTick = now;
+            if (handoffArgs != null)
+                Pending[(handoffArgs.Id, handoffArgs.AnimeMode)] = handoffArgs;
+        }
+
+        try
+        {
+            if (Shell.Current != null)
+            {
+                await Shell.Current.GoToAsync(route);
+                return true;
+            }
+            return false;
+        }
+        finally
+        {
+            lock (Sync)
+            {
+                _lastNavTick = Environment.TickCount64;
+                _navigating = false;
+            }
         }
     }
 }

@@ -58,7 +58,6 @@ public partial class AnimeQuickInspector : ContentView
         _loadedSeason = null;
         _loadedStatus = null;
         IsVisible = false;
-        WidthRequest = 0;
     }
 
     public void ShowItem(AnimeItemViewModel item, bool isManga)

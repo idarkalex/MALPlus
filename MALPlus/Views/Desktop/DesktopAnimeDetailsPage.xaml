@@ -265,7 +265,7 @@
     <Grid RowDefinitions="Auto,Auto,*" BackgroundColor="{DynamicResource EmBackground}">
         <!-- Row 0: Panoramic Hero Banner -->
         <Grid Grid.Row="0" IsClippedToBounds="True">
-            <controls:BlurHeroView ImageUrl="{Binding DetailImage}" />
+            <controls:BlurHeroView ImageUrl="{Binding DetailImage}" InputTransparent="True" />
             <BoxView InputTransparent="True">
                 <BoxView.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -276,40 +276,28 @@
                 </BoxView.Background>
             </BoxView>
 
-            <Grid Padding="24,18,24,18">
-                <!-- Top-right floating Close (X) + optional Random controls (no top-left Back row pushing poster down) -->
-                <HorizontalStackLayout HorizontalOptions="End" VerticalOptions="Start" Spacing="8" ZIndex="10">
+            <Grid Padding="24,18,24,18" RowDefinitions="Auto,Auto" RowSpacing="8">
+                <!-- Top-right floating Close (X) + optional Random controls in their own row so nothing overlaps them -->
+                <HorizontalStackLayout Grid.Row="0" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" ZIndex="10">
                     <HorizontalStackLayout x:Name="RandomFloatingControls" Spacing="8" IsVisible="False">
-                        <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
-                                BackgroundColor="#B3051522" Stroke="#33FFFFFF" StrokeThickness="1">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
-                            </Border.GestureRecognizers>
-                            <Image Source="icon_settings.png" WidthRequest="16" HeightRequest="16"
-                                   HorizontalOptions="Center" VerticalOptions="Center" />
-                        </Border>
-                        <Border HeightRequest="32" Padding="12,0" StrokeShape="RoundRectangle 16"
-                                BackgroundColor="#0066FF" StrokeThickness="0">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnRandomRerollTapped" />
-                            </Border.GestureRecognizers>
-                            <Label Text="↻ Reroll" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="White" VerticalOptions="Center" />
-                        </Border>
+                        <Button WidthRequest="32" HeightRequest="32" CornerRadius="16"
+                                BackgroundColor="#B3051522" BorderColor="#33FFFFFF" BorderWidth="1"
+                                Padding="0" Text="&#xf013;" FontFamily="FontAwesome" FontSize="14"
+                                TextColor="White" Clicked="OnRandomFiltersTapped" />
+                        <Button HeightRequest="32" Padding="12,0" CornerRadius="16"
+                                BackgroundColor="#0066FF" BorderWidth="0"
+                                Text="↻ Reroll" FontFamily="InterSemiBold" FontSize="12"
+                                TextColor="White" Clicked="OnRandomRerollTapped" />
                     </HorizontalStackLayout>
 
-                    <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
-                            BackgroundColor="#B3051522" Stroke="#33FFFFFF" StrokeThickness="1">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnDesktopBackTapped" />
-                        </Border.GestureRecognizers>
-                        <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
-                               HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
+                    <Button WidthRequest="32" HeightRequest="32" CornerRadius="16"
+                            BackgroundColor="#B3051522" BorderColor="#33FFFFFF" BorderWidth="1"
+                            Padding="0" Text="&#xf00d;" FontFamily="FontAwesome" FontSize="14"
+                            TextColor="White" Clicked="OnDesktopBackTapped" />
                 </HorizontalStackLayout>
 
                 <!-- Poster + Title + Meta + Action Bar -->
-                <Grid ColumnDefinitions="132,*" ColumnSpacing="22" VerticalOptions="End">
+                <Grid Grid.Row="1" ColumnDefinitions="132,*" ColumnSpacing="22" VerticalOptions="End">
                     <Border Grid.Column="0" WidthRequest="132" HeightRequest="198"
                             StrokeShape="RoundRectangle 10" Stroke="#33FFFFFF" StrokeThickness="1"
                             BackgroundColor="{DynamicResource EmSheet}" VerticalOptions="End">
@@ -372,12 +360,12 @@
                                 <Border StrokeShape="RoundRectangle 7" BackgroundColor="#59000000"
                                         Stroke="#33FFFFFF" StrokeThickness="1" Padding="0" HeightRequest="30"
                                         VerticalOptions="Center" IsVisible="{Binding IsEpisodeStepperVisible}">
-                                    <Grid ColumnDefinitions="Auto,Auto,Auto" IsClippedToBounds="True">
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto">
                                         <Button Grid.Column="0" Command="{Binding DecrementEpsCommand}"
                                                 IsVisible="{Binding IsDecrementButtonEnabled}"
                                                 FontFamily="InterBold" FontSize="14" Text="−"
                                                 BackgroundColor="#26FFFFFF" TextColor="#D1D5DB" BorderWidth="0" CornerRadius="0"
-                                                WidthRequest="30" HeightRequest="30" Padding="0" />
+                                                WidthRequest="30" HeightRequest="28" Padding="0" />
                                         <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="12"
                                                TextColor="White" VerticalOptions="Center" HorizontalOptions="Center" Padding="10,0">
                                             <Label.GestureRecognizers>
@@ -388,7 +376,7 @@
                                                 IsVisible="{Binding IsIncrementButtonEnabled}"
                                                 FontFamily="InterBold" FontSize="15" Text="+"
                                                 BackgroundColor="#0066FF" TextColor="White" BorderWidth="0" CornerRadius="0"
-                                                WidthRequest="30" HeightRequest="30" Padding="0" />
+                                                WidthRequest="30" HeightRequest="28" Padding="0" />
                                     </Grid>
                                 </Border>
                             </HorizontalStackLayout>

@@ -118,7 +118,7 @@
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                             BackgroundColor="{DynamicResource EmSheet}" HeightRequest="32" Padding="0"
                                             HorizontalOptions="Center" VerticalOptions="Center">
-                                        <Grid ColumnDefinitions="28,Auto,28" IsClippedToBounds="True">
+                                        <Grid ColumnDefinitions="28,Auto,28">
                                             <Button Grid.Column="0" Text="−" Clicked="OnDecrementClicked"
                                                     FontFamily="InterBold" FontSize="14"
                                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"

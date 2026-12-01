@@ -45,6 +45,14 @@ public static class AppUpdateService
             {
                 if (remoteVer > currentVer)
                 {
+                    if (string.Equals(Settings.SkippedUpdateVersion, info.Version, StringComparison.OrdinalIgnoreCase) &&
+                        Settings.SkippedUpdateAtUtc.HasValue &&
+                        (DateTime.UtcNow - Settings.SkippedUpdateAtUtc.Value).TotalDays < 7)
+                    {
+                        AppLog.Info("Update", $"Startup update prompt for v{info.Version} snoozed (within 7-day Later window).");
+                        return;
+                    }
+
                     AppLog.Info("Update", $"New version found: v{info.Version} (current: v{currentVersionStr})");
                     await MainThread.InvokeOnMainThreadAsync(async () =>
                     {
@@ -98,17 +106,18 @@ public static class AppUpdateService
         if (info == null || string.IsNullOrWhiteSpace(info.DownloadUrl))
             return;
 
+        bool accepted;
 #if WINDOWS
         AppLog.Info("Update", $"Showing Windows update prompt for v{info.Version}. URL: {info.DownloadUrl}");
-        await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
+        accepted = await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
         {
             return await DownloadAndInstallWindowsAsync(info.DownloadUrl, info.Version, reportProgress);
         });
 #else
         if (!info.DownloadUrl.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
         {
-            var shouldUpdate = await OptionsSheetHost.ShowUpdateAsync(info);
-            if (shouldUpdate)
+            accepted = await OptionsSheetHost.ShowUpdateAsync(info);
+            if (accepted)
             {
                 try
                 {
@@ -119,15 +128,26 @@ public static class AppUpdateService
                     AppLog.Error("Update", $"Failed to launch update URL: {ex.Message}", ex);
                 }
             }
-            return;
         }
-
-        AppLog.Info("Update", $"Showing update prompt for v{info.Version}. URL: {info.DownloadUrl}");
-        await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
+        else
         {
-            return await DownloadAndInstallApkAsync(info.DownloadUrl, info.Version, reportProgress);
-        });
+            AppLog.Info("Update", $"Showing update prompt for v{info.Version}. URL: {info.DownloadUrl}");
+            accepted = await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
+            {
+                return await DownloadAndInstallApkAsync(info.DownloadUrl, info.Version, reportProgress);
+            });
+        }
 #endif
+        if (accepted)
+        {
+            Settings.SkippedUpdateVersion = null;
+            Settings.SkippedUpdateAtUtc = null;
+        }
+        else
+        {
+            Settings.SkippedUpdateVersion = info.Version;
+            Settings.SkippedUpdateAtUtc = DateTime.UtcNow;
+        }
     }
 
     private static async Task<bool> DownloadAndInstallApkAsync(
@@ -443,12 +463,11 @@ public static class AppUpdateService
 
             if (string.IsNullOrWhiteSpace(changelogText))
             {
-                changelogText = @"• Interactive Visual Studio onboarding & live customizer with real poster previews.
-• Instant theme switching (Midnight Blue, Dark AMOLED, Real Dark) without restarting.
-• Configurable poster grid columns (Auto, 2–5), optional 8dp spacing, and cleaner default badges.
-• Subcategory Settings redesign, unified Details/Characters/Staff/Reviews styling, and improved hero legibility.
-• Refined recommendation Share cards and in-page share preview preserving bottom navigation.
-• Windows Desktop Edition support, AnimeThemes OP/ED player, and 100% local on-device diagnostics.";
+                changelogText = @"• Redesigned Discover hub with Today's Pick, personalized bento rails, and AnimeThemes / ANN integrations.
+• Complete Windows Desktop Edition redesign with navigation sidebar, Quick Inspector drawer, and 2-column details view.
+• Unified poster & detailed list cards with custom tags, clickable episode/volume progress, and independent tag/note icons.
+• Full-screen cover viewer with pinch/double-tap zoom, save to Pictures, and share.
+• Fixed missing gray-flagged library entries, airing episode countdowns, startup tab loading, and Windows Quick Inspector stability.";
             }
 
             await OptionsSheetHost.ShowChangelogAsync(

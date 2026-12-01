@@ -57,23 +57,10 @@
         <!-- ================================================================= -->
         <VerticalStackLayout Grid.Row="0" Padding="14,12,14,10" Spacing="10">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <VerticalStackLayout Grid.Column="0" Spacing="2">
-                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                        <Border Padding="7,2" StrokeShape="RoundRectangle 6"
-                                BackgroundColor="#1A0066FF" Stroke="#4D0066FF" StrokeThickness="1"
-                                VerticalOptions="Center">
-                            <Label x:Name="IntroBadgeLabel" Text="WELCOME TO MAL+"
-                                   FontFamily="InterBold" FontSize="9" CharacterSpacing="1.0"
-                                   TextColor="#60A5FA" />
-                        </Border>
-                        <Label x:Name="VersionPillLabel" Text="v0.8.0"
-                               FontFamily="InterSemiBold" FontSize="11"
-                               TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <Label Text="Customize your look"
-                           FontFamily="InterBold" FontSize="21"
-                           TextColor="{StaticResource BrushText}" />
-                </VerticalStackLayout>
+                <Label Grid.Column="0" Text="Customize your look"
+                       FontFamily="InterBold" FontSize="21"
+                       TextColor="{StaticResource BrushText}"
+                       VerticalOptions="Center" />
 
                 <Border x:Name="SkipButton" Grid.Column="1" VerticalOptions="Center" Padding="12,0" HeightRequest="32"
                         BackgroundColor="{DynamicResource TabChipInactiveBg}"
@@ -88,60 +75,16 @@
                 </Border>
             </Grid>
 
-            <!-- Miniature Live App Preview Device Card -->
+            <!-- Live Preview Showcase -->
             <Border BackgroundColor="{DynamicResource EmBackground}"
                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.2"
-                    StrokeShape="RoundRectangle 16" Padding="0">
-                <Grid RowDefinitions="Auto,Auto,Auto" IsClippedToBounds="True">
-                    <!-- Mini Top Bar -->
-                    <Border Grid.Row="0" BackgroundColor="{DynamicResource EmSheet}"
-                            StrokeThickness="0" Padding="12,7">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                            <HorizontalStackLayout Grid.Column="0" Spacing="4" VerticalOptions="Center">
-                                <Label x:Name="PreviewBarTitleLabel" Text="Watching"
-                                       FontFamily="InterSemiBold" FontSize="12" TextColor="{StaticResource BrushText}"
-                                       VerticalOptions="Center" />
-                                <Label Text="▾" FontFamily="InterSemiBold" FontSize="10"
-                                       TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
-                            </HorizontalStackLayout>
-                            <Border Grid.Column="2" Padding="7,2" StrokeShape="RoundRectangle 6"
-                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    VerticalOptions="Center">
-                                <Label x:Name="PreviewSummaryLabel" Text="Midnight Blue · Auto · Compact"
-                                       FontFamily="InterMedium" FontSize="9"
-                                       TextColor="{DynamicResource TabChipInactiveText}" />
-                            </Border>
-                        </Grid>
-                    </Border>
-
-                    <!-- Live Poster Grid Preview (Actual AnimePosterCard controls) -->
-                    <Grid x:Name="PreviewGridHost" Grid.Row="1"
-                          SizeChanged="OnPreviewGridHostSizeChanged"
-                          Padding="0,8" InputTransparent="True">
-                        <Grid x:Name="PreviewPosterGrid"
-                              HorizontalOptions="Center" VerticalOptions="Center"
-                              InputTransparent="True" />
-                    </Grid>
-
-                    <!-- Mini Bottom Nav Bar -->
-                    <Border Grid.Row="2" BackgroundColor="{DynamicResource EmSheet}"
-                            StrokeThickness="0" Padding="10,6">
-                        <Grid ColumnDefinitions="*,*,*,*">
-                            <Label x:Name="MiniNavDiscover" Grid.Column="0" Text="Discover"
-                                   FontFamily="InterSemiBold" FontSize="10" HorizontalTextAlignment="Center"
-                                   TextColor="{DynamicResource TabChipInactiveText}" />
-                            <Label x:Name="MiniNavAnime" Grid.Column="1" Text="Anime"
-                                   FontFamily="InterBold" FontSize="10" HorizontalTextAlignment="Center"
-                                   TextColor="#0066FF" />
-                            <Label x:Name="MiniNavManga" Grid.Column="2" Text="Manga"
-                                   FontFamily="InterSemiBold" FontSize="10" HorizontalTextAlignment="Center"
-                                   TextColor="{DynamicResource TabChipInactiveText}" />
-                            <Label x:Name="MiniNavMore" Grid.Column="3" Text="More"
-                                   FontFamily="InterSemiBold" FontSize="10" HorizontalTextAlignment="Center"
-                                   TextColor="{DynamicResource TabChipInactiveText}" />
-                        </Grid>
-                    </Border>
+                    StrokeShape="RoundRectangle 16" Padding="8,10">
+                <Grid x:Name="PreviewGridHost"
+                      SizeChanged="OnPreviewGridHostSizeChanged"
+                      InputTransparent="True">
+                    <Grid x:Name="PreviewPosterGrid"
+                          HorizontalOptions="Center" VerticalOptions="Center"
+                          InputTransparent="True" />
                 </Grid>
             </Border>
         </VerticalStackLayout>
@@ -151,6 +94,62 @@
         <!-- ================================================================= -->
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="14,0,14,18" Spacing="0">
+
+                <!-- VIEW PRESETS -->
+                <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
+                    <BoxView Style="{StaticResource SetupSectionAccent}" />
+                    <Label Text="VIEW STYLE PRESET" Style="{StaticResource SetupSectionLabel}" />
+                </HorizontalStackLayout>
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,8">
+                    <!-- Modern View (Default) -->
+                    <Border x:Name="PresetCard0" Grid.Column="0"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="0" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="3" InputTransparent="True">
+                            <Label Text="Modern" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                            <Label Text="Rounded · Spaced" FontFamily="Inter" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Compact View -->
+                    <Border x:Name="PresetCard1" Grid.Column="1"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="1" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="3" InputTransparent="True">
+                            <Label Text="Compact" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                            <Label Text="Flush · Sharp" FontFamily="Inter" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- List View -->
+                    <Border x:Name="PresetCard2" Grid.Column="2"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="2" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="3" InputTransparent="True">
+                            <Label Text="List View" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                            <Label Text="Detailed rows" FontFamily="Inter" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
 
                 <!-- THEME -->
                 <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
@@ -234,38 +233,50 @@
 
                 <Border Style="{StaticResource SetupCard}">
                     <VerticalStackLayout Spacing="0">
-                        <VerticalStackLayout Spacing="8" Padding="16,12"
+                        <VerticalStackLayout Spacing="10" Padding="16,12,16,8">
+                            <Label Text="Library list layout" Style="{StaticResource SetupTitle}" />
+                            <Label Text="Applies to Anime &amp; Manga lists (Detailed List always shows equal + / - buttons)" Style="{StaticResource SetupDesc}" />
+                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
+                                <Button x:Name="ListLayoutChip0" Text="Grid" Clicked="OnListLayoutChipClicked" CommandParameter="0"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="ListLayoutChip1" Text="Detailed List" Clicked="OnListLayoutChipClicked" CommandParameter="1"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
+                        <VerticalStackLayout x:Name="GridColumnsRow" Spacing="10" Padding="16,12,16,8"
                                              IsVisible="{OnPlatform WinUI=False, Default=True}">
                             <Label Text="Grid columns" Style="{StaticResource SetupTitle}" />
                             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
                                 <Button x:Name="ColChip0" Text="Auto" Clicked="OnColumnsChipClicked" CommandParameter="0"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="ColChip1" Text="2" Clicked="OnColumnsChipClicked" CommandParameter="1"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="ColChip2" Text="3" Clicked="OnColumnsChipClicked" CommandParameter="2"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="ColChip3" Text="4" Clicked="OnColumnsChipClicked" CommandParameter="3"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="ColChip4" Text="5" Clicked="OnColumnsChipClicked" CommandParameter="4"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,0,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
                         <BoxView Style="{StaticResource SetupDivider}"
                                  IsVisible="{OnPlatform WinUI=False, Default=True}" />
 
-                        <VerticalStackLayout Spacing="8" Padding="16,12">
+                        <VerticalStackLayout x:Name="GridSpacingRow" Spacing="10" Padding="16,12,16,8">
                             <Label Text="Poster grid spacing" Style="{StaticResource SetupTitle}" />
                             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
                                 <Button x:Name="SpaceChip0" Text="0 dp" Clicked="OnSpacingChipClicked" CommandParameter="0"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="SpaceChip1" Text="2 dp" Clicked="OnSpacingChipClicked" CommandParameter="1"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="SpaceChip2" Text="4 dp" Clicked="OnSpacingChipClicked" CommandParameter="2"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="SpaceChip3" Text="8 dp" Clicked="OnSpacingChipClicked" CommandParameter="3"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="SpaceChip4" Text="12 dp" Clicked="OnSpacingChipClicked" CommandParameter="4"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,0,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
                         <BoxView Style="{StaticResource SetupDivider}" />
@@ -275,17 +286,17 @@
                                 <Label Text="Rounded poster corners" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Round corners on all poster covers across the app" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" x:Name="RoundedPostersSwitch" IsToggled="{Binding RoundedPosters}"
+                            <Switch Grid.Column="1" VerticalOptions="Center" x:Name="RoundedPostersSwitch" IsToggled="{Binding RoundedPosters}"
                                     Toggled="OnOptionToggled" />
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                        <Grid x:Name="TitleBelowRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                             <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                 <Label Text="Title below posters" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show series titles under poster covers instead of inside" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" x:Name="TitleBelowSwitch" IsToggled="{Binding PosterTitleBelow}"
+                            <Switch Grid.Column="1" VerticalOptions="Center" x:Name="TitleBelowSwitch" IsToggled="{Binding PosterTitleBelow}"
                                     Toggled="OnOptionToggled" />
                         </Grid>
                     </VerticalStackLayout>
@@ -299,15 +310,17 @@
 
                 <Border Style="{StaticResource SetupCard}">
                     <VerticalStackLayout Spacing="0">
-                        <VerticalStackLayout Spacing="8" Padding="16,12">
+                        <VerticalStackLayout x:Name="ScoreChipRow" Spacing="10" Padding="16,12,16,8">
                             <Label Text="Score chip on posters" Style="{StaticResource SetupTitle}" />
                             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
                                 <Button x:Name="ScoreChip0" Text="Community" Clicked="OnScoreChipClicked" CommandParameter="0"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="ScoreChip1" Text="Personal" Clicked="OnScoreChipClicked" CommandParameter="1"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="ScoreChip3" Text="Both" Clicked="OnScoreChipClicked" CommandParameter="3"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
                                 <Button x:Name="ScoreChip2" Text="Hidden" Clicked="OnScoreChipClicked" CommandParameter="2"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,0,6" />
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
                         <BoxView Style="{StaticResource SetupDivider}" />
@@ -317,17 +330,34 @@
                                 <Label Text="Media format chip" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show TV, Movie, OVA, ONA tag on posters" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" IsToggled="{Binding ShowFormatTag}" Toggled="OnOptionToggled" />
+                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowFormatTag}" Toggled="OnOptionToggled" />
                         </Grid>
-                        <BoxView Style="{StaticResource SetupDivider}" />
+                        <BoxView Style="{StaticResource SetupDivider}" IsVisible="False" />
 
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                        <!-- Release season chip (disabled for now, kept intact) -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12" IsVisible="False" IsEnabled="False">
                             <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                 <Label Text="Release season chip" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show season under score (e.g. Fall 24)" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" IsToggled="{Binding DisplaySeasonWithType}" Toggled="OnOptionToggled" />
+                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding DisplaySeasonWithType}" Toggled="OnOptionToggled" />
                         </Grid>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
+                        <!-- Quick +/- buttons on posters -->
+                        <VerticalStackLayout x:Name="QuickStepRow" Spacing="10" Padding="16,12,16,8">
+                            <Label Text="Quick +/- buttons on posters" Style="{StaticResource SetupTitle}" />
+                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
+                                <Button x:Name="QuickStepChip0" Text="Off" Clicked="OnQuickStepChipClicked" CommandParameter="0"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="QuickStepChip1" Text="+ large" Clicked="OnQuickStepChipClicked" CommandParameter="1"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="QuickStepChip2" Text="+ / - small" Clicked="OnQuickStepChipClicked" CommandParameter="2"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="QuickStepChip3" Text="+ / - equal" Clicked="OnQuickStepChipClicked" CommandParameter="3"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
@@ -335,7 +365,7 @@
                                 <Label Text="Aired episodes badge" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show aired episode count (e.g. EP 10/12)" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" IsToggled="{Binding ShowAiredEpisodes}" Toggled="OnOptionToggled" />
+                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowAiredEpisodes}" Toggled="OnOptionToggled" />
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
@@ -344,7 +374,25 @@
                                 <Label Text="Airing countdown badge" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show days remaining and Airing indicator" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" IsToggled="{Binding ShowAiringCountdown}" Toggled="OnOptionToggled" />
+                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowAiringCountdown}" Toggled="OnOptionToggled" />
+                        </Grid>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Poster tag icon" Style="{StaticResource SetupTitle}" />
+                                <Label Text="Show tag icon when entry has tags" Style="{StaticResource SetupDesc}" />
+                            </VerticalStackLayout>
+                            <Switch x:Name="ShowPosterTagsSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowPosterTags}" Toggled="OnOptionToggled" />
+                        </Grid>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Poster note icon" Style="{StaticResource SetupTitle}" />
+                                <Label Text="Show note icon when entry has notes" Style="{StaticResource SetupDesc}" />
+                            </VerticalStackLayout>
+                            <Switch x:Name="ShowPosterNotesSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowPosterNotes}" Toggled="OnOptionToggled" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -362,19 +410,19 @@
                                 <Label Text="Prefer English titles" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Use localized English titles instead of Japanese Romaji" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" IsToggled="{Binding PreferEnglishTitles}" Toggled="OnOptionToggled" />
+                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding PreferEnglishTitles}" Toggled="OnOptionToggled" />
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
-                        <VerticalStackLayout Spacing="8" Padding="16,12">
+                        <VerticalStackLayout Spacing="10" Padding="16,12,16,8">
                             <Label Text="Default start page" Style="{StaticResource SetupTitle}" />
                             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
-                                <Button x:Name="StartChip0" Text="Anime list" Clicked="OnStartPageChipClicked" CommandParameter="Anime list"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
-                                <Button x:Name="StartChip1" Text="Manga list" Clicked="OnStartPageChipClicked" CommandParameter="Manga list"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,6,6" />
-                                <Button x:Name="StartChip2" Text="Discover" Clicked="OnStartPageChipClicked" CommandParameter="Discover"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,0,0,6" />
+                                <Button x:Name="StartChip0" Text="Discover" Clicked="OnStartPageChipClicked" CommandParameter="Discover"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="StartChip1" Text="Anime list" Clicked="OnStartPageChipClicked" CommandParameter="Anime list"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="StartChip2" Text="Manga list" Clicked="OnStartPageChipClicked" CommandParameter="Manga list"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
                     </VerticalStackLayout>

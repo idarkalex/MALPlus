@@ -304,7 +304,13 @@ base.OnStart();
                         await MainThread.InvokeOnMainThreadAsync(async () =>
                         {
                             if (Shell.Current is AppShell appShell && AppShell.IsRootSectionLocation(route))
+                            {
+                                var targetSection = AppShell.SectionOf(route);
+                                if (appShell.CurrentPage is Views.MainTabsPage tabs &&
+                                    string.Equals(tabs.ActiveSection, targetSection, StringComparison.OrdinalIgnoreCase))
+                                    return;
                                 await appShell.SwitchRootTabAsync(route);
+                            }
                             else if (Shell.Current != null)
                                 await Shell.Current.GoToAsync(route);
                         });
@@ -332,7 +338,8 @@ base.OnStart();
 
             _ = Task.Run(async () =>
             {
-                await Task.Delay(3000);
+                await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500);
+                await Task.Delay(2000);
                 await AppUpdateService.CheckStartupUpdateAsync();
             });
         });

@@ -1,0 +1,5 @@
+• Redesigned Discover hub with Today's Pick, personalized bento rails, and AnimeThemes / ANN integrations.
+• Complete Windows Desktop Edition redesign with navigation sidebar, Quick Inspector drawer, and 2-column details view.
+• Unified poster & detailed list cards with custom tags, clickable episode/volume progress, and independent tag/note icons.
+• Full-screen cover viewer with pinch/double-tap zoom, save to Pictures, and share.
+• Fixed missing gray-flagged library entries, airing episode countdowns, startup tab loading, and Windows Quick Inspector stability.

@@ -3703,7 +3703,7 @@ private void HideVideoLoading()
     /// </summary>
     private void UpdateHeroMetaLayout()
     {
-        if (HeroMetaLayout == null || ScoreMetaGroup == null || StatusMetaGroup == null ||
+        if (HeroMetaLayout == null || StatusMetaGroup == null ||
             LastAiredMetaGroup == null)
             return;
 
@@ -3716,7 +3716,7 @@ private void HideVideoLoading()
 
         // When it is the only thing left the row would otherwise sit at the start of a wide grid
         // and the stepper would drift away from it.
-        var solo = showLastAired ? null : new View[] { ScoreHeaderGroup, ScoreMetaGroup, StatusHeaderGroup, StatusMetaGroup };
+        var solo = showLastAired ? null : new View[] { StatusHeaderGroup, StatusMetaGroup };
         if (solo != null)
             foreach (var view in solo)
                 view.HorizontalOptions = LayoutOptions.Start;
@@ -3915,19 +3915,16 @@ private void HideVideoLoading()
         if (HeroScrim != null)
             HeroScrim.Opacity = Math.Clamp(scrollY / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
 #else
-        if (HeroContainer == null || HeroVisual == null || PosterContainer == null || HeroScrim == null)
+        if (HeaderFlow == null || HeroContainer == null || PosterContainer == null || HeroScrim == null)
             return;
         var progress = GetCollapseProgress(scrollY);
-        var targetHeight = HeroExpandedHeight - HeroCollapseRange * progress;
-        if (Math.Abs(HeroContainer.HeightRequest - targetHeight) > 0.5)
-        {
-            HeroContainer.HeightRequest = targetHeight;
-            HeroVisual.HeightRequest = targetHeight;
-        }
+        var offset = HeroCollapseRange * progress;
+        HeaderFlow.TranslationY = -offset;
         var targetScale = GetPosterTargetScale();
         var scale = 1 + (targetScale - 1) * progress;
         PosterContainer.ScaleX = scale;
         PosterContainer.ScaleY = scale;
+        PosterContainer.TranslationY = offset * 0.5;
         HeroScrim.Opacity = progress;
 #endif
     }

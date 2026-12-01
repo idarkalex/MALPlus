@@ -27,9 +27,15 @@
 
         <Border x:Name="Panel"
                 HorizontalOptions="Fill" VerticalOptions="End"
-                Margin="0,0,0,58" Padding="0"
-                BackgroundColor="{DynamicResource EmSheet}"
+                Margin="0,0,0,58" Padding="0,1,0,0"
+                BackgroundColor="{DynamicResource EmBorderBrush}"
+                StrokeThickness="0"
                 StrokeShape="RoundRectangle 28 28 0 0">
+            <Border x:Name="InnerPanel"
+                    Padding="0"
+                    BackgroundColor="{DynamicResource EmSheet}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 27 27 0 0">
             <Grid x:Name="PanelGrid" RowDefinitions="Auto,Auto,Auto">
                 <!-- Drag handle, sheet shape only. -->
                 <BoxView x:Name="Handle" Grid.Row="0" WidthRequest="40" HeightRequest="4"
@@ -75,6 +81,9 @@
                 <ScrollView x:Name="RowsScroll" Grid.Row="2">
                     <VerticalStackLayout x:Name="ItemsHost" Spacing="2" Padding="12,0" />
                 </ScrollView>
+            </Grid>
+            </Border>
+        </Border>
 <!-- The last few pixels of the window, painted in the panel's own fill.
              The panel is flush with the bottom of its layout, but the system navigation bar is a
              surface laid over that and it is transparent, so those pixels show whatever page was
@@ -86,7 +95,5 @@
              Last child, so it draws over the panel and over anything behind it. -->
         <BoxView VerticalOptions="End" HeightRequest="24" Color="{DynamicResource EmSheet}"
                  InputTransparent="True" />
-    </Grid>
-</Border>
     </Grid>
 </ContentView>

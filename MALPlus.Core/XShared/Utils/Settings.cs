@@ -254,7 +254,7 @@ namespace MALPlus.XShared.Utils
 
         public static string DefaultMenuTab
         {
-            get => (string)(ApplicationDataService["DefaultMenuTab"] ?? "anime");
+            get => (string)(ApplicationDataService["DefaultMenuTab"] ?? "discover");
             set => ApplicationDataService["DefaultMenuTab"] = value;
         }
 
@@ -526,7 +526,8 @@ namespace MALPlus.XShared.Utils
 
         public static bool DisplaySeasonWithType
         {
-            get => (bool)(ApplicationDataService["DisplaySeasonWithType"] ?? false);
+            // Temporarily disabled as an active option while keeping setting intact for future re-enable.
+            get => false;
             set => ApplicationDataService["DisplaySeasonWithType"] = value;
         }
 
@@ -554,7 +555,7 @@ namespace MALPlus.XShared.Utils
                 if (raw != null && int.TryParse(raw.ToString(), out var parsed))
                     return Math.Clamp(parsed, 0, 24);
 
-                return (ApplicationDataService[nameof(PosterGridSpacing)] as bool?) == true ? 8 : 0;
+                return (ApplicationDataService[nameof(PosterGridSpacing)] as bool?) ?? true ? 8 : 0;
             }
             set
             {
@@ -585,10 +586,10 @@ namespace MALPlus.XShared.Utils
 
         public static bool RoundedPosters
         {
-            get => (bool)(ApplicationDataService[nameof(RoundedPosters)] ?? false);
+            get => (bool)(ApplicationDataService[nameof(RoundedPosters)] ?? true);
             set
             {
-                var current = (bool)(ApplicationDataService[nameof(RoundedPosters)] ?? false);
+                var current = (bool)(ApplicationDataService[nameof(RoundedPosters)] ?? true);
                 if (current != value)
                 {
                     ApplicationDataService[nameof(RoundedPosters)] = value;
@@ -608,10 +609,10 @@ namespace MALPlus.XShared.Utils
 
         public static bool PosterTitleBelow
         {
-            get => (bool)(ApplicationDataService[nameof(PosterTitleBelow)] ?? false);
+            get => (bool)(ApplicationDataService[nameof(PosterTitleBelow)] ?? true);
             set
             {
-                var current = (bool)(ApplicationDataService[nameof(PosterTitleBelow)] ?? false);
+                var current = (bool)(ApplicationDataService[nameof(PosterTitleBelow)] ?? true);
                 if (current != value)
                 {
                     ApplicationDataService[nameof(PosterTitleBelow)] = value;
@@ -622,6 +623,60 @@ namespace MALPlus.XShared.Utils
                     catch (Exception ex)
                     {
                         System.Diagnostics.Debug.WriteLine($"[Settings] PosterTitleBelowChanged error: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        public static event Action PosterQuickStepModeChanged;
+
+        /// <summary>
+        ///     0 = Off, 1 = + large only, 2 = + large / - small, 3 = + and - equal size.
+        /// </summary>
+        public static int PosterQuickStepMode
+        {
+            get => (int)(ApplicationDataService[nameof(PosterQuickStepMode)] ?? 0);
+            set
+            {
+                var clamped = Math.Clamp(value, 0, 3);
+                var current = (int)(ApplicationDataService[nameof(PosterQuickStepMode)] ?? 0);
+                if (current != clamped)
+                {
+                    ApplicationDataService[nameof(PosterQuickStepMode)] = clamped;
+                    try
+                    {
+                        PosterQuickStepModeChanged?.Invoke();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Settings] PosterQuickStepModeChanged error: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        public static event Action PosterListLayoutModeChanged;
+
+        /// <summary>
+        ///     0 = Poster Grid (default), 1 = Detailed List (Anime/Manga library lists only).
+        /// </summary>
+        public static int PosterListLayoutMode
+        {
+            get => (int)(ApplicationDataService[nameof(PosterListLayoutMode)] ?? 0);
+            set
+            {
+                var clamped = Math.Clamp(value, 0, 1);
+                var current = (int)(ApplicationDataService[nameof(PosterListLayoutMode)] ?? 0);
+                if (current != clamped)
+                {
+                    ApplicationDataService[nameof(PosterListLayoutMode)] = clamped;
+                    try
+                    {
+                        PosterListLayoutModeChanged?.Invoke();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Settings] PosterListLayoutModeChanged error: {ex.Message}");
                     }
                 }
             }
@@ -660,6 +715,18 @@ namespace MALPlus.XShared.Utils
         {
             get => (bool)(ApplicationDataService["ShowAiringCountdown"] ?? false);
             set => ApplicationDataService["ShowAiringCountdown"] = value;
+        }
+
+        public static bool ShowPosterTags
+        {
+            get => (bool)(ApplicationDataService["ShowPosterTags"] ?? true);
+            set => ApplicationDataService["ShowPosterTags"] = value;
+        }
+
+        public static bool ShowPosterNotes
+        {
+            get => (bool)(ApplicationDataService["ShowPosterNotes"] ?? true);
+            set => ApplicationDataService["ShowPosterNotes"] = value;
         }
 
         public static bool EnableImageCache
@@ -1069,21 +1136,27 @@ namespace MALPlus.XShared.Utils
         #region Content
 
         /// <summary>
-        ///     How much of MAL's catalogue may be shown. Defaults to the source's own filter, which is
-        ///     what the app has always done, so nothing appears that did not appear before.
+        ///     How much of MAL's catalogue may be shown. Defaults to Mature (allows suggestive/mild
+        ///     titles while hiding explicit 18+ content); Safe is the strict kid-friendly mode.
         /// </summary>
         public static ContentFilterMode ContentFilter
         {
             get => (ContentFilterMode)(int)(ApplicationDataService[nameof(ContentFilter)] ??
-                                            (int)ContentFilterMode.Safe);
+                                            (int)ContentFilterMode.Mature);
             set => ApplicationDataService[nameof(ContentFilter)] = (int)value;
+        }
+
+        public static bool ContentFilterMigratedV081
+        {
+            get => (bool)(ApplicationDataService[nameof(ContentFilterMigratedV081)] ?? false);
+            set => ApplicationDataService[nameof(ContentFilterMigratedV081)] = value;
         }
 
         #endregion Content
 
         #region Updates
 
-        public const string CurrentOnboardingVersion = "0.8.0";
+        public const string CurrentOnboardingVersion = "0.8.1";
 
         public static string LastOnboardingVersion
         {
@@ -1099,6 +1172,22 @@ namespace MALPlus.XShared.Utils
                 return DateTime.TryParse(val, out var d) ? d : null;
             }
             set => ApplicationDataService[nameof(LastUpdateCheckUtc)] = value?.ToString("o");
+        }
+
+        public static string SkippedUpdateVersion
+        {
+            get => ApplicationDataService[nameof(SkippedUpdateVersion)] as string;
+            set => ApplicationDataService[nameof(SkippedUpdateVersion)] = value;
+        }
+
+        public static DateTime? SkippedUpdateAtUtc
+        {
+            get
+            {
+                var val = ApplicationDataService[nameof(SkippedUpdateAtUtc)] as string;
+                return DateTime.TryParse(val, null, System.Globalization.DateTimeStyles.RoundtripKind, out var dt) ? dt : null;
+            }
+            set => ApplicationDataService[nameof(SkippedUpdateAtUtc)] = value?.ToString("o");
         }
 
         #endregion Updates

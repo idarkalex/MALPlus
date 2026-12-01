@@ -189,9 +189,9 @@ protected ICommand _requestNavigationCommand;
         ///     understood by App.xaml.cs and LogInViewModel.NavigateToStartPage, so a stored
         ///     value can never drift out of the set the navigation understands.
         /// </summary>
-        public string[] StartPageOptions { get; } = { "Anime list", "Manga list", "Discover" };
+        public string[] StartPageOptions { get; } = { "Discover", "Anime list", "Manga list" };
 
-        private static readonly string[] StartPageValues = { "anime", "manga", "discover" };
+        private static readonly string[] StartPageValues = { "discover", "anime", "manga" };
 
         public string StartPageOption
         {
@@ -255,12 +255,34 @@ protected ICommand _requestNavigationCommand;
             }
         }
 
+        public bool ShowPosterTags
+        {
+            get => Settings.ShowPosterTags;
+            set
+            {
+                Settings.ShowPosterTags = value;
+                RaisePropertyChanged(() => ShowPosterTags);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
+        public bool ShowPosterNotes
+        {
+            get => Settings.ShowPosterNotes;
+            set
+            {
+                Settings.ShowPosterNotes = value;
+                RaisePropertyChanged(() => ShowPosterNotes);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
         public int PosterScoreDisplayIndex
         {
             get => Settings.PosterScoreDisplay;
             set
             {
-                if (value < 0 || value > 2) return;
+                if (value < 0 || value > 3) return;
                 Settings.PosterScoreDisplay = value;
                 RaisePropertyChanged(() => PosterScoreDisplayIndex);
                 InvalidateSettings(resetData: false, refreshTitles: false);
@@ -271,7 +293,47 @@ protected ICommand _requestNavigationCommand;
         {
             "Community score (Mean)",
             "Personal score (Your rating)",
-            "Hidden (No score chip)"
+            "Hidden (No score chip)",
+            "Both (Community | Personal)"
+        };
+
+        public int PosterQuickStepModeIndex
+        {
+            get => Settings.PosterQuickStepMode;
+            set
+            {
+                if (value < 0 || value > 3) return;
+                Settings.PosterQuickStepMode = value;
+                RaisePropertyChanged(() => PosterQuickStepModeIndex);
+            }
+        }
+
+        public string[] PosterQuickStepModeOptions { get; } = new[]
+        {
+            "Off (Disabled)",
+            "+ large only",
+            "+ large / - small",
+            "+ and - equal size"
+        };
+
+        public int PosterListLayoutModeIndex
+        {
+            get => Settings.PosterListLayoutMode;
+            set
+            {
+                if (value < 0 || value > 1) return;
+                Settings.PosterListLayoutMode = value;
+                RaisePropertyChanged(() => PosterListLayoutModeIndex);
+                RaisePropertyChanged(() => IsGridLayoutSelected);
+            }
+        }
+
+        public bool IsGridLayoutSelected => Settings.PosterListLayoutMode == 0;
+
+        public string[] PosterListLayoutModeOptions { get; } = new[]
+        {
+            "Grid",
+            "Detailed List"
         };
 
         public static readonly int[] PosterGridSpacingValues = new[] { 0, 2, 4, 8, 12 };
@@ -1076,7 +1138,7 @@ protected ICommand _requestNavigationCommand;
             set
             {
                 if (value < (int)ContentFilterMode.Safe || value > (int)ContentFilterMode.Unfiltered)
-                    value = (int)ContentFilterMode.Safe;
+                    value = (int)ContentFilterMode.Mature;
                 if (Settings.ContentFilter != (ContentFilterMode)value)
                 {
                     Settings.ContentFilter = (ContentFilterMode)value;

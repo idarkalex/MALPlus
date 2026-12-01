@@ -898,6 +898,13 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         Panel.WidthRequest = 330;
         Panel.Margin = new Thickness(16, 0);
         Panel.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(20) };
+        Panel.BackgroundColor = _colorSheet;
+        if (InnerPanel != null)
+        {
+            InnerPanel.Padding = new Thickness(0);
+            InnerPanel.BackgroundColor = Colors.Transparent;
+            InnerPanel.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(20) };
+        }
         // A centred card carries its own breathing room: the sheet shape gets it from being flush to
         // the bottom of the screen, and the rows host below only ever padded its sides.
         //
@@ -1070,17 +1077,20 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                 Panel.HorizontalOptions = LayoutOptions.Fill;
                 Panel.VerticalOptions = LayoutOptions.End;
                 Panel.WidthRequest = -1;
-                // Flush to the bottom edge. The 58dp lift was for the list page's navigation bar, and on
-                // a page with no bar it left the sheet floating. Measured on device, the panel then ends
-                // at the last row of pixels of the screen, so there is nothing left to take off.
+                // Top-only 1dp hairline via outer Border padding=(0,1,0,0) + InnerPanel fill,
+                // so left, right and bottom edges are 100% flush with zero side/bottom stroke on Android & Windows.
                 Panel.Margin = new Thickness(0);
                 Panel.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(28, 28, 0, 0) };
-                // Flush to the bottom, and none of the card's padding or header margin comes with
-                // it. The hairline DOES stay: without it the panel fill and the page behind it are
-                // two nearby navies and the menu had no visible edge to start from.
-                Panel.Padding = new Thickness(0);
-                Panel.Stroke = _colorBorder;
-                Panel.StrokeThickness = 1;
+                Panel.Padding = new Thickness(0, 1, 0, 0);
+                Panel.BackgroundColor = _colorBorder;
+                Panel.Stroke = Colors.Transparent;
+                Panel.StrokeThickness = 0;
+                if (InnerPanel != null)
+                {
+                    InnerPanel.Padding = new Thickness(0);
+                    InnerPanel.BackgroundColor = _colorSheet;
+                    InnerPanel.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(27, 27, 0, 0) };
+                }
                 Header.Margin = new Thickness(20, 6, 12, 10);
                 RowsScroll.MaximumHeightRequest = 620;
                 Handle.IsVisible = true;

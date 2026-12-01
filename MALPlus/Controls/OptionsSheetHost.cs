@@ -82,15 +82,21 @@ public static class OptionsSheetHost
         try
         {
             BindConfirm(page, answered);
-            page.Sheet.OpenConfirm(title, message, okLabel, cancelLabel, destructive, () =>
-            {
-                // Popped before the answer is handed over, same as Finish does, so a caller that
-                // navigates on the strength of it does not navigate with the dialog still on top.
-                if (answered.TrySetResult(true))
-                    _ = PopAsync(page);
-            });
+            page.Sheet.OpenConfirm(title, message, okLabel, cancelLabel, destructive,
+                onConfirm: () =>
+                {
+                    if (answered.TrySetResult(true))
+                        _ = PopAsync(page);
+                },
+                onCancel: () =>
+                {
+                    if (answered.TrySetResult(false))
+                        _ = PopAsync(page);
+                });
             await PushAsync(page);
-            return await answered.Task;
+            var res = await answered.Task;
+            await PopAsync(page);
+            return res;
         }
         catch (Exception ex)
         {
@@ -532,9 +538,9 @@ public static class OptionsSheetHost
     private static Task PopAsync(OptionsSheetPage page)
     {
         var navigation = Shell.Current?.Navigation;
-        if (navigation == null)
+        if (navigation == null || navigation.ModalStack.Count == 0)
             return Task.CompletedTask;
-        if (navigation.ModalStack.Count == 0)
+        if (page != null && !navigation.ModalStack.Contains(page))
             return Task.CompletedTask;
         return navigation.PopModalAsync(false);
     }

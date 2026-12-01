@@ -267,6 +267,43 @@ namespace MALPlus.XShared.Comm.Discovery
         ///     whether an episode lands in it. Reading it as a release is what flagged a show on a
         ///     month-long break as "Airing today" just because today matched its old slot.
         /// </summary>
+        private static async Task<Dictionary<int, LibraryAiringInfo>> TryGetCachedLibraryAiringInfoAsync(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary)
+        {
+            var result = new Dictionary<int, LibraryAiringInfo>();
+            if (animeLibrary == null || animeLibrary.Count == 0)
+                return result;
+
+            var ids = new HashSet<int>();
+            foreach (var abs in animeLibrary)
+            {
+                if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+                ids.Add(d.MalId);
+            }
+            if (ids.Count == 0)
+                return result;
+
+            var cacheKey = $"library_airing_{CurrentDayKey()}_{CurrentCacheTag()}";
+            try
+            {
+                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<LibraryAiringInfo>>>(cacheKey, CacheFolder, 1).ConfigureAwait(false);
+                if (cached?.Payload != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl)
+                {
+                    foreach (var entry in cached.Payload)
+                    {
+                        if (entry != null && ids.Contains(entry.MalId))
+                            result[entry.MalId] = entry;
+                    }
+                }
+            }
+            catch { }
+
+            return result;
+        }
+
         public static async Task<Dictionary<int, LibraryAiringInfo>> TryGetLibraryAiringInfoAsync(
             IReadOnlyList<AnimeItemAbstraction> animeLibrary,
             CancellationToken ct)
@@ -402,8 +439,9 @@ namespace MALPlus.XShared.Comm.Discovery
                     return DeduplicateKeepFallback(source, shownIds, minCount, markShown: true);
             }
 
-            // 1. Instant local Continue Watching rail (0ms)
-            var continueRail = BuildContinueWatchingRail(animeLibrary);
+            // 1. Instant local Continue Watching rail seeded with cached airing info so it doesn't reorder later
+            var cachedAiring = await TryGetCachedLibraryAiringInfoAsync(animeLibrary).ConfigureAwait(false);
+            var continueRail = BuildContinueWatchingRail(animeLibrary, cachedAiring.Count > 0 ? cachedAiring : null);
             if (continueRail.Items.Count > 0)
                 onRailReady?.Invoke(continueRail);
 
@@ -419,8 +457,10 @@ namespace MALPlus.XShared.Comm.Discovery
             }
 
             var personalizedCacheKey = $"personalized_{dayKey}_{tag}";
+            var personalizedLatestKey = $"personalized_latest_{tag}";
             var trendingCacheKey = $"rail_trending_{tag}";
             var spotlightCacheKey = $"rail_spotlight_{dayKey}_{tag}";
+            var spotlightLatestKey = $"rail_spotlight_latest_{tag}";
             var risingCacheKey = $"rail_rising_{tag}";
 
             var cachedPersTask = SafeRetrieveCacheAsync<HomePersonalizedResult>(personalizedCacheKey);
@@ -433,11 +473,25 @@ namespace MALPlus.XShared.Comm.Discovery
                 return;
 
             HomePersonalizedResult preloadedPersonalized = null;
+            bool persStale = false;
+            bool trendStale = false;
+            bool spotStale = false;
+            bool riseStale = false;
             bool emittedDailyPick = false;
             bool emittedPickedForYou = false;
 
             var cachedPers = cachedPersTask.Result;
-            if (cachedPers?.Payload != null && (DateTime.UtcNow - cachedPers.FetchedUtc).TotalHours < DailyRailTtlHours)
+            var persFresh = cachedPers?.Payload != null && (DateTime.UtcNow - cachedPers.FetchedUtc).TotalHours < DailyRailTtlHours;
+            if (!persFresh && !forceRefresh)
+            {
+                var latestPers = await SafeRetrieveCacheAsync<HomePersonalizedResult>(personalizedLatestKey).ConfigureAwait(false);
+                if (latestPers?.Payload != null && latestPers.Payload.ForYouItems?.Count > 0)
+                {
+                    cachedPers = latestPers;
+                    persStale = true;
+                }
+            }
+            if (cachedPers?.Payload != null && (persFresh || persStale))
             {
                 FilterOutLibrary(cachedPers.Payload.ForYouItems, quickExcludeSet);
                 foreach (var r in cachedPers.Payload.AnchorRails)
@@ -467,7 +521,7 @@ namespace MALPlus.XShared.Comm.Discovery
                         });
                     }
 
-                    int cachedAnchorOrder = 2;
+                    int cachedAnchorOrder = 3;
                     foreach (var anchorRail in cachedPers.Payload.AnchorRails)
                     {
                         var items = DedupItems(anchorRail.Items, minCount: 4);
@@ -483,8 +537,10 @@ namespace MALPlus.XShared.Comm.Discovery
 
             HomeRail preloadedTrending = null;
             var cachedTrend = cachedTrendTask.Result;
-            if (cachedTrend?.Payload != null && (DateTime.UtcNow - cachedTrend.FetchedUtc).TotalHours < RailTtlHours)
+            if (cachedTrend?.Payload != null && !forceRefresh)
             {
+                if ((DateTime.UtcNow - cachedTrend.FetchedUtc).TotalHours >= RailTtlHours)
+                    trendStale = true;
                 FilterOutLibrary(cachedTrend.Payload.Items, quickExcludeSet);
                 if (cachedTrend.Payload.Items.Count > 0)
                 {
@@ -492,7 +548,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     preloadedTrending.Items = DedupItems(preloadedTrending.Items, minCount: 6);
                     if (preloadedTrending.Items.Count > 0)
                     {
-                        preloadedTrending.DisplayOrder = 4;
+                        preloadedTrending.DisplayOrder = 5;
                         onRailReady?.Invoke(preloadedTrending);
                     }
                 }
@@ -500,7 +556,17 @@ namespace MALPlus.XShared.Comm.Discovery
 
             HomeRail preloadedSpotlight = null;
             var cachedSpot = cachedSpotTask.Result;
-            if (cachedSpot?.Payload != null && (DateTime.UtcNow - cachedSpot.FetchedUtc).TotalHours < DailyRailTtlHours)
+            var spotFresh = cachedSpot?.Payload != null && (DateTime.UtcNow - cachedSpot.FetchedUtc).TotalHours < DailyRailTtlHours;
+            if (!spotFresh && !forceRefresh)
+            {
+                var latestSpot = await SafeRetrieveCacheAsync<HomeRail>(spotlightLatestKey).ConfigureAwait(false);
+                if (latestSpot?.Payload?.Items?.Count > 0)
+                {
+                    cachedSpot = latestSpot;
+                    spotStale = true;
+                }
+            }
+            if (cachedSpot?.Payload != null && (spotFresh || spotStale))
             {
                 FilterOutLibrary(cachedSpot.Payload.Items, quickExcludeSet);
                 if (cachedSpot.Payload.Items.Count > 0)
@@ -509,7 +575,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     preloadedSpotlight.Items = DedupItems(preloadedSpotlight.Items, minCount: 6);
                     if (preloadedSpotlight.Items.Count > 0)
                     {
-                        preloadedSpotlight.DisplayOrder = 5;
+                        preloadedSpotlight.DisplayOrder = 6;
                         onRailReady?.Invoke(preloadedSpotlight);
                     }
                 }
@@ -517,8 +583,10 @@ namespace MALPlus.XShared.Comm.Discovery
 
             HomeRail preloadedRising = null;
             var cachedRise = cachedRiseTask.Result;
-            if (cachedRise?.Payload != null && (DateTime.UtcNow - cachedRise.FetchedUtc).TotalHours < RailTtlHours)
+            if (cachedRise?.Payload != null && !forceRefresh)
             {
+                if ((DateTime.UtcNow - cachedRise.FetchedUtc).TotalHours >= RailTtlHours)
+                    riseStale = true;
                 FilterOutLibrary(cachedRise.Payload.Items, quickExcludeSet);
                 if (cachedRise.Payload.Items.Count > 0)
                 {
@@ -526,7 +594,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     preloadedRising.Items = DedupItems(preloadedRising.Items, minCount: 6);
                     if (preloadedRising.Items.Count > 0)
                     {
-                        preloadedRising.DisplayOrder = 6;
+                        preloadedRising.DisplayOrder = 2;
                         onRailReady?.Invoke(preloadedRising);
                     }
                 }
@@ -590,6 +658,39 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
 
                 await gemTask.ConfigureAwait(false);
+                if ((persStale || trendStale || spotStale || riseStale) && !ct.IsCancellationRequested)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(2500).ConfigureAwait(false);
+                            if (ct.IsCancellationRequested)
+                                return;
+                            var hasLib = animeLibrary != null && animeLibrary.Count > 0;
+                            var prof = hasLib && (persStale || spotStale || riseStale)
+                                ? await BuildOrLoadTasteProfileAsync(animeLibrary, mangaLibrary, false, ct).ConfigureAwait(false)
+                                : null;
+                            var excl = prof?.ExcludeIds != null ? new HashSet<int>(prof.ExcludeIds) : quickExcludeSet;
+                            if (persStale && prof?.Anchors?.Count > 0 && !ct.IsCancellationRequested)
+                            {
+                                await BuildOrLoadPersonalizedRailsAsync(prof, excl, forYouReady =>
+                                {
+                                    if (ct.IsCancellationRequested || forYouReady == null || forYouReady.Count == 0)
+                                        return;
+                                    onDailyMatchReady?.Invoke(forYouReady[0]);
+                                }, ct).ConfigureAwait(false);
+                            }
+                            if (trendStale && !ct.IsCancellationRequested)
+                                await BuildOrLoadTrendingRailAsync(excl, true, ct).ConfigureAwait(false);
+                            if (spotStale && prof != null && !ct.IsCancellationRequested)
+                                await BuildOrLoadRotatingSpotlightRailAsync(prof, excl, ct).ConfigureAwait(false);
+                            if (riseStale && prof != null && !ct.IsCancellationRequested)
+                                await BuildOrLoadRisingGemsRailAsync(prof, excl, true, ct).ConfigureAwait(false);
+                        }
+                        catch { }
+                    }, ct);
+                }
                 return;
             }
 
@@ -653,7 +754,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 if (ct.IsCancellationRequested)
                     return;
 
-                int anchorOrder = 2;
+                int anchorOrder = 3;
                 foreach (var anchorRail in personalized.AnchorRails)
                 {
                     var items = DedupItems(anchorRail.Items, minCount: 4);
@@ -715,10 +816,18 @@ namespace MALPlus.XShared.Comm.Discovery
                     trendingRail.Items = DedupItems(trendingRail.Items, minCount: 6);
                     if (trendingRail.Items.Count > 0)
                     {
-                        trendingRail.DisplayOrder = 4;
+                        trendingRail.DisplayOrder = 5;
                         onRailReady?.Invoke(trendingRail);
                     }
                 }
+            }
+            else if (!emittedDailyPick && preloadedTrending.Items.Count > 0 && !ct.IsCancellationRequested)
+            {
+                emittedDailyPick = true;
+                var fallbackPick = preloadedTrending.Items[0];
+                fallbackPick.ReasonBadge = "TODAY'S TOP";
+                await TryEnrichItemDetailsAsync(fallbackPick, ct).ConfigureAwait(false);
+                onDailyMatchReady?.Invoke(fallbackPick);
             }
 
             if (preloadedSpotlight == null)
@@ -729,7 +838,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     spotlightRail.Items = DedupItems(spotlightRail.Items, minCount: 6);
                     if (spotlightRail.Items.Count > 0)
                     {
-                        spotlightRail.DisplayOrder = 5;
+                        spotlightRail.DisplayOrder = 6;
                         onRailReady?.Invoke(spotlightRail);
                     }
                 }
@@ -743,7 +852,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     risingRail.Items = DedupItems(risingRail.Items, minCount: 6);
                     if (risingRail.Items.Count > 0)
                     {
-                        risingRail.DisplayOrder = 6;
+                        risingRail.DisplayOrder = 2;
                         onRailReady?.Invoke(risingRail);
                     }
                 }
@@ -1356,11 +1465,13 @@ namespace MALPlus.XShared.Comm.Discovery
 
             try
             {
-                await DataCache.SaveData(new HomeCacheEnvelope<HomePersonalizedResult>
+                var envelope = new HomeCacheEnvelope<HomePersonalizedResult>
                 {
                     FetchedUtc = DateTime.UtcNow,
                     Payload = res
-                }, cacheKey, CacheFolder);
+                };
+                await DataCache.SaveData(envelope, cacheKey, CacheFolder);
+                await DataCache.SaveData(envelope, $"personalized_latest_{tag}", CacheFolder);
             }
             catch { }
 
@@ -1563,7 +1674,9 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 try
                 {
-                    await DataCache.SaveData(new HomeCacheEnvelope<HomeRail> { FetchedUtc = DateTime.UtcNow, Payload = rail }, cacheKey, CacheFolder);
+                    var envelope = new HomeCacheEnvelope<HomeRail> { FetchedUtc = DateTime.UtcNow, Payload = rail };
+                    await DataCache.SaveData(envelope, cacheKey, CacheFolder);
+                    await DataCache.SaveData(envelope, $"rail_spotlight_latest_{tag}", CacheFolder);
                 }
                 catch { }
             }

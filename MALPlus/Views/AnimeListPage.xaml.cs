@@ -304,6 +304,7 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
 
         _liveBound = true;
         _liveLibrary = true;
+        Vm.EnsureDisplayedSynced();
         AnimeGrid.RemoveBinding(AnimePosterGrid.ItemsSourceProperty);
         AnimeGrid.SetBinding(AnimePosterGrid.ItemsSourceProperty,
             nameof(AnimeListViewModel.DisplayedItems));
@@ -436,12 +437,16 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
 
             StartupTrace.Mark("first-items-visible");
             StartupTrace.LogSummary();
+            InitializationRoutines.MarkPrimaryTabReady();
         };
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        AnimeGrid?.SetInteractionEnabled(true);
+        if (QuickInspector != null)
+            QuickInspector.InputTransparent = false;
         CloseStatusDropdown();
 #if ANDROID
         SetupChildScrollCallback();
@@ -877,7 +882,11 @@ Season? routeSeason = null, int? routeYear = null)
             // facts about the user's own entry, which is exactly what this panel is. Manga has the
             // same fields and deliberately does not show them.
             if (AnimeGrid != null)
+            {
                 AnimeGrid.ShowEntryIndicators = _lastMode == (int)AnimeListWorkModes.Anime;
+                AnimeGrid.QuickStepEnabled = isList;
+                AnimeGrid.DetailedListEnabled = isList;
+            }
 
             // A genre or studio panel keeps the same bar, but it names the filter instead of a
             // status. Otherwise the bar said "Watching" over a grid of Drama, which is the one thing
@@ -2842,7 +2851,7 @@ case AnimeListWorkModes.SeasonalAnime:
     {
 #if WINDOWS
         QuickInspector?.CollapseDrawer();
-        if (QuickInspectorCol != null)
+        if (QuickInspectorCol != null && QuickInspectorCol.Width.Value != 0)
             QuickInspectorCol.Width = new GridLength(0);
 #endif
     }
@@ -3000,7 +3009,7 @@ case AnimeListWorkModes.SeasonalAnime:
 
     private async void OnGridItemTapped(object sender, object item)
     {
-        if (item is not AnimeItemViewModel viewModel)
+        if (_navigatingToDetails || item is not AnimeItemViewModel viewModel)
             return;
 
 #if WINDOWS
@@ -3049,7 +3058,6 @@ case AnimeListWorkModes.SeasonalAnime:
                 Source = source,
                 AnimeMode = !manga
             };
-            MauiDetailsNavigationHandoff.Set(detailsArgs);
             var route = manga
                 ? $"animedetails?id={item.Id}&title={titleQs}&manga=true"
                 : $"animedetails?id={item.Id}&title={titleQs}";
@@ -3067,11 +3075,22 @@ case AnimeListWorkModes.SeasonalAnime:
 
             _panelBackArmed = false;
             MainActivity.DisarmMenuBackCallback();
+            AnimeGrid?.SetInteractionEnabled(false);
+            if (QuickInspector != null)
+                QuickInspector.InputTransparent = true;
 
-            await Shell.Current.GoToAsync(route);
+            if (!await MauiDetailsNavigationHandoff.NavigateAsync(route, detailsArgs))
+            {
+                AnimeGrid?.SetInteractionEnabled(true);
+                if (QuickInspector != null)
+                    QuickInspector.InputTransparent = false;
+            }
         }
         catch (Exception ex)
         {
+            AnimeGrid?.SetInteractionEnabled(true);
+            if (QuickInspector != null)
+                QuickInspector.InputTransparent = false;
             Console.WriteLine("MALPLUS selection nav failed: " + ex.Message);
         }
         finally

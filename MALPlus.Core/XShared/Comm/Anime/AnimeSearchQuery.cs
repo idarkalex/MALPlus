@@ -29,6 +29,9 @@ namespace MALPlus.XShared.Comm.Anime
 
                 foreach (var result in items)
                 {
+                    if (!ContentFilter.UsesSourceFilter && ContentFilter.IsHiddenBySetting(GetString(result, "rating")))
+                        continue;
+
                     output.Add(new AnimeGeneralDetailsData
                     {
                         Id = GetInt(result, "mal_id"),

@@ -129,8 +129,30 @@
             <!-- Responsive 1-col / 2-col layout -->
             <Grid x:Name="MoreColumnsGrid" ColumnDefinitions="*" RowDefinitions="Auto,Auto" ColumnSpacing="14">
 
-                <!-- COLUMN 0: Browse & Rankings + Settings -->
+                <!-- COLUMN 0: Preferences + Browse & Rankings -->
                 <VerticalStackLayout x:Name="PrimaryColumn" Grid.Column="0" Grid.Row="0" Spacing="0">
+                    <!-- Settings Card -->
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="PREFERENCES" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SectionGroup}">
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnSettingsTapped" />
+                            </Grid.GestureRecognizers>
+                            <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
+                                <Label Text="&#xf013;" Style="{StaticResource RowFaIcon}" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                <Label Text="Settings" Style="{StaticResource RowTitle}" />
+                                <Label Text="Visual setup, theme, library, calendar &amp; data" Style="{StaticResource RowDesc}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
+                        </Grid>
+                    </Border>
+
                     <HorizontalStackLayout Style="{StaticResource SectionHeader}">
                         <BoxView Style="{StaticResource SectionAccent}" />
                         <Label Text="BROWSE &amp; RANKINGS" Style="{StaticResource SectionLabel}" />
@@ -220,28 +242,6 @@
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                         </VerticalStackLayout>
-                    </Border>
-
-                    <!-- Settings Card -->
-                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
-                        <BoxView Style="{StaticResource SectionAccent}" />
-                        <Label Text="PREFERENCES" Style="{StaticResource SectionLabel}" />
-                    </HorizontalStackLayout>
-
-                    <Border Style="{StaticResource SectionGroup}">
-                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
-                            <Grid.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnSettingsTapped" />
-                            </Grid.GestureRecognizers>
-                            <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
-                                <Label Text="&#xf013;" Style="{StaticResource RowFaIcon}" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
-                                <Label Text="Settings" Style="{StaticResource RowTitle}" />
-                                <Label Text="Visual setup, theme, library, calendar &amp; data" Style="{StaticResource RowDesc}" />
-                            </VerticalStackLayout>
-                            <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
-                        </Grid>
                     </Border>
                 </VerticalStackLayout>
 

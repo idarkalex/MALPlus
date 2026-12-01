@@ -281,14 +281,13 @@ public partial class DiscoverPage : ContentPage
             }
 
             UpdateDailyGemTile();
-            MALPlus.Services.MauiDetailsNavigationHandoff.Set(
-                new AnimeDetailsPageNavigationArgs(gem.Id, gem.Title, null, null, null)
-                {
-                    AnimeMode = true,
-                    Source = PageIndex.PageDiscover
-                });
+            var args = new AnimeDetailsPageNavigationArgs(gem.Id, gem.Title, null, null, null)
+            {
+                AnimeMode = true,
+                Source = PageIndex.PageDiscover
+            };
             var title = Uri.EscapeDataString(gem.Title ?? string.Empty);
-            await Shell.Current.GoToAsync($"animedetails?id={gem.Id}&title={title}");
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync($"animedetails?id={gem.Id}&title={title}", args);
         }
         catch { }
         finally { Release(); }
@@ -344,7 +343,8 @@ public partial class DiscoverPage : ContentPage
                 return;
             }
             var qs = manga ? "&manga=true&random=true" : "&random=true";
-            await Shell.Current.GoToAsync($"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync(
+                $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
         }
         finally { Release(); }
     }

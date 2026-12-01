@@ -94,14 +94,15 @@
                           HeightRequest="245"
                           IsClippedToBounds="True">
 
-                        <!-- Wide horizontal banner when available (AniList / Kitsu) -->
-                        <Image x:Name="HeroBannerImage"
-                               Aspect="AspectFill"
-                               IsVisible="False" />
-
                         <!-- Blurred poster backdrop fallback when no horizontal banner exists -->
                         <controls:BlurHeroView x:Name="HeroBlurView"
                                                IsVisible="True" />
+
+                        <!-- Wide horizontal banner when available (AniList / Kitsu), layered above blur -->
+                        <Image x:Name="HeroBannerImage"
+                               Aspect="AspectFill"
+                               Opacity="0"
+                               IsVisible="True" />
 
                         <!-- Top gradient: status-bar & search button legibility -->
                         <BoxView VerticalOptions="Start"
@@ -227,7 +228,303 @@
                                    VerticalOptions="Center" />
                         </HorizontalStackLayout>
 
+                        <!-- Compact Bento Grid (Mobile: 3 cards, 124 + 124 = 256dp total height) -->
+                        <Grid x:Name="ExploreBentoGrid"
+                              IsVisible="{OnPlatform Default=True, WinUI=False}"
+                              Margin="16,0,16,12"
+                              ColumnDefinitions="*,*"
+                              RowDefinitions="124,124"
+                              ColumnSpacing="10"
+                              RowSpacing="8">
+
+                            <!-- ── Col 0 RowSpan 2 : Your Calendar ── -->
+                            <Border Grid.Column="0" Grid.RowSpan="2"
+                                    Style="{StaticResource BentoCardStyle}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="16" />
+                                </Border.StrokeShape>
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="{StaticResource BentoCalTop}" Offset="0" />
+                                        <GradientStop Color="{StaticResource BentoCalBot}" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnUpcomingMineTapped" />
+                                </Border.GestureRecognizers>
+
+                                <Grid RowDefinitions="Auto,*,Auto"
+                                      Padding="11"
+                                      IsClippedToBounds="True">
+
+                                    <Grid x:Name="BentoCalendarFan"
+                                          Grid.Row="0" Grid.RowSpan="3"
+                                          HorizontalOptions="End"
+                                          VerticalOptions="Center"
+                                          Margin="0,8,2,12"
+                                          ZIndex="0"
+                                          IsVisible="False">
+                                        <Border x:Name="BentoCalPosterFrame1"
+                                                WidthRequest="44" HeightRequest="64"
+                                                StrokeThickness="1" Stroke="#4DFFFFFF"
+                                                BackgroundColor="{DynamicResource EmSheet}"
+                                                HorizontalOptions="End"
+                                                Margin="0,4,26,0"
+                                                Rotation="-10"
+                                                IsVisible="False">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                            <Image x:Name="BentoCalPoster1" Aspect="AspectFill" />
+                                        </Border>
+                                        <Border x:Name="BentoCalPosterFrame2"
+                                                WidthRequest="46" HeightRequest="66"
+                                                StrokeThickness="1" Stroke="#59FFFFFF"
+                                                BackgroundColor="{DynamicResource EmSheet}"
+                                                HorizontalOptions="End"
+                                                Margin="0,0,12,0"
+                                                Rotation="3"
+                                                IsVisible="False">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                            <Image x:Name="BentoCalPoster2" Aspect="AspectFill" />
+                                        </Border>
+                                        <Border x:Name="BentoCalPosterFrame3"
+                                                WidthRequest="46" HeightRequest="68"
+                                                StrokeThickness="1" Stroke="#73FFFFFF"
+                                                BackgroundColor="{DynamicResource EmSheet}"
+                                                HorizontalOptions="End"
+                                                Margin="0,2,0,0"
+                                                Rotation="14"
+                                                IsVisible="False">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                            <Image x:Name="BentoCalPoster3" Aspect="AspectFill" />
+                                        </Border>
+                                    </Grid>
+
+                                    <Label Grid.Row="0"
+                                           Text="Your&#10;Calendar"
+                                           FontFamily="InterBold" FontSize="14.5"
+                                           LineHeight="1.05"
+                                           TextColor="{StaticResource BrushText}"
+                                           LineBreakMode="NoWrap"
+                                           ZIndex="1" />
+
+                                    <VerticalStackLayout Grid.Row="1"
+                                                         VerticalOptions="Center"
+                                                         Spacing="0"
+                                                         ZIndex="1">
+                                        <Label x:Name="BentoAiringCount"
+                                               Text="—"
+                                               FontFamily="InterBold" FontSize="44"
+                                               TextColor="{StaticResource EmAccent}"
+                                               LineBreakMode="NoWrap"
+                                               HorizontalOptions="Start" />
+                                        <Label Text="Airing today"
+                                               FontFamily="InterSemiBold" FontSize="11.5"
+                                               TextColor="#CCFFFFFF" />
+                                    </VerticalStackLayout>
+
+                                    <Border Grid.Row="2"
+                                            BackgroundColor="{StaticResource EmAccent}"
+                                            StrokeThickness="0"
+                                            HeightRequest="34"
+                                            Padding="10,0"
+                                            HorizontalOptions="Fill"
+                                            ZIndex="2">
+                                        <Border.StrokeShape>
+                                            <RoundRectangle CornerRadius="17" />
+                                        </Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnUpcomingAllTapped" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="Global schedule"
+                                               FontFamily="InterSemiBold" FontSize="12.5"
+                                               TextColor="White"
+                                               HorizontalOptions="Center"
+                                               VerticalOptions="Center"
+                                               InputTransparent="True" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- ── Col 1 Row 0 : Random Roulette ── -->
+                            <Border Grid.Column="1" Grid.Row="0"
+                                    Style="{StaticResource BentoCardStyle}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="16" />
+                                </Border.StrokeShape>
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="{StaticResource BentoRoulTop}" Offset="0" />
+                                        <GradientStop Color="{StaticResource BentoRoulBot}" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+
+                                <Grid RowDefinitions="*,Auto"
+                                      Padding="10"
+                                      RowSpacing="5"
+                                      IsClippedToBounds="True">
+
+                                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                        <VerticalStackLayout Grid.Column="0"
+                                                             Spacing="3"
+                                                             VerticalOptions="Start">
+                                            <Label Text="Random&#10;Roulette"
+                                                   FontFamily="InterBold" FontSize="13"
+                                                   LineHeight="1.0"
+                                                   TextColor="{StaticResource BrushText}"
+                                                   LineBreakMode="NoWrap" />
+
+                                            <Border Style="{StaticResource BentoActionBtnStyle}"
+                                                    BackgroundColor="#30FFFFFF"
+                                                    HorizontalOptions="Start">
+                                                <Border.StrokeShape>
+                                                    <RoundRectangle CornerRadius="16" />
+                                                </Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
+                                                </Border.GestureRecognizers>
+                                                <HorizontalStackLayout Spacing="6"
+                                                                       HorizontalOptions="Center"
+                                                                       VerticalOptions="Center"
+                                                                       InputTransparent="True">
+                                                    <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="12"
+                                                           TextColor="White" VerticalOptions="Center" />
+                                                    <Label Text="Filters" FontFamily="InterSemiBold" FontSize="12"
+                                                           TextColor="White" VerticalOptions="Center" />
+                                                </HorizontalStackLayout>
+                                            </Border>
+                                        </VerticalStackLayout>
+
+                                        <Grid Grid.Column="1"
+                                              VerticalOptions="Center"
+                                              HorizontalOptions="End"
+                                              Margin="0,0,2,0">
+                                            <Border WidthRequest="34" HeightRequest="50"
+                                                    StrokeThickness="1" Stroke="#59FFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    HorizontalOptions="End"
+                                                    Margin="0,3,15,0"
+                                                    Rotation="-9">
+                                                <Border.StrokeShape>
+                                                    <RoundRectangle CornerRadius="5" />
+                                                </Border.StrokeShape>
+                                                <Image x:Name="BentoRouletteMangaPoster" Aspect="AspectFill" />
+                                            </Border>
+                                            <Border WidthRequest="36" HeightRequest="52"
+                                                    StrokeThickness="1" Stroke="#73FFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    HorizontalOptions="End"
+                                                    Margin="0,0,0,0"
+                                                    Rotation="8">
+                                                <Border.StrokeShape>
+                                                    <RoundRectangle CornerRadius="5" />
+                                                </Border.StrokeShape>
+                                                <Image x:Name="BentoRouletteAnimePoster" Aspect="AspectFill" />
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+
+                                    <Grid Grid.Row="1"
+                                          ColumnDefinitions="*,*"
+                                          ColumnSpacing="6">
+                                        <Border Grid.Column="0" Style="{StaticResource BentoActionBtnStyle}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="16" />
+                                            </Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnRandomAnimeTapped" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="Anime" Style="{StaticResource BentoActionBtnLabelStyle}" />
+                                        </Border>
+
+                                        <Border Grid.Column="1" Style="{StaticResource BentoActionBtnStyle}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="16" />
+                                            </Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnRandomMangaTapped" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="Manga" Style="{StaticResource BentoActionBtnLabelStyle}" />
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- ── Col 1 Row 1 : Season OP/ED ── -->
+                            <Border Grid.Column="1" Grid.Row="1"
+                                    Style="{StaticResource BentoCardStyle}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="16" />
+                                </Border.StrokeShape>
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="{StaticResource BentoMusicTop}" Offset="0" />
+                                        <GradientStop Color="{StaticResource BentoMusicBot}" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+
+                                <Grid RowDefinitions="Auto,*,Auto"
+                                      Padding="10"
+                                      RowSpacing="4">
+
+                                    <VerticalStackLayout Grid.Row="0" Spacing="0">
+                                        <Label Text="Season OP/ED"
+                                               FontFamily="InterBold" FontSize="13.5"
+                                               LineHeight="1.05"
+                                               TextColor="{StaticResource BrushText}" />
+                                        <Label Text="Themes &amp; Music"
+                                               FontFamily="Inter" FontSize="10"
+                                               LineHeight="1.05"
+                                               TextColor="#99FFFFFF" />
+                                    </VerticalStackLayout>
+
+                                    <Grid Grid.Row="1"
+                                          ColumnDefinitions="*,*,*,*,*,*,*,*,*,*,*,*,*,*"
+                                          ColumnSpacing="3"
+                                          HeightRequest="28"
+                                          VerticalOptions="Center">
+                                        <BoxView Grid.Column="0"  HeightRequest="12" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.90" VerticalOptions="End" />
+                                        <BoxView Grid.Column="1"  HeightRequest="20" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.65" VerticalOptions="End" />
+                                        <BoxView Grid.Column="2"  HeightRequest="8"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
+                                        <BoxView Grid.Column="3"  HeightRequest="24" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.55" VerticalOptions="End" />
+                                        <BoxView Grid.Column="4"  HeightRequest="15" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.80" VerticalOptions="End" />
+                                        <BoxView Grid.Column="5"  HeightRequest="27" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.70" VerticalOptions="End" />
+                                        <BoxView Grid.Column="6"  HeightRequest="10" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.50" VerticalOptions="End" />
+                                        <BoxView Grid.Column="7"  HeightRequest="22" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.85" VerticalOptions="End" />
+                                        <BoxView Grid.Column="8"  HeightRequest="14" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.60" VerticalOptions="End" />
+                                        <BoxView Grid.Column="9"  HeightRequest="26" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.90" VerticalOptions="End" />
+                                        <BoxView Grid.Column="10" HeightRequest="9"  CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.45" VerticalOptions="End" />
+                                        <BoxView Grid.Column="11" HeightRequest="18" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.75" VerticalOptions="End" />
+                                        <BoxView Grid.Column="12" HeightRequest="23" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.65" VerticalOptions="End" />
+                                        <BoxView Grid.Column="13" HeightRequest="13" CornerRadius="2" Color="{StaticResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
+                                    </Grid>
+
+                                    <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="6">
+                                        <Border Grid.Column="0" Style="{StaticResource BentoActionBtnStyle}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="16" />
+                                            </Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnSeasonThemesTapped" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="Season" Style="{StaticResource BentoActionBtnLabelStyle}" />
+                                        </Border>
+
+                                        <Border Grid.Column="1" Style="{StaticResource BentoActionBtnStyle}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="16" />
+                                            </Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnRandomThemeTapped" />
+                                            </Border.GestureRecognizers>
+                                            <Label Text="Shuffle" Style="{StaticResource BentoActionBtnLabelStyle}" />
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
                         <ScrollView x:Name="ExploreScroll"
+                                    IsVisible="{OnPlatform Default=False, WinUI=True}"
                                     Orientation="Horizontal"
                                     HorizontalScrollBarVisibility="Never">
                             <HorizontalStackLayout Spacing="10" Padding="16,2,16,8">
@@ -252,7 +549,7 @@
                                                    FontFamily="InterBold" FontSize="13"
                                                    TextColor="{StaticResource BrushText}"
                                                    LineBreakMode="NoWrap" />
-                                            <Label x:Name="BentoAiringCount" Text="—"
+                                            <Label x:Name="WinBentoAiringCount" Text="—"
                                                    FontFamily="InterBold" FontSize="28"
                                                    TextColor="{StaticResource EmAccent}"
                                                    Margin="0,2,0,0"
@@ -261,11 +558,11 @@
                                                    FontFamily="InterSemiBold" FontSize="10.5"
                                                    TextColor="#CCFFFFFF" />
                                         </VerticalStackLayout>
-                                        <Grid x:Name="BentoCalendarFan" Grid.Column="1"
+                                        <Grid x:Name="WinBentoCalendarFan" Grid.Column="1"
                                               WidthRequest="60" HeightRequest="72"
                                               VerticalOptions="Center" HorizontalOptions="End"
                                               IsVisible="False">
-                                            <Border x:Name="BentoCalPosterFrame1"
+                                            <Border x:Name="WinBentoCalPosterFrame1"
                                                     WidthRequest="30" HeightRequest="44"
                                                     StrokeThickness="1" Stroke="#4DFFFFFF"
                                                     BackgroundColor="{DynamicResource EmSheet}"
@@ -274,9 +571,9 @@
                                                     Rotation="-10"
                                                     IsVisible="False">
                                                 <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="BentoCalPoster1" Aspect="AspectFill" />
+                                                <Image x:Name="WinBentoCalPoster1" Aspect="AspectFill" />
                                             </Border>
-                                            <Border x:Name="BentoCalPosterFrame2"
+                                            <Border x:Name="WinBentoCalPosterFrame2"
                                                     WidthRequest="32" HeightRequest="46"
                                                     StrokeThickness="1" Stroke="#59FFFFFF"
                                                     BackgroundColor="{DynamicResource EmSheet}"
@@ -285,9 +582,9 @@
                                                     Rotation="3"
                                                     IsVisible="False">
                                                 <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="BentoCalPoster2" Aspect="AspectFill" />
+                                                <Image x:Name="WinBentoCalPoster2" Aspect="AspectFill" />
                                             </Border>
-                                            <Border x:Name="BentoCalPosterFrame3"
+                                            <Border x:Name="WinBentoCalPosterFrame3"
                                                     WidthRequest="32" HeightRequest="48"
                                                     StrokeThickness="1" Stroke="#73FFFFFF"
                                                     BackgroundColor="{DynamicResource EmSheet}"
@@ -296,7 +593,7 @@
                                                     Rotation="14"
                                                     IsVisible="False">
                                                 <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="BentoCalPoster3" Aspect="AspectFill" />
+                                                <Image x:Name="WinBentoCalPoster3" Aspect="AspectFill" />
                                             </Border>
                                         </Grid>
                                     </Grid>
@@ -365,7 +662,7 @@
                                                     VerticalOptions="Center"
                                                     Margin="8,0,0,0">
                                                 <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="BentoRouletteAnimePoster" Aspect="AspectFill" />
+                                                <Image x:Name="WinBentoRouletteAnimePoster" Aspect="AspectFill" />
                                             </Border>
                                         </Grid>
                                         <HorizontalStackLayout Grid.Row="1" Spacing="6">
@@ -421,7 +718,7 @@
                                                     VerticalOptions="Center"
                                                     Margin="8,0,0,0">
                                                 <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="BentoRouletteMangaPoster" Aspect="AspectFill" />
+                                                <Image x:Name="WinBentoRouletteMangaPoster" Aspect="AspectFill" />
                                             </Border>
                                         </Grid>
                                         <HorizontalStackLayout Grid.Row="1" Spacing="6">

@@ -48,6 +48,8 @@ namespace MALPlus.XShared.BL
         }
 
         private const string MandatoryRefreshKey = "AiringMandatoryLastRefresh";
+        private bool _networkRefreshedOnce;
+
         public Task Init(bool cacheOnly, bool force = false)
         {
             if (force)
@@ -55,10 +57,10 @@ namespace MALPlus.XShared.BL
                 _airingData = null;
                 _initTask = null;
             }
-            if (_airingData != null)
+            if (_airingData != null && (cacheOnly || _networkRefreshedOnce))
                 return Task.CompletedTask;
             //dedupe: let concurrent callers (startup + calendar) share one in-flight fetch
-            if (_initTask != null)
+            if (_initTask != null && (cacheOnly || _networkRefreshedOnce))
                 return _initTask;
             _initTask = InitCore(cacheOnly, force);
             return _initTask;
@@ -95,7 +97,9 @@ namespace MALPlus.XShared.BL
 
             if (data != null && data.Any() && fresh && !oldSchema && !needsScores)
             {
-                ApplyData(data);
+                ApplyData(data, startNetworkWarm: !cacheOnly);
+                if (!cacheOnly)
+                    _networkRefreshedOnce = true;
                 return;
             }
 
@@ -104,12 +108,13 @@ namespace MALPlus.XShared.BL
             // whole refetch below is what made the first calendar open of the day wait out the
             // network bound before it could build anything.
             if (data != null && data.Any() && !oldSchema)
-                ApplyData(data);
+                ApplyData(data, startNetworkWarm: !cacheOnly);
 
             try
             {
                 if (!cacheOnly)
                 {
+                    _networkRefreshedOnce = true;
                     var schedulesTask = new AnimeSchedulesQuery().GetScheduleAsync();
                     var completed = await Task.WhenAny(schedulesTask, Task.Delay(15000));
                     if (completed == schedulesTask)
@@ -138,11 +143,13 @@ namespace MALPlus.XShared.BL
                 return;
             }
 
-            ApplyData(data);
+            ApplyData(data, startNetworkWarm: !cacheOnly);
+            if (!cacheOnly)
+                _networkRefreshedOnce = true;
             try { AiringsUpdated?.Invoke(); } catch { }
         }
 
-        private void ApplyData(List<AiringData> data)
+        private void ApplyData(List<AiringData> data, bool startNetworkWarm = true)
         {
             foreach (var airingData in data)
             {
@@ -151,7 +158,8 @@ namespace MALPlus.XShared.BL
             }
             AiringShows = data.GroupBy(x => x.MalId).Select(g => g.First()).ToList();
             InitializationSuccess = true;
-            WarmDeclaredNextAirsInBackground();
+            if (startNetworkWarm)
+                WarmDeclaredNextAirsInBackground();
         }
 
         #region Real next air dates
@@ -271,10 +279,7 @@ namespace MALPlus.XShared.BL
                                    .Where(w => w != null).ToList();
                     _nextAirPending.Clear();
                     foreach (var id in batch)
-                    {
-                        _nextAirAsked.Add(id);
                         _nextAirWaiters.Remove(id);
-                    }
                     _nextAirFlushScheduled = false;
                 }
 
@@ -512,7 +517,10 @@ namespace MALPlus.XShared.BL
                     lock (_nextAirMapLock)
                     {
                         foreach (var pair in cachedEps)
-                            _nextAirEpisodeByMalId[pair.Key] = pair.Value;
+                        {
+                            if (pair.Value > 0)
+                                _nextAirEpisodeByMalId[pair.Key] = pair.Value;
+                        }
                     }
                 }
             }
@@ -531,7 +539,10 @@ namespace MALPlus.XShared.BL
             {
                 if (_nextAirEpisodeByMalId.TryGetValue(id, out var nextEp) && nextEp > 0)
                 {
-                    episode = nextEp;
+                    var airedEp = nextEp - 1;
+                    if (airedEp <= 0)
+                        return false;
+                    episode = airedEp;
                     return true;
                 }
             }

@@ -337,8 +337,9 @@ namespace MALPlus.XShared.Comm.Anime
                     // no schedule. JoJo's Steel Ball Run is the case that mattered: its first stage
                     // came back bare and its second stage carried the episode, and keeping the
                     // first read as a series with no announced episode. A record without a date says
-                    // nothing, so it is dropped rather than kept.
-                    var seen = new HashSet<int>();
+                    // nothing, so it is dropped when requireDate is true; when requireDate is false
+                    // (status lookup), prefer RELEASING or a record with a schedule over FINISHED.
+                    var byMalId = new Dictionary<int, Entry>();
                     foreach (var item in media.EnumerateArray())
                     {
                         var parsed = ParseEntry(item);
@@ -346,10 +347,22 @@ namespace MALPlus.XShared.Comm.Anime
                             continue;
                         if (requireDate && !parsed.NextAirUtc.HasValue)
                             continue;
-                        if (!seen.Add(parsed.MalId))
+
+                        if (!byMalId.TryGetValue(parsed.MalId, out var existing))
+                        {
+                            byMalId[parsed.MalId] = parsed;
                             continue;
-                        output.Add(parsed);
+                        }
+
+                        var parsedReleasing = string.Equals(parsed.Status, "RELEASING", StringComparison.OrdinalIgnoreCase);
+                        var existingReleasing = string.Equals(existing.Status, "RELEASING", StringComparison.OrdinalIgnoreCase);
+                        if ((parsedReleasing && !existingReleasing) ||
+                            (parsedReleasing == existingReleasing && parsed.NextAirUtc.HasValue && !existing.NextAirUtc.HasValue))
+                        {
+                            byMalId[parsed.MalId] = parsed;
+                        }
                     }
+                    output.AddRange(byMalId.Values);
                 }
                 finally
                 {
@@ -417,7 +430,7 @@ namespace MALPlus.XShared.Comm.Anime
 
             var ids = string.Join(",", malIds);
             return "{\"query\":\"" + query + "\",\"variables\":{\"ids\":[" + ids +
-                   "],\"perPage\":" + Math.Min(malIds.Length, MaxIdsPerRequest) + "}}";
+                   "],\"perPage\":" + MaxIdsPerRequest + "}}";
         }
     }
 }

@@ -64,10 +64,41 @@ public partial class MainTabsPage : ContentPage
         _sectionLocations["manga"] = "///manga?mode=2&status=0";
         _sectionLocations["more"] = "///more";
 
-        AppShell.SetCurrentRootSection("anime");
-        EnsureSlotMounted("anime", makeVisible: true);
-        RootBottomNav.RefreshSelectionForSection("anime", clearOverride: true);
+        var initialSection = ResolveInitialSection();
+        ActiveSection = initialSection;
+        AppShell.SetCurrentRootSection(initialSection);
+        EnsureSlotMounted(initialSection, makeVisible: true);
+        if (_slots.TryGetValue(initialSection, out var initSlot))
+        {
+            if (initSlot.Page is AnimeListPage initListPage)
+                initListPage.ApplyRouteFromShell(_sectionLocations[initialSection]);
+            else if (initSlot.Page is DiscoverHomeTestPage initDiscover)
+                initDiscover.HandleHostAppearing();
+            else
+                InitializationRoutines.MarkPrimaryTabReady();
+        }
+        RootBottomNav.RefreshSelectionForSection(initialSection, clearOverride: true);
         ScheduleSecondaryPreload();
+    }
+
+    private static string ResolveInitialSection()
+    {
+        var envRoute = Environment.GetEnvironmentVariable("MALPLUS_START_ROUTE");
+        if (!string.IsNullOrWhiteSpace(envRoute))
+        {
+            var parsed = AppShell.SectionOf(envRoute);
+            if (!string.IsNullOrWhiteSpace(parsed))
+                return parsed;
+        }
+
+        var startTab = Settings.DefaultMenuTab ?? "anime";
+        return startTab.ToLowerInvariant() switch
+        {
+            "discover" => "discover",
+            "manga" => "manga",
+            "more" => "more",
+            _ => "anime"
+        };
     }
 
     private AnimeListPage CreateRootListPage(string route)
@@ -88,31 +119,47 @@ public partial class MainTabsPage : ContentPage
             return;
         _preloadedSecondaryTabs = true;
 
-        Dispatcher.Dispatch(async () =>
+        _ = Task.Run(async () =>
         {
             try
             {
-                await InitializationRoutines.AwaitableCompletion.Task;
+                await InitializationRoutines.AwaitableCompletion.Task.ConfigureAwait(false);
+                await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                await Task.Delay(250).ConfigureAwait(false);
                 if (!Credentials.Authenticated)
                     return;
 
-                var mangaSlot = EnsureSlotMounted("manga", makeVisible: false);
-                if (mangaSlot?.Page is AnimeListPage mangaPage)
-                    mangaPage.PreloadRootData();
+                if (string.Equals(ActiveSection, "anime", StringComparison.OrdinalIgnoreCase))
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        var mangaSlot = EnsureSlotMounted("manga", makeVisible: false);
+                        if (mangaSlot?.Page is AnimeListPage mangaPage)
+                            mangaPage.PreloadRootData();
+                    }).ConfigureAwait(false);
+                    await Task.Delay(150).ConfigureAwait(false);
+                }
 
-                var moreSlot = EnsureSlotMounted("more", makeVisible: false);
-                if (moreSlot?.Page is MorePage morePage)
-                    morePage.Preload();
+                if (!string.Equals(ActiveSection, "more", StringComparison.OrdinalIgnoreCase))
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        var moreSlot = EnsureSlotMounted("more", makeVisible: false);
+                        if (moreSlot?.Page is MorePage morePage)
+                            morePage.Preload();
+                    }).ConfigureAwait(false);
+                    await Task.Delay(150).ConfigureAwait(false);
+                }
 
                 if (!string.Equals(ActiveSection, "discover", StringComparison.OrdinalIgnoreCase))
                 {
-                    await Task.Delay(350);
                     if (!Credentials.Authenticated)
                         return;
 
                     // Pre-inflate the lightweight Discover shell and warm JSON/profile caches off the UI thread,
                     // without building hidden rail cards while IsVisible=false (which Android defers to first tab open).
-                    EnsureSlotMounted("discover", makeVisible: false);
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                        EnsureSlotMounted("discover", makeVisible: false)).ConfigureAwait(false);
                     if (AppShell.UseDiscoverHomeTest)
                     {
                         var animeLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
@@ -177,7 +224,9 @@ public partial class MainTabsPage : ContentPage
     internal async Task NavigateToRouteAsync(string route)
     {
         var section = AppShell.SectionOf(route) ?? ActiveSection ?? "anime";
-        var effectiveRoute = string.IsNullOrWhiteSpace(route) ? $"///{section}" : route;
+        var effectiveRoute = string.IsNullOrWhiteSpace(route)
+            ? (_sectionLocations.TryGetValue(section, out var savedLoc) ? savedLoc : $"///{section}")
+            : (!route.Contains('?') && _sectionLocations.TryGetValue(section, out var defaultLoc) ? defaultLoc : route);
 
         AnimeListPage.DismissAllDropdowns();
         _sectionLocations[section] = effectiveRoute;
