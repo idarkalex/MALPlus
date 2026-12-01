@@ -1,4 +1,4 @@
-• Windows & Discover Hub Redesign: Today's Pick hero, Continue Watching with real airing schedules/countdowns, and daily-rotating personalized rails.
-• Full-Screen Cover Viewer: tap any cover on Details pages to pinch/double-tap zoom, save, or share.
-• Detailed List & Poster Upgrades: user tag pills, clickable progress badges, independent tag/note toggles, and smaller <27 MB R8-shrunk APK.
+• Windows & Discover Hub Redesign: Today's Pick hero, Continue Watching with real airing schedules/countdowns, and daily personalized rails.
+• Full-Screen Cover Viewer: tap any cover on Details pages to zoom, save, or share.
+• Detailed List & Poster Upgrades: user tag pills, clickable progress badges, independent tag/note toggles, and <27 MB R8-shrunk APK.
 • Fixes: restored PG-13/gray library entries, accurate AniList airing countdowns, and smoother tab switching.
