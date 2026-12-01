@@ -21,11 +21,34 @@ namespace MALPlus.XShared.Comm.Articles
             Request = new Uri(RssUrl);
         }
 
-        private static readonly System.Net.Http.HttpClient AnnClient = new System.Net.Http.HttpClient();
+        public static Action<Action> UiDispatcher { get; set; }
+        public static Func<string, Task> ImagePrewarmer { get; set; }
 
-        static AnnNewsQuery()
+        private static void DispatchToUi(Action action)
         {
-            AnnClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+            if (action == null)
+                return;
+            var dispatcher = UiDispatcher;
+            if (dispatcher != null)
+                dispatcher(action);
+            else
+                action();
+        }
+
+        private static readonly System.Net.Http.HttpClient AnnClient = CreateAnnClient();
+
+        private static System.Net.Http.HttpClient CreateAnnClient()
+        {
+            var handler = new System.Net.Http.HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.GZip |
+                                         DecompressionMethods.Deflate |
+                                         DecompressionMethods.Brotli
+            };
+            var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+            return client;
         }
 
         public async Task<List<MalNewsUnitModel>> GetAnnNewsIndex(bool force = false)
@@ -98,7 +121,7 @@ namespace MALPlus.XShared.Comm.Articles
                 return null;
             }
 
-            var cached = await DataCache.RetrieveArticleContentData($"ann_v4_{id}", MalNewsType.News);
+            var cached = await DataCache.RetrieveArticleContentData($"ann_v5_{id}", MalNewsType.News);
             if (cached != null)
             {
                 // Also on the cached path: the card only needs a cheap regex over the body we
@@ -215,6 +238,9 @@ namespace MALPlus.XShared.Comm.Articles
                     // Broken images must not leave giant empty blocks in the reader
                     img.SetAttributeValue("onerror", "this.style.display='none'");
                     img.SetAttributeValue("style", "max-width:100%;height:auto;");
+                    // Lazy loading defers anything below the fold, which inside the reader read as
+                    // "the pictures never load". The body is already small; load them eagerly.
+                    img.Attributes.Remove("loading");
                 }
 
                 // ANN keeps the hero image outside the body container: pull og:image
@@ -231,7 +257,7 @@ namespace MALPlus.XShared.Comm.Articles
                         inner = "<img src=\"" + ogUrl + "\" style=\"max-width:100%;height:auto;\" />" + inner;
                 }
 
-                DataCache.SaveArticleContentData($"ann_v4_{id}", inner, MalNewsType.News);
+                DataCache.SaveArticleContentData($"ann_v5_{id}", inner, MalNewsType.News);
                 RememberArticleThumb(id, inner);
                 return inner;
             }
@@ -249,7 +275,7 @@ namespace MALPlus.XShared.Comm.Articles
         ///     fetched at most once and never again. Only the top of the list is worth it: that is
         ///     what the user can see.
         /// </summary>
-        private const int AnnThumbPrefetchCount = 12;
+        private const int AnnThumbPrefetchCount = 18;
 
         /// <summary>
         ///     Cheap part: only reads what earlier visits already learned. Awaited, because it is
@@ -269,7 +295,7 @@ namespace MALPlus.XShared.Comm.Articles
                     continue;
                 var remembered = await RecallArticleThumb(entry.Id);
                 if (!string.IsNullOrEmpty(remembered))
-                    entry.ImgUrl = remembered;
+                    DispatchToUi(() => entry.ImgUrl = remembered);
             }
         }
 
@@ -282,23 +308,58 @@ namespace MALPlus.XShared.Comm.Articles
         {
             if (entries == null || entries.Count == 0)
                 return;
+
+            // Warm already-known thumbnails first in parallel so visible cards appear immediately on Windows
+            // instead of queueing behind slow HTML article fetches.
+            if (ImagePrewarmer != null)
+            {
+                var knownTasks = new List<Task>();
+                foreach (var entry in entries)
+                {
+                    if (string.IsNullOrEmpty(entry.ImgUrl))
+                        continue;
+                    if (knownTasks.Count >= AnnThumbPrefetchCount)
+                        break;
+                    var captured = entry;
+                    knownTasks.Add(Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await ImagePrewarmer(captured.ImgUrl).ConfigureAwait(false);
+                            DispatchToUi(() => captured.NotifyImgRefreshed());
+                        }
+                        catch
+                        {
+                        }
+                    }));
+                }
+                if (knownTasks.Count > 0)
+                    await Task.WhenAll(knownTasks).ConfigureAwait(false);
+            }
+
             var pending = 0;
             var failures = 0;
             foreach (var entry in entries)
             {
-                if (!string.IsNullOrEmpty(entry.ImgUrl) || string.IsNullOrEmpty(entry.Id))
+                if (!string.IsNullOrEmpty(entry.ImgUrl))
+                    continue;
+                if (string.IsNullOrEmpty(entry.Id))
                     continue;
                 // The budget covers several screens. It used to stop at the twelfth story, which
                 // read as "images stop here" rather than as a limit, so the placeholders and the
                 // remembered per id results carry the rest.
-                if (pending >= AnnThumbPrefetchCount || failures >= 4)
+                if (pending >= AnnThumbPrefetchCount || failures >= 6)
                     break;
                 pending++;
 
                 var remembered = await RecallArticleThumb(entry.Id);
                 if (!string.IsNullOrEmpty(remembered))
                 {
-                    entry.ImgUrl = remembered;
+                    if (ImagePrewarmer != null)
+                    {
+                        try { await ImagePrewarmer(remembered); } catch { }
+                    }
+                    DispatchToUi(() => entry.ImgUrl = remembered);
                     continue;
                 }
                 if (string.IsNullOrEmpty(entry.Url))
@@ -314,18 +375,16 @@ namespace MALPlus.XShared.Comm.Articles
                     }
                     var first = Regex.Match(html, "<img[^>]+src=\"([^\"]+)\"", RegexOptions.IgnoreCase);
                     if (!first.Success)
-                    {
-                        failures++;
                         continue;
-                    }
                     var url = SanitizeUrl(first.Groups[1].Value);
                     if (string.IsNullOrEmpty(url))
-                    {
-                        failures++;
                         continue;
-                    }
-                    entry.ImgUrl = url;
                     _ = DataCache.SaveData(url, AnnThumbFile(entry.Id), "Articles");
+                    if (ImagePrewarmer != null)
+                    {
+                        try { await ImagePrewarmer(url); } catch { }
+                    }
+                    DispatchToUi(() => entry.ImgUrl = url);
                     failures = 0;
                 }
                 catch (Exception)
@@ -334,7 +393,7 @@ namespace MALPlus.XShared.Comm.Articles
                 }
                 // Sequential on purpose: a burst of requests at ANN is what gets the whole feed
                 // rate limited, and this shares the connection with the rest of the app.
-                await Task.Delay(250);
+                await Task.Delay(150);
             }
             try
             {

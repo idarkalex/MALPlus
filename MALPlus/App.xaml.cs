@@ -11,6 +11,8 @@ public partial class App : Application
         StartupTrace.Mark("app-ctor-begin");
         InitializeComponent();
         MALPlus.XShared.ViewModels.SettingsViewModelBase.OnAmoledThemeChanged = () => ThemeService.ApplyTheme();
+        MALPlus.XShared.Comm.Articles.AnnNewsQuery.UiDispatcher = action => MainThread.BeginInvokeOnMainThread(action);
+        MALPlus.XShared.Comm.Articles.AnnNewsQuery.ImagePrewarmer = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync;
         ThemeService.ApplyTheme();
         MauiCrashDiagnostics.Install();
         MainPage = new AppShell();
@@ -24,13 +26,199 @@ public partial class App : Application
             Title = "MAL+"
         };
 #if WINDOWS
-        window.Width = 1000;
-        window.Height = 720;
+        var savedW = Preferences.Default.Get("WinWindowWidth", 1080d);
+        var savedH = Preferences.Default.Get("WinWindowHeight", 740d);
+        if (double.IsNaN(savedW) || savedW < 460d || savedW > 4096d) savedW = 1080d;
+        if (double.IsNaN(savedH) || savedH < 550d || savedH > 2560d) savedH = 740d;
+
+        window.Width = savedW;
+        window.Height = savedH;
         window.MinimumWidth = 460;
         window.MinimumHeight = 550;
+
+        var brandLogo = new Image
+        {
+            Source = ImageSource.FromResource("MALPlus.Resources.Raw.brand_wordmark_primary.png", typeof(App).Assembly),
+            HeightRequest = 24,
+            WidthRequest = 48,
+            Aspect = Aspect.AspectFit,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Start,
+            Margin = new Thickness(12, 0, 8, 0)
+        };
+
+        var titleBar = new TitleBar
+        {
+            Title = string.Empty,
+            BackgroundColor = ThemeService.CurrentSheet,
+            ForegroundColor = Colors.White,
+            HeightRequest = 34,
+            LeadingContent = brandLogo
+        };
+        window.TitleBar = titleBar;
+
+        bool boundsRestored = false;
+        CancellationTokenSource saveBoundsCts = null;
+
+        void PersistWindowBounds()
+        {
+            try
+            {
+                if (window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWin)
+                    return;
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
+                var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+                var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
+                if (appWin?.Presenter is Microsoft.UI.Windowing.OverlappedPresenter op)
+                {
+                    var maximized = op.State == Microsoft.UI.Windowing.OverlappedPresenterState.Maximized;
+                    Preferences.Default.Set("WinWindowMaximized", maximized);
+                    if (maximized)
+                        return;
+                }
+                if (window.Width >= 460d && window.Height >= 550d)
+                {
+                    Preferences.Default.Set("WinWindowWidth", window.Width);
+                    Preferences.Default.Set("WinWindowHeight", window.Height);
+                }
+                if (appWin != null)
+                {
+                    Preferences.Default.Set("WinWindowX", appWin.Position.X);
+                    Preferences.Default.Set("WinWindowY", appWin.Position.Y);
+                }
+            }
+            catch { }
+        }
+
+        void SchedulePersistWindowBounds()
+        {
+            if (!boundsRestored)
+                return;
+            saveBoundsCts?.Cancel();
+            saveBoundsCts = new CancellationTokenSource();
+            var token = saveBoundsCts.Token;
+            _ = Task.Delay(350, token).ContinueWith(t =>
+            {
+                if (!t.IsCanceled)
+                    MainThread.BeginInvokeOnMainThread(PersistWindowBounds);
+            });
+        }
+
+        void RestoreWindowBounds()
+        {
+            try
+            {
+                if (boundsRestored || window.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWin)
+                    return;
+                boundsRestored = true;
+
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
+                var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+                var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
+                if (appWin == null)
+                    return;
+
+                appWin.Changed += (_, args) =>
+                {
+                    if (args.DidSizeChange || args.DidPositionChange || args.DidPresenterChange)
+                        SchedulePersistWindowBounds();
+                };
+
+                var savedX = Preferences.Default.Get("WinWindowX", int.MinValue);
+                var savedY = Preferences.Default.Get("WinWindowY", int.MinValue);
+                if (savedX != int.MinValue && savedY != int.MinValue)
+                {
+                    var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
+                        winId, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest)?.WorkArea;
+                    if (area.HasValue)
+                    {
+                        var wa = area.Value;
+                        var maxX = wa.X + Math.Max(0, wa.Width - 200);
+                        var maxY = wa.Y + Math.Max(0, wa.Height - 150);
+                        var x = Math.Clamp(savedX, wa.X, maxX);
+                        var y = Math.Clamp(savedY, wa.Y, maxY);
+                        appWin.Move(new global::Windows.Graphics.PointInt32(x, y));
+                    }
+                }
+
+                if (Preferences.Default.Get("WinWindowMaximized", false) &&
+                    appWin.Presenter is Microsoft.UI.Windowing.OverlappedPresenter op)
+                {
+                    op.Maximize();
+                }
+            }
+            catch { }
+        }
+
+        window.Destroying += (_, _) => PersistWindowBounds();
+        window.Deactivated += (_, _) => PersistWindowBounds();
+        window.SizeChanged += (_, _) => SchedulePersistWindowBounds();
+
+        void ApplyNativeTitleBarColors()
+        {
+            try
+            {
+                RestoreWindowBounds();
+                var sheet = ThemeService.CurrentSheet;
+                var border = ThemeService.CurrentBorder;
+                titleBar.BackgroundColor = sheet;
+                titleBar.ForegroundColor = Colors.White;
+
+                if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWin)
+                {
+                    if (nativeWin.Content is Microsoft.UI.Xaml.Controls.Panel rootPanel)
+                    {
+                        var bg = ThemeService.CurrentBackground;
+                        rootPanel.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ToWinColor(bg));
+                    }
+                    else if (nativeWin.Content is Microsoft.UI.Xaml.Controls.Control rootControl)
+                    {
+                        var bg = ThemeService.CurrentBackground;
+                        rootControl.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ToWinColor(bg));
+                    }
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
+                    var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
+                    var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
+                    if (appWin?.TitleBar is { } tb)
+                    {
+                        var sheetUi = ToWinColor(sheet);
+                        var hoverUi = ToWinColor(border);
+                        var whiteUi = global::Windows.UI.Color.FromArgb(255, 255, 255, 255);
+                        var mutedUi = global::Windows.UI.Color.FromArgb(200, 200, 214, 229);
+                        var transparentUi = global::Windows.UI.Color.FromArgb(0, 0, 0, 0);
+
+                        tb.BackgroundColor = sheetUi;
+                        tb.InactiveBackgroundColor = sheetUi;
+                        tb.ForegroundColor = whiteUi;
+                        tb.InactiveForegroundColor = mutedUi;
+                        tb.ButtonBackgroundColor = transparentUi;
+                        tb.ButtonInactiveBackgroundColor = transparentUi;
+                        tb.ButtonForegroundColor = whiteUi;
+                        tb.ButtonInactiveForegroundColor = mutedUi;
+                        tb.ButtonHoverBackgroundColor = hoverUi;
+                        tb.ButtonHoverForegroundColor = whiteUi;
+                        tb.ButtonPressedBackgroundColor = sheetUi;
+                        tb.ButtonPressedForegroundColor = whiteUi;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        window.HandlerChanged += (_, _) => ApplyNativeTitleBarColors();
+        ThemeService.ThemeChanged += () => MainThread.BeginInvokeOnMainThread(ApplyNativeTitleBarColors);
 #endif
         return window;
     }
+
+#if WINDOWS
+    private static global::Windows.UI.Color ToWinColor(Color c) =>
+        global::Windows.UI.Color.FromArgb(
+            (byte)Math.Clamp((int)Math.Round(c.Alpha * 255f), 0, 255),
+            (byte)Math.Clamp((int)Math.Round(c.Red * 255f), 0, 255),
+            (byte)Math.Clamp((int)Math.Round(c.Green * 255f), 0, 255),
+            (byte)Math.Clamp((int)Math.Round(c.Blue * 255f), 0, 255));
+#endif
 
     private static string TryPeekVaultUser()
     {
@@ -113,8 +301,19 @@ base.OnStart();
                             _ => "//anime"
                         };
                         StartupTrace.Mark("start-tab-" + (envRoute ?? startTab));
-                        await MainThread.InvokeOnMainThreadAsync(() =>
-                            Shell.Current?.GoToAsync(route));
+                        await MainThread.InvokeOnMainThreadAsync(async () =>
+                        {
+                            if (Shell.Current is AppShell appShell && AppShell.IsRootSectionLocation(route))
+                            {
+                                var targetSection = AppShell.SectionOf(route);
+                                if (appShell.CurrentPage is Views.MainTabsPage tabs &&
+                                    string.Equals(tabs.ActiveSection, targetSection, StringComparison.OrdinalIgnoreCase))
+                                    return;
+                                await appShell.SwitchRootTabAsync(route);
+                            }
+                            else if (Shell.Current != null)
+                                await Shell.Current.GoToAsync(route);
+                        });
                     }
                     catch (Exception ex)
                     {
@@ -139,7 +338,8 @@ base.OnStart();
 
             _ = Task.Run(async () =>
             {
-                await Task.Delay(3000);
+                await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500);
+                await Task.Delay(2000);
                 await AppUpdateService.CheckStartupUpdateAsync();
             });
         });

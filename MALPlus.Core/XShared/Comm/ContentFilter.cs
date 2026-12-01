@@ -66,12 +66,12 @@ namespace MALPlus.XShared.Comm
         ///     What to hand the user library endpoint's own adult-content flag.
         /// </summary>
         /// <remarks>
-        ///     The library call was hardcoded to ask for adult entries as well, so in the strictest mode
-        ///     the user's own list could still surface something the catalogue lists hide. That is the
-        ///     filter being applied to one door and not the next.
+        ///     MAL's <c>nsfw=false</c> (and omitting the flag) excludes both <c>black</c> (18+) and
+        ///     <c>gray</c> (suggestive / mild fanservice, including PG-13 entries), which silently
+        ///     drops ~4-8% of a user's own list and breaks entry matching. User libraries are factual
+        ///     user data rather than a discovery catalogue, so library fetches always send <c>true</c>.
         /// </remarks>
-        public static string NsfwFlag =>
-            Settings.ContentFilter == ContentFilterMode.Safe ? "false" : "true";
+        public static string NsfwFlag => "true";
 
         /// <summary>
         ///     A short tag for the content mode, to go into a cache file name.
@@ -127,6 +127,29 @@ namespace MALPlus.XShared.Comm
             if (Settings.ContentFilter == ContentFilterMode.Safe)
                 return true;
             return rating.StartsWith("Rx", System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        ///     Manga entries from Tenrai/Jikan lack a <c>rating</c> field, so explicit 18+ entries
+        ///     (Hentai) are identified via <c>explicit_genres</c> / <c>genres</c> when Mature or Safe is active.
+        /// </summary>
+        public static bool IsHiddenMangaBySetting(System.Text.Json.JsonElement el)
+        {
+            if (Settings.ContentFilter == ContentFilterMode.Unfiltered)
+                return false;
+
+            foreach (var prop in new[] { "explicit_genres", "genres" })
+            {
+                if (!el.TryGetProperty(prop, out var arr) || arr.ValueKind != System.Text.Json.JsonValueKind.Array)
+                    continue;
+                foreach (var g in arr.EnumerateArray())
+                {
+                    if (g.TryGetProperty("name", out var np) && np.ValueKind == System.Text.Json.JsonValueKind.String &&
+                        string.Equals(np.GetString(), "Hentai", System.StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+            }
+            return false;
         }
     }
 }

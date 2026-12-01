@@ -34,7 +34,10 @@ public partial class LogInPage : ContentPage
                         "manga" => "//manga",
                         _ => "//anime"
                     };
-                    await Shell.Current.GoToAsync(route);
+                    if (Shell.Current is AppShell appShell)
+                        await appShell.SwitchRootTabAsync(route);
+                    else
+                        await Shell.Current.GoToAsync(route);
                 }
                 catch (Exception ex)
                 {

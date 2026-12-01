@@ -2,14 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using GalaSoft.MvvmLight;
 using GalaSoft.MvvmLight.Command;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Anime;
+using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Comm.Manga;
+using MALPlus.XShared.Comm.Profile;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.Utils;
 
@@ -49,16 +52,13 @@ namespace MALPlus.XShared.ViewModels.Main
 
 
                 if (args.ByGenre)
-                    AvailableSelectionChoices = Enum.GetValues(typeof(AnimeGenreSearch)).Cast<Enum>()
-                        .OrderBy(val => val.ToString())
-                        .Select(val => new SearchChoiceItem(val, val.ToString())).ToList();
+                    AvailableSelectionChoices = Enum.GetValues(typeof(AnimeGenreSearch))
+                        .Cast<AnimeGenreSearch>()
+                        .Select(val => new SearchChoiceItem(val, FormatGenreLabel(val)))
+                        .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase)
+                        .ToList();
                 else
-                    AvailableSelectionChoices = Enum.GetValues(typeof(AnimeStudios)).Cast<Enum>()
-                        .OrderBy(val => val.ToString())
-                        .Select(val => new SearchChoiceItem(val, val.GetDescription() ?? val.ToString())
-                        {
-                            MalId = Convert.ToInt32(val)
-                        }).ToList();
+                    EnsureStudiosLoaded();
 
                 return;
             }
@@ -124,8 +124,176 @@ namespace MALPlus.XShared.ViewModels.Main
         public string ActiveCatalogueTitle { get; set; }
         public int CatalogueScrollPosition { get; set; }
         public int CatalogueScrollOffset { get; set; }
-        public string GenreFilterQuery { get; set; }
-        public string StudioFilterQuery { get; set; }
+
+        private string _studioFilterQuery = string.Empty;
+        private CancellationTokenSource _studioFilterCts;
+        private List<SearchChoiceItem> _allStudioChoices;
+        private readonly Dictionary<AnimeStudios, SearchChoiceItem> _studioChoiceMap = new();
+        private List<SearchChoiceItem> _filteredStudioChoices = new();
+
+        public IReadOnlyList<SearchChoiceItem> AllStudioChoices =>
+            (IReadOnlyList<SearchChoiceItem>)_allStudioChoices ?? Array.Empty<SearchChoiceItem>();
+
+        public List<SearchChoiceItem> FilteredStudioChoices
+        {
+            get => _filteredStudioChoices;
+            private set
+            {
+                _filteredStudioChoices = value ?? new List<SearchChoiceItem>();
+                RaisePropertyChanged(() => FilteredStudioChoices);
+            }
+        }
+
+        public string StudioFilterQuery
+        {
+            get => _studioFilterQuery;
+            set
+            {
+                var next = value ?? string.Empty;
+                if (string.Equals(_studioFilterQuery, next, StringComparison.Ordinal))
+                    return;
+                _studioFilterQuery = next;
+                RaisePropertyChanged(() => StudioFilterQuery);
+                ScheduleStudioFilter(immediate: string.IsNullOrWhiteSpace(next));
+            }
+        }
+
+        private void EnsureStudiosLoaded()
+        {
+            if (_allStudioChoices == null)
+            {
+                var entries = StudioCatalog.GetAll();
+                var list = new List<SearchChoiceItem>(entries.Count);
+                _studioChoiceMap.Clear();
+                foreach (var entry in entries)
+                {
+                    var item = new SearchChoiceItem(entry.Studio, entry.Name) { MalId = entry.MalId };
+                    list.Add(item);
+                    _studioChoiceMap[entry.Studio] = item;
+                }
+                _allStudioChoices = list;
+            }
+
+            if (_filteredStudioChoices.Count == 0 || !string.IsNullOrWhiteSpace(_studioFilterQuery))
+                ScheduleStudioFilter(immediate: true);
+        }
+
+        private void ScheduleStudioFilter(bool immediate)
+        {
+            _studioFilterCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _studioFilterCts = cts;
+            var query = _studioFilterQuery;
+            var token = cts.Token;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (!immediate)
+                        await Task.Delay(80, token).ConfigureAwait(false);
+
+                    await StudioIconCache.EnsureLocalAssetsReadyAsync().ConfigureAwait(false);
+                    if (token.IsCancellationRequested)
+                        return;
+
+                    var matches = StudioCatalog.Search(query);
+                    if (token.IsCancellationRequested)
+                        return;
+
+                    var filtered = new List<SearchChoiceItem>(matches.Count);
+                    foreach (var entry in matches)
+                    {
+                        if (_studioChoiceMap.TryGetValue(entry.Studio, out var choice))
+                            filtered.Add(choice);
+                    }
+
+                    if (token.IsCancellationRequested)
+                        return;
+
+                    ResourceLocator.DispatcherAdapter.Run(() =>
+                    {
+                        if (!token.IsCancellationRequested)
+                            FilteredStudioChoices = filtered;
+                    });
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }, token);
+        }
+        private List<SearchChoiceItem> _allGenreChoices;
+        private List<SearchChoiceItem> _filteredGenreChoices = new();
+        private string _genreTabFilterQuery = string.Empty;
+
+        /// <summary>
+        ///     Turns an enum member into the name MAL shows: SliceOfLife reads as "Slice of Life",
+        ///     SciFi as "Sci-Fi". The raw enum name was what made the Genres tab look unfinished.
+        /// </summary>
+        public static string FormatGenreLabel(AnimeGenreSearch genre)
+        {
+            var raw = genre.ToString();
+            var spaced = System.Text.RegularExpressions.Regex.Replace(raw, "(?<=[a-z])(?=[A-Z])", " ");
+            switch (spaced)
+            {
+                case "Sci Fi":
+                    return "Sci-Fi";
+                case "Avante Garde":
+                    return "Avant Garde";
+                case "Shoujo Ai":
+                case "Girls Love":
+                    return "Girls Love";
+                case "Shounen Ai":
+                case "Boys Love":
+                    return "Boys Love";
+                default:
+                    return spaced;
+            }
+        }
+
+        public List<SearchChoiceItem> FilteredGenreChoices
+        {
+            get => _filteredGenreChoices;
+            private set
+            {
+                _filteredGenreChoices = value ?? new List<SearchChoiceItem>();
+                RaisePropertyChanged(() => FilteredGenreChoices);
+            }
+        }
+
+        public string GenreFilterQuery
+        {
+            get => _genreTabFilterQuery;
+            set
+            {
+                var next = value ?? string.Empty;
+                if (string.Equals(_genreTabFilterQuery, next, StringComparison.Ordinal))
+                    return;
+                _genreTabFilterQuery = next;
+                RaisePropertyChanged(() => GenreFilterQuery);
+                EnsureGenresLoaded();
+            }
+        }
+
+        public void EnsureGenresLoaded()
+        {
+            if (_allGenreChoices == null)
+            {
+                _allGenreChoices = Enum.GetValues(typeof(AnimeGenreSearch))
+                    .Cast<AnimeGenreSearch>()
+                    .Select(genre => new SearchChoiceItem(genre, FormatGenreLabel(genre)))
+                    .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+            }
+
+            var query = _genreTabFilterQuery?.Trim();
+            FilteredGenreChoices = string.IsNullOrEmpty(query)
+                ? new List<SearchChoiceItem>(_allGenreChoices)
+                : _allGenreChoices
+                    .Where(choice => choice.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                    .ToList();
+        }
+
         public int GenreListScrollPosition { get; set; }
         public int StudioListScrollPosition { get; set; }
 
@@ -467,6 +635,94 @@ _filters.Clear();
 
         public ObservableCollection<AnimeSearchItemViewModel> MangaSearchItemViewModels { get; } =
             new ObservableCollection<AnimeSearchItemViewModel>();
+
+        public ObservableCollection<MalFriend> UserResults { get; } =
+            new ObservableCollection<MalFriend>();
+
+        private string _userQuery = string.Empty;
+        private int _userSearchGeneration;
+        private bool _usersLoading;
+        private bool _usersEmptyVisibility;
+
+        public string UserQuery
+        {
+            get => _userQuery;
+            set
+            {
+                var next = value ?? string.Empty;
+                if (string.Equals(_userQuery, next, StringComparison.Ordinal))
+                    return;
+                _userQuery = next;
+                RaisePropertyChanged(() => UserQuery);
+            }
+        }
+
+        public bool UsersLoading
+        {
+            get => _usersLoading;
+            private set
+            {
+                _usersLoading = value;
+                RaisePropertyChanged(() => UsersLoading);
+            }
+        }
+
+        public bool UsersEmptyVisible
+        {
+            get => _usersEmptyVisibility;
+            private set
+            {
+                _usersEmptyVisibility = value;
+                RaisePropertyChanged(() => UsersEmptyVisible);
+            }
+        }
+
+        public async Task SearchUsersAsync(string query)
+        {
+            var trimmed = (query ?? string.Empty).Trim();
+            if (trimmed.Length < 2)
+            {
+                UserResults.Clear();
+                UsersEmptyVisible = false;
+                return;
+            }
+
+            var gen = ++_userSearchGeneration;
+            UserQuery = trimmed;
+            UsersEmptyVisible = false;
+            UsersLoading = true;
+            try
+            {
+                var found = await Task.Run(() => new UserSearchQuery(trimmed).GetUsersAsync());
+                if (gen != _userSearchGeneration)
+                    return;
+
+                UserResults.Clear();
+                foreach (var user in found)
+                    UserResults.Add(user);
+
+                UsersEmptyVisible = UserResults.Count == 0;
+            }
+            catch
+            {
+                if (gen == _userSearchGeneration)
+                    UsersEmptyVisible = UserResults.Count == 0;
+            }
+            finally
+            {
+                if (gen == _userSearchGeneration)
+                    UsersLoading = false;
+            }
+        }
+
+        public void ClearUserSearch()
+        {
+            ++_userSearchGeneration;
+            UserQuery = string.Empty;
+            UserResults.Clear();
+            UsersEmptyVisible = false;
+            UsersLoading = false;
+        }
 
         /// <summary>
     ///     Kept only as an alias. The catalogue used to load into a collection of its own and

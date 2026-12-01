@@ -535,9 +535,9 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     public void UpdateRelatedCardDimensions(double viewportWidth)
     {
         if (viewportWidth <= 0) return;
-        var spaced = MALPlus.XShared.Utils.Settings.PosterGridSpacing;
-        var outerPad = spaced ? 16d : 0d;
-        var marginPerCard = spaced ? 8d : 0d;
+        var gap = Math.Max(0d, MALPlus.XShared.Utils.Settings.PosterGridSpacingDp);
+        var outerPad = gap > 0d ? gap * 2d : 0d;
+        var marginPerCard = gap;
         var availableWidth = Math.Max(0, viewportWidth - outerPad);
         const double targetCardWidth = 135d;
 
@@ -554,13 +554,16 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
         var cardSlotWidth = availableWidth / span;
         var cardWidth = Math.Max(60d, Math.Floor(cardSlotWidth - marginPerCard));
-        var cardHeight = Math.Round(cardWidth * 1.5d);
+        var titleFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+            ? MALPlus.Controls.AnimePosterCard.GetTitleFooterHeight(cardWidth)
+            : 0d;
+        var cardHeight = Math.Round(cardWidth * 1.5d) + titleFooter;
 
         RelatedCardWidth = cardWidth;
         RelatedCardHeight = cardHeight;
         RelatedCardBasis = new Microsoft.Maui.Layouts.FlexBasis((float)cardSlotWidth, isRelative: false);
-        RelatedCardMargin = spaced ? new Thickness(4) : new Thickness(0);
-        RelatedPanelPadding = spaced ? new Thickness(8, 8, 8, 32) : new Thickness(0, 0, 0, 32);
+        RelatedCardMargin = gap > 0d ? new Thickness(gap / 2d) : new Thickness(0);
+        RelatedPanelPadding = gap > 0d ? new Thickness(gap, gap, gap, 32) : new Thickness(0, 0, 0, 32);
     }
 
     private void OnPosterGridSpacingChanged()
@@ -1337,6 +1340,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         VideoWebViewHelper.PlaybackStarted += OnVideoPlaybackStarted;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnPosterGridSpacingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnPosterGridSpacingChanged;
         if (PageScroll?.Width > 0)
             UpdateRelatedCardDimensions(PageScroll.Width);
         AttachSubscriptions();
@@ -1577,6 +1582,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         VideoWebViewHelper.PlaybackError -= OnVideoPlaybackError;
         VideoWebViewHelper.PlaybackStarted -= OnVideoPlaybackStarted;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
         DetachSubscriptions();
     }
 
@@ -2601,13 +2607,21 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         if (_videoWebView != null)
             return _videoWebView;
 
-            _videoWebView = new WebView();
+            _videoWebView = new WebView
+            {
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Fill,
+                BackgroundColor = Colors.Black
+            };
             // Spans rows 0 and 1, so it covers the WHOLE overlay instead of only the area below
             // the button row. Row 0 is left empty precisely so the buttons can float over the
             // video; sizing the video to row 1 left a dead band across the top of the picture.
             Grid.SetRow(_videoWebView, 0);
             Grid.SetRowSpan(_videoWebView, 2);
             _videoWebView.ZIndex = 1;
+#if WINDOWS
+            VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
             VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += OnVideoWebViewHandlerChanged;
@@ -2656,6 +2670,8 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             StopDirectMedia();
             var webView = EnsureVideoWebView();
             webView.IsVisible = true;
+            VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+            VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
             VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
 
@@ -2666,8 +2682,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             if (delay <= TimeSpan.Zero)
             {
                 _currentVideoUrl = url;
-                webView.Source = VideoWebViewHelper.BuildSource(url);
-                VideoWebViewHelper.ApplyMediaSettings(webView);
+                VideoWebViewHelper.LoadSource(webView, url);
                 return;
             }
 
@@ -2696,8 +2711,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             _pendingBurstUrl = null;
             var webView = EnsureVideoWebView();
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (Exception ex)
         {
@@ -2808,8 +2822,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
                 return;
             var webView = EnsureVideoWebView();
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (OperationCanceledException)
         {
@@ -2962,13 +2975,8 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         var webView = EnsureVideoWebView();
         VideoOverlay.IsVisible = true;
         VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-                webView.Source = new HtmlWebViewSource
-                {
-                    Html = VideoWebViewHelper.BuildLoadingHtml(),
-                    BaseUrl = "https://myanimelist.net"
-                };
-                VideoWebViewHelper.ApplyMediaSettings(webView);
-                SetSystemBars(true);
+        VideoWebViewHelper.LoadLoadingHtml(webView);
+        SetSystemBars(true);
         }
         catch { }
     }
@@ -3695,7 +3703,7 @@ private void HideVideoLoading()
     /// </summary>
     private void UpdateHeroMetaLayout()
     {
-        if (HeroMetaLayout == null || ScoreMetaGroup == null || StatusMetaGroup == null ||
+        if (HeroMetaLayout == null || StatusMetaGroup == null ||
             LastAiredMetaGroup == null)
             return;
 
@@ -3708,7 +3716,7 @@ private void HideVideoLoading()
 
         // When it is the only thing left the row would otherwise sit at the start of a wide grid
         // and the stepper would drift away from it.
-        var solo = showLastAired ? null : new View[] { ScoreHeaderGroup, ScoreMetaGroup, StatusHeaderGroup, StatusMetaGroup };
+        var solo = showLastAired ? null : new View[] { StatusHeaderGroup, StatusMetaGroup };
         if (solo != null)
             foreach (var view in solo)
                 view.HorizontalOptions = LayoutOptions.Start;
@@ -3728,6 +3736,27 @@ private void HideVideoLoading()
         ApplyHeroState(PageScroll.ScrollY);
         UpdateTabListHeight();
         Dispatcher.Dispatch(UpdateHeaderSpacer);
+    }
+
+    /// <summary>
+    ///     Opens the cover at its original size, with the save action.
+    /// </summary>
+    private void OnPosterTapped(object sender, TappedEventArgs e)
+    {
+        var vm = Vm;
+        if (vm == null || string.IsNullOrWhiteSpace(vm.DetailImage))
+            return;
+        ImageViewer.Show(vm.DetailImage, vm.Title);
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (ImageViewer != null && ImageViewer.IsOpen)
+        {
+            ImageViewer.Hide();
+            return true;
+        }
+        return base.OnBackButtonPressed();
     }
 
     private void OnHeaderPanUpdated(object sender, PanUpdatedEventArgs e)
@@ -3886,19 +3915,16 @@ private void HideVideoLoading()
         if (HeroScrim != null)
             HeroScrim.Opacity = Math.Clamp(scrollY / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
 #else
-        if (HeroContainer == null || HeroVisual == null || PosterContainer == null || HeroScrim == null)
+        if (HeaderFlow == null || HeroContainer == null || PosterContainer == null || HeroScrim == null)
             return;
         var progress = GetCollapseProgress(scrollY);
-        var targetHeight = HeroExpandedHeight - HeroCollapseRange * progress;
-        if (Math.Abs(HeroContainer.HeightRequest - targetHeight) > 0.5)
-        {
-            HeroContainer.HeightRequest = targetHeight;
-            HeroVisual.HeightRequest = targetHeight;
-        }
+        var offset = HeroCollapseRange * progress;
+        HeaderFlow.TranslationY = -offset;
         var targetScale = GetPosterTargetScale();
         var scale = 1 + (targetScale - 1) * progress;
         PosterContainer.ScaleX = scale;
         PosterContainer.ScaleY = scale;
+        PosterContainer.TranslationY = offset * 0.5;
         HeroScrim.Opacity = progress;
 #endif
     }

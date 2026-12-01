@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:MALPlus.Controls"
              x:Class="MALPlus.Controls.AnimePosterCard"
-             x:Name="PosterCard">
+             x:Name="PosterCard"
+             BackgroundColor="Transparent">
 
     <ContentView.Resources>
         <ResourceDictionary>
@@ -15,38 +16,55 @@
         </ResourceDictionary>
     </ContentView.Resources>
 
-    <Grid x:Name="RootGrid" BackgroundColor="{DynamicResource EmSheet}">
+    <Grid x:Name="OuterGrid" RowDefinitions="*,Auto" RowSpacing="0" BackgroundColor="Transparent">
+        <Border x:Name="CardClipBorder" Grid.Row="0" Padding="0" StrokeThickness="0" Stroke="Transparent" BackgroundColor="Transparent">
+            <Grid x:Name="RootGrid" BackgroundColor="{DynamicResource EmSheet}">
         <Image x:Name="PosterImage"
                Aspect="AspectFill" />
 
         <VerticalStackLayout x:Name="LeftChipsLayout" Spacing="4" Margin="6,6,0,0"
                              HorizontalOptions="Start" VerticalOptions="Start">
-            <Border x:Name="TypeTagBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
-                    HorizontalOptions="Start"
-                    IsVisible="{Binding TypeTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                <Label x:Name="TypeTagLabel" Text="{Binding TypeTag}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-            </Border>
+            <controls:PosterChip x:Name="TypeTagBorder"
+                                 Text="{Binding TypeTag}"
+                                 IsVisible="{Binding TypeTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
 
-            <!-- Mean score, same tag as the type, right under it. Tops and search used to print
-                 "Score 8.72" in the counter pill instead. -->
-            <Border x:Name="ScoreTagBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
+            <!-- Mean / Personal score pill -->
+            <Border x:Name="ScoreTagBorder"
+                    BackgroundColor="#0066FF"
+                    Stroke="Transparent"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 6"
+                    Padding="6,2"
                     HorizontalOptions="Start"
-                    IsVisible="{Binding ScoreTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                <Label x:Name="ScoreTagLabel" Text="{Binding ScoreTag}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                    IsVisible="{Binding HasAnyScoreTag}">
+                <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                    <Label x:Name="ScoreGlobalLabel"
+                           Text="{Binding ScoreTag, StringFormat='★ {0}'}"
+                           FontFamily="InterBold" FontSize="9"
+                           TextColor="White" VerticalOptions="Center"
+                           MaxLines="1" LineBreakMode="NoWrap"
+                           IsVisible="{Binding HasScoreTag}" />
+                    <BoxView WidthRequest="1" HeightRequest="9" Color="#59FFFFFF"
+                             VerticalOptions="Center"
+                             IsVisible="{Binding HasBothScoreTags}" />
+                    <HorizontalStackLayout Spacing="2" VerticalOptions="Center"
+                                           IsVisible="{Binding HasPersonalScoreTag}">
+                        <Label x:Name="ScorePersonalIcon"
+                               Text="&#xf007;" FontFamily="FontAwesome" FontSize="8"
+                               TextColor="White" VerticalOptions="Center" />
+                        <Label x:Name="ScorePersonalLabel"
+                               Text="{Binding PersonalScoreTag}"
+                               FontFamily="InterBold" FontSize="9"
+                               TextColor="White" VerticalOptions="Center"
+                               MaxLines="1" LineBreakMode="NoWrap" />
+                    </HorizontalStackLayout>
+                </HorizontalStackLayout>
             </Border>
 
             <!-- Season chip (e.g. 'Fall 24'), 3rd tag under score -->
-            <Border x:Name="SeasonTagBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
-                    HorizontalOptions="Start"
-                    IsVisible="{Binding SeasonTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                <Label x:Name="SeasonTagLabel" Text="{Binding SeasonTag}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-            </Border>
+            <controls:PosterChip x:Name="SeasonTagBorder"
+                                 Text="{Binding SeasonTag}"
+                                 IsVisible="{Binding SeasonTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
 
             <VerticalStackLayout Spacing="0"
                                  HorizontalOptions="Start"
@@ -55,84 +73,154 @@
                                  IsVisible="{Binding ChipSource, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}" />
         </VerticalStackLayout>
 
-        <!-- Top-right counter pill: status, episodes watched and countdown. Styled in solid blue matching the left chips -->
-        <Border x:Name="BadgeBorder" BackgroundColor="#0066FF" Stroke="Transparent" StrokeThickness="0"
-                StrokeShape="RoundRectangle 6" Padding="6,2"
-                HorizontalOptions="End" VerticalOptions="Start"
-                Margin="0,6,6,0"
-                IsVisible="{Binding HasBadge}">
-            <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
-                <Label x:Name="BadgeAccentLabel" Text="{Binding BadgeAccent}"
-                       FontFamily="InterBold" FontSize="9"
-                       TextColor="{Binding BadgeAccentColor}" VerticalOptions="Center"
-                       MaxLines="1" LineBreakMode="NoWrap"
-                       IsVisible="{Binding BadgeAccent, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
-                <Label x:Name="BadgeMainLabel" Text="{Binding BadgeMain}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" VerticalOptions="Center"
-                       MaxLines="1" LineBreakMode="NoWrap"
-                       IsVisible="{Binding BadgeMain, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
-                <BoxView WidthRequest="1" HeightRequest="10" Color="#59FFFFFF"
-                         VerticalOptions="Center"
-                         IsVisible="{Binding HasBadgeExtra}" />
-                <Label x:Name="BadgeExtraLabel" Text="{Binding BadgeExtra}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White"
-                       VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation"
-                       IsVisible="{Binding HasBadgeExtraTop}" />
-            </HorizontalStackLayout>
-        </Border>
+        <!-- Top-right stack: counter pill -> Airing/Rank chip -> solid white Tag & Note icons -->
+        <VerticalStackLayout x:Name="TopRightStack"
+                             HorizontalOptions="End" VerticalOptions="Start"
+                             Margin="0,6,6,0" Spacing="4"
+                             InputTransparent="True">
 
-        <!-- Tag and note indicators, on the same line as the score chip under the type chip. Tag on the
-             left, note on the right, so the pair reads in the order MAL's edit form lists them.
-             The 30 is the score chip's top measured from the card edge on a 480dpi device: the left
-             stack is 6dp down, the type chip is about 18dp tall and the stack spacing is 4, which
-             puts the second chip at 30. Sitting lower than that reads as a third badge floating
-             under the counter pill rather than as part of the chip column.
-             The chip is a translucent black with a black outline and a white glyph: it sits on
-             artwork that can be anything, and the outline is what keeps it off a white sky.
-             Off unless the grid asked for them, which only the anime library list does. -->
-        <HorizontalStackLayout x:Name="IndicatorsLayout" HorizontalOptions="End" VerticalOptions="Start"
-                               Margin="0,30,6,0" Spacing="4"
-                               IsVisible="{Binding HasAnyIndicator}"
-                               InputTransparent="True">
-            <Border x:Name="TagIndicatorBorder" WidthRequest="18" HeightRequest="18" Padding="0" StrokeShape="RoundRectangle 5"
-                    BackgroundColor="#99000000" Stroke="Black" StrokeThickness="1"
-                    IsVisible="{Binding HasTagIndicator}">
-                <Image x:Name="TagIndicatorIcon" Source="icon_tag" WidthRequest="11" HeightRequest="11" Aspect="AspectFit"
-                       Opacity="0.75" />
+            <!-- 1. Counter pill -->
+            <Border x:Name="BadgeBorder" BackgroundColor="#0066FF" Stroke="Transparent" StrokeThickness="0"
+                    StrokeShape="RoundRectangle 6" Padding="6,2"
+                    HorizontalOptions="End"
+                    IsVisible="{Binding HasBadge}">
+                <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                    <Label x:Name="BadgeAccentLabel" Text="{Binding BadgeAccent}"
+                           FontFamily="InterBold" FontSize="9"
+                           TextColor="White" VerticalOptions="Center"
+                           MaxLines="1" LineBreakMode="NoWrap"
+                           IsVisible="{Binding BadgeAccent, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                    <Label x:Name="BadgeMainLabel" Text="{Binding BadgeMain}"
+                           FontFamily="InterBold" FontSize="9" TextColor="White" VerticalOptions="Center"
+                           MaxLines="1" LineBreakMode="NoWrap"
+                           IsVisible="{Binding BadgeMain, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                    <BoxView WidthRequest="1" HeightRequest="10" Color="#59FFFFFF"
+                             VerticalOptions="Center"
+                             IsVisible="{Binding HasBadgeExtra}" />
+                    <Label x:Name="BadgeExtraLabel" Text="{Binding BadgeExtra}"
+                           FontFamily="InterBold" FontSize="9" TextColor="White"
+                           VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation"
+                           IsVisible="{Binding HasBadgeExtraTop}" />
+                </HorizontalStackLayout>
             </Border>
-            <Border x:Name="NoteIndicatorBorder" WidthRequest="18" HeightRequest="18" Padding="0" StrokeShape="RoundRectangle 5"
-                    BackgroundColor="#99000000" Stroke="Black" StrokeThickness="1"
-                    IsVisible="{Binding HasNoteIndicator}">
-                <Image x:Name="NoteIndicatorIcon" Source="icon_note" WidthRequest="11" HeightRequest="11" Aspect="AspectFit"
-                       Opacity="0.75" />
-            </Border>
-        </HorizontalStackLayout>
+
+            <!-- 2. Airing / Rank badges (hidden when moved to bottom-left) -->
+            <HorizontalStackLayout x:Name="BottomBadgesLayout"
+                                   HorizontalOptions="End" Spacing="4"
+                                   IsVisible="False">
+                <Border x:Name="BottomAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
+                        BackgroundColor="#E11D48" Stroke="Transparent"
+                        IsVisible="{Binding HasBottomAirTag}">
+                    <Label x:Name="BottomAirLabel" Text="{Binding EffectiveBottomAirText}"
+                           FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                </Border>
+
+                <Border x:Name="RankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
+                        BackgroundColor="#0066FF" Stroke="Transparent"
+                        IsVisible="{Binding HasRank}">
+                    <Label x:Name="RankLabel" Text="{Binding RankTag}"
+                           FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                </Border>
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
 
         <!-- Bottom scrim: this is what makes the title readable now that it is a plain
              Label. The outline used to come from an OutlinedLabel, i.e. an
              SKCanvasView, which on Android is a TextureView: the grid kept ~30 of
              them alive and each cell bind created and measured one. -->
-        <Border IsVisible="{Binding TitleOverlay}"
+        <Border x:Name="PosterScrimOverlay"
+                IsVisible="{Binding ShowOverlayTitle}"
+                Stroke="Transparent"
                 StrokeThickness="0"
                 Background="{StaticResource PosterScrimBrush}" />
 
-        <!-- Bottom-right badges above the title overlay: Airing now indicator and/or Rank tag -->
-        <HorizontalStackLayout x:Name="BottomBadgesLayout" HorizontalOptions="End" VerticalOptions="End"
+        <!-- Bottom-right quick +/- episode/chapter buttons: solid, flush to bottom-right, zero gaps -->
+        <HorizontalStackLayout x:Name="QuickStepLayout"
+                               HorizontalOptions="End" VerticalOptions="End"
+                               Margin="0" Spacing="0"
+                               IsVisible="False"
+                               ZIndex="5">
+            <Border x:Name="QuickMinusButton"
+                    WidthRequest="24" HeightRequest="24"
+                    Padding="0"
+                    BackgroundColor="#15293D"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 8,0,0,0"
+                    VerticalOptions="End">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnQuickMinusTapped" />
+                </Border.GestureRecognizers>
+                <Label x:Name="QuickMinusLabel"
+                       Text="&#xf068;" FontFamily="FontAwesome" FontSize="11"
+                       TextColor="White"
+                       HorizontalOptions="Center" VerticalOptions="Center"
+                       HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                       InputTransparent="True" />
+            </Border>
+
+            <Border x:Name="QuickPlusButton"
+                    WidthRequest="32" HeightRequest="32"
+                    Padding="0"
+                    BackgroundColor="#0066FF"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 8,0,0,0"
+                    VerticalOptions="End">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnQuickPlusTapped" />
+                </Border.GestureRecognizers>
+                <Label x:Name="QuickPlusLabel"
+                       Text="&#xf067;" FontFamily="FontAwesome" FontSize="14"
+                       TextColor="White"
+                       HorizontalOptions="Center" VerticalOptions="Center"
+                       HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                       InputTransparent="True" />
+            </Border>
+        </HorizontalStackLayout>
+
+        <!-- Bottom-right Airing / Rank badges used on Discover (when QuickStepEnabled=False) -->
+        <HorizontalStackLayout x:Name="DiscoverBottomBadgesLayout"
+                               HorizontalOptions="End" VerticalOptions="End"
                                Margin="0,0,6,32" Spacing="4"
+                               IsVisible="False"
                                InputTransparent="True">
-            <Border x:Name="BottomAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
+            <Border x:Name="DiscoverAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
                     BackgroundColor="#E11D48" Stroke="Transparent"
                     IsVisible="{Binding HasBottomAirTag}">
-                <Label x:Name="BottomAirLabel" Text="{Binding EffectiveBottomAirText}"
+                <Label x:Name="DiscoverAirLabel" Text="{Binding EffectiveBottomAirText}"
                        FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
             </Border>
 
-            <Border x:Name="RankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
+            <Border x:Name="DiscoverRankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
                     BackgroundColor="#0066FF" Stroke="Transparent"
                     IsVisible="{Binding HasRank}">
-                <Label x:Name="RankLabel" Text="{Binding RankTag}"
+                <Label x:Name="DiscoverRankLabel" Text="{Binding RankTag}"
                        FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
             </Border>
+        </HorizontalStackLayout>
+
+        <!-- Bottom-right solid white Tag & Note icons (above + button when present, else flush bottom-right) -->
+        <HorizontalStackLayout x:Name="IndicatorsLayout"
+                               HorizontalOptions="End" VerticalOptions="End"
+                               Margin="0,0,6,6" Spacing="6"
+                               ZIndex="4"
+                               InputTransparent="True"
+                               IsVisible="{Binding HasAnyIndicator}">
+            <Label x:Name="TagIndicatorIcon"
+                   Text="&#xf02b;" FontFamily="FontAwesome" FontSize="12"
+                   TextColor="White" VerticalOptions="Center"
+                   IsVisible="{Binding HasTagIndicator}">
+                <Label.Shadow>
+                    <Shadow Brush="Black" Offset="0,1" Radius="2.5" Opacity="0.95" />
+                </Label.Shadow>
+            </Label>
+            <Label x:Name="NoteIndicatorIcon"
+                   Text="&#xf249;" FontFamily="FontAwesome" FontSize="12"
+                   TextColor="White" VerticalOptions="Center"
+                   IsVisible="{Binding HasNoteIndicator}">
+                <Label.Shadow>
+                    <Shadow Brush="Black" Offset="0,1" Radius="2.5" Opacity="0.95" />
+                </Label.Shadow>
+            </Label>
         </HorizontalStackLayout>
 
         <!-- The label box is two lines tall so long titles have room, which used to leave a one
@@ -145,7 +233,19 @@
                HeightRequest="32" VerticalOptions="End"
                VerticalTextAlignment="End"
                Margin="6,0,6,4" InputTransparent="True"
-               IsVisible="{Binding TitleOverlay}" />
+               IsVisible="{Binding ShowOverlayTitle}" />
+            </Grid>
+        </Border>
+
+        <Label x:Name="BelowTitleLabel" Grid.Row="1"
+               Text="{Binding Title}"
+               FontFamily="Inter" FontSize="12" LineHeight="1.15"
+               TextColor="{StaticResource BrushText}"
+               MaxLines="2" LineBreakMode="TailTruncation"
+               HeightRequest="34" VerticalOptions="Start"
+               VerticalTextAlignment="Start"
+               Margin="2,5,2,1" InputTransparent="True"
+               IsVisible="{Binding ShowBelowTitle}" />
     </Grid>
 
     <!-- The long press lives here, on the shared card, rather than in each grid's template: every

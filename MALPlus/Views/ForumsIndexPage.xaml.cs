@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using MALPlus.Controls;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Forums;
@@ -5,12 +6,28 @@ using MALPlus.XShared.ViewModels.Forums.Items;
 
 namespace MALPlus.Views;
 
+public sealed class ForumBoardGroupHeader
+{
+    public string Title { get; set; }
+}
+
+public sealed class ForumBoardTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate GroupTemplate { get; set; }
+    public DataTemplate ItemTemplate { get; set; }
+
+    protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
+        => item is ForumBoardGroupHeader ? GroupTemplate : ItemTemplate;
+}
+
 public partial class ForumsIndexPage : ContentPage, ITabSwipeHost
 {
     private bool _initialized;
     private bool _navigating;
     private int _forumsTabIndex = 0;
     private ForumIndexViewModel Vm => (ForumIndexViewModel)BindingContext;
+
+    public ObservableCollection<object> FlatBoards { get; } = new();
 
     public int ForumsTabIndex
     {
@@ -22,7 +39,45 @@ public partial class ForumsIndexPage : ContentPage, ITabSwipeHost
     {
         InitializeComponent();
         BindingContext = ViewModelLocator.ForumsIndex;
+        PopulateFlatBoards();
+#if ANDROID
+        WrapRefreshForAndroid(BoardsTabHost, BoardsCollectionView);
+        WrapRefreshForAndroid(RecentTabHost, RecentPostsCollectionView);
+#endif
     }
+
+    private void PopulateFlatBoards()
+    {
+        FlatBoards.Clear();
+        var groups = Vm?.Boards;
+        if (groups == null)
+            return;
+        foreach (var group in groups)
+        {
+            if (!string.IsNullOrWhiteSpace(group?.Group))
+                FlatBoards.Add(new ForumBoardGroupHeader { Title = group.Group });
+            if (group?.Items == null)
+                continue;
+            foreach (var item in group.Items)
+            {
+                if (item != null)
+                    FlatBoards.Add(item);
+            }
+        }
+    }
+
+#if ANDROID
+    private void WrapRefreshForAndroid(Grid host, View child)
+    {
+        if (host == null || child == null)
+            return;
+        host.Children.Remove(child);
+        var refresh = new RefreshView { Content = child };
+        refresh.SetBinding(RefreshView.IsRefreshingProperty, new Binding(nameof(ForumIndexViewModel.LoadingSideContentVisibility)) { FallbackValue = false });
+        refresh.Refreshing += OnRefreshing;
+        host.Children.Add(refresh);
+    }
+#endif
 
     protected override async void OnAppearing()
     {

@@ -28,6 +28,8 @@ public partial class BottomNavBar : ContentView
     private long _requestVersion;
     private long _navigationVersion;
 
+    public bool IsSharedRootHost { get; set; }
+
     public BottomNavBar()
     {
         InitializeComponent();
@@ -36,39 +38,10 @@ public partial class BottomNavBar : ContentView
         HeightRequest = 0;
         MaximumHeightRequest = 0;
         Opacity = 0;
-#else
-        if (SharedHostInstalled)
-        {
-            HeightRequest = 0;
-            IsVisible = false;
-        }
-        Loaded += OnBarLoaded;
 #endif
     }
 
-#if ANDROID
-    // The bar sits inside the root pager on Android. MainActivity uses this list to
-    // hit-test the bar and stop the pager from stealing a horizontal drag that
-    // starts on it, so swiping the bar itself never changes the section.
-    private static readonly List<WeakReference<global::Android.Views.View>> Platforms = new();
-#endif
     private static readonly List<WeakReference<BottomNavBar>> Instances = new();
-
-    // Phase B: once one bar is reparented below the section pager, every page bar has
-    // to stay collapsed. New bars are created as pages come online, so they hide
-    // themselves on attach instead of growing a second navigation strip.
-    internal static bool SharedHostInstalled { get; private set; }
-#if ANDROID
-    internal static global::Android.Views.View SharedBarView { get; private set; }
-
-    internal static void MarkSharedHostInstalled()
-        => SharedHostInstalled = true;
-
-    internal static void SetSharedBarView(global::Android.Views.View view)
-        => SharedBarView = view;
-#else
-    internal static void MarkSharedHostInstalled() { }
-#endif
 
     internal static void ApplyThemeToAll()
     {
@@ -82,62 +55,9 @@ public partial class BottomNavBar : ContentView
 
     internal static void ApplyThemeToAll(bool isAmoled) => ApplyThemeToAll();
 
-    internal static void ShowAllForFallback()
-    {
-        SharedHostInstalled = false;
-#if ANDROID
-        SharedBarView = null;
-#endif
-
-        List<BottomNavBar> bars = Snapshot();
-        foreach (var bar in bars)
-        {
-            bar.HeightRequest = -1;
-            bar.MaximumHeightRequest = double.PositiveInfinity;
-            bar.Opacity = 1;
-            bar.IsVisible = true;
-#if ANDROID
-            if (bar.Handler?.PlatformView is global::Android.Views.View view)
-                view.Visibility = global::Android.Views.ViewStates.Visible;
-#endif
-        }
-    }
-
-    // A new Shell handler means a new platform tree: the shared strip is gone with the
-    // old one, so page bars must be allowed to show themselves until it is re-hosted.
-    // They are brought up transparent so the measure pass cannot flash a second strip
-    // above the shared one while it is being re-hosted.
-    internal static void ResetSharedHost()
-    {
-        SharedHostInstalled = false;
-#if ANDROID
-        SharedBarView = null;
-#endif
-
-        List<BottomNavBar> bars = Snapshot();
-        foreach (var bar in bars)
-        {
-            bar.HeightRequest = -1;
-            bar.MaximumHeightRequest = double.PositiveInfinity;
-            bar.Opacity = 0;
-            bar.IsVisible = true;
-        }
-    }
-
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();
-
-#if ANDROID
-        var view = Handler?.PlatformView as global::Android.Views.View;
-        lock (Platforms)
-        {
-            Platforms.RemoveAll(reference =>
-                !reference.TryGetTarget(out var target) || target == view);
-            if (view != null)
-                Platforms.Add(new WeakReference<global::Android.Views.View>(view));
-        }
-#endif
 
         lock (Instances)
         {
@@ -146,144 +66,8 @@ public partial class BottomNavBar : ContentView
             Instances.Add(new WeakReference<BottomNavBar>(this));
         }
 
-#if ANDROID
-        if (SharedHostInstalled)
-        {
-            HeightRequest = 0;
-            IsVisible = false;
-            if (view != null && !ReferenceEquals(view, SharedBarView))
-            {
-                view.Visibility = global::Android.Views.ViewStates.Gone;
-                InstallPageBarGuard();
-            }
-        }
-#endif
+        RefreshSelection();
     }
-
-    private void OnBarLoaded(object sender, EventArgs e)
-    {
-#if ANDROID
-        if (!SharedHostInstalled)
-            return;
-
-        IsVisible = false;
-        HeightRequest = 0;
-        if (Handler?.PlatformView is global::Android.Views.View view &&
-            !ReferenceEquals(view, SharedBarView))
-        {
-            view.Visibility = global::Android.Views.ViewStates.Gone;
-            InstallPageBarGuard();
-        }
-#endif
-    }
-
-#if ANDROID
-    private global::Android.Views.ViewGroup _guardParent;
-
-    private void InstallPageBarGuard()
-    {
-        if (!SharedHostInstalled)
-            return;
-
-        var view = Handler?.PlatformView as global::Android.Views.View;
-        var parent = view?.Parent as global::Android.Views.ViewGroup;
-        if (parent == null || ReferenceEquals(parent, _guardParent))
-            return;
-
-        parent.ViewTreeObserver?.AddOnPreDrawListener(new PageBarDrawGuard(this, parent));
-        _guardParent = parent;
-    }
-
-    private sealed class PageBarDrawGuard : global::Java.Lang.Object,
-        global::Android.Views.ViewTreeObserver.IOnPreDrawListener
-    {
-        private readonly WeakReference<BottomNavBar> _bar;
-        private readonly global::Android.Views.View _parent;
-
-        public PageBarDrawGuard(BottomNavBar bar, global::Android.Views.View parent)
-        {
-            _bar = new WeakReference<BottomNavBar>(bar);
-            _parent = parent;
-        }
-
-        public bool OnPreDraw()
-        {
-            if (!SharedHostInstalled || !_bar.TryGetTarget(out var bar))
-                return true;
-
-            if (bar.Handler?.PlatformView is not global::Android.Views.View view ||
-                ReferenceEquals(view, SharedBarView) ||
-                view.Parent != _parent)
-                return true;
-
-            if (view.Visibility != global::Android.Views.ViewStates.Gone)
-            {
-                view.Visibility = global::Android.Views.ViewStates.Gone;
-                global::Android.Util.Log.Info("MALPLUS", "BARWATCH pagebar forced gone");
-            }
-
-            return true;
-        }
-    }
-#endif
-
-    protected override void OnPropertyChanged([CallerMemberName] string propertyName = null)
-    {
-        base.OnPropertyChanged(propertyName);
-
-        if (propertyName == nameof(IsVisible) && IsVisible)
-            global::Android.Util.Log.Info("MALPLUS",
-                $"BARWATCH pagebar visible shared={SharedHostInstalled}");
-    }
-
-#if ANDROID
-    internal static void AttachBarWatch(global::Android.Views.View root)
-    {
-        if (root == null || ReferenceEquals(root, _watchRoot))
-            return;
-
-        _watchRoot = root;
-        // Disabled diagnostic listener to eliminate frame render overhead
-        global::Android.Util.Log.Info("MALPLUS", "BARWATCH attached");
-    }
-
-    private static global::Android.Views.View _watchRoot;
-    private static string _lastBarSignature;
-
-    private sealed class BarWatch : global::Java.Lang.Object,
-        global::Android.Views.ViewTreeObserver.IOnPreDrawListener
-    {
-        public bool OnPreDraw()
-        {
-            var signature = new System.Text.StringBuilder();
-            List<BottomNavBar> bars = Snapshot();
-
-            foreach (var bar in bars)
-            {
-                if (bar.Handler?.PlatformView is not global::Android.Views.View view)
-                    continue;
-
-                var rect = new global::Android.Graphics.Rect();
-                var visible = view.GetGlobalVisibleRect(rect) &&
-                              view.Visibility == global::Android.Views.ViewStates.Visible;
-
-                signature.Append(ReferenceEquals(view, SharedBarView) ? 'S' : 'P');
-                signature.Append(visible ? '1' : '0');
-                signature.Append('[').Append(rect.Left).Append(',').Append(rect.Top)
-                    .Append(',').Append(rect.Right).Append(',').Append(rect.Bottom)
-                    .Append("];");
-            }
-
-            var value = signature.ToString();
-            if (value == _lastBarSignature)
-                return true;
-
-            _lastBarSignature = value;
-            global::Android.Util.Log.Info("MALPLUS", "BARWATCH " + value);
-            return true;
-        }
-    }
-#endif
 
     private static List<BottomNavBar> Snapshot()
     {
@@ -305,90 +89,15 @@ public partial class BottomNavBar : ContentView
         return bars;
     }
 
-#if ANDROID
-    internal static BottomNavBar TakeSharedHostBar()
+    public void RefreshSelectionForSection(string section, bool clearOverride = false)
     {
-        lock (Instances)
-        {
-            // First pass: prefer a bar that has already been laid out and measured
-            for (var i = Instances.Count - 1; i >= 0; i--)
-            {
-                if (!Instances[i].TryGetTarget(out var bar) ||
-                    bar?.Handler?.PlatformView is not global::Android.Views.View view)
-                {
-                    Instances.RemoveAt(i);
-                    continue;
-                }
-
-                if (view.IsShown && view.Height > 0)
-                    return bar;
-            }
-
-            // Fallback: if not yet measured or during recreation, pick any valid live bar
-            for (var i = Instances.Count - 1; i >= 0; i--)
-            {
-                if (Instances[i].TryGetTarget(out var bar) &&
-                    bar?.Handler?.PlatformView is global::Android.Views.View view &&
-                    view.Context != null)
-                {
-                    return bar;
-                }
-            }
-        }
-
-        return null;
+        if (clearOverride)
+            _sectionOverride = null;
+        _appliedSection = null;
+        var effective = string.IsNullOrEmpty(_sectionOverride) ? section : _sectionOverride;
+        _appliedSection = effective;
+        SetSelectedSection(effective);
     }
-#else
-    internal static BottomNavBar TakeSharedHostBar() => null;
-#endif
-
-#if ANDROID
-    internal static void HideAllForSharedHost(global::Android.Views.View sharedView)
-    {
-        List<BottomNavBar> bars = Snapshot();
-        foreach (var bar in bars)
-            bar.HideForSharedHost(sharedView);
-    }
-
-    private void HideForSharedHost(global::Android.Views.View sharedView)
-    {
-        Opacity = 0;
-        IsVisible = false;
-        HeightRequest = 0;
-        MaximumHeightRequest = 0;
-
-        if (Handler?.PlatformView is not global::Android.Views.View view ||
-            ReferenceEquals(view, sharedView))
-            return;
-
-        view.Visibility = global::Android.Views.ViewStates.Gone;
-        InstallPageBarGuard();
-    }
-
-    internal static global::Android.Views.View FindPlatformAt(float x, float y)
-    {
-        lock (Platforms)
-        {
-            for (var i = Platforms.Count - 1; i >= 0; i--)
-            {
-                if (!Platforms[i].TryGetTarget(out var view) || view == null)
-                {
-                    Platforms.RemoveAt(i);
-                    continue;
-                }
-
-                if (!view.IsShown)
-                    continue;
-
-                var bounds = new global::Android.Graphics.Rect();
-                if (view.GetGlobalVisibleRect(bounds) && bounds.Contains((int)x, (int)y))
-                    return view;
-            }
-        }
-
-        return null;
-    }
-#endif
 
     protected override void OnParentSet()
     {
@@ -499,10 +208,17 @@ public partial class BottomNavBar : ContentView
     }
 
     private static string CurrentLocation()
-        => Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
-
-    private static string CurrentSection()
     {
+        if (Shell.Current?.CurrentPage is Views.MainTabsPage tabs)
+            return tabs.CurrentLocation;
+        return Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
+    }
+
+    private string CurrentSection()
+    {
+        if (IsSharedRootHost || Shell.Current?.CurrentPage is Views.MainTabsPage)
+            return AppShell.CurrentRootSection;
+
         var location = CurrentLocation();
         var path = location.Split(new[] { '?' }, 2)[0];
         var segments = path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
@@ -518,7 +234,7 @@ public partial class BottomNavBar : ContentView
         return Shell.Current?.CurrentItem?.Route ?? string.Empty;
     }
 
-    private static bool OnSection(string section)
+    private bool OnSection(string section)
         => string.Equals(CurrentSection(), section, StringComparison.OrdinalIgnoreCase);
 
     private static readonly ImageSource s_discoverNormal = ImageSource.FromFile("discover_compass");
@@ -612,18 +328,6 @@ public partial class BottomNavBar : ContentView
         => NavigateToRoute(SectionRoute(section, OnSection(section) && IsListSection(section)),
             section, IsListSection(section));
 
-    public bool StepSection(int delta)
-    {
-        if (delta == 0)
-            return false;
-        var index = Array.IndexOf(Sections, CurrentSection());
-        var next = index + delta;
-        if (index < 0 || next < 0 || next >= Sections.Length)
-            return false;
-        NavigateToSection(Sections[next]);
-        return true;
-    }
-
     private void NavigateToRoute(string route, string section, bool allowCurrent)
     {
         var requestId = ++_requestVersion;
@@ -699,19 +403,19 @@ public partial class BottomNavBar : ContentView
 
             _navigationInFlight = true;
             ownsNavigation = true;
-            await shell.GoToAsync(route);
-            // A bar on another root (More, Discover) navigates to a list section that
-            // already exists, and Shell drops the route query on the way; the page's
-            // own SectionActivated never fires because this is not its bar.
-            if (IsListSection(section))
+            if (shell is AppShell appShell)
             {
-                if (shell.CurrentPage is MALPlus.Views.AnimeListPage listPage)
+                await appShell.SwitchRootTabAsync(route);
+            }
+            else
+            {
+                await shell.GoToAsync(route);
+                if (IsListSection(section))
                 {
-                    listPage.ApplyRouteFromShell(route);
-                }
-                else
-                {
-                    MALPlus.Views.AnimeListPage.ClearPendingRootRoute(route);
+                    if (shell.CurrentPage is MALPlus.Views.AnimeListPage listPage)
+                        listPage.ApplyRouteFromShell(route);
+                    else
+                        MALPlus.Views.AnimeListPage.ClearPendingRootRoute(route);
                 }
             }
             MainThread.BeginInvokeOnMainThread(() =>

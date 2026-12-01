@@ -20,6 +20,7 @@
                     TitleOverlay="True"
                     TypeTag="{Binding TypeTag}"
                     ScoreTag="{Binding CardScore}"
+                    PersonalScoreTag="{Binding CardPersonalScore}"
                     SeasonTag="{Binding SeasonTag}"
                     BottomAirTag="{Binding BottomAirTag}"
                     BadgeVisible="True"
@@ -29,11 +30,21 @@
                     RankTag="{Binding RankBind}"
                      IndicatorsVisible="{Binding ShowEntryIndicators}"
                      TagsPresent="{Binding HasTags}"
-                     NotePresent="{Binding HasNote}">
+                     NotePresent="{Binding HasNote}"
+                     QuickStepEnabled="{Binding QuickStepEnabled, Source={x:Reference Root}}">
                     <controls:AnimePosterCard.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnCellTapped" />
                     </controls:AnimePosterCard.GestureRecognizers>
                 </controls:AnimePosterCard>
+            </DataTemplate>
+
+            <DataTemplate x:Key="DetailedListCellTemplate">
+                <controls:AnimeDetailedListCard
+                    PosterUrl="{Binding ImgUrl}">
+                    <controls:AnimeDetailedListCard.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnCellTapped" />
+                    </controls:AnimeDetailedListCard.GestureRecognizers>
+                </controls:AnimeDetailedListCard>
             </DataTemplate>
         </ResourceDictionary>
     </ContentView.Resources>

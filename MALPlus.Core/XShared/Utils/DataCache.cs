@@ -110,14 +110,14 @@ namespace MALPlus.XShared.Utils
                     await DataCacheService.SaveData(
                         new Tuple<DateTime, IEnumerable<AnimeLibraryItemData>>(DateTime.UtcNow,
                             data.Select(item => item as AnimeLibraryItemData)),
-                        $"{(mode == AnimeListWorkModes.Anime ? "anime" : "manga")}_data_{user.ToLower()}.json", "");
+                        $"anime_data_v2_{user.ToLower()}.json", "");
                 }
                 else
                 {
                     await DataCacheService.SaveData(
                         new Tuple<DateTime, IEnumerable<MangaLibraryItemData>>(DateTime.UtcNow,
                             data.Select(item => item as MangaLibraryItemData)),
-                        $"{(mode == AnimeListWorkModes.Anime ? "anime" : "manga")}_data_{user.ToLower()}.json", "");
+                        $"manga_data_v2_{user.ToLower()}.json", "");
                 }
             }
             catch (Exception)
@@ -139,7 +139,7 @@ namespace MALPlus.XShared.Utils
                     var jsonObj =
                         await
                             DataCacheService.RetrieveData<Tuple<DateTime, List<AnimeLibraryItemData>>>(
-                                $"{(mode == AnimeListWorkModes.Anime ? "anime" : "manga")}_data_{user.ToLower()}.json",
+                                $"anime_data_v2_{user.ToLower()}.json",
                                 "", 0);
                     if (jsonObj?.Item2 == null)
                         return null;
@@ -166,7 +166,7 @@ namespace MALPlus.XShared.Utils
                     var jsonObj =
                         await
                             DataCacheService.RetrieveData<Tuple<DateTime, List<MangaLibraryItemData>>>(
-                                $"{(mode == AnimeListWorkModes.Anime ? "anime" : "manga")}_data_{user.ToLower()}.json",
+                                $"manga_data_v2_{user.ToLower()}.json",
                                 "", 0);
                     if (jsonObj?.Item2 == null)
                         return null;

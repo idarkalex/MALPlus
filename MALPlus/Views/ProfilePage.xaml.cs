@@ -9,8 +9,6 @@ namespace MALPlus.Views;
 [QueryProperty(nameof(TargetUser), "user")]
 public partial class ProfilePage : ContentPage, ITabSwipeHost
 {
-    private bool _initialized;
-
     public string TargetUser { get; set; }
 
     private ProfilePageViewModel Vm => (ProfilePageViewModel)BindingContext;
@@ -18,7 +16,11 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
     public ProfilePage()
     {
         InitializeComponent();
-        BindingContext = ViewModelLocator.ProfilePage;
+        // One view model per page. The shared singleton meant two profiles open in the stack
+        // (yours and a friend's) were writing to the same screen: when the older page came back
+        // it reloaded its own user over the newer one, which is why a friend's profile kept
+        // showing your data. FriendsFeeds still uses the singleton for its own friend lookups.
+        BindingContext = new ProfilePageViewModel();
     }
 
     protected override async void OnAppearing()
@@ -26,10 +28,10 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         base.OnAppearing();
         BackgroundColor = MALPlus.Services.ThemeService.CurrentBackground;
         ApplyProfileTabColors();
-        if (_initialized)
-            return;
-        _initialized = true;
 
+        // Always revalidate. The view model is a singleton, so coming back to a page that was
+        // left open on another user (A -> B -> back) used to keep showing B's profile because
+        // this page had already done its one load. The VM no-ops when the user is unchanged.
         var user = TargetUser ?? Credentials.UserName;
         var args = new ProfilePageNavigationArgs
         {
@@ -73,6 +75,11 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine("MALPLUS Profile refresh failed: " + ex.Message);
+        }
+        finally
+        {
+            // Nobody else puts the arrow away now that IsRefreshing is not bound.
+            ProfileRefresh.IsRefreshing = false;
         }
     }
 
@@ -210,7 +217,14 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
     {
         if (e?.Parameter is MALPlus.Models.Models.MalUser user && !string.IsNullOrEmpty(user.Name))
         {
-            await Shell.Current.GoToAsync($"profile?user={Uri.EscapeDataString(user.Name)}");
+            try
+            {
+                await Shell.Current.GoToAsync($"profile?user={Uri.EscapeDataString(user.Name)}");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("MALPLUS friend nav failed: " + ex.Message);
+            }
         }
     }
 

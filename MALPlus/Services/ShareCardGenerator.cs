@@ -500,7 +500,7 @@ public static class ShareCardGenerator
             canvas.DrawRoundRect(b1Rect, 14, 14, boxBorderPaint);
 
             scoreNumPaint.Color = new SKColor(0xFB, 0xBF, 0x24); // Gold
-            string myScoreStr = $"★ {model.Score}";
+            string myScoreStr = $"{model.Score}";
             canvas.DrawText(myScoreStr, b1Rect.MidX, currentY + 44, scoreNumPaint);
             canvas.DrawText("My score", b1Rect.MidX, currentY + 76, scoreLblPaint);
 
@@ -526,7 +526,7 @@ public static class ShareCardGenerator
             canvas.DrawRoundRect(singleRect, 14, 14, boxBorderPaint);
 
             scoreNumPaint.Color = new SKColor(0x10, 0xB9, 0x81); // Emerald
-            string commStr = model.GlobalScore > 0 ? $"★ {model.GlobalScore:F2}" : "N/A";
+            string commStr = model.GlobalScore > 0 ? $"{model.GlobalScore:F2}" : "N/A";
             canvas.DrawText(commStr, singleRect.MidX, currentY + 44, scoreNumPaint);
             canvas.DrawText("MAL Community Score", singleRect.MidX, currentY + 76, scoreLblPaint);
         }

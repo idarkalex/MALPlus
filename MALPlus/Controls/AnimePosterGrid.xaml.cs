@@ -1,4 +1,6 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
@@ -54,6 +56,38 @@ public partial class AnimePosterGrid : ContentView
 
     private bool _spanApplied;
     private double _lastWidth = -1;
+    private double _lockedMinCardWidth;
+    private int _firstVisibleItemIndex;
+    private int _firstVisibleRow;
+    private bool _isResettingWinLayout;
+    private bool _winRowsRebuildNeeded;
+    private IEnumerable _logicalItemsSource;
+    private ObservableCollection<PosterRow> _winRows;
+    private DataTemplate _winRowTemplate;
+
+    private bool UseWinRowGrid => OperatingSystem.IsWindows() && !FixedHeight && !IsDetailedListActive;
+
+    private bool IsDetailedListActive => DetailedListEnabled && MALPlus.XShared.Utils.Settings.PosterListLayoutMode == 1;
+
+    public int MapVisibleIndexToItemIndex(int visibleIndex)
+    {
+        if (visibleIndex < 0)
+            return visibleIndex;
+        return UseWinRowGrid
+            ? (visibleIndex + 1) * Math.Max(1, _appliedSpan) - 1
+            : visibleIndex;
+    }
+
+    public void LockMinimumCardWidth(double minCardWidth)
+    {
+        if (minCardWidth > 80d)
+            _lockedMinCardWidth = minCardWidth;
+    }
+
+    public void ClearMinimumCardWidth()
+    {
+        _lockedMinCardWidth = 0d;
+    }
 
     /// <summary>
     ///     How many upcoming items get their countdown resolved ahead of the scroll.
@@ -79,20 +113,50 @@ public partial class AnimePosterGrid : ContentView
             oldNotifier.CollectionChanged -= grid.OnItemsSourceCollectionChanged;
         if (newValue is INotifyCollectionChanged newNotifier)
             newNotifier.CollectionChanged += grid.OnItemsSourceCollectionChanged;
-        grid.Inner.ItemsSource = newValue as IEnumerable;
+        grid._logicalItemsSource = newValue as IEnumerable;
+        grid._firstVisibleRow = 0;
+        grid._firstVisibleItemIndex = 0;
+        if (grid.UseWinRowGrid)
+            grid._winRowsRebuildNeeded = true;
+        else
+            grid.Inner.ItemsSource = newValue as IEnumerable;
         grid._airWarmed = 0;
         grid.ScheduleApplyLayout(force: true);
         grid.WarmAirTimes();
     }
 
-    /// <summary>
-    ///     A fixed-height grid lives inside a ScrollView, so it has to grow as items stream in.
-    ///     Infinite scroll appends to the same collection, so the warm window is extended here
-    ///     too: without it only the first screenful of a long grid would ever be resolved ahead
-    ///     of the scroll. A reset means a different list, so the window starts over.
-    /// </summary>
     private void OnItemsSourceCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
     {
+        if (UseWinRowGrid)
+        {
+            if (e.Action == NotifyCollectionChangedAction.Add &&
+                _spanApplied &&
+                !_winRowsRebuildNeeded &&
+                _winRows != null &&
+                _appliedSpan > 0 &&
+                e.NewItems != null &&
+                e.NewItems.Count > 0 &&
+                e.NewStartingIndex >= 0 &&
+                e.NewStartingIndex + e.NewItems.Count == CountItems(_logicalItemsSource))
+            {
+                AppendWinItems(e.NewItems);
+                IsEmpty = false;
+            }
+            else
+            {
+                if (e.Action == NotifyCollectionChangedAction.Reset)
+                {
+                    _airWarmed = 0;
+                    _firstVisibleRow = 0;
+                    _firstVisibleItemIndex = 0;
+                }
+                _winRowsRebuildNeeded = true;
+                ScheduleApplyLayout(force: true);
+            }
+            WarmAirTimes();
+            return;
+        }
+
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             _airWarmed = 0;
@@ -123,7 +187,8 @@ public partial class AnimePosterGrid : ContentView
     /// </summary>
     private void WarmAirTimes()
     {
-        if (ItemsView.ItemsSource is not IEnumerable source)
+        var source = _logicalItemsSource ?? ItemsView.ItemsSource;
+        if (source == null)
             return;
 
         // Only anime air. A manga card is skipped outright rather than queued behind the gate for
@@ -139,7 +204,9 @@ public partial class AnimePosterGrid : ContentView
             var target = Math.Min(count, _airWarmed + AirWarmWindow);
             for (var i = _airWarmed; i < target; i++)
             {
-                if (list[i] is AnimeItemViewModel item && item.ParentAbstraction?.RepresentsAnime == true)
+                if (list[i] is AnimeItemViewModel item &&
+                    item.ParentAbstraction?.RepresentsAnime == true &&
+                    (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
                     item.RefreshTimeTillNextAirInBackground();
             }
             _airWarmed = target;
@@ -155,7 +222,9 @@ public partial class AnimePosterGrid : ContentView
                     break;
                 if (index >= warmed)
                 {
-                    if (obj is AnimeItemViewModel item && item.ParentAbstraction?.RepresentsAnime == true)
+                    if (obj is AnimeItemViewModel item &&
+                        item.ParentAbstraction?.RepresentsAnime == true &&
+                        (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
                         item.RefreshTimeTillNextAirInBackground();
                 }
                 index++;
@@ -170,9 +239,22 @@ public partial class AnimePosterGrid : ContentView
     /// </summary>
     private void OnItemsScrolled(object sender, ItemsViewScrolledEventArgs e)
     {
+        if (!_isResettingWinLayout && e.FirstVisibleItemIndex >= 0)
+        {
+            if (UseWinRowGrid)
+            {
+                _firstVisibleRow = e.FirstVisibleItemIndex;
+                _firstVisibleItemIndex = _firstVisibleRow * Math.Max(1, _appliedSpan);
+            }
+            else
+            {
+                _firstVisibleItemIndex = e.FirstVisibleItemIndex;
+            }
+        }
         if (e.LastVisibleItemIndex < 0 || _airWarmed == 0)
             return;
-        if (e.LastVisibleItemIndex >= _airWarmed - AirWarmWindow / 2)
+        var lastItem = MapVisibleIndexToItemIndex(e.LastVisibleItemIndex);
+        if (lastItem >= _airWarmed - AirWarmWindow / 2)
             WarmAirTimes();
     }
 
@@ -231,8 +313,50 @@ public partial class AnimePosterGrid : ContentView
         set => SetValue(ShowEntryIndicatorsProperty, value);
     }
 
+    public static readonly BindableProperty QuickStepEnabledProperty =
+        BindableProperty.Create(nameof(QuickStepEnabled), typeof(bool), typeof(AnimePosterGrid), true);
+
+    /// <summary>
+    ///     Enables the quick +/- episode buttons and moves airing/rank badges to the top-right.
+    ///     True only on the user's own anime/manga library lists; false on rankings, seasonal, adapted, etc.
+    /// </summary>
+    public bool QuickStepEnabled
+    {
+        get => (bool)GetValue(QuickStepEnabledProperty);
+        set => SetValue(QuickStepEnabledProperty, value);
+    }
+
+    public static readonly BindableProperty DetailedListEnabledProperty =
+        BindableProperty.Create(nameof(DetailedListEnabled), typeof(bool), typeof(AnimePosterGrid), false,
+            propertyChanged: (b, o, n) =>
+            {
+                if ((bool)o != (bool)n)
+                    ((AnimePosterGrid)b).ScheduleApplyLayout(force: true, refreshAdapter: true);
+            });
+
+    /// <summary>
+    ///     Allows switching to Detailed List layout when Settings.PosterListLayoutMode == 1.
+    ///     True only on the user's own anime/manga library lists.
+    /// </summary>
+    public bool DetailedListEnabled
+    {
+        get => (bool)GetValue(DetailedListEnabledProperty);
+        set => SetValue(DetailedListEnabledProperty, value);
+    }
+
     /// <summary>Raised with the bound item when a card is tapped.</summary>
     public event EventHandler<object> ItemTapped;
+
+    /// <summary>
+    ///     Enables or disables hit-testing across the grid wrapper and its underlying CollectionView
+    ///     so a double-click cannot hit cells mid-navigation.
+    /// </summary>
+    public void SetInteractionEnabled(bool enabled)
+    {
+        InputTransparent = !enabled;
+        if (ItemsView != null)
+            ItemsView.InputTransparent = !enabled;
+    }
 
     /// <summary>
     ///     Raised with the bound item on a long press.
@@ -304,15 +428,18 @@ public partial class AnimePosterGrid : ContentView
 
     private double EffectiveSpacing => Spacing > 0
         ? Spacing
-        : (MALPlus.XShared.Utils.Settings.PosterGridSpacing ? 8d : DefaultSpacing);
+        : MALPlus.XShared.Utils.Settings.PosterGridSpacingDp;
 
     public AnimePosterGrid()
     {
         InitializeComponent();
         var gap = EffectiveSpacing;
+        var initFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+            ? AnimePosterCard.GetTitleFooterHeight(130d)
+            : 0d;
         CellWidth = 130d;
-        CellHeight = DefaultCellHeight;
-        RowHeight = DefaultCellHeight + gap;
+        CellHeight = DefaultCellHeight + initFooter;
+        RowHeight = CellHeight + gap;
         ItemsView.Scrolled += OnItemsScrolled;
         SizeChanged += OnGridSizeChanged;
         Loaded += OnGridLoaded;
@@ -330,12 +457,18 @@ public partial class AnimePosterGrid : ContentView
         MALPlus.XShared.Utils.Settings.GridColumnsChanged += OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged += OnGridLayoutSettingChanged;
     }
 
     private void UnsubscribeLayoutSettings()
     {
         MALPlus.XShared.Utils.Settings.GridColumnsChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged -= OnGridLayoutSettingChanged;
     }
 
     private void OnGridLayoutSettingChanged()
@@ -366,10 +499,11 @@ public partial class AnimePosterGrid : ContentView
     {
         if (Width > 0)
         {
+#if !WINDOWS
             var gap = EffectiveSpacing;
             var span = EffectiveSpan(Width);
             UpdateCellMetrics(Width, gap, span);
-
+#endif
             if (Math.Abs(Width - _lastWidth) >= 1.0)
             {
                 _lastWidth = Width;
@@ -414,12 +548,18 @@ public partial class AnimePosterGrid : ContentView
         if (Span > 0)
             return Span;
 
-        if (DeviceInfo.Platform != DevicePlatform.WinUI)
+        if (DeviceInfo.Platform == DevicePlatform.WinUI)
         {
-            var userColumns = MALPlus.XShared.Utils.Settings.GridColumns;
-            if (userColumns > 0)
-                return userColumns;
+            var gap = EffectiveSpacing;
+            var usable = Math.Max(0, availableWidth - (FixedHeight ? 0d : 18d) - gap * 2);
+            var minCard = _lockedMinCardWidth > 80d ? _lockedMinCardWidth : 144d;
+            var desktopSpan = (int)Math.Floor((usable + gap) / (minCard + gap));
+            return Math.Clamp(desktopSpan, 2, 8);
         }
+
+        var userColumns = MALPlus.XShared.Utils.Settings.GridColumns;
+        if (userColumns > 0)
+            return userColumns;
 
         if (availableWidth <= 0)
             return DefaultSpan;
@@ -446,9 +586,11 @@ public partial class AnimePosterGrid : ContentView
         base.OnSizeAllocated(width, height);
         if (width <= 0)
             return;
+#if !WINDOWS
         var gap = EffectiveSpacing;
         var span = EffectiveSpan(width);
         UpdateCellMetrics(width, gap, span);
+#endif
         if (Math.Abs(width - _lastWidth) < 1.0)
             return;
         _lastWidth = width;
@@ -476,7 +618,11 @@ public partial class AnimePosterGrid : ContentView
         if (wantedCellWidth <= 0)
             return;
 
-        var wantedCellHeight = Math.Round(wantedCellWidth * 1.5d);
+        var posterHeight = Math.Round(wantedCellWidth * 1.5d);
+        var titleFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+            ? AnimePosterCard.GetTitleFooterHeight(wantedCellWidth)
+            : 0d;
+        var wantedCellHeight = posterHeight + titleFooter;
         var wantedRowHeight = wantedCellHeight + gap;
 
         if (Math.Abs(CellWidth - wantedCellWidth) > 0.5)
@@ -520,19 +666,28 @@ public partial class AnimePosterGrid : ContentView
 
     private int _appliedSpan = -1;
 
+    private static int CountItems(IEnumerable source)
+    {
+        if (source == null)
+            return 0;
+        if (source is ICollection col)
+            return col.Count;
+        if (source is IList list)
+            return list.Count;
+        return source.Cast<object>().Count();
+    }
+
     private void ApplyLayout(bool force, bool refreshAdapter = false)
     {
-        // The empty state has to be correct even before the control has a width, otherwise a grid
-        // that never gets sized would stay hidden forever.
-        var count = (ItemsView.ItemsSource as ICollection)?.Count
-                    ?? (ItemsView.ItemsSource as IList)?.Count
-                    ?? (ItemsView.ItemsSource as IEnumerable)?.Cast<object>().Count()
-                    ?? 0;
+        var count = CountItems(_logicalItemsSource ?? ItemsView.ItemsSource);
         IsEmpty = count == 0;
 
         var availableWidth = _lastWidth > 0 ? _lastWidth : (Width > 0 ? Width : 0);
         if (availableWidth <= 0)
         {
+            if (UseWinRowGrid)
+                return;
+
             try
             {
                 var displayWidth = DeviceDisplay.Current.MainDisplayInfo.Width / DeviceDisplay.Current.MainDisplayInfo.Density;
@@ -540,6 +695,60 @@ public partial class AnimePosterGrid : ContentView
                     availableWidth = displayWidth;
             }
             catch { }
+        }
+
+        if (IsDetailedListActive)
+        {
+            if (Padding != Thickness.Zero)
+                Padding = Thickness.Zero;
+
+            var listTemplate = (DataTemplate)Root.Resources["DetailedListCellTemplate"];
+            bool layoutChanged = ItemsView.ItemsLayout is not LinearItemsLayout || !ReferenceEquals(_appliedTemplate, listTemplate);
+
+            if (ItemsView.ItemsLayout is not LinearItemsLayout)
+            {
+                ItemsView.ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical)
+                {
+                    ItemSpacing = 0
+                };
+            }
+
+            if (!ReferenceEquals(_appliedTemplate, listTemplate))
+            {
+                _appliedTemplate = listTemplate;
+                ItemsView.ItemTemplate = listTemplate;
+            }
+
+            if (_logicalItemsSource != null && !ReferenceEquals(ItemsView.ItemsSource, _logicalItemsSource))
+            {
+                ItemsView.ItemsSource = _logicalItemsSource;
+            }
+
+            _appliedSpan = 1;
+            _spanApplied = true;
+
+#if ANDROID
+            if (layoutChanged || refreshAdapter)
+            {
+                if (ItemsView.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
+                {
+                    rv.Post(() =>
+                    {
+                        try
+                        {
+                            rv.GetAdapter()?.NotifyDataSetChanged();
+                            rv.RequestLayout();
+                            rv.Invalidate();
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[AnimePosterGrid] RV detailed update failed: {ex.Message}");
+                        }
+                    });
+                }
+            }
+#endif
+            return;
         }
 
         var gap = EffectiveSpacing;
@@ -550,6 +759,7 @@ public partial class AnimePosterGrid : ContentView
             force = true;
         }
 
+        var wasApplied = _spanApplied;
         var span = EffectiveSpan(availableWidth);
         var spanChanged = _appliedSpan != span;
         if (spanChanged)
@@ -558,7 +768,10 @@ public partial class AnimePosterGrid : ContentView
             force = true;
         }
 
+        var prevWidth = CellWidth;
+        var prevHeight = CellHeight;
         UpdateCellMetrics(availableWidth, gap, span);
+        var sizeChanged = Math.Abs(prevWidth - CellWidth) > 0.5 || Math.Abs(prevHeight - CellHeight) > 0.5;
 
         if (FixedHeight)
         {
@@ -572,8 +785,84 @@ public partial class AnimePosterGrid : ContentView
             }
         }
 
-        // On Windows and Android, modify the existing GridItemsLayout's Span and item spacing directly
-        // so the platform view dynamically updates without re-instantiation bugs.
+        if (UseWinRowGrid)
+        {
+            _winRowTemplate ??= new DataTemplate(() => new PosterRowView(this));
+
+            if (ItemsView.ItemsLayout is not LinearItemsLayout existingLinear)
+            {
+                ItemsView.ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical)
+                {
+                    ItemSpacing = gap
+                };
+            }
+            else if (Math.Abs(existingLinear.ItemSpacing - gap) > 0.1)
+            {
+                existingLinear.ItemSpacing = gap;
+            }
+
+            if (!ReferenceEquals(ItemsView.ItemTemplate, _winRowTemplate))
+                ItemsView.ItemTemplate = _winRowTemplate;
+
+            if (!wasApplied || spanChanged || _winRowsRebuildNeeded || !ReferenceEquals(ItemsView.ItemsSource, _winRows))
+            {
+                var savedItemIdx = spanChanged ? _firstVisibleItemIndex : 0;
+                _winRows = BuildPosterRows(_logicalItemsSource, span, CellWidth, CellHeight, gap);
+                _winRowsRebuildNeeded = false;
+                _isResettingWinLayout = true;
+                ItemsView.ItemsSource = _winRows;
+                _spanApplied = true;
+                Dispatcher.Dispatch(() =>
+                {
+                    try
+                    {
+                        if (spanChanged && savedItemIdx > 0 && _winRows.Count > 0)
+                        {
+                            var targetRow = Math.Clamp(savedItemIdx / span, 0, _winRows.Count - 1);
+                            ItemsView.ScrollTo(targetRow, -1, ScrollToPosition.Start, animate: false);
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        _isResettingWinLayout = false;
+                    }
+                });
+            }
+            else if (sizeChanged && _winRows != null)
+            {
+                // Update existing row dimensions in place without replacing ItemsSource (prevents WinUI cell flash).
+                foreach (var row in _winRows)
+                    row.UpdateMetrics(CellWidth, CellHeight, gap);
+                _spanApplied = true;
+            }
+            else
+            {
+                _spanApplied = true;
+            }
+            return;
+        }
+
+#if WINDOWS
+        if (!wasApplied || spanChanged || ItemsView.ItemsLayout is not GridItemsLayout)
+        {
+            ItemsView.ItemsLayout = new GridItemsLayout(span, ItemsLayoutOrientation.Vertical)
+            {
+                HorizontalItemSpacing = gap,
+                VerticalItemSpacing = gap
+            };
+            _spanApplied = true;
+            SyncWinUiUniformGridLayout(span);
+        }
+        else if (ItemsView.ItemsLayout is GridItemsLayout winExistingGrid)
+        {
+            if (Math.Abs(winExistingGrid.HorizontalItemSpacing - gap) > 0.1)
+                winExistingGrid.HorizontalItemSpacing = gap;
+            if (Math.Abs(winExistingGrid.VerticalItemSpacing - gap) > 0.1)
+                winExistingGrid.VerticalItemSpacing = gap;
+            SyncWinUiUniformGridLayout(span);
+        }
+#else
         if (ItemsView.ItemsLayout is GridItemsLayout existingGrid)
         {
             if (existingGrid.Span != span)
@@ -596,6 +885,7 @@ public partial class AnimePosterGrid : ContentView
             };
             _spanApplied = true;
         }
+#endif
 
 #if ANDROID
         if (spanChanged || refreshAdapter)
@@ -643,6 +933,187 @@ public partial class AnimePosterGrid : ContentView
             CellMargin = NoMargin;
         }
     }
+
+    internal DataTemplate ResolveCellTemplate() => CellTemplate ?? (DataTemplate)Root.Resources["DefaultCellTemplate"];
+
+    private static ObservableCollection<PosterRow> BuildPosterRows(
+        IEnumerable source, int span, double cellWidth, double cellHeight, double gap)
+    {
+        var rows = new ObservableCollection<PosterRow>();
+        if (source == null || span <= 0)
+            return rows;
+
+        var buffer = new List<object>(span);
+        foreach (var item in source)
+        {
+            buffer.Add(item);
+            if (buffer.Count == span)
+            {
+                rows.Add(new PosterRow(buffer, cellWidth, cellHeight, gap));
+                buffer = new List<object>(span);
+            }
+        }
+        if (buffer.Count > 0)
+            rows.Add(new PosterRow(buffer, cellWidth, cellHeight, gap));
+        return rows;
+    }
+
+    private void AppendWinItems(IList newItems)
+    {
+        if (_winRows == null || _appliedSpan <= 0 || newItems == null || newItems.Count == 0)
+            return;
+
+        var gap = EffectiveSpacing;
+        int idx = 0;
+        if (_winRows.Count > 0 && _winRows[^1].Items.Count < _appliedSpan)
+        {
+            var merged = new List<object>(_appliedSpan);
+            merged.AddRange(_winRows[^1].Items);
+            while (idx < newItems.Count && merged.Count < _appliedSpan)
+                merged.Add(newItems[idx++]);
+            _winRows[^1] = new PosterRow(merged, CellWidth, CellHeight, gap);
+        }
+
+        while (idx < newItems.Count)
+        {
+            var chunk = new List<object>(_appliedSpan);
+            while (idx < newItems.Count && chunk.Count < _appliedSpan)
+                chunk.Add(newItems[idx++]);
+            _winRows.Add(new PosterRow(chunk, CellWidth, CellHeight, gap));
+        }
+    }
+
+    private sealed class PosterRow
+    {
+        public IReadOnlyList<object> Items { get; }
+        public double CellWidth { get; private set; }
+        public double CellHeight { get; private set; }
+        public double Gap { get; private set; }
+
+        public event Action MetricsChanged;
+
+        public PosterRow(IReadOnlyList<object> items, double cellWidth, double cellHeight, double gap)
+        {
+            Items = items;
+            CellWidth = cellWidth;
+            CellHeight = cellHeight;
+            Gap = gap;
+        }
+
+        public void UpdateMetrics(double cellWidth, double cellHeight, double gap)
+        {
+            CellWidth = cellWidth;
+            CellHeight = cellHeight;
+            Gap = gap;
+            MetricsChanged?.Invoke();
+        }
+    }
+
+    private sealed class PosterRowView : HorizontalStackLayout
+    {
+        private readonly AnimePosterGrid _owner;
+        private PosterRow _boundRow;
+
+        public PosterRowView(AnimePosterGrid owner)
+        {
+            _owner = owner;
+            HorizontalOptions = LayoutOptions.Start;
+        }
+
+        private void ApplyChildMetrics()
+        {
+            if (_boundRow == null)
+                return;
+            Spacing = _boundRow.Gap;
+            HeightRequest = _boundRow.CellHeight;
+            for (int i = 0; i < Children.Count; i++)
+            {
+                if (Children[i] is not View v)
+                    continue;
+                if (i < _boundRow.Items.Count)
+                {
+                    v.WidthRequest = _boundRow.CellWidth;
+                    v.HeightRequest = _boundRow.CellHeight;
+                }
+            }
+        }
+
+        private void OnRowMetricsChanged() => MainThread.BeginInvokeOnMainThread(ApplyChildMetrics);
+
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            if (_boundRow != null)
+            {
+                _boundRow.MetricsChanged -= OnRowMetricsChanged;
+                _boundRow = null;
+            }
+
+            if (BindingContext is not PosterRow row)
+            {
+                foreach (var child in Children)
+                {
+                    if (child is View v)
+                    {
+                        v.IsVisible = false;
+                        v.BindingContext = null;
+                    }
+                }
+                return;
+            }
+
+            _boundRow = row;
+            _boundRow.MetricsChanged += OnRowMetricsChanged;
+            Spacing = row.Gap;
+            HeightRequest = row.CellHeight;
+            var template = _owner.ResolveCellTemplate();
+            while (Children.Count < row.Items.Count)
+            {
+                if (template.CreateContent() is View card)
+                    Children.Add(card);
+                else
+                    break;
+            }
+
+            for (int i = 0; i < Children.Count; i++)
+            {
+                if (Children[i] is not View v)
+                    continue;
+                if (i < row.Items.Count)
+                {
+                    v.WidthRequest = row.CellWidth;
+                    v.HeightRequest = row.CellHeight;
+                    v.BindingContext = row.Items[i];
+                    v.IsVisible = true;
+                }
+                else
+                {
+                    v.IsVisible = false;
+                    v.BindingContext = null;
+                }
+            }
+        }
+    }
+
+#if WINDOWS
+    private void SyncWinUiUniformGridLayout(int span)
+    {
+        try
+        {
+            if (ItemsView?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.ItemsView nativeIv &&
+                nativeIv.Layout is Microsoft.UI.Xaml.Controls.UniformGridLayout ugl)
+            {
+                ugl.MaximumRowsOrColumns = span;
+                if (CellWidth > 0)
+                    ugl.MinItemWidth = CellWidth;
+                if (CellHeight > 0)
+                    ugl.MinItemHeight = CellHeight;
+                ugl.ItemsStretch = Microsoft.UI.Xaml.Controls.UniformGridLayoutItemsStretch.None;
+            }
+        }
+        catch { }
+    }
+#endif
 
 private static readonly Thickness NoMargin = new Thickness(0);
 private DataTemplate _appliedTemplate;

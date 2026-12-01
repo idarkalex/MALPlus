@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Full screen cover viewer, dropped into a details page.
+     Layout note: ZoomHost is declared before TopBar so the chrome draws and hit-tests over it. -->
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MALPlus.Controls.ImageViewerOverlay"
+             IsVisible="False">
+    <Grid x:Name="Root" IsVisible="False" BackgroundColor="{DynamicResource EmBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Clipped host: gestures sit on this fixed-coordinate host rather than on the scaled Image
+             so scaling/translating FullImage never feeds back into touch coordinates. -->
+        <Grid Grid.Row="1" x:Name="ZoomHost" IsClippedToBounds="True" BackgroundColor="Transparent">
+            <Image x:Name="FullImage" Aspect="AspectFit"
+                   Scale="1" TranslationX="0" TranslationY="0"
+                   InputTransparent="True" />
+        </Grid>
+
+        <!-- Seamless top chrome matching MALPlus squircle button & panel aesthetic -->
+        <Grid x:Name="TopBar" Grid.Row="0" RowDefinitions="Auto,Auto"
+              Padding="16,10" BackgroundColor="{DynamicResource EmBackground}">
+
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Border x:Name="ShareButton" Grid.Column="1"
+                        BackgroundColor="{DynamicResource EmAccent}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 10" HeightRequest="36" Padding="14,0"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnShareTapped" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center" InputTransparent="True">
+                        <Label Text="&#xf1e0;" FontFamily="FontAwesome" FontSize="12" TextColor="White"
+                               VerticalOptions="Center" />
+                        <Label Text="Share" FontFamily="InterSemiBold" FontSize="13" TextColor="White"
+                               VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+
+                <Border x:Name="SaveButton" Grid.Column="2"
+                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 10" HeightRequest="36" Padding="14,0"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSaveTapped" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center" InputTransparent="True">
+                        <Label Text="&#xf019;" FontFamily="FontAwesome" FontSize="12"
+                               TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                        <Label x:Name="SaveLabel" Text="Save" FontFamily="InterSemiBold" FontSize="13"
+                               TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+
+                <Border x:Name="CloseButton" Grid.Column="3"
+                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 10" HeightRequest="36" WidthRequest="36"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnCloseTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="&#xf00d;" FontFamily="FontAwesome" FontSize="14"
+                           TextColor="{StaticResource BrushText}"
+                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                </Border>
+            </Grid>
+
+            <Label x:Name="TitleLabel" Grid.Row="1" Margin="0,12,0,4"
+                   FontFamily="InterBold" FontSize="22" LineHeight="1.15"
+                   TextColor="{StaticResource BrushText}"
+                   MaxLines="2" LineBreakMode="TailTruncation" />
+        </Grid>
+
+        <!-- Inline status pill -->
+        <Border x:Name="StatusPill" Grid.Row="1" IsVisible="False" Opacity="0"
+                HorizontalOptions="Fill" VerticalOptions="End"
+                Margin="20,0,20,32" Padding="16,10"
+                BackgroundColor="{DynamicResource EmAccent}" Stroke="{DynamicResource EmAccent}" StrokeThickness="1"
+                StrokeShape="RoundRectangle 12">
+            <Label x:Name="StatusLabel" Text="" FontFamily="InterSemiBold" FontSize="13"
+                   TextColor="White" HorizontalOptions="Center"
+                   HorizontalTextAlignment="Center" LineBreakMode="CharacterWrap" MaxLines="3" />
+        </Border>
+
+        <!-- 1:1 reset chip shown while zoomed -->
+        <Border x:Name="ResetZoomButton" Grid.Row="1" IsVisible="False"
+                HorizontalOptions="End" VerticalOptions="End"
+                Margin="0,0,18,22" Padding="12,8"
+                BackgroundColor="{DynamicResource EmSheet}"
+                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                StrokeShape="RoundRectangle 10">
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnResetZoomTapped" />
+            </Border.GestureRecognizers>
+            <Label Text="1:1" FontFamily="InterSemiBold" FontSize="12.5"
+                   TextColor="{StaticResource BrushText}" InputTransparent="True" />
+        </Border>
+    </Grid>
+</ContentView>

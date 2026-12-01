@@ -20,9 +20,25 @@ namespace MALPlus.Views;
     [QueryProperty(nameof(RouteSeason), "season")]
     [QueryProperty(nameof(RouteYear), "year")]
     [QueryProperty(nameof(SourceUser), "user")]
-public partial class AnimeListPage : ContentPage
+public partial class AnimeListPage : ContentPage, ITabSwipeHost
 {
     private string _rootRoute;
+    internal BottomNavBar HostBottomNav { get; set; }
+    internal Func<string> HostLocationProvider { get; set; }
+    internal View HostedContent { get; set; }
+    private BottomNavBar EffectiveBottomNav => HostBottomNav ?? BottomNav;
+
+    internal void HandleHostAppearing() => OnAppearing();
+
+    internal void HandleHostDisappearing() => OnDisappearing();
+
+    protected override void OnBindingContextChanged()
+    {
+        base.OnBindingContextChanged();
+        if (HostedContent != null && !ReferenceEquals(HostedContent.BindingContext, BindingContext))
+            HostedContent.BindingContext = BindingContext;
+    }
+
     internal string RootRoute
     {
         get => _rootRoute;
@@ -45,6 +61,8 @@ public partial class AnimeListPage : ContentPage
                 BindingContext = ViewModelLocator.AnimeList;
                 Vm.WorkMode = AnimeListWorkModes.Anime;
             }
+            if (HostedContent != null)
+                HostedContent.BindingContext = BindingContext;
 
             if (Vm != null)
             {
@@ -60,7 +78,7 @@ public partial class AnimeListPage : ContentPage
 
     internal void PreloadRootData()
     {
-        if (string.IsNullOrEmpty(RootRoute))
+        if (string.IsNullOrEmpty(RootRoute) || _applied || HasPendingRootRouteFor(RootRoute))
             return;
         var isManga = string.Equals(RootRoute, "manga", StringComparison.OrdinalIgnoreCase);
         var mode = isManga ? (int)AnimeListWorkModes.Manga : (int)AnimeListWorkModes.Anime;
@@ -75,6 +93,16 @@ public partial class AnimeListPage : ContentPage
     private static DateTime _pendingRootRouteAt;
     private string _rootResetSuppressedFor;
     private DateTime _rootResetSuppressedAt;
+
+    private static bool HasPendingRootRouteFor(string rootRoute)
+    {
+        var pending = _pendingRootRoute;
+        if (string.IsNullOrEmpty(pending) || string.IsNullOrEmpty(rootRoute))
+            return false;
+        if ((DateTime.UtcNow - _pendingRootRouteAt).TotalSeconds > 5)
+            return false;
+        return RouteTargetsRoot(pending, rootRoute);
+    }
 
     internal static void SetPendingRootRoute(string route)
     {
@@ -127,6 +155,8 @@ public partial class AnimeListPage : ContentPage
     private string _appliedType;
     private int _lastMode = -1;
     private int _lastStatus = -1;
+
+    internal int CurrentWorkMode => _lastMode >= 0 ? _lastMode : (int)(Vm?.WorkMode ?? AnimeListWorkModes.Anime);
     private bool _navConnected;
     private long _appliedSettingsRevision;
     /// <summary>
@@ -274,6 +304,7 @@ public partial class AnimeListPage : ContentPage
 
         _liveBound = true;
         _liveLibrary = true;
+        Vm.EnsureDisplayedSynced();
         AnimeGrid.RemoveBinding(AnimePosterGrid.ItemsSourceProperty);
         AnimeGrid.SetBinding(AnimePosterGrid.ItemsSourceProperty,
             nameof(AnimeListViewModel.DisplayedItems));
@@ -373,6 +404,10 @@ public partial class AnimeListPage : ContentPage
             Vm.DimensionsProvider = new MauiDimensionsProvider();
             WireInfiniteScroll();
             WatchFirstItems();
+#if WINDOWS
+            _panelFilterOpen = true;
+            WireDesktopInspector();
+#endif
         }
 
     private bool _watchedFirstItems;
@@ -402,21 +437,24 @@ public partial class AnimeListPage : ContentPage
 
             StartupTrace.Mark("first-items-visible");
             StartupTrace.LogSummary();
+            InitializationRoutines.MarkPrimaryTabReady();
         };
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        AnimeGrid?.SetInteractionEnabled(true);
+        if (QuickInspector != null)
+            QuickInspector.InputTransparent = false;
         CloseStatusDropdown();
-        (Shell.Current as AppShell)?.UpdateSharedBarVisibility();
 #if ANDROID
         SetupChildScrollCallback();
 #endif
-        if (!_navConnected)
+        if (!_navConnected && EffectiveBottomNav != null)
         {
-            BottomNav.SectionActivated += OnSectionActivated;
-            BottomNav.SectionChanging += OnSectionChanging;
+            EffectiveBottomNav.SectionActivated += OnSectionActivated;
+            EffectiveBottomNav.SectionChanging += OnSectionChanging;
             _navConnected = true;
         }
 
@@ -479,7 +517,7 @@ public partial class AnimeListPage : ContentPage
             return;
         }
 
-        var location = Shell.Current?.CurrentState?.Location?.OriginalString;
+        var location = HostLocationProvider?.Invoke() ?? Shell.Current?.CurrentState?.Location?.OriginalString;
         if (_returningFromDetails)
         {
             ApplyRoute(null);
@@ -501,6 +539,10 @@ public partial class AnimeListPage : ContentPage
 
     private void OnSectionActivated(string route)
     {
+        if (!string.IsNullOrEmpty(RootRoute) &&
+            !string.Equals(AppShell.SectionOf(route), RootRoute, StringComparison.OrdinalIgnoreCase))
+            return;
+
         ApplyRouteFromShell(route);
     }
 
@@ -563,6 +605,10 @@ public partial class AnimeListPage : ContentPage
     /// </summary>
     private void OnSectionChanging(string route)
     {
+        if (!string.IsNullOrEmpty(RootRoute) &&
+            !string.Equals(AppShell.SectionOf(route), RootRoute, StringComparison.OrdinalIgnoreCase))
+            return;
+
         try
         {
             var query = ParseQuery(route);
@@ -578,6 +624,7 @@ public partial class AnimeListPage : ContentPage
                 _lastStatus = status;
             }
             CloseStatusDropdown();
+            CloseQuickInspector();
             UpdateContextBars();
         }
         catch (Exception ex)
@@ -598,7 +645,7 @@ public partial class AnimeListPage : ContentPage
             _rootResetSuppressedFor = RootRoute;
             _rootResetSuppressedAt = DateTime.UtcNow;
         }
-        if (_applied && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
+        if (_applied && (Vm?.AnimeItems?.Count ?? 0) > 0 && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
             return;
         _lastShellRoute = route;
         ApplyRoute(route);
@@ -706,6 +753,7 @@ Mode = null;
             // here. Closing it also puts the magnifier back where they expect it.
             if (!returningFromDetails)
             {
+                CloseQuickInspector();
                 ResetTemporaryFilters();
             }
             UpdateContextBars();
@@ -834,7 +882,11 @@ Season? routeSeason = null, int? routeYear = null)
             // facts about the user's own entry, which is exactly what this panel is. Manga has the
             // same fields and deliberately does not show them.
             if (AnimeGrid != null)
+            {
                 AnimeGrid.ShowEntryIndicators = _lastMode == (int)AnimeListWorkModes.Anime;
+                AnimeGrid.QuickStepEnabled = isList;
+                AnimeGrid.DetailedListEnabled = isList;
+            }
 
             // A genre or studio panel keeps the same bar, but it names the filter instead of a
             // status. Otherwise the bar said "Watching" over a grid of Drama, which is the one thing
@@ -852,13 +904,33 @@ Season? routeSeason = null, int? routeYear = null)
             // themselves, so the tab bar is told to mark More instead. Genre and studio are not
             // in here even though they are panels too: they are opened from a details page and
             // back from them leads to that entry, so marking More would point the wrong way.
-            BottomNav?.SetSectionOverride(
+            EffectiveBottomNav?.SetSectionOverride(
                 PanelOriginOf(_lastMode) == PanelOrigin.More ? "more" : null);
             // Seasonal gets the same bar as the list, with the season and the year standing in for
             // the status word. There is no status to choose on this panel, and the bar exists to
             // name what the grid is holding, so naming the season is exactly its job.
             StatusBar.IsVisible = isList || byGenre || byStudio || seasonal || topPanel;
+#if WINDOWS
+            DesktopStatusPills.IsVisible = isList;
+            StatusWordGroup.IsVisible = !isList && (byGenre || byStudio);
+            if (isList)
+                RebuildDesktopStatusPills(manga);
+            if ((Shell.Current as AppShell)?.DesktopSidebar is Controls.Desktop.DesktopSidebar sidebar)
+            {
+                var key = (AnimeListWorkModes)_lastMode switch
+                {
+                    AnimeListWorkModes.SeasonalAnime => "seasonal",
+                    AnimeListWorkModes.TopAnime => "top_anime",
+                    AnimeListWorkModes.TopManga => "top_manga",
+                    AnimeListWorkModes.MangaAdapted => "adapted",
+                    AnimeListWorkModes.Manga => "manga_list",
+                    _ => "anime_list"
+                };
+                sidebar.SetContextOverride(key, parentHighlight: false);
+            }
+#else
             StatusWordGroup.IsVisible = isList || byGenre || byStudio;
+#endif
             SeasonSelectors.IsVisible = seasonal;
             TypeSelector.IsVisible = topPanel;
             if (topPanel)
@@ -900,8 +972,12 @@ Season? routeSeason = null, int? routeYear = null)
 
             PanelFilterBox.IsVisible = StatusBar.IsVisible && _panelFilterOpen;
             PanelFilterButton.IsVisible = StatusBar.IsVisible && !_panelFilterOpen;
+            // The bar names one genre or studio and there is nothing else to switch to, so the
+            // status chevron goes away and the sort control takes its place.
+            if (StatusChevronButton != null)
+                StatusChevronButton.IsVisible = !(byGenre || byStudio);
             if (SortButton != null)
-                SortButton.IsVisible = StatusBar.IsVisible && isList;
+                SortButton.IsVisible = StatusBar.IsVisible && (isList || byGenre || byStudio);
             UpdatePanelBackNavigation();
         }
         catch (Exception ex)
@@ -1097,7 +1173,12 @@ Season? routeSeason = null, int? routeYear = null)
             Android.Util.Log.Info("MALPLUS", $"AnimeList leaving panel mode={_lastMode} origin={origin}");
             try
             {
-                await Shell.Current.GoToAsync(origin == PanelOrigin.Entry ? ".." : "///more");
+                if (origin == PanelOrigin.Entry)
+                    await Shell.Current.GoToAsync("..");
+                else if (Shell.Current is AppShell appShell)
+                    await appShell.SwitchRootTabAsync("///more");
+                else
+                    await Shell.Current.GoToAsync("///more");
             }
             catch (Exception ex)
             {
@@ -1117,19 +1198,35 @@ Season? routeSeason = null, int? routeYear = null)
 
             var isManga = _lastMode == (int)AnimeListWorkModes.Manga;
             var unitsLabel = isManga ? "Volumes / Chapters" : "Episodes";
+            var catalogue = _lastMode == (int)AnimeListWorkModes.AnimeByGenre ||
+                            _lastMode == (int)AnimeListWorkModes.AnimeByStudio;
 
-            var choices = new (string Label, SortOptions Option, bool Descending)[]
-            {
-                ("Title (A → Z)", SortOptions.SortTitle, false),
-                ("Title (Z → A)", SortOptions.SortTitle, true),
-                ("Personal score (Highest first)", SortOptions.SortScore, true),
-                ("Personal score (Lowest first)", SortOptions.SortScore, false),
-                ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
-                ("Last updated (Most recent first)", SortOptions.SortLastWatched, true),
-                ($"{unitsLabel} (Most first)", SortOptions.SortWatched, true),
-                ("Start date (Newest first)", SortOptions.SortStartDate, true),
-                ("Completion date (Newest first)", SortOptions.SortEndDate, true)
-            };
+            // A catalogue has no personal score, watch history or completion date, so those rows
+            // would sort every card by the same zero. Only the fields the source actually fills
+            // are offered.
+            var choices = catalogue
+                ? new (string Label, SortOptions Option, bool Descending)[]
+                {
+                    ("Default order", SortOptions.SortNothing, false),
+                    ("Title (A → Z)", SortOptions.SortTitle, false),
+                    ("Title (Z → A)", SortOptions.SortTitle, true),
+                    ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
+                    ("Community score (Lowest first)", SortOptions.SortGlobalScore, false),
+                    ("Newest first", SortOptions.SortSeason, true),
+                    ("Oldest first", SortOptions.SortSeason, false)
+                }
+                : new (string Label, SortOptions Option, bool Descending)[]
+                {
+                    ("Title (A → Z)", SortOptions.SortTitle, false),
+                    ("Title (Z → A)", SortOptions.SortTitle, true),
+                    ("Personal score (Highest first)", SortOptions.SortScore, true),
+                    ("Personal score (Lowest first)", SortOptions.SortScore, false),
+                    ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
+                    ("Last updated (Most recent first)", SortOptions.SortLastWatched, true),
+                    ($"{unitsLabel} (Most first)", SortOptions.SortWatched, true),
+                    ("Start date (Newest first)", SortOptions.SortStartDate, true),
+                    ("Completion date (Newest first)", SortOptions.SortEndDate, true)
+                };
 
             var rows = choices.Select(c =>
             {
@@ -1151,11 +1248,13 @@ Season? routeSeason = null, int? routeYear = null)
             }).ToList();
 
             var currentStatusLabel = StatusLabel?.Text;
-            var subtitle = Settings.IndividualSortPerList && !string.IsNullOrWhiteSpace(currentStatusLabel)
-                ? $"Sort order for {currentStatusLabel}"
-                : "Temporarily change the order of this list";
+            var subtitle = catalogue
+                ? $"Change the order of {currentStatusLabel}".TrimEnd()
+                : Settings.IndividualSortPerList && !string.IsNullOrWhiteSpace(currentStatusLabel)
+                    ? $"Sort order for {currentStatusLabel}"
+                    : "Temporarily change the order of this list";
 
-            PosterSheet.OpenCompactWithSubtitle("Sort list", subtitle, rows);
+            PosterSheet.OpenCompactWithSubtitle(catalogue ? "Sort catalogue" : "Sort list", subtitle, rows);
             MainActivity.ArmMenuBackCallback(() => PosterSheet.Dismiss());
         }
         catch (Exception ex)
@@ -1396,7 +1495,7 @@ Season? routeSeason = null, int? routeYear = null)
             // at a row a couple of hundred places further down. Jumping is the honest presentation of
             // that, and it is what makes band two open on its own first entry.
             if (grid != null && Vm?.AnimeItems is { Count: > 0 })
-                grid.ScrollTo(0, 0, ScrollToPosition.Start, false);
+                grid.ScrollTo(0, -1, ScrollToPosition.Start, false);
         }
         catch (Exception ex)
         {
@@ -1868,30 +1967,10 @@ Season? routeSeason = null, int? routeYear = null)
 
             if (byGenre || byStudio)
             {
-                // A filtered panel offers the way back first, then every genre or every studio, so
-                // the filter can be changed or dropped without walking back through the details page.
+                // The panel names exactly one genre or studio and the chevron that used to list
+                // every other one is hidden, so the only row left is the way back.
                 AddDropdownRow("Back to my list", _lastStatus == DefaultStatusIndex,
                     () => LoadPanelAsync((int)AnimeListWorkModes.Anime, null));
-
-                if (byGenre)
-                {
-                    foreach (var genre in System.Enum.GetValues(typeof(AnimeGenreSearch)).Cast<AnimeGenreSearch>())
-                    {
-                        var picked = genre;
-                        AddDropdownRow(genre.ToString(), picked == _genreFilter,
-                            () => LoadPanelAsync((int)AnimeListWorkModes.AnimeByGenre, picked.ToString()));
-                    }
-                }
-                else
-                {
-                    foreach (var studio in System.Enum.GetValues(typeof(AnimeStudios)).Cast<AnimeStudios>())
-                    {
-                        var picked = studio;
-                        AddDropdownRow(picked.ToString(), picked == _studioFilter,
-                            () => LoadPanelAsync((int)AnimeListWorkModes.AnimeByStudio, picked.ToString()));
-                    }
-                }
-
                 return;
             }
 
@@ -1968,6 +2047,7 @@ Season? routeSeason = null, int? routeYear = null)
         try
         {
             CloseStatusDropdown();
+            CloseQuickInspector();
             Unfocus();
             ParseTypeQuery(mode, type);
             _appliedType = type;
@@ -2049,6 +2129,7 @@ Season? routeSeason = null, int? routeYear = null)
     {
         try
         {
+            CloseQuickInspector();
             _lastStatus = statusSelectorIndex;
             // Keep the applied status in step with the tab the user just picked. Coming back
             // from a details page re-runs ApplyRoute with no query, and that guard compares
@@ -2224,6 +2305,8 @@ case AnimeListWorkModes.SeasonalAnime:
     {
         base.OnDisappearing();
         CloseStatusDropdown();
+        CloseQuickInspector();
+        CloseTrailerOverlay();
         PosterSheet?.Dismiss();
         // The panel's back callback is armed for as long as the reader is ON the list. Without
         // releasing it here it kept answering while a details page was in front, and back from a
@@ -2251,10 +2334,10 @@ case AnimeListWorkModes.SeasonalAnime:
             SetLiveLibrary(false);
         }
         RestoreTabAfterFilterPush();
-        if (_navConnected)
+        if (_navConnected && EffectiveBottomNav != null)
         {
-            BottomNav.SectionActivated -= OnSectionActivated;
-            BottomNav.SectionChanging -= OnSectionChanging;
+            EffectiveBottomNav.SectionActivated -= OnSectionActivated;
+            EffectiveBottomNav.SectionChanging -= OnSectionChanging;
             _navConnected = false;
         }
 
@@ -2312,6 +2395,19 @@ case AnimeListWorkModes.SeasonalAnime:
     /// </summary>
     private void WireInfiniteScroll()
     {
+#if WINDOWS
+        if (ListRefresh?.Parent is Grid hostGrid && ListRefresh.Content is View gridContent)
+        {
+            ListRefresh.Content = null;
+            var idx = hostGrid.Children.IndexOf(ListRefresh);
+            hostGrid.Children.Remove(ListRefresh);
+            Grid.SetRow(gridContent, 2);
+            if (idx >= 0 && idx <= hostGrid.Children.Count)
+                hostGrid.Children.Insert(idx, gridContent);
+            else
+                hostGrid.Children.Add(gridContent);
+        }
+#endif
         _grid = AnimeGrid.Inner;
         _grid.SelectionMode = SelectionMode.None;
         _grid.RemainingItemsThreshold = 4;
@@ -2380,7 +2476,8 @@ case AnimeListWorkModes.SeasonalAnime:
             var items = Vm.DisplayedItems;
             if (items == null)
                 return;
-            if (items.Count - e.LastVisibleItemIndex - 1 <= 18 && Vm.CanLoadMore)
+            var lastItemIndex = AnimeGrid?.MapVisibleIndexToItemIndex(e.LastVisibleItemIndex) ?? e.LastVisibleItemIndex;
+            if (items.Count - lastItemIndex - 1 <= 18 && Vm.CanLoadMore)
                 Vm.LoadMoreCommand?.Execute(null);
         }
         catch
@@ -2442,6 +2539,82 @@ case AnimeListWorkModes.SeasonalAnime:
 
     private MALPlus.XShared.ViewModels.AnimeItemViewModel _sheetTarget;
 
+    private List<MALPlus.Controls.OptionsSheetItem> BuildPosterShareRows(
+        MALPlus.Controls.OptionsSheet sheet,
+        MALPlus.XShared.ViewModels.AnimeItemViewModel vm,
+        bool manga)
+    {
+        var isAnime = !manga;
+        var rows = new List<MALPlus.Controls.OptionsSheetItem>
+        {
+            new("Recommend to friends", "icon_share", action: async () =>
+            {
+                var msg = ResourceLocator.ShareManager.GenerateRecommendMessage(
+                    vm.Title, vm.Id, isAnime, vm.GlobalScore, vm.Type, vm.AllEpisodes);
+                var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
+                var model = new MALPlus.Models.Models.Anime.ShareCardModel
+                {
+                    Id = vm.Id,
+                    Title = vm.Title,
+                    IsAnime = isAnime,
+                    ImageUrl = XShared.Utils.MalImageUrl.Normalize(vm.ImgUrl),
+                    GlobalScore = vm.GlobalScore,
+                    Type = vm.Type,
+                    SeasonTag = vm.SeasonTag,
+                    TotalEpisodes = vm.AllEpisodes,
+                    StatusText = "Recommended",
+                    ShareText = msg,
+                    Url = url
+                };
+                sheet.Dismiss();
+                await OptionsSheetHost.ShowSharePreviewAsync(model);
+            })
+        };
+
+        if (vm.Auth)
+        {
+            rows.Add(new MALPlus.Controls.OptionsSheetItem("Share my progress", "icon_user", action: async () =>
+            {
+                var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
+                    vm.Title, vm.Id, isAnime, vm.MyStatus.ToString(), (int)vm.MyScore, vm.MyEpisodes, vm.AllEpisodes);
+                var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
+                var model = new MALPlus.Models.Models.Anime.ShareCardModel
+                {
+                    Id = vm.Id,
+                    Title = vm.Title,
+                    IsAnime = isAnime,
+                    ImageUrl = XShared.Utils.MalImageUrl.Normalize(vm.ImgUrl),
+                    Score = (int)vm.MyScore,
+                    GlobalScore = vm.GlobalScore,
+                    Type = vm.Type,
+                    SeasonTag = vm.SeasonTag,
+                    WatchedEpisodes = vm.MyEpisodes,
+                    TotalEpisodes = vm.AllEpisodes,
+                    StatusText = vm.MyStatus.ToString(),
+                    ProgressText = vm.AllEpisodes > 0 ? $"{vm.MyEpisodes}/{vm.AllEpisodes}" : $"{vm.MyEpisodes} eps",
+                    ShareText = msg,
+                    Url = url
+                };
+                sheet.Dismiss();
+                await OptionsSheetHost.ShowSharePreviewAsync(model);
+            }));
+        }
+
+        rows.Add(new MALPlus.Controls.OptionsSheetItem("Share link only", "icon_list", action: () =>
+        {
+            var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
+            var shareUrl = XShared.BL.ShareManager.FormatShareUrls(url);
+            GalaSoft.MvvmLight.Ioc.SimpleIoc.Default.GetInstance<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
+        }));
+
+        rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy link to clipboard", "icon_copy",
+            vm.CopyLinkToClipboardCommand));
+        rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy title to clipboard", "icon_copy",
+            vm.CopyTitleToClipboardCommand));
+
+        return rows;
+    }
+
     private bool OpenPosterShareSubmenu(
         MALPlus.Controls.OptionsSheet sheet,
         MALPlus.XShared.ViewModels.AnimeItemViewModel vm,
@@ -2449,74 +2622,7 @@ case AnimeListWorkModes.SeasonalAnime:
     {
         try
         {
-            var isAnime = !manga;
-            var rows = new List<MALPlus.Controls.OptionsSheetItem>
-            {
-                new("Recommend to friends", "icon_share", action: async () =>
-                {
-                    var msg = ResourceLocator.ShareManager.GenerateRecommendMessage(
-                        vm.Title, vm.Id, isAnime, vm.GlobalScore, vm.Type, vm.AllEpisodes);
-                    var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
-                    var model = new MALPlus.Models.Models.Anime.ShareCardModel
-                    {
-                        Id = vm.Id,
-                        Title = vm.Title,
-                        IsAnime = isAnime,
-                        ImageUrl = XShared.Utils.MalImageUrl.Normalize(vm.ImgUrl),
-                        GlobalScore = vm.GlobalScore,
-                        Type = vm.Type,
-                        SeasonTag = vm.SeasonTag,
-                        TotalEpisodes = vm.AllEpisodes,
-                        StatusText = "Recommended",
-                        ShareText = msg,
-                        Url = url
-                    };
-                    sheet.Dismiss();
-                    await OptionsSheetHost.ShowSharePreviewAsync(model);
-                })
-            };
-
-            if (vm.Auth)
-            {
-                rows.Add(new MALPlus.Controls.OptionsSheetItem("Share my progress", "icon_user", action: async () =>
-                {
-                    var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
-                        vm.Title, vm.Id, isAnime, vm.MyStatus.ToString(), (int)vm.MyScore, vm.MyEpisodes, vm.AllEpisodes);
-                    var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
-                    var model = new MALPlus.Models.Models.Anime.ShareCardModel
-                    {
-                        Id = vm.Id,
-                        Title = vm.Title,
-                        IsAnime = isAnime,
-                        ImageUrl = XShared.Utils.MalImageUrl.Normalize(vm.ImgUrl),
-                        Score = (int)vm.MyScore,
-                        GlobalScore = vm.GlobalScore,
-                        Type = vm.Type,
-                        SeasonTag = vm.SeasonTag,
-                        WatchedEpisodes = vm.MyEpisodes,
-                        TotalEpisodes = vm.AllEpisodes,
-                        StatusText = vm.MyStatus.ToString(),
-                        ProgressText = vm.AllEpisodes > 0 ? $"{vm.MyEpisodes}/{vm.AllEpisodes}" : $"{vm.MyEpisodes} eps",
-                        ShareText = msg,
-                        Url = url
-                    };
-                    sheet.Dismiss();
-                    await OptionsSheetHost.ShowSharePreviewAsync(model);
-                }));
-            }
-
-            rows.Add(new MALPlus.Controls.OptionsSheetItem("Share link only", "icon_list", action: () =>
-            {
-                var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
-                var shareUrl = XShared.BL.ShareManager.FormatShareUrls(url);
-                GalaSoft.MvvmLight.Ioc.SimpleIoc.Default.GetInstance<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
-            }));
-
-            rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy link to clipboard", "icon_copy",
-                vm.CopyLinkToClipboardCommand));
-            rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy title to clipboard", "icon_copy",
-                vm.CopyTitleToClipboardCommand));
-
+            var rows = BuildPosterShareRows(sheet, vm, manga);
             sheet.OpenSubmenu("Share", rows, () => ReopenPosterSheet(sheet));
             return true;
         }
@@ -2733,10 +2839,188 @@ case AnimeListWorkModes.SeasonalAnime:
         _panelBackArmed = false;
         UpdatePanelBackNavigation();
     }
+    private bool IsCurrentModeManga()
+    {
+        var wm = (AnimeListWorkModes)_lastMode;
+        return wm == AnimeListWorkModes.Manga ||
+               wm == AnimeListWorkModes.TopManga ||
+               wm == AnimeListWorkModes.MangaAdapted;
+    }
+
+    internal void CloseQuickInspector()
+    {
+#if WINDOWS
+        QuickInspector?.CollapseDrawer();
+        if (QuickInspectorCol != null && QuickInspectorCol.Width.Value != 0)
+            QuickInspectorCol.Width = new GridLength(0);
+#endif
+    }
+
+    internal bool CloseQuickInspectorIfOpen()
+    {
+#if WINDOWS
+        if (QuickInspector != null && QuickInspector.IsVisible)
+        {
+            CloseQuickInspector();
+            return true;
+        }
+#endif
+        return false;
+    }
+
+    bool ITabSwipeHost.TrySwipe(int direction)
+    {
+        if (direction == 0)
+            return false;
+        if (_lastMode != (int)AnimeListWorkModes.Anime && _lastMode != (int)AnimeListWorkModes.Manga)
+            return false;
+        if ((StatusDropdownOverlay?.IsVisible ?? false) || (PosterSheet?.IsVisible ?? false))
+            return false;
+
+        var order = new[] { 0, 1, 2, 3, 4, 5 };
+        var pos = Array.IndexOf(order, _lastStatus);
+        if (pos < 0)
+            pos = 0;
+        var next = pos + (direction > 0 ? 1 : -1);
+        if (next < 0 || next >= order.Length)
+            return false;
+
+        OnStatusTabClicked(order[next]);
+        return true;
+    }
+
+    private WebView _trailerWebView;
+
+    private void ShowTrailerOverlay(string url)
+    {
+        if (TrailerOverlay == null || string.IsNullOrWhiteSpace(url))
+            return;
+        if (_trailerWebView == null)
+        {
+            _trailerWebView = new WebView
+            {
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Fill,
+                BackgroundColor = Colors.Black
+            };
+            Grid.SetRow(_trailerWebView, 1);
+#if WINDOWS
+            VideoWebViewHelper.AttachWindowsMediaBehavior(_trailerWebView);
+#endif
+            TrailerOverlay.Add(_trailerWebView);
+        }
+        TrailerOverlay.IsVisible = true;
+        _trailerWebView.IsVisible = true;
+        VideoWebViewHelper.AttachDesktopAutoHideControls(TrailerOverlay, TrailerOverlayControls, _trailerWebView);
+        VideoWebViewHelper.ShowDesktopControlsTemporarily(TrailerOverlayControls);
+        VideoWebViewHelper.LoadSource(_trailerWebView, url);
+        VideoWebViewHelper.BackHandler = CloseTrailerOverlayIfOpen;
+    }
+
+    internal bool CloseTrailerOverlayIfOpen()
+    {
+        if (TrailerOverlay != null && TrailerOverlay.IsVisible)
+        {
+            CloseTrailerOverlay();
+            return true;
+        }
+        return false;
+    }
+
+    private void CloseTrailerOverlay()
+    {
+        if (TrailerOverlay == null || !TrailerOverlay.IsVisible)
+            return;
+        if (_trailerWebView != null)
+        {
+            VideoWebViewHelper.StopMediaAndClear(_trailerWebView);
+            _trailerWebView.IsVisible = false;
+            TrailerOverlay.Remove(_trailerWebView);
+            _trailerWebView.Handler?.DisconnectHandler();
+            _trailerWebView = null;
+        }
+        TrailerOverlay.IsVisible = false;
+        if (ReferenceEquals(VideoWebViewHelper.BackHandler, (Func<bool>)CloseTrailerOverlayIfOpen))
+            VideoWebViewHelper.BackHandler = null;
+    }
+
+    private void OnCloseTrailerOverlayTapped(object sender, TappedEventArgs e) => CloseTrailerOverlay();
+
+    private void WireDesktopInspector()
+    {
+        if (QuickInspector == null)
+            return;
+
+        QuickInspector.OpenDetailsRequested += async (_, vm) => await NavigateToDetailsAsync(vm);
+        QuickInspector.ShareRequested += (_, vm) =>
+        {
+            var rows = BuildPosterShareRows(PosterSheet, vm, IsCurrentModeManga());
+            PosterSheet.OpenCompact(rows);
+        };
+        QuickInspector.MoreOptionsRequested += (_, vm) => OnGridItemLongPressed(this, vm);
+        QuickInspector.TrailerRequested += (_, url) => ShowTrailerOverlay(url);
+        QuickInspector.ClosedRequested += (_, _) => CloseQuickInspector();
+    }
+
+    private void RebuildDesktopStatusPills(bool manga)
+    {
+        if (DesktopStatusPills == null)
+            return;
+
+        DesktopStatusPills.Children.Clear();
+        // Put the active watching/reading flow first, then Completed, On Hold, Dropped, Planned, All.
+        var order = new[] { 0, 1, 2, 3, 4, 5 };
+        var tabs = manga ? MangaStatusTabs : AnimeStatusTabs;
+        foreach (var statusIndex in order)
+        {
+            var tab = tabs.FirstOrDefault(t => t.StatusSelectorIndex == statusIndex);
+            var label = string.IsNullOrEmpty(tab.Label) ? "Watching" : tab.Label;
+            var active = _lastStatus == statusIndex;
+            var captured = statusIndex;
+
+            var pill = new Border
+            {
+                BackgroundColor = active
+                    ? Color.FromArgb("#0066FF")
+                    : (Application.Current?.Resources["TabChipInactiveBg"] as Color ?? Color.FromArgb("#141D2B")),
+                Stroke = Application.Current?.Resources["EmBorderBrush"] as Brush ?? new SolidColorBrush(Color.FromArgb("#1E3A52")),
+                StrokeThickness = active ? 0 : 1,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
+                Padding = new Thickness(11, 0),
+                HeightRequest = 30,
+                VerticalOptions = LayoutOptions.Center,
+                Content = new Label
+                {
+                    Text = label,
+                    FontFamily = "InterSemiBold",
+                    FontSize = 12,
+                    TextColor = active
+                        ? Colors.White
+                        : (Application.Current?.Resources["TabChipInactiveText"] as Color ?? Color.FromArgb("#8FA8C0")),
+                    VerticalOptions = LayoutOptions.Center
+                }
+            };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += (_, _) => OnStatusTabClicked(captured);
+            pill.GestureRecognizers.Add(tap);
+            DesktopStatusPills.Children.Add(pill);
+        }
+    }
+
     private async void OnGridItemTapped(object sender, object item)
     {
-        if (item is AnimeItemViewModel viewModel)
-            await NavigateToDetailsAsync(viewModel);
+        if (_navigatingToDetails || item is not AnimeItemViewModel viewModel)
+            return;
+
+#if WINDOWS
+        if (QuickInspector != null &&
+            (!QuickInspector.IsVisible || QuickInspector.CurrentItem?.Id != viewModel.Id))
+        {
+            QuickInspector.ShowItem(viewModel, IsCurrentModeManga());
+            return;
+        }
+#endif
+        await NavigateToDetailsAsync(viewModel);
     }
 
     private async void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -2774,7 +3058,6 @@ case AnimeListWorkModes.SeasonalAnime:
                 Source = source,
                 AnimeMode = !manga
             };
-            MauiDetailsNavigationHandoff.Set(detailsArgs);
             var route = manga
                 ? $"animedetails?id={item.Id}&title={titleQs}&manga=true"
                 : $"animedetails?id={item.Id}&title={titleQs}";
@@ -2792,11 +3075,22 @@ case AnimeListWorkModes.SeasonalAnime:
 
             _panelBackArmed = false;
             MainActivity.DisarmMenuBackCallback();
+            AnimeGrid?.SetInteractionEnabled(false);
+            if (QuickInspector != null)
+                QuickInspector.InputTransparent = true;
 
-            await Shell.Current.GoToAsync(route);
+            if (!await MauiDetailsNavigationHandoff.NavigateAsync(route, detailsArgs))
+            {
+                AnimeGrid?.SetInteractionEnabled(true);
+                if (QuickInspector != null)
+                    QuickInspector.InputTransparent = false;
+            }
         }
         catch (Exception ex)
         {
+            AnimeGrid?.SetInteractionEnabled(true);
+            if (QuickInspector != null)
+                QuickInspector.InputTransparent = false;
             Console.WriteLine("MALPLUS selection nav failed: " + ex.Message);
         }
         finally

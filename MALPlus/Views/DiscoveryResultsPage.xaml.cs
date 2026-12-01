@@ -164,7 +164,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
         {
             var isManga = !vm.ParentAbstraction.RepresentsAnime;
             var qs = isManga ? "&manga=true" : "";
-            await Shell.Current.GoToAsync(
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync(
                 $"animedetails?id={vm.Id}&title={Uri.EscapeDataString(vm.Title ?? "")}{qs}");
         }
         else if (e.Parameter is DiscoveryItem item)
@@ -193,7 +193,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
                 return;
             }
             var qs = item.IsManga ? "&manga=true" : "";
-            await Shell.Current.GoToAsync(
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync(
                 $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
         }
         catch
@@ -207,15 +207,14 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
         {
             var webView = EnsureVideoWebView();
             VideoOverlay.IsVisible = true;
+            VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+            VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
             OrientationPolicy.SetVideoActive(true);
             VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
             // Opening in portrait too: the bars are visible and reserve space of their own.
             VideoOverlayInsets.Apply(null, OverlayControls);
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            // MAUI re-applies MediaPlaybackRequiresUserGesture on every source update and puts it
-            // back to true, so the media element would never start without this.
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
 VideoWebViewHelper.BackHandler = OnVideoBackPressed;
               // Registered here rather than once at startup: OnBackPressedDispatcher runs the most
               // recently added callback first and the Shell adds its own after
@@ -240,6 +239,9 @@ VideoWebViewHelper.BackHandler = OnVideoBackPressed;
         _videoWebView.HorizontalOptions = LayoutOptions.Fill;
         _videoWebView.VerticalOptions = LayoutOptions.Fill;
         _videoWebView.BackgroundColor = Colors.Black;
+#if WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
         VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += (s, e) =>

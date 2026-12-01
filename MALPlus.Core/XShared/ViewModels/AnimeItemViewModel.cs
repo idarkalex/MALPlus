@@ -134,17 +134,29 @@ namespace MALPlus.XShared.ViewModels
 
         public AnimeItemViewModel(SeasonalAnimeData data,
             AnimeItemAbstraction parent) : this(data.ImgUrl, data.Id, parent)
-            //We are loading an item that is NOT on the list and is seasonal
+            //We are loading an item that is seasonal/top (optionally linked to a user library entry)
         {
-            _seasonalState = true;
-            AllowItemManipulation = false;
+            var hasLibraryEntry = parent.EntryData != null;
+            _seasonalState = !hasLibraryEntry;
+            AllowItemManipulation = hasLibraryEntry && parent.Auth;
             Title = data.Title;
-            MyScore = 0;
-            MyStatus = AnimeStatus.AllOrAiring;
-            GlobalScore = data.Score;
+            if (!hasLibraryEntry)
+            {
+                MyScore = 0;
+                MyStatus = AnimeStatus.AllOrAiring;
+            }
+            GlobalScore = data.Score > 0 ? data.Score : parent.GlobalScore;
             int.TryParse(data.Episodes, out _allEpisodes);
+            if (_allEpisodes == 0 && hasLibraryEntry)
+                _allEpisodes = parent.AllEpisodes;
+            _allVolumes = parent.AllVolumes;
+            if (!ParentAbstraction.RepresentsAnime && Settings.MangaFocusVolumes)
+            {
+                _allEpisodes = parent.AllVolumes;
+                _allVolumes = parent.AllEpisodes;
+            }
             Airing = ParentAbstraction.AirDay >= 0;
-            SetAuthStatus(false, true);
+            SetAuthStatus(hasLibraryEntry && parent.Auth, true);
             AdjustIncrementButtonsVisibility();
             ShowMoreVisibility = false;
 
@@ -376,12 +388,14 @@ namespace MALPlus.XShared.ViewModels
                 TimeTillNextAirCache = "";
             }
             RaisePropertyChanged(() => BottomAirTag);
+            RaisePropertyChanged(() => DetailedAirTag);
         }
 
         public void SetNextAirCache(DateTime? nextAirUtc)
         {
             ApplyNextAir(nextAirUtc);
             RaisePropertyChanged(() => BottomAirTag);
+            RaisePropertyChanged(() => DetailedAirTag);
         }
 
         private string _airDayTillBind;
@@ -409,6 +423,7 @@ namespace MALPlus.XShared.ViewModels
                 _airing = value;
                 RaisePropertyChanged(() => Airing);
                 RaisePropertyChanged(() => BottomAirTag);
+                RaisePropertyChanged(() => DetailedAirTag);
             }
         }
 
@@ -536,102 +551,106 @@ namespace MALPlus.XShared.ViewModels
         ///     season or episode count, and the enum names are spelled the way MAL
         ///     writes them.
         /// </summary>
-        public string TypeTag
-        {
-            get
-            {
-                if (!Settings.ShowFormatTag || ParentAbstraction.Type == 0)
-                    return "";
-                if (ParentAbstraction.RepresentsAnime)
-                {
-                    return (AnimeType) ParentAbstraction.Type switch
-                    {
-                        AnimeType.TV => "TV",
-                        AnimeType.OVA => "OVA",
-                        AnimeType.Movie => "Movie",
-                        AnimeType.Special => "Special",
-                        AnimeType.ONA => "ONA",
-                        AnimeType.Music => "Music",
-                        _ => ""
-                    };
-                }
+        public string TypeTag => !Settings.ShowFormatTag ? "" : FormatTypeLabel();
 
-                return (MangaType) ParentAbstraction.Type switch
+        /// <summary>
+        ///     Format label for Detailed List rows regardless of Grid chip visibility settings.
+        /// </summary>
+        public string DetailedFormatTag => FormatTypeLabel();
+
+        private string FormatTypeLabel()
+        {
+            if (ParentAbstraction.Type == 0)
+                return "";
+            if (ParentAbstraction.RepresentsAnime)
+            {
+                return (AnimeType)ParentAbstraction.Type switch
                 {
-                    MangaType.Manga => "Manga",
-                    MangaType.Novel => "Novel",
-                    MangaType.LightNovel => "Light Novel",
-                    MangaType.OneShot => "One-Shot",
-                    MangaType.Manhwa => "Manhwa",
-                    MangaType.Manhua => "Manhua",
-                    MangaType.Doujinshi => "Doujin",
+                    AnimeType.TV => "TV",
+                    AnimeType.OVA => "OVA",
+                    AnimeType.Movie => "Movie",
+                    AnimeType.Special => "Special",
+                    AnimeType.ONA => "ONA",
+                    AnimeType.Music => "Music",
                     _ => ""
                 };
             }
+
+            return (MangaType)ParentAbstraction.Type switch
+            {
+                MangaType.Manga => "Manga",
+                MangaType.Novel => "Novel",
+                MangaType.LightNovel => "Light Novel",
+                MangaType.OneShot => "One-Shot",
+                MangaType.Manhwa => "Manhwa",
+                MangaType.Manhua => "Manhua",
+                MangaType.Doujinshi => "Doujin",
+                _ => ""
+            };
         }
 
         /// <summary>
         ///     Bottom-right broadcast badge (e.g. "EP 8/12 · 1D", "EP 1122/? · Airing", or "1D").
         ///     Combines aired episode count and/or broadcast countdown based on user settings.
         /// </summary>
-        public string BottomAirTag
+        public string BottomAirTag => BuildAirTag(Settings.ShowAiredEpisodes, Settings.ShowAiringCountdown);
+
+        /// <summary>
+        ///     Broadcast badge for Detailed List rows regardless of Grid chip visibility settings.
+        /// </summary>
+        public string DetailedAirTag => BuildAirTag(true, true);
+
+        private string BuildAirTag(bool showEps, bool showCountdown)
         {
-            get
-            {
-                if (ParentAbstraction != null && !ParentAbstraction.RepresentsAnime)
-                    return string.Empty;
-
-                if (!Airing && string.IsNullOrEmpty(AirDayTillBind))
-                    return string.Empty;
-
-                var showEps = Settings.ShowAiredEpisodes;
-                var showCountdown = Settings.ShowAiringCountdown;
-                if (!showEps && !showCountdown)
-                    return string.Empty;
-
-                var malId = ParentAbstraction?.MalId ?? Id;
-
-                // 1. Aired episode count
-                string epText = null;
-                if (showEps)
-                {
-                    if (ResourceLocator.AiringInfoProvider.TryGetCurrentEpisode(malId, out var currentEp,
-                        CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date) && currentEp > 0)
-                    {
-                        var total = AllEpisodes;
-                        epText = total > 0 ? $"EP {currentEp}/{total}" : $"EP {currentEp}/?";
-                    }
-                }
-
-                // 2. Broadcast countdown or Airing state
-                string countdownText = null;
-                if (showCountdown)
-                {
-                    var rawCountdown = AirDayTillBind;
-                    if (!string.IsNullOrWhiteSpace(rawCountdown))
-                    {
-                        var trimmed = rawCountdown.Trim();
-                        if (string.Equals(trimmed, "Airing now", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(trimmed, "Airing", StringComparison.OrdinalIgnoreCase))
-                        {
-                            countdownText = "Airing";
-                        }
-                        else
-                        {
-                            countdownText = trimmed;
-                        }
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(epText) && !string.IsNullOrEmpty(countdownText))
-                    return $"{epText} · {countdownText}";
-                if (!string.IsNullOrEmpty(epText))
-                    return epText;
-                if (!string.IsNullOrEmpty(countdownText))
-                    return countdownText;
-
+            if (ParentAbstraction != null && !ParentAbstraction.RepresentsAnime)
                 return string.Empty;
+
+            if (!Airing && string.IsNullOrEmpty(AirDayTillBind))
+                return string.Empty;
+
+            if (!showEps && !showCountdown)
+                return string.Empty;
+
+            var malId = ParentAbstraction?.MalId ?? Id;
+
+            string epText = null;
+            if (showEps)
+            {
+                if (ResourceLocator.AiringInfoProvider.TryGetCurrentEpisode(malId, out var currentEp,
+                    CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date) && currentEp > 0)
+                {
+                    var total = AllEpisodes;
+                    epText = total > 0 ? $"EP {currentEp}/{total}" : $"EP {currentEp}/?";
+                }
             }
+
+            string countdownText = null;
+            if (showCountdown)
+            {
+                var rawCountdown = AirDayTillBind;
+                if (!string.IsNullOrWhiteSpace(rawCountdown))
+                {
+                    var trimmed = rawCountdown.Trim();
+                    if (string.Equals(trimmed, "Airing now", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(trimmed, "Airing", StringComparison.OrdinalIgnoreCase))
+                    {
+                        countdownText = "Airing";
+                    }
+                    else
+                    {
+                        countdownText = trimmed;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrEmpty(epText) && !string.IsNullOrEmpty(countdownText))
+                return $"{epText} · {countdownText}";
+            if (!string.IsNullOrEmpty(epText))
+                return epText;
+            if (!string.IsNullOrEmpty(countdownText))
+                return countdownText;
+
+            return string.Empty;
         }
 
 
@@ -778,6 +797,11 @@ namespace MALPlus.XShared.ViewModels
         public string MyScoreBindShort
             => MyScore == 0 ? "N/A" : $"{MyScore}/{(Settings.SelectedApiType == ApiType.Mal ? "10" : "5")}";
 
+        public bool HasMyScore => MyScore > 0;
+        public bool HasGlobalScore => GlobalScore > 0;
+        public bool HasBothScores => HasGlobalScore && HasMyScore;
+        public bool HasAnyScore => HasGlobalScore || HasMyScore;
+
         public float MyScore
         {
             get { return ParentAbstraction.MyScore; }
@@ -789,8 +813,12 @@ namespace MALPlus.XShared.ViewModels
                 AdjustIncrementButtonsVisibility();
                 RaisePropertyChanged(() => MyScoreBind);
                 RaisePropertyChanged(() => MyScoreBindShort);
+                RaisePropertyChanged(() => HasMyScore);
+                RaisePropertyChanged(() => HasBothScores);
+                RaisePropertyChanged(() => HasAnyScore);
                 RaisePropertyChanged(() => MyScore);
                 RaisePropertyChanged(() => CardScore);
+                RaisePropertyChanged(() => CardPersonalScore);
                 ChangedScore?.Invoke(this,(int)value);
             }
         }
@@ -1002,6 +1030,7 @@ private string _title;
             }
             RaisePropertyChanged(nameof(TypeTag));
             RaisePropertyChanged(nameof(BottomAirTag));
+            RaisePropertyChanged(nameof(DetailedAirTag));
             RaisePropertyChanged(nameof(Type));
             RaisePropertyChanged(nameof(CardScore));
             RaisePropertyChanged(nameof(GlobalScoreBind));
@@ -1010,6 +1039,9 @@ private string _title;
             RaisePropertyChanged(nameof(LibraryBadgeAccentColor));
             RaisePropertyChanged(nameof(LibraryBadgeMain));
             RaisePropertyChanged(nameof(AirDayTillBind));
+            RaisePropertyChanged(nameof(HasTags));
+            RaisePropertyChanged(nameof(HasNote));
+            RaisePropertyChanged(nameof(ShowEntryIndicators));
         }
 
         public string GlobalScoreBind
@@ -1038,13 +1070,28 @@ private string _title;
             {
                 switch (Settings.PosterScoreDisplay)
                 {
-                    case 1: // Personal score
-                        return MyScore > 0 ? $"★ {MyScore:0.#}" : "";
+                    case 1: // Personal score only
                     case 2: // Hidden
                         return "";
+                    case 3: // Both (Community + Personal)
                     case 0: // Community mean score
                     default:
                         return GlobalScoreBind;
+                }
+            }
+        }
+
+        public string CardPersonalScore
+        {
+            get
+            {
+                switch (Settings.PosterScoreDisplay)
+                {
+                    case 1: // Personal score only
+                    case 3: // Both (Community + Personal)
+                        return MyScore > 0 ? $"{MyScore:0.#}" : "";
+                    default:
+                        return "";
                 }
             }
         }
@@ -1058,6 +1105,9 @@ private string _title;
                     return;
                 ParentAbstraction.GlobalScore = value;
                 RaisePropertyChanged(() => GlobalScoreBind);
+                RaisePropertyChanged(() => HasGlobalScore);
+                RaisePropertyChanged(() => HasBothScores);
+                RaisePropertyChanged(() => HasAnyScore);
                 // CardScore is what the poster's blue tag binds to; without this the mean kept the
                 // value it had when the cell was first bound.
                 RaisePropertyChanged(() => CardScore);
@@ -1429,6 +1479,7 @@ private string _title;
                     RaisePropertyChanged(() => TimeTillNextAirCache);
                     RaisePropertyChanged(() => AirDayTillBind);
                     RaisePropertyChanged(() => BottomAirTag);
+                    RaisePropertyChanged(() => DetailedAirTag);
                 }
             }
         }
@@ -1661,6 +1712,7 @@ private string _title;
                     Title = Title,
                     NewEpisodes = MyEpisodesFocused,
                     TotalEpisodes = AllEpisodesFocused,
+                    NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
                     IsVolumes = Settings.MangaFocusVolumes,
@@ -1707,6 +1759,7 @@ private string _title;
                     Title = Title,
                     NewEpisodes = MyEpisodes,
                     TotalEpisodes = AllEpisodes,
+                    NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
@@ -1763,6 +1816,7 @@ private string _title;
                         Title = Title,
                         NewEpisodes = MyEpisodesFocused,
                         TotalEpisodes = AllEpisodesFocused,
+                        NewScore = (int)MyScore,
                         Id = Id,
                         IsAnime = ParentAbstraction.RepresentsAnime,
                         IsVolumes = Settings.MangaFocusVolumes,
@@ -1861,6 +1915,7 @@ private string _title;
                 {
                     Title = Title,
                     NewStatus = MyStatus,
+                    NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
@@ -2152,6 +2207,7 @@ private string _title;
                                     Title = Title,
                                     NewEpisodes = MyEpisodes,
                                     TotalEpisodes = AllEpisodes,
+                                    NewScore = (int)MyScore,
                                     Id = Id,
                                     IsAnime = ParentAbstraction.RepresentsAnime,
                                     ImageUrl = ImgUrl,

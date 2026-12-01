@@ -130,26 +130,23 @@
                                 <TapGestureRecognizer Tapped="OnRowTapped" CommandParameter="{Binding .}" />
                             </Border.GestureRecognizers>
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                                <Border Grid.Column="0" StrokeThickness="0" Padding="0"
-                                        VerticalOptions="Center">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="10" />
-                                    </Border.StrokeShape>
-                                    <controls:AnimePosterCard
-                                        HeightRequest="{x:Static controls:AnimePosterGrid.DefaultCellHeight}"
-                                        WidthRequest="{Binding Source={x:Reference ResultsPage}, Path=PosterCellWidth}"
-                                        PosterUrl="{Binding ImgUrl}"
-                                        Title="{Binding Title}"
-                                        TitleOverlay="False"
-                                        TypeTag="{Binding TypeTag}"
-                                        ScoreTag="{Binding CardScore}"
-                                        SeasonTag="{Binding SeasonTag}"
-                                        BottomAirTag="{Binding BottomAirTag}"
-                                        BadgeVisible="True"
-                                        BadgeAccent="{Binding LibraryBadgeAccent}"
-                                        BadgeAccentColor="{Binding LibraryBadgeAccentColor}"
-                                        BadgeMain="{Binding LibraryBadgeMain}" />
-                                </Border>
+                                <controls:AnimePosterCard
+                                    Grid.Column="0"
+                                    VerticalOptions="Center"
+                                    CornerRadius="10"
+                                    HeightRequest="{x:Static controls:AnimePosterGrid.DefaultCellHeight}"
+                                    WidthRequest="{Binding Source={x:Reference ResultsPage}, Path=PosterCellWidth}"
+                                    PosterUrl="{Binding ImgUrl}"
+                                    Title="{Binding Title}"
+                                    TitleOverlay="False"
+                                    TypeTag="{Binding TypeTag}"
+                                    ScoreTag="{Binding CardScore}"
+                                    SeasonTag="{Binding SeasonTag}"
+                                    BottomAirTag="{Binding BottomAirTag}"
+                                    BadgeVisible="True"
+                                    BadgeAccent="{Binding LibraryBadgeAccent}"
+                                    BadgeAccentColor="{Binding LibraryBadgeAccentColor}"
+                                    BadgeMain="{Binding LibraryBadgeMain}" />
 
                                 <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                                     <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="15"

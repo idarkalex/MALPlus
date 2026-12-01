@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
+             x:Class="MALPlus.Controls.AnimeDetailedListCard"
+             x:Name="DetailedCard"
+             BackgroundColor="Transparent">
+    <Border x:Name="CardBorder"
+            Margin="12,5"
+            Padding="0"
+            MinimumHeightRequest="132"
+            BackgroundColor="{DynamicResource EmSheet}"
+            StrokeThickness="1"
+            Stroke="#1AFFFFFF">
+        <Border.StrokeShape>
+            <RoundRectangle CornerRadius="12" />
+        </Border.StrokeShape>
+
+        <Grid ColumnDefinitions="90,*,Auto" RowDefinitions="Auto,*" ColumnSpacing="0" RowSpacing="0">
+            <!-- Full-height poster flush with top, bottom and left edge -->
+            <Border x:Name="ThumbBorder"
+                    Grid.Column="0"
+                    Grid.Row="0"
+                    Grid.RowSpan="2"
+                    WidthRequest="90"
+                    Padding="0"
+                    StrokeThickness="0"
+                    BackgroundColor="{DynamicResource EmBackground}"
+                    VerticalOptions="Fill"
+                    HorizontalOptions="Fill">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="12,0,12,0" />
+                </Border.StrokeShape>
+                <Image x:Name="PosterImage"
+                       Aspect="AspectFill" />
+            </Border>
+
+            <!-- Row 0: Title spans all the way to the right edge -->
+            <Label Grid.Row="0"
+                   Grid.Column="1"
+                   Grid.ColumnSpan="2"
+                   Padding="12,10,12,4"
+                   Text="{Binding Title}"
+                   FontFamily="InterBold"
+                   FontSize="14.5"
+                   TextColor="{DynamicResource BrushText}"
+                   MaxLines="2"
+                   LineBreakMode="TailTruncation" />
+
+            <!-- Row 1 Left: Metadata chips + Status/Progress row -->
+            <Grid Grid.Row="1"
+                  Grid.Column="1"
+                  Padding="12,2,8,10"
+                  RowDefinitions="Auto,*,Auto"
+                  RowSpacing="4"
+                  VerticalOptions="Fill">
+
+                <!-- Always-on metadata chips (uniform 10pt size matching medium poster chips) -->
+                <FlexLayout Grid.Row="0" Wrap="Wrap" Direction="Row" AlignItems="Center">
+                    <controls:PosterChip Text="{Binding DetailedFormatTag}"
+                                         ChipFontSize="10"
+                                         Padding="7,2"
+                                         Margin="0,0,5,3"
+                                         IsVisible="{Binding DetailedFormatTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+
+                    <Border Padding="7,2"
+                            Margin="0,0,5,3"
+                            StrokeShape="RoundRectangle 6"
+                            BackgroundColor="#0066FF"
+                            Stroke="Transparent"
+                            IsVisible="{Binding HasAnyScore}">
+                        <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
+                            <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}"
+                                   FontFamily="InterBold"
+                                   FontSize="10"
+                                   TextColor="White"
+                                   VerticalOptions="Center"
+                                   MaxLines="1"
+                                   LineBreakMode="NoWrap"
+                                   IsVisible="{Binding HasGlobalScore}" />
+                            <BoxView WidthRequest="1"
+                                     HeightRequest="10"
+                                     Color="#59FFFFFF"
+                                     VerticalOptions="Center"
+                                     IsVisible="{Binding HasBothScores}" />
+                            <HorizontalStackLayout Spacing="3"
+                                                   VerticalOptions="Center"
+                                                   IsVisible="{Binding HasMyScore}">
+                                <Label Text="&#xf007;"
+                                       FontFamily="FontAwesome"
+                                       FontSize="9"
+                                       TextColor="White"
+                                       VerticalOptions="Center" />
+                                <Label Text="{Binding MyScore, StringFormat='{0:0.#}'}"
+                                       FontFamily="InterBold"
+                                       FontSize="10"
+                                       TextColor="White"
+                                       VerticalOptions="Center"
+                                       MaxLines="1"
+                                       LineBreakMode="NoWrap" />
+                            </HorizontalStackLayout>
+                        </HorizontalStackLayout>
+                    </Border>
+
+                    <Border Padding="7,2"
+                            Margin="0,0,5,3"
+                            StrokeShape="RoundRectangle 6"
+                            BackgroundColor="#E11D48"
+                            Stroke="Transparent"
+                            IsVisible="{Binding DetailedAirTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                        <Label Text="{Binding DetailedAirTag}"
+                               FontFamily="InterBold"
+                               FontSize="10"
+                               TextColor="White"
+                               MaxLines="1"
+                               LineBreakMode="NoWrap" />
+                    </Border>
+                </FlexLayout>
+
+                <!-- Optional user tags pill in the space below metadata chips (GH #10) -->
+                <Border Grid.Row="1"
+                        HorizontalOptions="Start"
+                        VerticalOptions="Start"
+                        Padding="7,2"
+                        Margin="0,1,0,4"
+                        StrokeShape="RoundRectangle 6"
+                        BackgroundColor="#14FFFFFF"
+                        Stroke="#26FFFFFF"
+                        StrokeThickness="1"
+                        IsVisible="{Binding HasTags}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" VerticalOptions="Center">
+                        <Label Grid.Column="0"
+                               Text="&#xf02b;"
+                               FontFamily="FontAwesome"
+                               FontSize="9.5"
+                               TextColor="#C0E0FF"
+                               VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="{Binding Notes}"
+                               FontFamily="InterMedium"
+                               FontSize="10.5"
+                               TextColor="{StaticResource BrushText}"
+                               VerticalOptions="Center"
+                               MaxLines="1"
+                               LineBreakMode="TailTruncation" />
+                    </Grid>
+                </Border>
+
+                <!-- Bottom row: Larger interactive status selector + progress badge + solid Note icon -->
+                <HorizontalStackLayout Grid.Row="2" Spacing="6" VerticalOptions="End">
+                    <Border BackgroundColor="#15293D"
+                            Stroke="#33FFFFFF"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 7"
+                            Padding="10,5"
+                            IsVisible="{Binding IsOnMyList}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnStatusPickerTapped" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center" InputTransparent="True">
+                            <Label Text="&#xf03a;"
+                                   FontFamily="FontAwesome"
+                                   FontSize="11"
+                                   TextColor="#C0E0FF"
+                                   VerticalOptions="Center" />
+                            <Label Text="{Binding MyStatusBind}"
+                                   FontFamily="InterSemiBold"
+                                   FontSize="12"
+                                   TextColor="White"
+                                   VerticalOptions="Center"
+                                   MaxLines="1"
+                                   LineBreakMode="NoWrap" />
+                            <Label Text="▾"
+                                   FontFamily="InterBold"
+                                   FontSize="11"
+                                   TextColor="#B3FFFFFF"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="#0066FF"
+                            Stroke="Transparent"
+                            StrokeThickness="0"
+                            StrokeShape="RoundRectangle 7"
+                            Padding="10,5"
+                            IsVisible="{Binding IsOnMyList}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnProgressBadgeTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="{Binding LibraryBadgeMain}"
+                               FontFamily="InterBold"
+                               FontSize="12"
+                               TextColor="White"
+                               VerticalOptions="Center"
+                               MaxLines="1"
+                               LineBreakMode="NoWrap"
+                               InputTransparent="True" />
+                    </Border>
+
+                    <HorizontalStackLayout Spacing="6"
+                                           VerticalOptions="Center"
+                                           IsVisible="{Binding ShowEntryIndicators}">
+                        <Label Text="&#xf249;"
+                               FontFamily="FontAwesome"
+                               FontSize="13"
+                               TextColor="White"
+                               VerticalOptions="Center"
+                               IsVisible="{Binding HasNote}" />
+                    </HorizontalStackLayout>
+                </HorizontalStackLayout>
+            </Grid>
+
+            <!-- Row 1 Right: Flush bottom-right large + with smaller - directly above it -->
+            <VerticalStackLayout x:Name="StepperLayout"
+                                 Grid.Row="1"
+                                 Grid.Column="2"
+                                 Margin="0"
+                                 Spacing="0"
+                                 VerticalOptions="End"
+                                 HorizontalOptions="End">
+                <Border x:Name="MinusButton"
+                        WidthRequest="32"
+                        HeightRequest="32"
+                        Padding="0"
+                        BackgroundColor="#15293D"
+                        StrokeThickness="0"
+                        HorizontalOptions="End">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="8,0,0,0" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnMinusTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="&#xf068;"
+                           FontFamily="FontAwesome"
+                           FontSize="11"
+                           TextColor="White"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center"
+                           InputTransparent="True" />
+                </Border>
+
+                <Border x:Name="PlusButton"
+                        WidthRequest="44"
+                        HeightRequest="44"
+                        Padding="0"
+                        BackgroundColor="#0066FF"
+                        StrokeThickness="0"
+                        HorizontalOptions="End">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="10,0,0,12" />
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnPlusTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="&#xf067;"
+                           FontFamily="FontAwesome"
+                           FontSize="15"
+                           TextColor="White"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"
+                           HorizontalTextAlignment="Center"
+                           VerticalTextAlignment="Center"
+                           InputTransparent="True" />
+                </Border>
+            </VerticalStackLayout>
+        </Grid>
+    </Border>
+</ContentView>

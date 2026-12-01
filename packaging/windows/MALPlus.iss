@@ -1,11 +1,11 @@
 #define MyAppName "MAL+"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.8.0"
+  #define MyAppVersion "0.8.1"
 #endif
 #define MyAppPublisher "idarkalex"
 #define MyAppExeName "MALPlus.exe"
 #ifndef AppBuildDir
-  #define AppBuildDir "singlefile_v077"
+  #define AppBuildDir "singlefile_v081"
 #endif
 #ifndef OutputFilename
   #define OutputFilename "MALPlus-Setup-v" + MyAppVersion

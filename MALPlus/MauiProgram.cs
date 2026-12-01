@@ -79,6 +79,18 @@ public static class MauiProgram
             nameof(ItemsView.ItemsUpdatingScrollMode), EnsureKeepScrollOffset);
         Microsoft.Maui.Controls.Handlers.Items2.CollectionViewHandler2.Mapper.PrependToMapping(
             nameof(ItemsView.ItemsSource), EnsureKeepScrollOffset);
+
+        Microsoft.Maui.Handlers.RefreshViewHandler.Mapper.AppendToMapping("WindowsDisablePullRefresh", (handler, view) =>
+        {
+            if (handler.PlatformView is Microsoft.UI.Xaml.Controls.RefreshContainer container)
+            {
+                container.Visualizer = null;
+            }
+            if (view != null)
+            {
+                view.IsRefreshing = false;
+            }
+        });
 #endif
 
 #if ANDROID

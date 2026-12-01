@@ -21,8 +21,8 @@
         </Grid>
 
         <Grid RowDefinitions="Auto,*,Auto">
-            <!-- Header: Back button, Title, Refresh + New Topic button -->
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Padding="12,10,12,4">
+            <!-- Header: Back button, Title, New Topic button -->
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="12,10,12,4">
                 <Border Grid.Column="0" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"
                         Stroke="{DynamicResource EmBorderBrush}" WidthRequest="38" HeightRequest="38" VerticalOptions="Center">
                     <Border.GestureRecognizers>
@@ -37,9 +37,7 @@
                        TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                        MaxLines="1" LineBreakMode="TailTruncation" />
 
-                <controls:WindowsRefreshButton Grid.Column="2" Clicked="OnRefreshing" />
-
-                <Border Grid.Column="3" Padding="14,7" StrokeThickness="1"
+                <Border Grid.Column="2" Padding="14,7" StrokeThickness="1"
                         StrokeShape="RoundRectangle 8"
                         BackgroundColor="{DynamicResource EmSheet}"
                         Stroke="{DynamicResource EmBorderBrush}" VerticalOptions="Center">
@@ -74,8 +72,9 @@
             </VerticalStackLayout>
 
             <!-- Topics Collection -->
-            <RefreshView Grid.Row="1" IsRefreshing="{Binding LoadingTopics}" Refreshing="OnRefreshing">
-                <CollectionView ItemsSource="{Binding Topics}">
+            <Grid x:Name="BoardTopicsHost" Grid.Row="1">
+                <RefreshView x:Name="BoardRefreshView" IsRefreshing="{Binding LoadingTopics}" Refreshing="OnRefreshing">
+                    <CollectionView ItemsSource="{Binding Topics}">
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="mforumsitems:ForumTopicEntryViewModel">
                             <Border Margin="12,4" BackgroundColor="{DynamicResource EmSheet}"
@@ -108,6 +107,7 @@
                     </CollectionView.ItemTemplate>
                 </CollectionView>
             </RefreshView>
+            </Grid>
 
             <!-- Bottom pagination bar -->
             <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Padding="12,8,12,12" BackgroundColor="{DynamicResource EmBackground}"

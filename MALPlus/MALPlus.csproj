@@ -11,8 +11,8 @@
     <Nullable>disable</Nullable>
     <ApplicationTitle>MAL+</ApplicationTitle>
     <ApplicationId>com.idarkalex.malplus</ApplicationId>
-    <ApplicationDisplayVersion>0.8.0</ApplicationDisplayVersion>
-    <ApplicationVersion>215</ApplicationVersion>
+    <ApplicationDisplayVersion>0.8.1</ApplicationDisplayVersion>
+    <ApplicationVersion>216</ApplicationVersion>
 
     <!-- Android platform properties -->
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
@@ -21,6 +21,7 @@
     <AndroidIncludeDebugSymbols Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">false</AndroidIncludeDebugSymbols>
     <EmbedAssembliesIntoApk Condition="'$(Configuration)' == 'Debug' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">true</EmbedAssembliesIntoApk>
     <AndroidLinkMode Condition="'$(Configuration)' == 'Debug' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">SdkOnly</AndroidLinkMode>
+    <AndroidLinkTool Condition="'$(Configuration)' == 'Release' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">r8</AndroidLinkTool>
 
     <!-- Windows platform properties -->
     <WindowsPackageType>None</WindowsPackageType>
@@ -41,14 +42,14 @@
   <ItemGroup>
     <MauiFont Include="Resources\Fonts\*" />
     <MauiImage Include="Resources\Images\*" />
-    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg;Resources\Raw\brand_wordmark_primary.png;Resources\Raw\studios.zip;Resources\Raw\producers.json" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Raw\brand_wordmark_primary.png" />
-    <EmbeddedResource Include="Resources\Raw\inter_*.ttf" />
+    <EmbeddedResource Include="Resources\Raw\inter_*.ttf" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
     <EmbeddedResource Include="Resources\Raw\welcome_poster_*.jpg" />
   </ItemGroup>
 
   <ItemGroup>
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#000000" BaseSize="256,256" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#051522" BaseSize="256,256" />
   </ItemGroup>
 
   <ItemGroup>

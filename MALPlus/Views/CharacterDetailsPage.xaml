@@ -26,9 +26,11 @@
                         <Label Text="{Binding Data.Name}" FontFamily="InterBold" FontSize="14"
                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
                         <Border HorizontalOptions="Start" Padding="7,2" StrokeShape="RoundRectangle 6"
-                                BackgroundColor="#1A0066FF" StrokeThickness="0"
+                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                 IsVisible="{Binding Data.Notes, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                            <Label Text="{Binding Data.Notes}" FontFamily="InterSemiBold" FontSize="10" TextColor="#60A5FA" />
+                            <Label Text="{Binding Data.Notes}" FontFamily="InterSemiBold" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="NoWrap" />
                         </Border>
                     </VerticalStackLayout>
                 </Grid>
@@ -54,18 +56,22 @@
                                     BindableLayout.ItemsSource="{Binding DisplayChips}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Padding="7,3" Margin="0,2,6,2"
-                                            BackgroundColor="{DynamicResource TabChipInactiveBg}" StrokeShape="RoundRectangle 6" StrokeThickness="0">
+                                    <Border Padding="7,2" Margin="0,2,6,2"
+                                            BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 6">
                                         <Border.Triggers>
                                             <DataTrigger TargetType="Border" Binding="{Binding Kind}" Value="1">
-                                                <Setter Property="BackgroundColor" Value="#1A0066FF" />
+                                                <Setter Property="BackgroundColor" Value="#0066FF" />
+                                                <Setter Property="StrokeThickness" Value="0" />
                                             </DataTrigger>
                                         </Border.Triggers>
                                         <Label Text="{Binding Text}" FontFamily="InterSemiBold" FontSize="10"
                                                TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="WordWrap" MaxLines="2">
                                             <Label.Triggers>
                                                 <DataTrigger TargetType="Label" Binding="{Binding Kind}" Value="1">
-                                                    <Setter Property="TextColor" Value="#60A5FA" />
+                                                    <Setter Property="FontFamily" Value="InterBold" />
+                                                    <Setter Property="TextColor" Value="White" />
                                                 </DataTrigger>
                                             </Label.Triggers>
                                         </Label>
@@ -128,14 +134,14 @@
                         <Label Text="{Binding Data.Name}" FontFamily="InterBold" FontSize="22"
                                TextColor="{StaticResource BrushText}" MaxLines="3" LineBreakMode="TailTruncation" />
                         <HorizontalStackLayout Spacing="7">
-                            <Border Padding="8,4" BackgroundColor="#1A0066FF" StrokeShape="RoundRectangle 6">
-                                <Label Text="CHARACTER" FontFamily="InterSemiBold" FontSize="10" TextColor="#60A5FA" />
+                            <Border Padding="7,2" BackgroundColor="#0066FF" StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                                <Label Text="CHARACTER" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,4" BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                            <Border Padding="7,2" BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" StrokeShape="RoundRectangle 6"
                                     IsVisible="{Binding Data.TotalFavs, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding Data.TotalFavs, StringFormat='★ {0}'}"
-                                       FontFamily="InterSemiBold" FontSize="10" TextColor="{StaticResource BrushText}" />
+                                       FontFamily="InterSemiBold" FontSize="10" TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
                         </HorizontalStackLayout>
                     </VerticalStackLayout>

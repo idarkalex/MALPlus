@@ -13,6 +13,17 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+		// Allow WebView2 autoplay (OP/ED & theme players) without requiring an extra click per video.
+		var existingWebViewArgs = Environment.GetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") ?? string.Empty;
+		if (!existingWebViewArgs.Contains("--autoplay-policy", StringComparison.OrdinalIgnoreCase))
+		{
+			Environment.SetEnvironmentVariable(
+				"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+				string.IsNullOrWhiteSpace(existingWebViewArgs)
+					? "--autoplay-policy=no-user-gesture-required"
+					: existingWebViewArgs + " --autoplay-policy=no-user-gesture-required");
+		}
+
 		this.InitializeComponent();
 		var logFile = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "winui_crash.log");
 		UnhandledException += (sender, e) =>

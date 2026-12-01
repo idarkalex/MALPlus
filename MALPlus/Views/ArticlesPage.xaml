@@ -62,9 +62,13 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                 <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
             </Grid>
 
-            <RefreshView Grid.Row="1" IsRefreshing="{Binding LoadingVisibility}" Refreshing="OnRefreshing">
+            <!-- IsRefreshing is not bound to the view model any more: pointing it at
+                 LoadingVisibility made every load flip the control into refreshing, which
+                 raised Refreshing and fired a second Init on top of the first. The arrow is
+                 put away by OnRefreshing instead. -->
+            <RefreshView Grid.Row="1" x:Name="ArticlesRefresh" Refreshing="OnRefreshing">
                 <CollectionView x:Name="NewsList"
-                                ItemsSource="{Binding Articles}" SelectionMode="Single"
+                                SelectionMode="Single"
                                 SelectionChanged="OnArticleTapped">
                     <CollectionView.EmptyView>
                         <Label Text="No articles" FontFamily="Inter" FontSize="13"
@@ -85,7 +89,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                         <Label Text="▪" FontSize="20" TextColor="#29FFFFFF"
                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Grid>
-                                    <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                    <Image Grid.Column="0" Source="{Binding DisplayImgUrl, Converter={StaticResource ImageConverter}}"
                                            Aspect="AspectFill" HeightRequest="80" WidthRequest="100"
                                            IsVisible="{Binding ImgUrl, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
                                     <VerticalStackLayout Grid.Column="1" Padding="10,8" Spacing="4">

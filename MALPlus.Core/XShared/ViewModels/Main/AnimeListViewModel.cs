@@ -170,6 +170,12 @@ namespace MALPlus.XShared.ViewModels.Main
         /// <summary>True when a filter is on and it matched nothing, so the notice can be shown.</summary>
         public bool PanelFilterEmpty => PanelFilterActive && DisplayedItems.Count == 0;
 
+        public void EnsureDisplayedSynced()
+        {
+            if (_animeItems != null && _animeItems.Count > 0 && DisplayedItems.Count == 0 && !PanelFilterActive)
+                RebuildDisplayedItems();
+        }
+
         private void OnSourceItemsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
             => RebuildDisplayedItems();
 
@@ -726,13 +732,19 @@ namespace MALPlus.XShared.ViewModels.Main
                         }
 
                         //try to set list source - display notice on fail
-                        if (string.IsNullOrWhiteSpace(ListSource))
+                        if (string.IsNullOrWhiteSpace(ListSource) && !string.IsNullOrWhiteSpace(Credentials.UserName))
+                ListSource = Credentials.UserName;
+
+            if (string.IsNullOrWhiteSpace(ListSource))
                         {
                             if (!string.IsNullOrWhiteSpace(Credentials.UserName))
                                 ListSource = Credentials.UserName;
                         }
 
-                        if (string.IsNullOrWhiteSpace(ListSource))
+                        if (string.IsNullOrWhiteSpace(ListSource) && !string.IsNullOrWhiteSpace(Credentials.UserName))
+                ListSource = Credentials.UserName;
+
+            if (string.IsNullOrWhiteSpace(ListSource))
                         {
                             EmptyNoticeVisibility = true;
                             EmptyNoticeContent =
@@ -749,6 +761,8 @@ namespace MALPlus.XShared.ViewModels.Main
                     case AnimeListWorkModes.MangaAdapted:
                     case AnimeListWorkModes.AnimeByGenre:
                     case AnimeListWorkModes.AnimeByStudio:
+                        if (string.IsNullOrWhiteSpace(ListSource) && !string.IsNullOrWhiteSpace(Credentials.UserName))
+                            ListSource = Credentials.UserName;
                         Loading = true;
                         EmptyNoticeVisibility = false;
 
@@ -1568,7 +1582,9 @@ namespace MALPlus.XShared.ViewModels.Main
             _airTimesPrefetched = true;
 
             var visible = AnimeItems.Take(12)
-                .Where(item => item.ParentAbstraction.RepresentsAnime && string.IsNullOrEmpty(item.TimeTillNextAirCache))
+                .Where(item => item.ParentAbstraction.RepresentsAnime &&
+                               item.Airing &&
+                               string.IsNullOrEmpty(item.TimeTillNextAirCache))
                 .ToList();
             if (visible.Count == 0)
                 return;
@@ -1937,9 +1953,8 @@ catch (Exception)
             }
             else
             {
-                if (WorkMode != AnimeListWorkModes.AnimeByGenre && WorkMode != AnimeListWorkModes.AnimeByStudio)
-                    if (_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count == 0 && !_attemptedAnimeFetch)
-                        await FetchData(false, AnimeListWorkModes.Anime);
+                if (_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count == 0 && !_attemptedAnimeFetch)
+                    await FetchData(false, AnimeListWorkModes.Anime);
                 if ((WorkMode == AnimeListWorkModes.AnimeByGenre || WorkMode == AnimeListWorkModes.AnimeByStudio) && page > 1)
                 {
                     target = _animeLibraryDataStorage.AllLoadedSeasonalAnimeItems;
@@ -1997,7 +2012,10 @@ catch (Exception)
                         return;
                     var target = _animeLibraryDataStorage.AllLoadedSeasonalAnimeItems =
                         new List<AnimeItemAbstraction>();
-                    AppendSeasonRows(firstPage, null, target, Settings.SelectedApiType == ApiType.Mal);
+                    var firstPageSource = _animeLibraryDataStorage.AllLoadedAuthAnimeItems.Count > 0
+                        ? _animeLibraryDataStorage.AllLoadedAuthAnimeItems
+                        : null;
+                    AppendSeasonRows(firstPage, firstPageSource, target, Settings.SelectedApiType == ApiType.Mal);
                     _seasonFirstPageShown = true;
                     Loading = false;
                     RefreshList();
@@ -2050,7 +2068,18 @@ catch (Exception)
                         WorkMode == AnimeListWorkModes.TopManga ||
                         source == null)
                     {
-                        var abs = new AnimeItemAbstraction(animeData as SeasonalAnimeData, WorkMode != AnimeListWorkModes.TopManga && WorkMode != AnimeListWorkModes.MangaAdapted);
+                        AnimeItemAbstraction libraryItem = null;
+                        if (source != null)
+                        {
+                            libraryItem = Settings.SelectedApiType == ApiType.Mal
+                                ? source.FirstOrDefault(item => item.Id == animeData.Id)
+                                : source.FirstOrDefault(item => item.MalId == animeData.Id);
+                        }
+                        var abs = new AnimeItemAbstraction(
+                            animeData as SeasonalAnimeData,
+                            WorkMode != AnimeListWorkModes.TopManga && WorkMode != AnimeListWorkModes.MangaAdapted,
+                            libraryItem?.EntryData,
+                            libraryItem?.Auth ?? false);
                         abs.Index = animeData.Index;
                         target.Add(abs);
                         if (WorkMode == AnimeListWorkModes.TopAnime || WorkMode == AnimeListWorkModes.TopManga)
@@ -2420,6 +2449,9 @@ catch (Exception)
             Loading = modeOverride == null;
             BtnSetSourceVisibility = false;
             EmptyNoticeVisibility = false;
+
+            if (string.IsNullOrWhiteSpace(ListSource) && !string.IsNullOrWhiteSpace(Credentials.UserName))
+                ListSource = Credentials.UserName;
 
             if (string.IsNullOrWhiteSpace(ListSource))
             {

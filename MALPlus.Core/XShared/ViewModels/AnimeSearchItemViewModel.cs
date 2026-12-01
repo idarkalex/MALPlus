@@ -108,7 +108,7 @@ namespace MALPlus.XShared.ViewModels
                 switch (Settings.PosterScoreDisplay)
                 {
                     case 1:
-                        return (IsAuth && MyScore > 0) ? $"★ {MyScore:0.#}" : "";
+                        return (IsAuth && MyScore > 0) ? $"{MyScore:0.#}" : "";
                     case 2:
                         return "";
                     case 0:

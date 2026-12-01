@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
              xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:search="clr-namespace:MALPlus.Models.Models.Search;assembly=MALPlus.Core"
+             xmlns:tmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.SearchPage"
              x:Name="Page"
              BackgroundColor="{DynamicResource EmBackground}">
@@ -76,65 +78,128 @@
             </Border>
         </DataTemplate>
 
-        <!-- Templates for All (Everywhere) Tab -->
-        <DataTemplate x:Key="CategoryHeaderTemplate">
-            <HorizontalStackLayout Spacing="8" Margin="4,16,4,6" VerticalOptions="Center">
-                <BoxView WidthRequest="3" HeightRequest="14" Color="{StaticResource EmAccent}" VerticalOptions="Center" />
-                <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13" CharacterSpacing="1.2"
-                       TextColor="{StaticResource BrushText}" TextTransform="Uppercase" VerticalOptions="Center" />
+        <!-- Templates for All (Everywhere) Tab. The section header is the same bar + InterBold 17
+             pair the Discover rails use, so both screens read as the same app. -->
+        <DataTemplate x:Key="CategoryHeaderTemplate" x:DataType="search:SearchCategoryItem">
+            <HorizontalStackLayout Spacing="8" Margin="0,16,0,4" VerticalOptions="Center">
+                <BoxView WidthRequest="3" HeightRequest="16" CornerRadius="2"
+                         Color="{StaticResource EmAccent}" VerticalOptions="Center" />
+                <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="17"
+                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
             </HorizontalStackLayout>
         </DataTemplate>
 
-        <DataTemplate x:Key="EverywhereItemTemplate">
-            <Border BackgroundColor="{DynamicResource EmSheet}"
-                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 10" Padding="10" Margin="0,3">
+        <DataTemplate x:Key="EverywhereItemTemplate" x:DataType="search:SearchEverywhereGenericItem">
+            <Border Style="{StaticResource PanelStyle}" Padding="10" Margin="0,4">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnEverywhereItemTapped" CommandParameter="{Binding .}" />
                 </Border.GestureRecognizers>
-                <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
-                    <Border Grid.Column="0" WidthRequest="48" HeightRequest="68"
-                            StrokeShape="RoundRectangle 6" StrokeThickness="0" BackgroundColor="#1AFFFFFF">
-                        <Image Source="{Binding Item.ImageUrl, Converter={StaticResource ImageConverter}}"
-                               Aspect="AspectFill" />
+                <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                    <!-- 2:3 poster aspect (52x78) with recycle-safe Source=null cleanup -->
+                    <Border Grid.Column="0" WidthRequest="52" HeightRequest="78"
+                            StrokeShape="RoundRectangle 8"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                            BackgroundColor="{DynamicResource TabChipInactiveBg}">
+                        <controls:RecycledPosterImage ImageUrl="{Binding Item.ImageUrl}" />
                     </Border>
-                    <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
-                        <Label Text="{Binding Item.Name}" FontFamily="InterBold" FontSize="14"
+                    <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
+                        <Label Text="{Binding Item.Name}" FontFamily="InterSemiBold" FontSize="14"
+                               TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
+                        <!-- Same blue/white PosterChip the poster cards use: format (TV/MOVIE),
+                             section (ANIME/MANGA/CHARACTER) and the score. -->
+                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                            <controls:PosterChip Text="{Binding FormatChipText}" ChipFontSize="10"
+                                                 IsVisible="{Binding FormatChipText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                            <controls:PosterChip Text="{Binding CategoryChipText}" ChipFontSize="10"
+                                                 IsVisible="{Binding CategoryChipText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                            <Label Text="{Binding Item.Payload.StartYear}" FontFamily="Inter" FontSize="11.5"
+                                   TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center"
+                                   IsVisible="{Binding Item.Payload.StartYear, Converter={StaticResource BoolVis}}" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                    <controls:PosterChip Grid.Column="2" ChipFontSize="11"
+                                         Text="{Binding ScoreChipText}"
+                                         HorizontalOptions="End" VerticalOptions="Center"
+                                         IsVisible="{Binding ScoreChipText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StudioItemTemplate" x:DataType="search:SearchEverywhereStudioItem">
+            <Border Style="{StaticResource PanelStyle}" Padding="10" Margin="0,4">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnEverywhereItemTapped" CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="52,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                    <Border Grid.Column="0" WidthRequest="52" HeightRequest="52"
+                            StrokeShape="RoundRectangle 10"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                            BackgroundColor="{DynamicResource TabChipInactiveBg}" Padding="4">
+                        <Grid>
+                            <Label Text="&#xf03d;" FontFamily="FontAwesome" FontSize="18"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                            <controls:RecycledPosterImage ImageUrl="{Binding IconUrl}" ImageAspect="AspectFit" />
+                        </Grid>
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
+                        <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="14"
                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
                         <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                            <Border BackgroundColor="#200066FF" StrokeThickness="0" Padding="6,2"
-                                    IsVisible="{Binding Item.Payload.MediaType, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                                <Border.StrokeShape>
-                                    <RoundRectangle CornerRadius="4" />
-                                </Border.StrokeShape>
-                                <Label Text="{Binding Item.Payload.MediaType}" FontFamily="InterBold" FontSize="10"
-                                       TextColor="#60A5FA" TextTransform="Uppercase" />
-                            </Border>
-                            <Label Text="{Binding Item.Type}" FontFamily="Inter" FontSize="11"
+                            <controls:PosterChip Text="STUDIO" ChipFontSize="10" />
+                            <Label Text="Anime catalogue" FontFamily="Inter" FontSize="11.5"
                                    TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
-                    <Border Grid.Column="2" BackgroundColor="#20F59E0B" StrokeThickness="0" Padding="6,3" VerticalOptions="Center"
-                            IsVisible="{Binding Item.Payload.Score, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="4" />
-                        </Border.StrokeShape>
-                        <HorizontalStackLayout Spacing="3" VerticalOptions="Center">
-                            <Label Text="★" TextColor="#F59E0B" FontSize="11" VerticalOptions="Center" />
-                            <Label Text="{Binding Item.Payload.Score}" TextColor="#F59E0B" FontFamily="InterBold" FontSize="11" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
+                    <Image Grid.Column="2" Source="icon_chevron_right.png" WidthRequest="16" HeightRequest="16"
+                           Opacity="0.65" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="UserItemTemplate" x:DataType="search:SearchEverywhereUserItem">
+            <Border Style="{StaticResource PanelStyle}" Padding="12" Margin="0,4">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnEverywhereItemTapped" CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                    <Border Grid.Column="0" WidthRequest="44" HeightRequest="44"
+                            StrokeShape="RoundRectangle 22"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                            BackgroundColor="{DynamicResource TabChipInactiveBg}">
+                        <!-- Default accounts carry no avatar URL; the glyph keeps the row from
+                             reading as a blank circle. -->
+                        <Grid>
+                            <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                            <controls:RecycledPosterImage ImageUrl="{Binding Item.ImageUrl}" />
+                        </Grid>
                     </Border>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                        <Label Text="{Binding Item.Name}" FontFamily="InterSemiBold" FontSize="14"
+                               TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                            <controls:PosterChip Text="USER" ChipFontSize="10" />
+                            <Label Text="MyAnimeList profile" FontFamily="Inter" FontSize="11.5"
+                                   TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                    <Image Grid.Column="2" Source="icon_chevron_right.png" WidthRequest="16" HeightRequest="16"
+                           Opacity="0.65" VerticalOptions="Center" />
                 </Grid>
             </Border>
         </DataTemplate>
 
         <DataTemplate x:Key="SeparatorTemplate">
-            <BoxView HeightRequest="1" Color="{DynamicResource EmBorder}" Margin="4,10" />
+            <BoxView HeightRequest="1" Color="{DynamicResource EmBorder}" Opacity="0.45" Margin="4,8,4,0" />
         </DataTemplate>
 
         <converters:SearchEverywhereTemplateSelector x:Key="EverywhereSelector"
             CategoryTemplate="{StaticResource CategoryHeaderTemplate}"
             ItemTemplate="{StaticResource EverywhereItemTemplate}"
+            StudioTemplate="{StaticResource StudioItemTemplate}"
+            UserTemplate="{StaticResource UserItemTemplate}"
             SeparatorTemplate="{StaticResource SeparatorTemplate}" />
     </ContentPage.Resources>
 
@@ -165,42 +230,71 @@
                         Style="{StaticResource TabChipButtonStyle}" />
                 <Button x:Name="TabStudios" Text="Studios" Clicked="OnSearchButtonClicked" CommandParameter="5"
                         Style="{StaticResource TabChipButtonStyle}" />
+                <Button x:Name="TabUsers" Text="Users" Clicked="OnSearchButtonClicked" CommandParameter="6"
+                        Style="{StaticResource TabChipButtonStyle}" />
             </HorizontalStackLayout>
         </ScrollView>
 
         <!-- ============ ALL TAB (0) ============ -->
         <Grid Grid.Row="1"
               IsVisible="{Binding IsAllTabVisible, Source={x:Reference Page}}">
-            <Grid RowDefinitions="Auto,*" Padding="16,8">
+            <Grid RowDefinitions="Auto,*" Padding="16,10,16,8">
                 <!-- Search input on All tab -->
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,8">
-                    <Entry x:Name="AllSearchEntry" Placeholder="Search everything on MAL..."
-                           Text="{Binding AllQuery, Source={x:Reference Page}, Mode=TwoWay}"
-                           FontFamily="Inter" FontSize="14"
-                           HeightRequest="48"
-                           BackgroundColor="{DynamicResource EmSheet}"
-                           TextColor="{StaticResource BrushText}"
-                           PlaceholderColor="#80FFFFFF"
-                           ReturnType="Search"
-                           Completed="OnAllSearchCompleted" />
-                    <ImageButton Grid.Column="1" Source="icon_close.png" Clicked="OnClearAllQueryClicked"
-                                 BackgroundColor="{DynamicResource EmSheet}"
-                                 WidthRequest="48" HeightRequest="48" Padding="14"
-                                 IsVisible="{Binding AllQuery, Source={x:Reference Page}, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
-                    <ImageButton Grid.Column="2" Source="search.png"
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,10">
+                    <Border Grid.Column="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   VerticalOptions="Center" InputTransparent="True" />
+                            <Entry x:Name="AllSearchEntry" Grid.Column="1"
+                                   Placeholder="Search everything on MAL..."
+                                   Text="{Binding AllQuery, Source={x:Reference Page}, Mode=TwoWay}"
+                                   FontFamily="Inter" FontSize="14"
+                                   HeightRequest="38"
+                                   VerticalOptions="Center"
+                                   VerticalTextAlignment="Center"
+                                   BackgroundColor="Transparent"
+                                   TextColor="{StaticResource BrushText}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                                   ReturnType="Search"
+                                   HandlerChanged="OnSearchEntryHandlerChanged"
+                                   Completed="OnAllSearchCompleted" />
+                            <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                    StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                    VerticalOptions="Center"
+                                    IsVisible="{Binding AllQuery, Source={x:Reference Page}, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnClearAllQueryClicked" />
+                                </Border.GestureRecognizers>
+                                <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ImageButton Grid.Column="1" Source="search.png"
                                  Clicked="OnAllSearchClicked"
-                                 BackgroundColor="#0066FF"
-                                 CornerRadius="8" WidthRequest="48" HeightRequest="48" Padding="12" />
+                                 BackgroundColor="{StaticResource EmAccent}"
+                                 CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
 
                 <!-- Results list with categorized sections and dividers -->
                 <CollectionView Grid.Row="1"
+                                SelectionMode="None"
                                 ItemsSource="{Binding EverywhereVm.SearchResults, Source={x:Reference Page}}"
                                 ItemTemplate="{StaticResource EverywhereSelector}">
                     <CollectionView.EmptyView>
-                        <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,40,0,0">
+                        <VerticalStackLayout Spacing="10" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,40,0,0">
+                            <Border WidthRequest="52" HeightRequest="52" Style="{StaticResource PanelStyle}"
+                                    HorizontalOptions="Center" Padding="0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="26" />
+                                </Border.StrokeShape>
+                                <Label Text="&#xf002;" FontFamily="FontAwesome" FontSize="20"
+                                       TextColor="{DynamicResource TabChipInactiveText}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
                             <Label Text="Search everything on MyAnimeList"
-                                   FontFamily="InterBold" FontSize="15"
+                                   FontFamily="InterSemiBold" FontSize="15"
                                    TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
                             <Label Text="Find anime, manga, characters and users"
                                    FontFamily="Inter" FontSize="13"
@@ -209,9 +303,10 @@
                     </CollectionView.EmptyView>
                 </CollectionView>
 
-                <!-- Loading overlay for All tab -->
+                <!-- Loading overlay for All tab. No scrim: the dark wash read as a blue box
+                     staining the results while a search ran. -->
                 <Grid Grid.Row="1" IsVisible="{Binding EverywhereVm.Loading, Source={x:Reference Page}}"
-                      BackgroundColor="#80000000" VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
+                      VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
                     <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                        WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Grid>
@@ -228,28 +323,42 @@
                  putting them here means they stay put while typing instead of sliding away. -->
             <VerticalStackLayout Grid.Row="0" Spacing="8" Padding="16,12,16,10"
                                  IsVisible="{Binding DirectQueryInputVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <Entry x:Name="SearchEntry" Placeholder="Search anime, manga..."
-                           Text="{Binding InternalQuery, Mode=TwoWay}"
-                           FontFamily="Inter" FontSize="14"
-                           HeightRequest="48"
-                           BackgroundColor="{DynamicResource EmSheet}"
-                           TextColor="{StaticResource BrushText}"
-                           PlaceholderColor="#80FFFFFF"
-                           ReturnType="Search"
-                           Completed="OnSearchCompleted" />
-<!-- Clear. A real Button beside the Entry and never a recognizer on the Entry,
-                         which would consume the touch and stop the keyboard opening. The mark is a
-                         drawable rather than a character: as text it came out as mojibake twice,
-                         and a vector cannot depend on the font having the glyph. -->
-                    <ImageButton Grid.Column="1" Source="icon_close.png" Clicked="OnClearQueryClicked"
-                                 BackgroundColor="{DynamicResource EmSheet}"
-                                 WidthRequest="48" HeightRequest="48" Padding="14"
-                                 IsVisible="{Binding InternalQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
-                    <ImageButton Grid.Column="2" Source="search.png"
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Border Grid.Column="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   VerticalOptions="Center" InputTransparent="True" />
+                            <Entry x:Name="SearchEntry" Grid.Column="1"
+                                   Placeholder="Search anime, manga..."
+                                   Text="{Binding InternalQuery, Mode=TwoWay}"
+                                   FontFamily="Inter" FontSize="14"
+                                   HeightRequest="38"
+                                   VerticalOptions="Center"
+                                   VerticalTextAlignment="Center"
+                                   BackgroundColor="Transparent"
+                                   TextColor="{StaticResource BrushText}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                                   ReturnType="Search"
+                                   HandlerChanged="OnSearchEntryHandlerChanged"
+                                   Completed="OnSearchCompleted" />
+                            <!-- Clear inside Border via TapGestureRecognizer (separate from Entry touch) -->
+                            <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                    StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                    VerticalOptions="Center"
+                                    IsVisible="{Binding InternalQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnClearQueryClicked" />
+                                </Border.GestureRecognizers>
+                                <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ImageButton Grid.Column="1" Source="search.png"
                                  Command="{Binding SearchCommand}"
-                                 BackgroundColor="#0066FF"
-                                 CornerRadius="8" WidthRequest="48" HeightRequest="48" Padding="12" />
+                                 BackgroundColor="{StaticResource EmAccent}"
+                                 CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
                 <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                     <HorizontalStackLayout BindableLayout.ItemsSource="{Binding TypeFilters}"
@@ -365,7 +474,7 @@
                      is what made the list break scrolling. It closes on the gestures that mean the
                      user is done with it: scrolling, picking a result, switching tab, tapping a
                      chip, or back. -->
-                <Border VerticalOptions="Start" Margin="16,-52,16,8"
+                <Border VerticalOptions="Start" Margin="16,-47,16,8"
                         IsVisible="False" x:Name="RecentSearchesDrop"
                         BackgroundColor="{DynamicResource EmSheet}"
                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
@@ -382,21 +491,42 @@
         <!-- ============ Characters tab (3) ============ -->
         <Grid Grid.Row="1"
               IsVisible="{Binding SearchTabIndex, Source={x:Reference Page}, Converter={StaticResource IntEq}, ConverterParameter=3}">
-            <Grid RowDefinitions="Auto,*" Padding="16,8">
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <Entry x:Name="CharSearchEntry" Placeholder="Search characters..."
-                           Text="{Binding CharQuery, Source={x:Reference Page}, Mode=TwoWay}"
-                           FontFamily="Inter" FontSize="14"
-                           BackgroundColor="{DynamicResource EmSheet}"
-                           TextColor="{StaticResource BrushText}"
-                           PlaceholderColor="#80FFFFFF"
-                           ReturnType="Search"
-                           Completed="OnCharacterSearchCompleted" />
-                    <Button Grid.Column="1" Text="Go"
-                            Clicked="OnCharacterSearchClicked"
-                            FontFamily="InterBold" FontSize="16"
-                            BackgroundColor="#0066FF" TextColor="White"
-                            CornerRadius="8" WidthRequest="48" HeightRequest="48" Padding="0" />
+            <Grid RowDefinitions="Auto,*" Padding="16,10,16,8">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,10">
+                    <Border Grid.Column="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   VerticalOptions="Center" InputTransparent="True" />
+                            <Entry x:Name="CharSearchEntry" Grid.Column="1"
+                                   Placeholder="Search characters..."
+                                   Text="{Binding CharQuery, Source={x:Reference Page}, Mode=TwoWay}"
+                                   FontFamily="Inter" FontSize="14"
+                                   HeightRequest="38"
+                                   VerticalOptions="Center"
+                                   VerticalTextAlignment="Center"
+                                   BackgroundColor="Transparent"
+                                   TextColor="{StaticResource BrushText}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                                   ReturnType="Search"
+                                   HandlerChanged="OnSearchEntryHandlerChanged"
+                                   Completed="OnCharacterSearchCompleted" />
+                            <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                    StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                    VerticalOptions="Center"
+                                    IsVisible="{Binding CharQuery, Source={x:Reference Page}, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnClearCharQueryClicked" />
+                                </Border.GestureRecognizers>
+                                <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ImageButton Grid.Column="1" Source="search.png"
+                                 Clicked="OnCharacterSearchClicked"
+                                 BackgroundColor="{StaticResource EmAccent}"
+                                 CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
                 <CollectionView Grid.Row="1" ItemsSource="{Binding CharacterResults, Source={x:Reference Page}}"
                                 ItemSizingStrategy="MeasureFirstItem"
@@ -434,53 +564,68 @@
             </Grid>
         </Grid>
 
-        <!-- ============ Genres tab (3) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â reuses Main tab's catalogue by setting mode=Genres ============ -->
+        <!-- ============ Genres tab (4) — same shape and card style as Studios ============ -->
         <Grid Grid.Row="1"
               IsVisible="{Binding SearchTabIndex, Source={x:Reference Page}, Converter={StaticResource IntEq}, ConverterParameter=4}">
-            <!-- Two rows but the list spans both. With the title gone there is nothing in row0, and
-                 leaving it as a star row handed it half the height and pushed the grid down. -->
-            <Grid RowDefinitions="*,*" Padding="16,8">
-                <CollectionView x:Name="GenreList" Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding AvailableSelectionChoices}"
-                                SelectionMode="Single" SelectionChanged="OnGenreStudioSelected">
-                    <CollectionView.ItemsLayout>
-                        <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="12" VerticalItemSpacing="12" />
-                    </CollectionView.ItemsLayout>
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate>
-                            <Border BackgroundColor="{DynamicResource EmSheet}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 8" Padding="16,12">
-                                <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="16"
-                                       TextColor="{StaticResource BrushText}"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </Grid>
-        </Grid>
+            <Grid RowDefinitions="Auto,*" Padding="16,10,16,8">
+                <Border Grid.Row="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0"
+                        Margin="0,2,0,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                        <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                               TextColor="{DynamicResource TabChipInactiveText}"
+                               VerticalOptions="Center" InputTransparent="True" />
+                        <Entry x:Name="GenreSearchEntry" Grid.Column="1"
+                               Placeholder="Filter genres..."
+                               Text="{Binding GenreFilterQuery, Mode=TwoWay}"
+                               FontFamily="Inter" FontSize="14"
+                               HeightRequest="38"
+                               VerticalOptions="Center"
+                               VerticalTextAlignment="Center"
+                               BackgroundColor="Transparent"
+                               TextColor="{StaticResource BrushText}"
+                               PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                               ReturnType="Done"
+                               HandlerChanged="OnSearchEntryHandlerChanged" />
+                        <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                VerticalOptions="Center"
+                                IsVisible="{Binding GenreFilterQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnClearGenreQueryClicked" />
+                            </Border.GestureRecognizers>
+                            <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                   HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                        </Border>
+                    </Grid>
+                </Border>
 
-        <!-- ============ Studios tab (5) ============ -->
-        <Grid Grid.Row="1"
-              IsVisible="{Binding SearchTabIndex, Source={x:Reference Page}, Converter={StaticResource IntEq}, ConverterParameter=5}">
-            <!-- Two rows but the list spans both. With the title gone there is nothing in row0, and
-                 leaving it as a star row handed it half the height and pushed the grid down. -->
-            <Grid RowDefinitions="*,*" Padding="16,8">
-                <CollectionView x:Name="StudioList" Grid.Row="0" Grid.RowSpan="2" ItemsSource="{Binding AvailableSelectionChoices}"
+                <CollectionView x:Name="GenreList" Grid.Row="1" ItemsSource="{Binding FilteredGenreChoices}"
                                 SelectionMode="Single" SelectionChanged="OnGenreStudioSelected">
                     <CollectionView.ItemsLayout>
                         <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="12" VerticalItemSpacing="12" />
                     </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,32,0,0">
+                            <Label Text="No genres match your filter" FontFamily="InterSemiBold" FontSize="14"
+                                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
+                            <Label Text="Try another genre name" FontFamily="Inter" FontSize="12.5"
+                                   TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <Border BackgroundColor="{DynamicResource EmSheet}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 8" Padding="12,10">
-<VerticalStackLayout Spacing="8">
-                                    <Image Aspect="AspectFit" HeightRequest="56"
-                                           IsVisible="{Binding IconUrl, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}"
-                                           Source="{Binding IconUrl, Converter={StaticResource ImageConverter}}" />
-                                    <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13"
+                            <Border Style="{StaticResource PanelStyle}" Padding="12,10">
+                                <VerticalStackLayout Spacing="8">
+                                    <Border WidthRequest="52" HeightRequest="52"
+                                            StrokeShape="RoundRectangle 10"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                            Padding="4" HorizontalOptions="Center">
+                                        <Label Text="&#xf02b;" FontFamily="FontAwesome" FontSize="18"
+                                               TextColor="{DynamicResource TabChipInactiveText}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="13"
                                            TextColor="{StaticResource BrushText}"
                                            MaxLines="2" LineBreakMode="TailTruncation"
                                            HorizontalOptions="Center"
@@ -493,8 +638,181 @@
             </Grid>
         </Grid>
 
-        <!-- Loading overlay -->
-        <Grid IsVisible="{Binding Loading}" BackgroundColor="#80000000"
+        <!-- ============ Studios tab (5) ============ -->
+        <Grid Grid.Row="1"
+              IsVisible="{Binding SearchTabIndex, Source={x:Reference Page}, Converter={StaticResource IntEq}, ConverterParameter=5}">
+            <Grid RowDefinitions="Auto,*" Padding="16,10,16,8">
+                <Border Grid.Row="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0"
+                        Margin="0,2,0,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                        <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                               TextColor="{DynamicResource TabChipInactiveText}"
+                               VerticalOptions="Center" InputTransparent="True" />
+                        <Entry x:Name="StudioSearchEntry" Grid.Column="1"
+                               Placeholder="Filter studios..."
+                               Text="{Binding StudioFilterQuery, Mode=TwoWay}"
+                               FontFamily="Inter" FontSize="14"
+                               HeightRequest="38"
+                               VerticalOptions="Center"
+                               VerticalTextAlignment="Center"
+                               BackgroundColor="Transparent"
+                               TextColor="{StaticResource BrushText}"
+                               PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                               ReturnType="Done"
+                               HandlerChanged="OnSearchEntryHandlerChanged" />
+                        <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                VerticalOptions="Center"
+                                IsVisible="{Binding StudioFilterQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnClearStudioQueryClicked" />
+                            </Border.GestureRecognizers>
+                            <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                   HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <CollectionView x:Name="StudioList" Grid.Row="1" ItemsSource="{Binding FilteredStudioChoices}"
+                                SelectionMode="Single" SelectionChanged="OnGenreStudioSelected">
+                    <CollectionView.ItemsLayout>
+                        <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="12" VerticalItemSpacing="12" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <VerticalStackLayout Spacing="8" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,32,0,0">
+                            <Label Text="No studios match your filter" FontFamily="InterSemiBold" FontSize="14"
+                                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
+                            <Label Text="Try another studio name" FontFamily="Inter" FontSize="12.5"
+                                   TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource PanelStyle}" Padding="12,10">
+                                <VerticalStackLayout Spacing="8">
+                                    <controls:RecycledPosterImage HeightRequest="56"
+                                                                  ImageAspect="AspectFit"
+                                                                  IsVisible="{Binding IconUrl, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}"
+                                                                  ImageUrl="{Binding IconUrl}" />
+                                    <Label Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="13"
+                                           TextColor="{StaticResource BrushText}"
+                                           MaxLines="2" LineBreakMode="TailTruncation"
+                                           HorizontalOptions="Center"
+                                           HorizontalTextAlignment="Center" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+        </Grid>
+
+        <!-- ============ Users tab (6) ============ -->
+        <Grid Grid.Row="1"
+              IsVisible="{Binding SearchTabIndex, Source={x:Reference Page}, Converter={StaticResource IntEq}, ConverterParameter=6}">
+            <Grid RowDefinitions="Auto,*" Padding="16,10,16,8">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,10">
+                    <Border Grid.Column="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                            <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                   VerticalOptions="Center" InputTransparent="True" />
+                            <Entry x:Name="UserSearchEntry" Grid.Column="1"
+                                   Placeholder="Search users by username..."
+                                   Text="{Binding UserQuery, Mode=TwoWay}"
+                                   FontFamily="Inter" FontSize="14"
+                                   HeightRequest="38"
+                                   VerticalOptions="Center"
+                                   VerticalTextAlignment="Center"
+                                   BackgroundColor="Transparent"
+                                   TextColor="{StaticResource BrushText}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                                   ReturnType="Search"
+                                   HandlerChanged="OnSearchEntryHandlerChanged"
+                                   Completed="OnUserSearchCompleted" />
+                            <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                    StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                    VerticalOptions="Center"
+                                    IsVisible="{Binding UserQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnClearUserQueryClicked" />
+                                </Border.GestureRecognizers>
+                                <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ImageButton Grid.Column="1" Source="search.png"
+                                 Clicked="OnUserSearchClicked"
+                                 BackgroundColor="{StaticResource EmAccent}"
+                                 CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
+                </Grid>
+
+                <CollectionView Grid.Row="1"
+                                ItemsSource="{Binding UserResults}"
+                                ItemSizingStrategy="MeasureFirstItem"
+                                SelectionMode="Single"
+                                SelectionChanged="OnUserSelected">
+                    <CollectionView.EmptyView>
+                        <VerticalStackLayout Spacing="10" VerticalOptions="Center" HorizontalOptions="Center" Margin="0,40,0,0">
+                            <Border WidthRequest="52" HeightRequest="52" Style="{StaticResource PanelStyle}"
+                                    HorizontalOptions="Center" Padding="0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="26" />
+                                </Border.StrokeShape>
+                                <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="20"
+                                       TextColor="{DynamicResource TabChipInactiveText}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <Label Text="Search MyAnimeList users"
+                                   FontFamily="InterSemiBold" FontSize="15"
+                                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
+                            <Label Text="Enter a username to find profiles"
+                                   FontFamily="Inter" FontSize="13"
+                                   TextColor="{StaticResource BrushTextSecondary}" HorizontalOptions="Center" />
+                        </VerticalStackLayout>
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="tmalspecific:MalFriend">
+                            <Border Style="{StaticResource PanelStyle}" Padding="12" Margin="0,4">
+                                <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
+                                    <Border Grid.Column="0" WidthRequest="44" HeightRequest="44"
+                                            StrokeShape="RoundRectangle 22"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            BackgroundColor="{DynamicResource TabChipInactiveBg}">
+                                        <Grid>
+                                            <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
+                                                   TextColor="{DynamicResource TabChipInactiveText}"
+                                                   HorizontalOptions="Center" VerticalOptions="Center" />
+                                            <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}" />
+                                        </Grid>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding User.Name}" FontFamily="InterSemiBold" FontSize="14"
+                                               TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding LastOnline}" FontFamily="Inter" FontSize="11.5"
+                                               TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation"
+                                               IsVisible="{Binding LastOnline, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                                    </VerticalStackLayout>
+                                    <Image Grid.Column="2" Source="icon_chevron_right.png" WidthRequest="16" HeightRequest="16"
+                                           Opacity="0.65" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <Grid Grid.Row="1" IsVisible="{Binding UsersLoading}"
+                      VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
+                    <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                                       WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- Loading overlay. No scrim: the spinner alone says it is loading without washing
+             the grid in a dark blue box. -->
+        <Grid IsVisible="{Binding Loading}"
               Grid.Row="1" VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />

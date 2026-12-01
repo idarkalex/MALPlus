@@ -21,15 +21,65 @@ public partial class MorePage : ContentPage
     private bool _initialized;
     private int _lastAppliedTheme = Settings.AppTheme;
 
-    private bool _animeListPanelExpanded;
-    private bool _mangaListPanelExpanded;
     private bool _topAnimePanelExpanded;
     private bool _topMangaPanelExpanded;
     private bool _adaptedPanelExpanded;
+    private int _appliedMoreColumns = -1;
 
     public MorePage()
     {
         InitializeComponent();
+        MainScroll.SizeChanged += (_, _) => UpdateResponsiveLayout(MainScroll.Width);
+    }
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        UpdateResponsiveLayout(width);
+    }
+
+    private void UpdateResponsiveLayout(double width)
+    {
+        if (width <= 0 || MoreColumnsGrid == null)
+            return;
+
+        int cols = width >= 760d ? 2 : 1;
+        if (cols == _appliedMoreColumns)
+            return;
+
+        _appliedMoreColumns = cols;
+        if (cols == 2)
+        {
+            MoreColumnsGrid.ColumnDefinitions = new ColumnDefinitionCollection
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star)
+            };
+            MoreColumnsGrid.RowDefinitions = new RowDefinitionCollection
+            {
+                new RowDefinition(GridLength.Auto)
+            };
+            Grid.SetRow(PrimaryColumn, 0);
+            Grid.SetColumn(PrimaryColumn, 0);
+            Grid.SetRow(SecondaryColumn, 0);
+            Grid.SetColumn(SecondaryColumn, 1);
+        }
+        else
+        {
+            MoreColumnsGrid.ColumnDefinitions = new ColumnDefinitionCollection
+            {
+                new ColumnDefinition(GridLength.Star)
+            };
+            MoreColumnsGrid.RowDefinitions = new RowDefinitionCollection
+            {
+                new RowDefinition(GridLength.Auto),
+                new RowDefinition(GridLength.Auto)
+            };
+            Grid.SetRow(PrimaryColumn, 0);
+            Grid.SetColumn(PrimaryColumn, 0);
+            Grid.SetRow(SecondaryColumn, 1);
+            Grid.SetColumn(SecondaryColumn, 0);
+        }
     }
 
     internal void Preload()
@@ -48,11 +98,14 @@ public partial class MorePage : ContentPage
 
     private bool _navigating;
 
+    internal void HandleHostAppearing() => OnAppearing();
+
+    internal void HandleHostDisappearing() => OnDisappearing();
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
         _navigating = false;
-        (Shell.Current as AppShell)?.UpdateSharedBarVisibility();
         ApplyTheme();
         if (_initialized)
         {
@@ -90,7 +143,8 @@ public partial class MorePage : ContentPage
             if (Credentials.Authenticated)
             {
                 ProfileUsername.Text = Credentials.UserName;
-                ProfileCompleted.IsVisible = false;
+                ProfileCompleted.Text = "Profile & stats";
+                ProfileCompleted.IsVisible = true;
 
                 // The profile HTML is the only reliable source: an account with no
                 // picture has no <img> in user-image, and the CDN id URL 404s.
@@ -104,10 +158,7 @@ public partial class MorePage : ContentPage
                     {
                         SetProfileImage(data.User.ImgUrl);
                         if (data.AnimeCompleted > 0 || data.MangaCompleted > 0)
-                        {
                             ProfileCompleted.Text = $"{data.AnimeCompleted} Completed";
-                            ProfileCompleted.IsVisible = true;
-                        }
                     }
                     else
                     {
@@ -122,7 +173,8 @@ public partial class MorePage : ContentPage
             else
             {
                 ProfileUsername.Text = "Log in";
-                ProfileCompleted.IsVisible = false;
+                ProfileCompleted.Text = "Sign in with MyAnimeList";
+                ProfileCompleted.IsVisible = true;
                 SetProfileImage(null);
             }
         }
@@ -171,28 +223,16 @@ public partial class MorePage : ContentPage
 
     #region Navigation Handlers
 
-    private void OnAnimeListTapped(object sender, TappedEventArgs e)
-    {
-        EnsureAnimeListPanel();
-        TogglePanel(AnimeListPanel, AnimeListArrow, AnimeListDivider, v => _animeListPanelExpanded = v, _animeListPanelExpanded);
-    }
-
-    private void OnMangaListTapped(object sender, TappedEventArgs e)
-    {
-        EnsureMangaListPanel();
-        TogglePanel(MangaListPanel, MangaListArrow, MangaListDivider, v => _mangaListPanelExpanded = v, _mangaListPanelExpanded);
-    }
-
     private void OnTopAnimeTapped(object sender, TappedEventArgs e)
     {
         EnsureTopAnimePanel();
-        TogglePanel(TopAnimePanel, TopAnimeArrow, TopAnimeDivider, v => _topAnimePanelExpanded = v, _topAnimePanelExpanded);
+        TogglePanel(TopAnimePanel, TopAnimeArrow, null, v => _topAnimePanelExpanded = v, _topAnimePanelExpanded);
     }
 
     private void OnTopMangaTapped(object sender, TappedEventArgs e)
     {
         EnsureTopMangaPanel();
-        TogglePanel(TopMangaPanel, TopMangaArrow, TopMangaDivider, v => _topMangaPanelExpanded = v, _topMangaPanelExpanded);
+        TogglePanel(TopMangaPanel, TopMangaArrow, null, v => _topMangaPanelExpanded = v, _topMangaPanelExpanded);
     }
 
     private void OnAdaptedTapped(object sender, TappedEventArgs e)
@@ -206,29 +246,9 @@ public partial class MorePage : ContentPage
         NavigateTo(PageIndex.PageSeasonal, AnimeListPageNavigationArgs.Seasonal);
     }
 
-    private void OnSearchTapped(object sender, TappedEventArgs e)
-    {
-        NavigateTo(PageIndex.PageSearch, new SearchPageNavigationArgs());
-    }
-
     private void OnRecommendationsTapped(object sender, TappedEventArgs e)
     {
         NavigateTo(PageIndex.PageRecomendations, null);
-    }
-
-    private async void OnGlobalCalendarTapped(object sender, TappedEventArgs e)
-    {
-        try { await Shell.Current.GoToAsync("calendar?mode=global"); } catch { }
-    }
-
-    private async void OnMyScheduleTapped(object sender, TappedEventArgs e)
-    {
-        try { await Shell.Current.GoToAsync("calendar?mode=mine"); } catch { }
-    }
-
-    private void OnCalendarTapped(object sender, TappedEventArgs e)
-    {
-        NavigateTo(PageIndex.PageCalendar, null);
     }
 
     private void OnArticlesTapped(object sender, TappedEventArgs e)
@@ -334,7 +354,7 @@ public partial class MorePage : ContentPage
 
     #region Panel Animation
 
-    private void TogglePanel(Grid panel, Image arrow, BoxView divider, System.Action<bool> setExpanded, bool currentExpanded)
+    private void TogglePanel(Grid panel, VisualElement arrow, BoxView divider, System.Action<bool> setExpanded, bool currentExpanded)
     {
         if (currentExpanded)
         {
@@ -348,7 +368,7 @@ public partial class MorePage : ContentPage
         }
     }
 
-    private static void ApplyPanelState(Grid panel, Image arrow, BoxView divider, bool expanded)
+    private static void ApplyPanelState(Grid panel, VisualElement arrow, BoxView divider, bool expanded)
     {
         panel.IsVisible = expanded;
         panel.Opacity = expanded ? 1 : 0;
@@ -358,7 +378,7 @@ public partial class MorePage : ContentPage
             divider.IsVisible = expanded;
     }
 
-    private void AnimateExpand(Grid panel, Image arrow, BoxView divider)
+    private void AnimateExpand(Grid panel, VisualElement arrow, BoxView divider)
     {
         panel.IsVisible = true;
         if (divider != null)
@@ -378,7 +398,7 @@ public partial class MorePage : ContentPage
         rotateAnim.Commit(arrow, "RotateExpand", 16, 180, Easing.CubicOut);
     }
 
-    private void AnimateCollapse(Grid panel, Image arrow, BoxView divider)
+    private void AnimateCollapse(Grid panel, VisualElement arrow, BoxView divider)
     {
         var animation = new Animation(
             d => panel.Opacity = d, 1, 0, Easing.CubicIn);
@@ -401,26 +421,6 @@ public partial class MorePage : ContentPage
 
     #region Panel Population
 
-    private void PopulateStatusPanel(Grid panel, bool manga)
-    {
-        var statusValues = new[] { AnimeStatus.Watching, AnimeStatus.Completed, AnimeStatus.OnHold, AnimeStatus.Dropped, AnimeStatus.PlanToWatch };
-        var workMode = manga ? AnimeListWorkModes.Manga : AnimeListWorkModes.Anime;
-        var items = new List<(string Label, Action OnClick)>
-        {
-            ("All", () => NavigateTo(PageIndex.PageAnimeList, new AnimeListPageNavigationArgs(5, workMode)))
-        };
-
-        for (int i = 0; i < statusValues.Length; i++)
-        {
-            var status = statusValues[i];
-            var index = i;
-            var label = MALPlus.XShared.Utils.Utilities.StatusToString((int)status, manga);
-            items.Add((label, (Action)(() => NavigateTo(PageIndex.PageAnimeList, new AnimeListPageNavigationArgs(index, workMode)))));
-        }
-
-        PopulateTypePanel(panel, items);
-    }
-
     private void ApplyTheme()
     {
         try
@@ -430,10 +430,6 @@ public partial class MorePage : ContentPage
                 return;
             _lastAppliedTheme = theme;
 
-            if (AnimeListPanel.Children.Count > 0)
-                PopulateStatusPanel(AnimeListPanel, false);
-            if (MangaListPanel.Children.Count > 0)
-                PopulateStatusPanel(MangaListPanel, true);
             if (TopAnimePanel.Children.Count > 0)
             {
                 TopAnimePanel.Children.Clear();
@@ -448,18 +444,6 @@ public partial class MorePage : ContentPage
             }
         }
         catch { }
-    }
-
-    private void EnsureAnimeListPanel()
-    {
-        if (AnimeListPanel.Children.Count == 0)
-            PopulateStatusPanel(AnimeListPanel, false);
-    }
-
-    private void EnsureMangaListPanel()
-    {
-        if (MangaListPanel.Children.Count == 0)
-            PopulateStatusPanel(MangaListPanel, true);
     }
 
     private void EnsureTopAnimePanel()
@@ -504,78 +488,68 @@ public partial class MorePage : ContentPage
 
         var sunkenBg = MALPlus.Services.ThemeService.CurrentSunkenBg;
         var sunkenStroke = MALPlus.Services.ThemeService.CurrentSunkenBorder;
+        var chipBg = MALPlus.Services.ThemeService.CurrentChipBg;
+        var chipBorder = MALPlus.Services.ThemeService.CurrentBorder;
+        var chipText = MALPlus.Services.ThemeService.CurrentChipText;
 
-        // Inset sub-panel: a sunken container with rounded corners and subtle border,
-        // clearly nesting the submenu under its parent row.
         var container = new Border
         {
             BackgroundColor = sunkenBg,
             Stroke = sunkenStroke,
             StrokeThickness = 1,
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(10) },
-            Margin = new Thickness(14, 6, 14, 8),
-            Padding = new Thickness(0)
+            Margin = new Thickness(16, 2, 16, 12),
+            Padding = new Thickness(10)
         };
 
-        var stack = new VerticalStackLayout
+        var grid = new Grid
         {
-            Spacing = 0
+            ColumnDefinitions = new ColumnDefinitionCollection
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 8,
+            RowSpacing = 8
         };
+
+        int rows = (items.Count + 1) / 2;
+        for (int r = 0; r < rows; r++)
+            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
         for (int i = 0; i < items.Count; i++)
         {
             var item = items[i];
-
-            var row = new Grid
+            var chip = new Border
             {
-                HeightRequest = 42,
-                BackgroundColor = sunkenBg,
-                Padding = new Thickness(16, 0, 14, 0),
-                ColumnDefinitions = new ColumnDefinitionCollection
-                {
-                    new ColumnDefinition { Width = GridLength.Star },
-                    new ColumnDefinition { Width = GridLength.Auto }
-                }
+                BackgroundColor = chipBg,
+                Stroke = chipBorder,
+                StrokeThickness = 1,
+                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8) },
+                HeightRequest = 36,
+                Padding = new Thickness(10, 0)
             };
 
-            row.Add(new Label
+            chip.Content = new Label
             {
                 Text = item.Label,
-                FontFamily = "Inter",
-                FontSize = 14.5,
-                TextColor = Color.FromArgb("#DCE7F2"),
-                VerticalOptions = LayoutOptions.Center
-            }, 0, 0);
-
-            row.Add(new Image
-            {
-                Source = "icon_chevron_right",
-                WidthRequest = 14,
-                HeightRequest = 14,
-                Opacity = 0.35,
+                FontFamily = "InterMedium",
+                FontSize = 13,
+                TextColor = chipText,
+                HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
-                HorizontalOptions = LayoutOptions.End,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                MaxLines = 1,
                 InputTransparent = true
-            }, 1, 0);
+            };
 
             var tapGesture = new TapGestureRecognizer();
-            tapGesture.Tapped += (s, e) => item.OnClick();
-            row.GestureRecognizers.Add(tapGesture);
-
-            stack.Add(row);
-
-            if (i < items.Count - 1)
-            {
-                stack.Add(new BoxView
-                {
-                    HeightRequest = 1,
-                    Color = Color.FromArgb("#0DFFFFFF"),
-                    Margin = new Thickness(16, 0, 14, 0)
-                });
-            }
+            tapGesture.Tapped += (_, _) => item.OnClick();
+            chip.GestureRecognizers.Add(tapGesture);
+            grid.Add(chip, i % 2, i / 2);
         }
 
-        container.Content = stack;
+        container.Content = grid;
         panel.Children.Add(container);
     }
 
@@ -651,16 +625,6 @@ public partial class MorePage : ContentPage
             if (ui == null)
                 return;
 
-            if (ui.TryGetValue("AnimeList", out var a) && a is bool ab && ab)
-            {
-                _animeListPanelExpanded = true;
-                EnsureAnimeListPanel();
-            }
-            if (ui.TryGetValue("MangaList", out var ml) && ml is bool mlb && mlb)
-            {
-                _mangaListPanelExpanded = true;
-                EnsureMangaListPanel();
-            }
             if (ui.TryGetValue("TopAnime", out var ta) && ta is bool tab && tab)
             {
                 _topAnimePanelExpanded = true;
@@ -677,10 +641,8 @@ public partial class MorePage : ContentPage
                 EnsureAdaptedPanel();
             }
 
-            ApplyPanelState(AnimeListPanel, AnimeListArrow, AnimeListDivider, _animeListPanelExpanded);
-            ApplyPanelState(MangaListPanel, MangaListArrow, MangaListDivider, _mangaListPanelExpanded);
-            ApplyPanelState(TopAnimePanel, TopAnimeArrow, TopAnimeDivider, _topAnimePanelExpanded);
-            ApplyPanelState(TopMangaPanel, TopMangaArrow, TopMangaDivider, _topMangaPanelExpanded);
+            ApplyPanelState(TopAnimePanel, TopAnimeArrow, null, _topAnimePanelExpanded);
+            ApplyPanelState(TopMangaPanel, TopMangaArrow, null, _topMangaPanelExpanded);
             ApplyPanelState(AdaptedPanel, AdaptedArrow, null, _adaptedPanelExpanded);
         }
         catch { }
@@ -706,8 +668,6 @@ public partial class MorePage : ContentPage
             var ui = MALPlus.XShared.ViewModels.Main.FragmentUiState.More;
             if (ui != null)
             {
-                ui["AnimeList"] = _animeListPanelExpanded;
-                ui["MangaList"] = _mangaListPanelExpanded;
                 ui["TopAnime"] = _topAnimePanelExpanded;
                 ui["TopManga"] = _topMangaPanelExpanded;
                 ui["Adapted"] = _adaptedPanelExpanded;

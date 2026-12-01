@@ -12,6 +12,7 @@ public partial class ArticlesPage : ContentPage, ITabSwipeHost
 {
     private bool _initialized;
     private ArticlePageWorkMode _currentMode = ArticlePageWorkMode.Articles;
+    private ArticlePageWorkMode? _loadedMode;
     public string InitialWorkMode { get; set; }
 
     private MalArticlesViewModel Vm => (MalArticlesViewModel)BindingContext;
@@ -53,9 +54,33 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
     public ArticlesPage()
     {
         InitializeComponent();
-        BindingContext = ViewModelLocator.MalArticles;
+        // One view model per page. The shared singleton meant every page instance the shell
+        // kept alive reacted to the same loading flag, and the last one to finish a load wrote
+        // its own feed over the one on screen (tapping ANN left the MAL article list up).
+        BindingContext = new MalArticlesViewModel();
         Vm.OpenWebView += OnOpenWebView;
         NewsList.Scrolled += OnListScrolled;
+#if WINDOWS
+        // ANN's image CDN rejects the WebView2 (Edge) user agent with 403; a plain Chrome one
+        // loads the pictures inside the story.
+        MALPlus.Services.VideoWebViewHelper.SetWindowsUserAgent(ArticleWebView,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+#endif
+        // The list is fed from code rather than from a binding: on Windows the first assignment
+        // after a tab change is swallowed, and re-applying it on the next layout pass is what
+        // makes the new feed appear (the same thing the refresh button does).
+        NewsList.ItemsSource = Vm.Articles;
+        Vm.PropertyChanged += (_, a) =>
+        {
+            if (a.PropertyName != nameof(MalArticlesViewModel.Articles))
+                return;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                NewsList.ItemsSource = null;
+                MainThread.BeginInvokeOnMainThread(() =>
+                    NewsList.ItemsSource = Vm.Articles.ToList());
+            });
+        };
     }
 
     // Static because the page is rebuilt every time it is opened: an instance field dies with the
@@ -69,23 +94,64 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
 
     private int _firstVisibleIndex;
 
+    private bool _subscribedImageEvents;
+
+    private void OnImageDownloaded(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return;
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var items = Vm?.Articles;
+            if (items == null)
+                return;
+            foreach (var item in items)
+            {
+                if (string.Equals(item?.ImgUrl, url, StringComparison.Ordinal))
+                    item.NotifyImgRefreshed();
+            }
+        });
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!_subscribedImageEvents)
+        {
+            _subscribedImageEvents = true;
+            MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded += OnImageDownloaded;
+        }
         if (_initialized)
         {
-            // Reused instance: the list is still loaded, so only the position is missing.
+            // The shell reuses this page instance. A new navigation may still ask for a
+            // different feed ("articles?mode=AnnNews"), and returning early would keep the
+            // previous list under the new tab.
+            var requested = ResolveWorkMode(InitialWorkMode);
+            if (!string.IsNullOrWhiteSpace(InitialWorkMode) && requested != _loadedMode && Vm?.PendingArticle == null)
+            {
+                _currentMode = requested;
+                _loadedMode = requested;
+                _firstVisibleIndex = 0;
+                _savedScrollIndex = -1;
+                _savedScrollMode = null;
+                _lastVisitedMode = requested;
+                Vm.Init(MakeArgs(requested), true);
+                HighlightTab(requested);
+                return;
+            }
+            // Same feed: the list is still loaded, so only the position is missing.
             RestoreListScroll();
             return;
         }
         _initialized = true;
         try
         {
+            var hasExplicitMode = !string.IsNullOrWhiteSpace(InitialWorkMode);
             var requested = ResolveWorkMode(InitialWorkMode);
-            _currentMode = _lastVisitedMode ?? requested;
+            _currentMode = hasExplicitMode ? requested : (_lastVisitedMode ?? requested);
+            _loadedMode = _currentMode;
             _lastVisitedMode = _currentMode;
-            if (_currentMode != requested)
-                HighlightTab(_currentMode);
+            HighlightTab(_currentMode);
             Vm.Init(MakeArgs(_currentMode));
             for (int i = 0; i < 60; i++)
             {
@@ -108,6 +174,11 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        if (_subscribedImageEvents)
+        {
+            _subscribedImageEvents = false;
+            MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded -= OnImageDownloaded;
+        }
         _lastVisitedMode = _currentMode;
         _savedScrollIndex = _firstVisibleIndex;
         _savedScrollMode = _currentMode;
@@ -175,6 +246,7 @@ private async void RestoreListScroll()
             if (sender is Button b && b.CommandParameter is string s)
             {
                 _currentMode = ResolveWorkMode(s);
+                _loadedMode = _currentMode;
                 // A different feed starts at the top; keeping the old offset would land the
                 // reader in the middle of an unrelated list.
                 _firstVisibleIndex = 0;
@@ -209,6 +281,7 @@ private async void RestoreListScroll()
 
         var targetMode = modes[nextIdx];
         _currentMode = targetMode;
+        _loadedMode = targetMode;
         _firstVisibleIndex = 0;
         _savedScrollIndex = -1;
         _savedScrollMode = null;
@@ -284,13 +357,27 @@ private async void RestoreListScroll()
                 ? "https://www.animenewsnetwork.com"
                 : "https://myanimelist.net";
 
+            // Resolve every relative link and picture against the story itself, then rewrite the
+            // YouTube iframes: on Windows the document is served from our own origin, so the
+            // player needs the canonical embed URL to boot (error 153 otherwise).
+            var articleUrl = !string.IsNullOrWhiteSpace(model?.Url) ? model.Url : baseUrl;
+            var body = MALPlus.Services.ArticleHtmlPreparer.Prepare(
+                WrapTables(html, model?.Url), articleUrl);
+
             var wrapped = "<html><head><meta charset='utf-8'/>" +
                           "<meta name='viewport' content='width=device-width,initial-scale=1'/>" +
-                          "<style>" + GetArticleCss() + "</style></head><body>" + WrapTables(html, model?.Url) + "</body></html>";
+                          "<style>" + GetArticleCss() + "</style></head><body>" + body + "</body></html>";
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 ArticleWebView.IsVisible = true;
+#if WINDOWS
+                // HtmlWebViewSource turns into a data: document on Windows, which has no origin
+                // YouTube or the ANN image CDN can work with. Serve it from the same virtual
+                // https origin the trailer overlay uses instead.
+                MALPlus.Services.VideoWebViewHelper.LoadHtml(ArticleWebView, wrapped);
+#else
                 ArticleWebView.Source = new HtmlWebViewSource { Html = wrapped, BaseUrl = baseUrl };
+#endif
             });
         }
         catch (Exception ex)
@@ -365,5 +452,10 @@ private async void RestoreListScroll()
             Vm.Init(MakeArgs(_currentMode), true);
         }
         catch { }
+        finally
+        {
+            // Nothing else puts the arrow away now that IsRefreshing is not bound.
+            ArticlesRefresh.IsRefreshing = false;
+        }
     }
 }

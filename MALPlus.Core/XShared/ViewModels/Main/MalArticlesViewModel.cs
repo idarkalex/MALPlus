@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using GalaSoft.MvvmLight;
@@ -26,9 +27,14 @@ namespace MALPlus.XShared.ViewModels.Main
 
     public class MalArticlesViewModel : ViewModelBase
     {
-        private List<MalNewsUnitModel> _articles = new List<MalNewsUnitModel>();
+        private ObservableCollection<MalNewsUnitModel> _articles = new ObservableCollection<MalNewsUnitModel>();
 
-        public List<MalNewsUnitModel> Articles
+        /// <summary>
+        ///     Observable and mutated in place rather than replaced. A plain List assigned to the
+        ///     CollectionView left the rows of the previous feed on screen on Windows: the binding
+        ///     updated the item source but the realized rows were never invalidated.
+        /// </summary>
+        public ObservableCollection<MalNewsUnitModel> Articles
         {
             get { return _articles; }
             set
@@ -107,6 +113,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         }
 
+        private int _initSeq;
         private bool _loadingData;
         public ArticlePageWorkMode? PrevWorkMode;
         public int CurrentNews = -1;
@@ -139,13 +146,14 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 force = true;
             }
+            var seq = ++_initSeq;
             ArticleIndexVisibility = true;
             WebViewVisibility = false;
             ViewModelLocator.GeneralMain.CurrentStatus =
                 args.WorkMode == ArticlePageWorkMode.Articles ? "Articles" :
                 args.WorkMode == ArticlePageWorkMode.AnnNews ? "ANN News" : "News";
 
-            if (PrevWorkMode == args.WorkMode && !force)
+            if (PrevWorkMode == args.WorkMode && !force && Articles != null && Articles.Count > 0)
             {
                 try
                 {
@@ -158,6 +166,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 return;
             }
+            _loadingData = false;
             LoadingVisibility = true;
             _loadingData = true;
             try
@@ -181,7 +190,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 PrevWorkMode = args.WorkMode;
 
                 var data = new List<MalNewsUnitModel>();
-                Articles = new List<MalNewsUnitModel>();
+                Articles.Clear();
 
                 await Task.Run(async () =>
                 {
@@ -189,22 +198,36 @@ namespace MALPlus.XShared.ViewModels.Main
                         ? await new Comm.Articles.AnnNewsQuery().GetAnnNewsIndex(force)
                         : await new MalArticlesIndexQuery(args.WorkMode).GetArticlesIndex(force);
                 });
-                Articles = data;
+                if (seq != _initSeq)
+                    return;
+                if (data != null)
+                {
+                    foreach (var item in data)
+                        Articles.Add(item);
+                }
+                // Announced as well as mutated: the CollectionView does not always observe the
+                // collection itself, and without this the rows of the previous feed stay up.
+                RaisePropertyChanged(() => Articles);
                 global::System.Diagnostics.Debug.WriteLine(
                     $"MALPLUS articles: mode={args.WorkMode} count={Articles?.Count ?? -1} force={force}");
             }
             catch (Exception ex)
             {
+                if (seq != _initSeq)
+                    return;
                 global::System.Diagnostics.Debug.WriteLine(
                     $"MALPLUS articles FAILED: mode={args.WorkMode} {ex.GetType().Name} {ex.Message}");
-                Articles = new List<MalNewsUnitModel>();
+                Articles.Clear();
                 // Let a later Init retry instead of short-circuiting on _loadingData.
-                PrevWorkMode = ArticlePageWorkMode.News;
+                PrevWorkMode = null;
             }
             finally
             {
+                // The flag guards the spinner setter; a superseded load must not leave it stuck
+                // on, or later loads can neither show nor hide the indicator.
                 _loadingData = false;
-                LoadingVisibility = false;
+                if (seq == _initSeq)
+                    LoadingVisibility = false;
             }
         }
 

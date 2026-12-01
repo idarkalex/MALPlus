@@ -159,9 +159,6 @@ namespace MALPlus.XShared.Comm
                                             }
 
 
-                                            if (offset == 0 || anime.data.Count == 0)
-                                                Debugger.Break();
-
                                             foreach (var node in anime.data)
                                             {
                                                 var item = node.node;
@@ -418,9 +415,6 @@ namespace MALPlus.XShared.Comm
                                         //MAL likes to throw "too many requests"
                                         await Task.Delay(200);
                                     }
-
-                                    if (offset == 0 || anime.Count == 0)
-                                        Debugger.Break();
 
                                     //on first loop
                                     if (output.Count == 0)

@@ -90,6 +90,7 @@ namespace MALPlus.XShared.BL
                 if (declared.HasValue)
                 {
                     lock (_lockObj) _memCache[malId] = (declared, now);
+                    DataCache.UpdateVolatileStatus(malId, "Currently Airing");
                     DataCache.UpdateVolatileDataWithNextAir(malId, declared);
                     return declared;
                 }

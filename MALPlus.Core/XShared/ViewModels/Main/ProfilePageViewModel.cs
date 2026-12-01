@@ -36,6 +36,34 @@ public sealed class ProfilePageViewModel : ViewModelBase
 
         private string _currUser;
 
+        /// <summary>Guards against an older fetch landing after a newer navigation started.</summary>
+        private int _loadGeneration;
+
+        /// <summary>
+        ///     Empties everything that belonged to the previous user before the new one loads, so
+        ///     the page cannot show their header, favourites or statistics while waiting.
+        /// </summary>
+        private void ClearProfileForUserSwitch()
+        {
+            CurrentData = null;
+            RaisePropertyChanged(() => CurrentData);
+            RecentAnime = new List<AnimeItemViewModel>();
+            RecentManga = new List<AnimeItemViewModel>();
+            FavAnime = new List<AnimeItemViewModel>();
+            FavManga = new List<AnimeItemViewModel>();
+            FavouriteCharacters = new List<FavouriteViewModel>();
+            FavouriteStaff = new List<FavouriteViewModel>();
+            MyFriends = new List<MalUser>();
+            MalComments = new ObservableCollection<MalComment>();
+            AnimeChartValues = new List<int>();
+            MangaChartValues = new List<int>();
+            AnimeStatBars = new List<StatBarItem>();
+            MangaStatBars = new List<StatBarItem>();
+            AboutMeHtmlContent = null;
+            AboutMeWebViewVisibility = false;
+            LoadErrorVisibility = false;
+        }
+
         private List<FavouriteViewModel> _favouriteCharacters;
         private List<FavouriteViewModel> _favouriteStaff;
         private List<StatBarItem> _animeStatBars = new List<StatBarItem>();
@@ -144,21 +172,37 @@ public sealed class ProfilePageViewModel : ViewModelBase
                 CurrentPivotIndex = args.DesiredPivotIndex;
                 RaisePropertyChanged(() => CurrentPivotIndex);
 
+                // The VM is a singleton shared by every profile page, so the target is resolved
+                // and claimed BEFORE the await. Claiming it afterwards let a second navigation
+                // see a half-updated state, skip its fetch and leave the previous user's data
+                // on screen until a manual refresh happened to win the race.
+                var targetUser = string.IsNullOrWhiteSpace(args.TargetUser)
+                    ? Credentials.UserName
+                    : args.TargetUser;
+                var switchingUser = !string.Equals(_currUser, targetUser, StringComparison.OrdinalIgnoreCase);
+                var generation = ++_loadGeneration;
 
-if (_currUser == null || _currUser != args.TargetUser || force)
-    {
-        LoadingVisibility = true;
-        // A different profile starts on the first tab. Without this the tab you happened to leave
-        // on carries over, so browsing to another user lands on their statistics instead of
-        // their about section.
-        SelectedTab = 0;
-        await
-                        Task.Run(
-                            async () =>
-                                CurrentData =
-                                    await new ProfileQuery(args?.TargetUser ?? "").GetProfileData(force));
-                    _currUser = args.TargetUser ?? Credentials.UserName;
+                if (switchingUser || force)
+                {
+                    _currUser = targetUser;
+                    ClearProfileForUserSwitch();
+                    LoadingVisibility = true;
+                    // A different profile starts on the first tab. Without this the tab you happened to leave
+                    // on carries over, so browsing to another user lands on their statistics instead of
+                    // their about section.
+                    SelectedTab = 0;
+
+                    ProfileData loaded = null;
+                    await Task.Run(async () => loaded = await new ProfileQuery(targetUser).GetProfileData(force));
+
+                    // A newer navigation owns the VM now; do not paint its data with this answer.
+                    if (generation != _loadGeneration)
+                        return;
+                    CurrentData = loaded;
                 }
+
+                if (generation != _loadGeneration)
+                    return;
 
                 if (CurrentData == null)
                 {
@@ -180,7 +224,7 @@ if (_currUser == null || _currUser != args.TargetUser || force)
                 RecentManga = new List<AnimeItemViewModel>();
                 RecentAnime = new List<AnimeItemViewModel>();
                 ViewModelLocator.GeneralMain.CurrentStatus = $"{_currUser} - Profile";
-                var authenticatedUser = args.TargetUser.Equals(Credentials.UserName,
+                var authenticatedUser = string.Equals(targetUser, Credentials.UserName,
                     StringComparison.CurrentCultureIgnoreCase);
                 IsMyProfile = authenticatedUser;
                 RaisePropertyChanged(() => CurrentData);

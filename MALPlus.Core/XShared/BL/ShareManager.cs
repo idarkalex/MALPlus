@@ -157,7 +157,15 @@ namespace MALPlus.XShared.BL
                     progressText = $"{rewatchDiff.diff.RewatchCount} {times}";
                 }
 
-                int score = scoreDiff.diff?.NewScore ?? statusDiff.diff?.NewScore ?? epDiff.diff?.NewScore ?? 0;
+                int score = 0;
+                foreach (var candidate in new[] { scoreDiff.diff, statusDiff.diff, epDiff.diff, rewatchDiff.diff, primaryDiff })
+                {
+                    if (candidate != null && candidate.NewScore > 0)
+                    {
+                        score = candidate.NewScore;
+                        break;
+                    }
+                }
 
                 int watched = epDiff.diff?.NewEpisodes 
                     ?? statusDiff.diff?.NewEpisodes 

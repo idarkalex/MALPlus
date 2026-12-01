@@ -61,14 +61,12 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         if (Vm != null)
             Vm.ScrollInfoProvider = this;
 #if WINDOWS
-        TopicRefreshView.IsEnabled = false;
-        TopicRefreshView.HandlerChanged += (s, e) =>
+        if (TopicRefreshView?.Content is View topicView && TopicHostGrid != null)
         {
-            if (TopicRefreshView.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.RefreshContainer container)
-            {
-                container.Visualizer = null;
-            }
-        };
+            TopicRefreshView.Content = null;
+            TopicHostGrid.Children.Remove(TopicRefreshView);
+            TopicHostGrid.Children.Insert(0, topicView);
+        }
 #endif
     }
 
@@ -145,10 +143,11 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         ConfigureTopicWebView(TopicWebView?.Handler?.PlatformView as global::Android.Views.View);
 #endif
 #if WINDOWS
-        TopicRefreshView.IsEnabled = false;
-        if (TopicRefreshView.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.RefreshContainer winContainer)
+        if (TopicRefreshView?.Content is View topicView && TopicHostGrid != null)
         {
-            winContainer.Visualizer = null;
+            TopicRefreshView.Content = null;
+            TopicHostGrid.Children.Remove(TopicRefreshView);
+            TopicHostGrid.Children.Insert(0, topicView);
         }
 #endif
         _ = LoadTopicIfReadyAsync();

@@ -58,6 +58,72 @@ namespace MALPlus.XShared.Utils
         private static string MapFile => Path.Combine(CacheDirectory, "producers.json");
 
         private static bool _seeded;
+        private static Task _localAssetsTask;
+
+        /// <summary>
+        ///     Extracts bundled studio thumbnails (<c>studios.zip</c>) and loads <c>producers.json</c>
+        ///     on a background thread once, so UI calls never block on zip decompression.
+        /// </summary>
+        public static Task EnsureLocalAssetsReadyAsync()
+        {
+            lock (_gate)
+            {
+                if (_seeded && _mapLoaded)
+                    return Task.CompletedTask;
+
+                _localAssetsTask ??= Task.Run(() =>
+                {
+                    EnsureSeeded();
+                    lock (_gate)
+                    {
+                        if (!_mapLoaded)
+                        {
+                            _map = LoadMap();
+                            _mapLoaded = true;
+                        }
+                    }
+                });
+                return _localAssetsTask;
+            }
+        }
+
+        /// <summary>
+        ///     Returns a locally unpacked <c>.webp</c> path or mapped URL from <c>producers.json</c>
+        ///     without triggering network fetches; safe to call during local search matching.
+        /// </summary>
+        public static string TryGetLocalOrMappedIconUrl(int malId)
+        {
+            if (malId <= 0)
+                return "";
+            if (_resolved.TryGetValue(malId, out var known))
+                return known;
+
+            EnsureSeeded();
+
+            var localWebp = Path.Combine(CacheDirectory, $"{malId}.webp");
+            if (File.Exists(localWebp))
+            {
+                _resolved[malId] = localWebp;
+                return localWebp;
+            }
+
+            lock (_gate)
+            {
+                if (!_mapLoaded)
+                {
+                    _map = LoadMap();
+                    _mapLoaded = true;
+                }
+
+                if (_map.TryGetValue(malId, out var mapped))
+                {
+                    _resolved[malId] = mapped;
+                    return mapped;
+                }
+            }
+
+            return "";
+        }
 
         /// <summary>
         ///     Unpacks the pre-bundled studio logo icons (614 WebP thumbnails) from embedded resources

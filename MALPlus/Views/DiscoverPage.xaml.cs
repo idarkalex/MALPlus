@@ -281,14 +281,13 @@ public partial class DiscoverPage : ContentPage
             }
 
             UpdateDailyGemTile();
-            MALPlus.Services.MauiDetailsNavigationHandoff.Set(
-                new AnimeDetailsPageNavigationArgs(gem.Id, gem.Title, null, null, null)
-                {
-                    AnimeMode = true,
-                    Source = PageIndex.PageDiscover
-                });
+            var args = new AnimeDetailsPageNavigationArgs(gem.Id, gem.Title, null, null, null)
+            {
+                AnimeMode = true,
+                Source = PageIndex.PageDiscover
+            };
             var title = Uri.EscapeDataString(gem.Title ?? string.Empty);
-            await Shell.Current.GoToAsync($"animedetails?id={gem.Id}&title={title}");
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync($"animedetails?id={gem.Id}&title={title}", args);
         }
         catch { }
         finally { Release(); }
@@ -302,7 +301,7 @@ public partial class DiscoverPage : ContentPage
         if (cached != null)
         {
             var scorePart = cached.Score > 0
-                ? "★ " + cached.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                ? cached.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                 : "Today's pick";
             DailyGemSubLabel.Text = string.IsNullOrEmpty(cached.Title)
                 ? scorePart
@@ -344,7 +343,8 @@ public partial class DiscoverPage : ContentPage
                 return;
             }
             var qs = manga ? "&manga=true&random=true" : "&random=true";
-            await Shell.Current.GoToAsync($"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
+            await MALPlus.Services.MauiDetailsNavigationHandoff.NavigateAsync(
+                $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? "")}{qs}");
         }
         finally { Release(); }
     }
@@ -382,10 +382,13 @@ public partial class DiscoverPage : ContentPage
         finally { Release(); }
     }
 
+    internal void HandleHostAppearing() => OnAppearing();
+
+    internal void HandleHostDisappearing() => OnDisappearing();
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        (Shell.Current as AppShell)?.UpdateSharedBarVisibility();
         UpdateDailyGemTile();
 #if ANDROID
         StripEntryUnderline();

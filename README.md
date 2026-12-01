@@ -61,24 +61,24 @@
 
 ## Features
 
-**Track everything**
+**Track everything your way**
 
 - **Full library management.** Two-way sync with MyAnimeList: scores, watched episodes, reading volumes, status tags, rewatching progress and private notes.
-- **Customizable poster cards.** Format chips (TV, OVA, Movie...), score display modes (community rating, personal score or hidden) and release season tags (Winter 2026, etc.).
-- **Broadcast calendar and airing countdowns.** Upcoming episodes with countdowns calculated from release timestamps.
-- **Native forums browser.** Read and join MyAnimeList discussions, with quote trees, reply composer and page navigation.
+- **3 Library View Styles.** Switch seamlessly between **Modern Grid** (2–5 columns), **Compact Seamless** (edge-to-edge posters with overlaid titles) and **Detailed List** (horizontal cards with custom tags, airing pills and inline `+/-` steppers).
+- **3 Dark-First Themes.** Choose between **Midnight Blue**, **Dark AMOLED** (pure `#000000` black) and **Real Dark**, with live preview in Visual Studio setup.
+- **Customizable poster cards.** Format chips (TV, OVA, Movie...), score display modes (community rating, personal score or hidden) and release season tags.
+- **Redesigned Anime & Manga Details.** Blurred poster hero, tap-to-zoom full-screen cover viewer with save & share, airing countdowns, cast, franchise relations and reviews.
+- **Native forums & More hub.** Categorized More hub (*Browse & Rankings*, *Community & Media*, *Social & Activity*), ANN news & articles, clubs, friends activity and MAL forums.
 
 **Listen**
 
-- **Integrated AnimeThemes player.** Native video and audio for openings (OP) and endings (ED) with **AndroidX Media3 (ExoPlayer)**, right inside the anime details.
+- **Integrated AnimeThemes player.** Native video and audio for openings (OP) and endings (ED) with **AndroidX Media3 (ExoPlayer)**, right inside anime details or the seasonal catalog.
 
-**Discover** *(experimental / work in progress)*
+**Discover**
 
-- **"Because you liked..."** Suggestions based on the titles in your own library.
-- **Season openings and endings.** Browse and stream the themes of every current seasonal anime.
-- **Random Gem finder.** High-scoring, overlooked classics, with score and genre filters.
-- **Music theme roulette.** Random creditless OP/ED videos on demand.
-- **Adapted to Anime.** A curated manga filter that shows only series that received an anime adaptation.
+- **Today's Pick & Continue Watching.** Daily featured pick plus a live Continue Watching rail with real airing dates and new-episode indicators.
+- **Explore Bento Hub.** *Your Calendar*, *Global Schedule*, *Random Anime / Manga* roulette with custom filters, *Season OP/ED* and *Shuffle Themes*.
+- **"Picked For You" & Adapted to Anime.** Personalized recommendations from your scores, genre catalog, Hidden Gem finder and manga-to-anime filter.
 
 **Feel fast, stay private**
 
@@ -92,27 +92,34 @@
 
 <table align="center">
   <tr>
-    <td align="center"><img src="images/preview-library.png" alt="Library view" width="240px" /><br><sub><b>Library</b></sub></td>
-    <td align="center"><img src="images/preview-details.png" alt="Anime details with OP/ED themes" width="240px" /><br><sub><b>Details and themes</b></sub></td>
-    <td align="center"><img src="images/preview-discover.png" alt="Discover hub" width="240px" /><br><sub><b>Discover</b></sub></td>
+    <td align="center"><img src="images/preview-library.png" alt="Modern Grid (Midnight Blue)" width="190px" /><br><sub><b>Modern Grid (Midnight)</b></sub></td>
+    <td align="center"><img src="images/preview-amoled.png" alt="Dark AMOLED Theme" width="190px" /><br><sub><b>Dark AMOLED Theme</b></sub></td>
+    <td align="center"><img src="images/preview-compact.png" alt="Compact Seamless Grid" width="190px" /><br><sub><b>Compact Seamless</b></sub></td>
+    <td align="center"><img src="images/preview-list.png" alt="Detailed List View" width="190px" /><br><sub><b>Detailed List</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/preview-discover.png" alt="Discover Hub" width="190px" /><br><sub><b>Discover Hub</b></sub></td>
+    <td align="center"><img src="images/preview-details.png" alt="Anime Details" width="190px" /><br><sub><b>Anime Details</b></sub></td>
+    <td align="center"><img src="images/preview-manga.png" alt="Manga Library" width="190px" /><br><sub><b>Manga Library</b></sub></td>
+    <td align="center"><img src="images/preview-more.png" alt="More Hub" width="190px" /><br><sub><b>More Hub</b></sub></td>
   </tr>
 </table>
 
 ---
 
-## Windows Edition *(Work in Progress)*
+## Windows Desktop Edition *(Redesigned UI · Preview)*
 
-MAL+ is expanding to desktop! A dedicated Windows client built with .NET is currently in active development, bringing the full MAL+ experience to widescreen PC monitors:
+MAL+ brings a **redesigned native desktop interface** to Windows 10/11, built for widescreen displays with a persistent navigation sidebar, widescreen Today's Pick hero, Explore bento cards, and high-density grids:
 
-- **High-Density Desktop Grid:** Browse your entire watching and reading collections with expanded multi-column layouts (up to 8+ posters per row).
-- **Integrated AnimeThemes Desktop Player:** Native creditless OP/ED music video playback right on your desktop.
-- **Interactive Franchise Trees:** Explore related prequels, sequels, manga adaptations and spin-offs with instant navigation.
+- **High-Density Desktop Grid:** Browse your entire watching and reading collections with responsive multi-column layouts (up to 8+ posters per row) and instant status filter chips.
+- **Widescreen Discover Hub:** Full-width *Today's Pick* hero banner, *Continue Watching* with live new-episode pills, *Explore* bento shortcuts and *Picked For You*.
+- **Redesigned Details & Theme Player:** Rich anime/manga details with franchise relations, airing countdowns and native AnimeThemes OP/ED playback.
 
 <table align="center">
   <tr>
-    <td align="center"><img src="images/preview-windows-library.jpg" alt="MAL+ Windows Library Grid" width="280px" /><br><sub><b>High-Density Library</b></sub></td>
-    <td align="center"><img src="images/preview-windows-details.jpg" alt="MAL+ Windows Anime Details" width="280px" /><br><sub><b>Anime Details &amp; Relations</b></sub></td>
-    <td align="center"><img src="images/preview-windows-player.jpg" alt="MAL+ Windows Theme Player" width="280px" /><br><sub><b>AnimeThemes Player</b></sub></td>
+    <td align="center"><img src="images/preview-windows-library.png" alt="MAL+ Windows Library Grid" width="290px" /><br><sub><b>Desktop Library Grid</b></sub></td>
+    <td align="center"><img src="images/preview-windows-discover.png" alt="MAL+ Windows Discover Hub" width="290px" /><br><sub><b>Widescreen Discover Hub</b></sub></td>
+    <td align="center"><img src="images/preview-windows-details.png" alt="MAL+ Windows Anime Details" width="290px" /><br><sub><b>Anime Details &amp; Relations</b></sub></td>
   </tr>
 </table>
 

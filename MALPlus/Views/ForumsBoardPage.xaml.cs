@@ -54,6 +54,14 @@ public partial class ForumsBoardPage : ContentPage, IQueryAttributable, System.C
             vm.Topics = new System.Collections.Generic.List<ForumTopicEntryViewModel>();
         }
         BindingContext = vm;
+#if WINDOWS
+        if (BoardRefreshView?.Content is View topicsContent && BoardTopicsHost != null)
+        {
+            BoardRefreshView.Content = null;
+            BoardTopicsHost.Children.Clear();
+            BoardTopicsHost.Children.Add(topicsContent);
+        }
+#endif
     }
 
     private async Task PopBackAsync()

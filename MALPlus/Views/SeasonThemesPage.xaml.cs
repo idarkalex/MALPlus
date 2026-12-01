@@ -282,6 +282,8 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         StopDirectMedia();
         var webView = EnsureVideoWebView();
         webView.IsVisible = true;
+        VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
+        VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
         VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
         VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
 
@@ -291,8 +293,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         _currentVideoUrl = url;
         if (delay <= TimeSpan.Zero)
         {
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
             return;
         }
 
@@ -309,8 +310,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             var webView = EnsureVideoWebView();
             webView.IsVisible = true;
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (Exception ex)
         {
@@ -401,8 +401,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             var webView = EnsureVideoWebView();
             webView.IsVisible = true;
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            webView.Source = VideoWebViewHelper.BuildSource(url);
-            VideoWebViewHelper.ApplyMediaSettings(webView);
+            VideoWebViewHelper.LoadSource(webView, url);
         }
         catch (OperationCanceledException)
         {
@@ -431,6 +430,9 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             BackgroundColor = Colors.Black,
             ZIndex = 1
         };
+#if WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
         VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += (s, e) =>

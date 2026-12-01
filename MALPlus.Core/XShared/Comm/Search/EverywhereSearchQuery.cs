@@ -64,7 +64,20 @@ namespace MALPlus.XShared.Comm.Search
             {
                 var pop = endpoint == "characters" ? "" : "&order_by=popularity&sort=asc";
                 var (items, _) = await TenraiClient.GetPaginatedAsync(ContentFilter.Query($"{endpoint}?q={Uri.EscapeDataString(MALPlus.XShared.Utils.Utilities.CleanAnimeTitle(query))}{pop}"));
-                return items.Take(10).Select(el =>
+                return items.Take(10).Where(el =>
+                {
+                    if (type == "anime" && !ContentFilter.UsesSourceFilter)
+                    {
+                        var r = el.TryGetProperty("rating", out var rp) && rp.ValueKind == System.Text.Json.JsonValueKind.String ? rp.GetString() : "";
+                        if (ContentFilter.IsHiddenBySetting(r))
+                            return false;
+                    }
+                    else if (type == "manga" && ContentFilter.IsHiddenMangaBySetting(el))
+                    {
+                        return false;
+                    }
+                    return true;
+                }).Select(el =>
                 {
                     var id = el.TryGetProperty("mal_id", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Number ? p.GetInt32() : 0;
                     var title = el.TryGetProperty("title", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String ? tp.GetString() : "";

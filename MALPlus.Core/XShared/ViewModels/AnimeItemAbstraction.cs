@@ -100,15 +100,26 @@ namespace MALPlus.XShared.ViewModels
         }
 
         //three constructors depending on original init
-        public AnimeItemAbstraction(SeasonalAnimeData data, bool anime) : this(null, data.Id)
+        public AnimeItemAbstraction(SeasonalAnimeData data, bool anime, ILibraryData libraryEntry = null, bool auth = false)
+            : this(libraryEntry, data.Id)
         {
             _seasonalData = data;
             Index = data.Index;
             RepresentsAnime = anime;
+            Auth = auth;
             if (!int.TryParse(data.Episodes, out var eps))
                 eps = 0;
-            AllEpisodes = eps;
-            GlobalScore = data.Score;
+            if (libraryEntry != null)
+            {
+                if (eps > 0)
+                    SetEpisodesForPanel(eps);
+            }
+            else
+            {
+                AllEpisodes = eps;
+            }
+            if (data.Score > 0)
+                GlobalScore = data.Score;
         }
 
         public AnimeItemAbstraction(bool auth, MangaLibraryItemData data) : this(data)
@@ -126,10 +137,10 @@ namespace MALPlus.XShared.ViewModels
 
         public ILibraryData EntryData { get; set; }
         private int _seasonalAllEps;
-        public string Title => EntryData?.Title ?? _seasonalData?.Title;
+        public string Title => !string.IsNullOrEmpty(_seasonalData?.Title) ? _seasonalData.Title : EntryData?.Title;
         public int Id => EntryData?.Id ?? _seasonalData?.Id ?? 0;
         public int MalId => EntryData?.MalId ?? _seasonalData?.Id ?? 0;
-        public string ImgUrl => EntryData?.ImgUrl ?? _seasonalData?.ImgUrl;
+        public string ImgUrl => !string.IsNullOrEmpty(_seasonalData?.ImgUrl) ? _seasonalData.ImgUrl : EntryData?.ImgUrl;
 
         public bool IsRewatching
         {
@@ -165,7 +176,7 @@ namespace MALPlus.XShared.ViewModels
         public void SetEpisodesForPanel(int episodes) => _seasonalAllEps = episodes;
 
         public int AllVolumes => (EntryData as MangaLibraryItemData)?.AllVolumes ?? 0;
-        public int Type => EntryData?.Type ?? _seasonalData?.Type ?? 0;
+        public int Type => (_seasonalData?.Type ?? 0) != 0 ? _seasonalData.Type : (EntryData?.Type ?? 0);
 
         public string Notes
         {

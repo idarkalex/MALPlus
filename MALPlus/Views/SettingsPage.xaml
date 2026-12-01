@@ -145,7 +145,7 @@
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                             <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                <Label Text="Visual Studio" FontFamily="InterBold" FontSize="15"
+                                <Label Text="Visual Setup" FontFamily="InterBold" FontSize="15"
                                        TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                                 <Border Padding="6,1" StrokeShape="RoundRectangle 5"
                                         BackgroundColor="#1F0066FF" StrokeThickness="0" VerticalOptions="Center">
@@ -180,7 +180,7 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf53f;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf1fc;" FontFamily="FontAwesome" FontSize="16"
                                        TextColor="{StaticResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
@@ -305,42 +305,6 @@
                     </VerticalStackLayout>
                 </Border>
 
-                <!-- ============ ACCOUNT (EN LA PAGINA PRINCIPAL) ============ -->
-                <HorizontalStackLayout Style="{StaticResource SectionHeader}" Margin="4,24,4,8">
-                    <BoxView Style="{StaticResource SectionAccent}" />
-                    <Label Text="ACCOUNT" Style="{StaticResource SectionLabel}" />
-                </HorizontalStackLayout>
-
-                <Border Style="{StaticResource SettingsCard}">
-                    <VerticalStackLayout Spacing="12" Padding="16,14">
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalOptions="Center">
-                            <Border WidthRequest="38" HeightRequest="38"
-                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 19" VerticalOptions="Center">
-                                <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label x:Name="AccountNameLabel" FontFamily="InterBold" FontSize="15"
-                                       TextColor="{StaticResource BrushText}" />
-                                <Label Text="Connected to MyAnimeList"
-                                       FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}" />
-                            </VerticalStackLayout>
-                        </Grid>
-
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="0,2,0,2" />
-
-                        <!-- Boton Sign out centrado, largo y con altura tactil -->
-                        <Button x:Name="LogOutButton" Text="Sign out" Clicked="OnLogOutClicked"
-                                IsVisible="{Binding LogOutButtonVisibility, Source={x:Reference SettingsPageRoot}}"
-                                Style="{StaticResource DangerButton}"
-                                HorizontalOptions="Fill" HeightRequest="44"
-                                FontFamily="InterSemiBold" FontSize="14" />
-                    </VerticalStackLayout>
-                </Border>
-
                 <!-- ============ ABOUT & FEEDBACK (EN LA PAGINA PRINCIPAL) ============ -->
                 <HorizontalStackLayout Style="{StaticResource SectionHeader}" Margin="4,24,4,8">
                     <BoxView Style="{StaticResource SectionAccent}" />
@@ -351,20 +315,34 @@
                     <VerticalStackLayout Spacing="10" Padding="16,14">
                         <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
                             <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                <Label Text="MAL+ for Android" FontFamily="InterBold" FontSize="16"
+                                <Label Text="MAL+" FontFamily="InterBold" FontSize="16"
                                        TextColor="{StaticResource BrushText}" />
-                                <Label Text="Developed by idarkalex"
-                                       FontFamily="InterMedium" FontSize="13" TextColor="{StaticResource EmAccent}" />
+                                <Label Text="Developed by idarkalex · GNU GPLv3"
+                                       FontFamily="InterMedium" FontSize="12" TextColor="{StaticResource EmAccent}" />
                             </VerticalStackLayout>
                             <Label Grid.Column="1" x:Name="VersionLabel" Text="v0.8.0"
                                    FontFamily="InterMedium" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}"
                                    VerticalOptions="Center" />
                         </Grid>
 
-                        <Label Text="A modern, high-performance MyAnimeList client built with .NET 11 &amp; .NET MAUI."
-                               FontFamily="Inter" FontSize="12" TextColor="{StaticResource BrushTextSecondary}" />
+                        <BoxView Style="{StaticResource SettingDivider}" Margin="0,2,0,2" />
 
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="0,4,0,2" />
+                        <!-- Changelog Button -->
+                        <Border BackgroundColor="{DynamicResource TabChipInactiveBg}" Stroke="{DynamicResource EmBorderBrush}"
+                                StrokeThickness="1" StrokeShape="RoundRectangle 8"
+                                HeightRequest="42" Padding="14,0" HorizontalOptions="Fill" Margin="0,2,0,2">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnViewChangelogClicked" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalOptions="Center">
+                                <Label Grid.Column="0" Text="&#xf022;" FontFamily="FontAwesome" FontSize="16"
+                                       TextColor="{StaticResource EmAccent}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="View changelog" FontFamily="InterSemiBold" FontSize="13"
+                                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                       TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" Opacity="0.7" />
+                            </Grid>
+                        </Border>
 
                         <!-- GitHub Star Button -->
                         <Border BackgroundColor="{DynamicResource TabChipInactiveBg}" Stroke="{DynamicResource EmBorderBrush}"
@@ -399,11 +377,42 @@
                                        TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" Opacity="0.7" />
                             </Grid>
                         </Border>
+                    </VerticalStackLayout>
+                </Border>
 
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="0,4,0,2" />
+                <!-- ============ ACCOUNT (EN LA PAGINA PRINCIPAL) ============ -->
+                <HorizontalStackLayout Style="{StaticResource SectionHeader}" Margin="4,24,4,8">
+                    <BoxView Style="{StaticResource SectionAccent}" />
+                    <Label Text="ACCOUNT" Style="{StaticResource SectionLabel}" />
+                </HorizontalStackLayout>
 
-                        <Label Text="Based on MALClient originally created by Drutol. Powered by Tenrai API &amp; AnimeThemes. Released under the GNU General Public License v3."
-                               Style="{StaticResource SettingDesc}" />
+                <Border Style="{StaticResource SettingsCard}">
+                    <VerticalStackLayout Spacing="12" Padding="16,14">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalOptions="Center">
+                            <Border WidthRequest="38" HeightRequest="38"
+                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 19" VerticalOptions="Center">
+                                <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
+                                       TextColor="{StaticResource EmAccent}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label x:Name="AccountNameLabel" FontFamily="InterBold" FontSize="15"
+                                       TextColor="{StaticResource BrushText}" />
+                                <Label Text="Connected to MyAnimeList"
+                                       FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}" />
+                            </VerticalStackLayout>
+                        </Grid>
+
+                        <BoxView Style="{StaticResource SettingDivider}" Margin="0,2,0,2" />
+
+                        <!-- Boton Sign out centrado, largo y con altura tactil -->
+                        <Button x:Name="LogOutButton" Text="Sign out" Clicked="OnLogOutClicked"
+                                IsVisible="{Binding LogOutButtonVisibility, Source={x:Reference SettingsPageRoot}}"
+                                Style="{StaticResource DangerButton}"
+                                HorizontalOptions="Fill" HeightRequest="44"
+                                FontFamily="InterSemiBold" FontSize="14" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -441,34 +450,6 @@
 
                 <!-- ==================== SUBCATEGORIA 1: APARIENCIA ==================== -->
                 <VerticalStackLayout x:Name="CategoryAppearanceContent" IsVisible="False" Spacing="0">
-                    <!-- Quick Visual Studio entry at top of Appearance -->
-                    <Border BackgroundColor="{DynamicResource EmSheet}"
-                            Stroke="#660066FF" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 14" Padding="14,12" Margin="0,6,0,4">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnOpenVisualSetupClicked" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" InputTransparent="True">
-                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
-                                    BackgroundColor="#1F0066FF" Stroke="#4D0066FF" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf06e;" FontFamily="FontAwesome" FontSize="15"
-                                       TextColor="#60A5FA" HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Interactive Visual Studio" FontFamily="InterBold" FontSize="14"
-                                       TextColor="{StaticResource BrushText}" />
-                                <Label Text="Preview theme, grid &amp; poster badges side-by-side" Style="{StaticResource SettingDesc}" />
-                            </VerticalStackLayout>
-                            <Border Grid.Column="2" BackgroundColor="#0066FF" StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 8" HeightRequest="28" Padding="10,0"
-                                    VerticalOptions="Center">
-                                <Label Text="Preview" FontFamily="InterSemiBold" FontSize="11"
-                                       TextColor="White" VerticalOptions="Center" HorizontalOptions="Center" />
-                            </Border>
-                        </Grid>
-                    </Border>
-
                     <HorizontalStackLayout Style="{StaticResource SectionHeader}">
                         <BoxView Style="{StaticResource SectionAccent}" />
                         <Label Text="THEME &amp; LAYOUT" Style="{StaticResource SectionLabel}" />
@@ -494,8 +475,26 @@
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
 
+                            <!-- Library list layout -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickListLayoutModeClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Library list layout" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Switch Anime &amp; Manga lists between Poster Grid and Detailed List" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="ListLayoutModeValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
                             <!-- Grid columns (mobile/Android only; Windows scales columns automatically by window width) -->
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12"
+                            <Grid x:Name="GridColumnsRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12"
                                   IsVisible="{OnPlatform WinUI=False, Default=True}">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnPickGridColumnsClicked" />
@@ -515,16 +514,53 @@
                                      IsVisible="{OnPlatform WinUI=False, Default=True}" />
 
                             <!-- Poster grid spacing -->
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
-                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                            <Grid x:Name="GridSpacingRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickPosterGridSpacingClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                     <Label Text="Poster grid spacing" Style="{StaticResource SettingTitle}" />
-                                    <Label Text="Add empty spacing (8dp) between poster covers" Style="{StaticResource SettingDesc}" />
+                                    <Label Text="Empty gap between poster covers in grids" Style="{StaticResource SettingDesc}" />
                                 </VerticalStackLayout>
-                                <Switch Grid.Column="1" IsToggled="{Binding PosterGridSpacing}"
-                                        SemanticProperties.Description="Poster grid spacing" />
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="PosterGridSpacingValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
 
+                            <!-- Rounded poster corners -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Rounded poster corners" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Apply rounded corners to all poster covers across the app" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding RoundedPosters}"
+                                        SemanticProperties.Description="Rounded poster corners" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Title below posters -->
+                            <Grid x:Name="TitleBelowRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Title below posters" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Show series titles under poster covers instead of overlaying them" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding PosterTitleBelow}"
+                                        SemanticProperties.Description="Title below posters" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="BEHAVIOR &amp; CONTENT" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <VerticalStackLayout Spacing="0">
                             <!-- Start Page -->
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                                 <Grid.GestureRecognizers>
@@ -550,7 +586,7 @@
                                 </Grid.GestureRecognizers>
                                 <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                     <Label Text="Content rating filter" Style="{StaticResource SettingTitle}" />
-                                    <Label Text="Filter mature or adult content across search, discovery, and library" Style="{StaticResource SettingDesc}" />
+                                    <Label Text="Filter suggestive or explicit content across search and discovery" Style="{StaticResource SettingDesc}" />
                                 </VerticalStackLayout>
                                 <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
                                     <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
@@ -584,7 +620,7 @@
                     <Border Style="{StaticResource SettingsCard}">
                         <VerticalStackLayout Spacing="0">
                             <!-- Score chip on posters -->
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                            <Grid x:Name="ScoreChipRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnPickScoreChipClicked" />
                                 </Grid.GestureRecognizers>
@@ -610,16 +646,34 @@
                                 <Switch Grid.Column="1" IsToggled="{Binding ShowFormatTag}"
                                         SemanticProperties.Description="Show media format chip" />
                             </Grid>
-                            <BoxView Style="{StaticResource SettingDivider}" />
+                            <BoxView Style="{StaticResource SettingDivider}" IsVisible="False" />
 
-                            <!-- Season chip -->
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                            <!-- Season chip (disabled for now, kept intact) -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12" IsVisible="False" IsEnabled="False">
                                 <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                     <Label Text="Show release season chip" Style="{StaticResource SettingTitle}" />
                                     <Label Text="Display release season chip beneath score on anime posters (e.g. 'Fall 24')" Style="{StaticResource SettingDesc}" />
                                 </VerticalStackLayout>
                                 <Switch Grid.Column="1" IsToggled="{Binding DisplaySeasonWithType}"
                                         SemanticProperties.Description="Show release season chip" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Quick +/- episode/chapter buttons on posters -->
+                            <Grid x:Name="QuickStepModeRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickQuickStepModeClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Quick +/- buttons on posters" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Show quick increment/decrement buttons in the bottom-right corner of library posters" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="QuickStepModeValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
@@ -650,6 +704,28 @@
                                 </VerticalStackLayout>
                                 <Switch Grid.Column="1" IsToggled="{Binding ShowAiringCountdown}"
                                         SemanticProperties.Description="Show airing countdown badge" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Poster tag icon -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Poster tag icon" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Show tag icon on posters when an entry has tags" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding ShowPosterTags}"
+                                        SemanticProperties.Description="Poster tag icon" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Poster note icon -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Poster note icon" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Show note icon on posters when an entry has notes" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding ShowPosterNotes}"
+                                        SemanticProperties.Description="Poster note icon" />
                             </Grid>
                         </VerticalStackLayout>
                     </Border>

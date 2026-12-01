@@ -21,11 +21,27 @@ namespace MALPlus.XShared.BL
     public static class InitializationRoutines
     {
         public static TaskCompletionSource<bool> AwaitableCompletion { get; } = new TaskCompletionSource<bool>();
+        public static TaskCompletionSource<bool> PrimaryTabReady { get; } =
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public static void MarkPrimaryTabReady() => PrimaryTabReady.TrySetResult(true);
+
+        public static async Task AwaitPrimaryTabReadyAsync(int timeoutMs = 4000)
+        {
+            if (PrimaryTabReady.Task.IsCompleted)
+                return;
+            await Task.WhenAny(PrimaryTabReady.Task, Task.Delay(timeoutMs)).ConfigureAwait(false);
+        }
 
         public static async Task InitApp()
         {
             ResourceLocator.ConnectionInfoProvider.Init();
             Credentials.Init();
+            if (!Settings.ContentFilterMigratedV081)
+            {
+                Settings.ContentFilter = ContentFilterMode.Mature;
+                Settings.ContentFilterMigratedV081 = true;
+            }
             // A dropped vault write must not cost the user their session: the refresh token
             // is enough to rebuild it.
             await Credentials.TryRestoreSessionAsync();
@@ -34,18 +50,18 @@ namespace MALPlus.XShared.BL
             if (Credentials.Authenticated)
                 Credentials.TryRestoreWebSession();
             _ = FavouritesManager.LoadDataAsync();
-            await AnimeImageQuery.Init();
-            // Pulls the finished seasons into the local cache while the app is settling, so opening
-            // Seasonal later is a cache read instead of eight or nine requests. Fire and forget on
-            // purpose: it is a nicety for later and must never sit in the startup path. It stops on
-            // its own as soon as the user opens Seasonal and wants the source for themselves.
-            SeasonCacheWarmer.WarmInBackground();
             ViewModelLocator.ForumsMain.LoadPinnedTopics();
 
             var tokenTask = Credentials.Authenticated
                 ? ResourceLocator.MalHttpContextProvider.GetApiHttpContextAsync()
                 : Task.CompletedTask;
+            var imageTask = AnimeImageQuery.Init();
             var englishTask = ResourceLocator.EnglishTitlesProvider.Init();
+            // Read disk airing cache immediately (0 network storm) so initial cards show countdowns in ~10ms.
+            var diskAiringTask = ResourceLocator.AiringInfoProvider.Init(cacheOnly: true);
+
+            await Task.WhenAll(imageTask, englishTask, diskAiringTask);
+
             var forceAiring = false;
             try
             {
@@ -56,43 +72,64 @@ namespace MALPlus.XShared.BL
                 if (DateTime.UtcNow - lastDt > TimeSpan.FromMinutes(30))
                     forceAiring = true;
             } catch { }
-            var airingTask = ResourceLocator.AiringInfoProvider.Init(false, forceAiring);
-            await englishTask;
-            // airing refresh is progressive: don't block grid, update in background when ready
-            _ = Task.Run(async () =>
-            {
-                try { await airingTask; } catch { }
-                try
-                {
-                    ResourceLocator.AiringInfoProvider.NotifyUpdated();
-                } catch { }
-            });
+
             _ = Task.Run(async () =>
             {
                 try { await tokenTask; } catch { }
             });
 
-            // Preload both Anime and Manga libraries while the splash is still on screen.
-            // LibraryListQuery shares in-flight requests and populates memory cache,
-            // so switching between Anime and Manga is instantaneous with zero stutter.
+            // Phase 1 & 2 orchestrated around PrimaryTabReady:
+            // - Default tab's library loads first when the default tab is Anime/Manga.
+            // - Heavy background work (secondary libraries, seasonal warmer, AniList airing batch)
+            //   waits until the primary tab is painted & stable.
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
-                        return;
-
-                    await tokenTask;
-                    Console.WriteLine("Preloading anime and manga libraries in background...");
-                    var animeTask = new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
-                    var mangaTask = new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
-                    await Task.WhenAll(animeTask, mangaTask);
-                    Console.WriteLine("Preloaded anime and manga libraries successfully");
+                    if (Credentials.Authenticated && !string.IsNullOrWhiteSpace(Credentials.UserName))
+                    {
+                        await tokenTask;
+                        var defaultTab = (Settings.DefaultMenuTab ?? "anime").ToLowerInvariant();
+                        if (defaultTab == "anime")
+                        {
+                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
+                            await AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                            await Task.Delay(300).ConfigureAwait(false);
+                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
+                        }
+                        else if (defaultTab == "manga")
+                        {
+                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
+                            await AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                            await Task.Delay(300).ConfigureAwait(false);
+                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
+                        }
+                        else
+                        {
+                            await AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                            await Task.Delay(250).ConfigureAwait(false);
+                            var animeTask = new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
+                            var mangaTask = new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
+                            await Task.WhenAll(animeTask, mangaTask);
+                        }
+                    }
+                    else
+                    {
+                        await AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                    }
                 }
                 catch (Exception e)
                 {
                     Console.WriteLine("Library preload failed: " + e.Message);
                 }
+
+                // Now that primary tab + libraries are settled, warm seasonal cache & network airing schedule.
+                try { SeasonCacheWarmer.WarmInBackground(); } catch { }
+                try
+                {
+                    await ResourceLocator.AiringInfoProvider.Init(cacheOnly: false, forceAiring);
+                    ResourceLocator.AiringInfoProvider.NotifyUpdated();
+                } catch { }
             });
 
             if (Settings.NotificationCheckInRuntime && Credentials.Authenticated)

@@ -28,6 +28,9 @@ namespace MALPlus.XShared.Comm.Manga
 
                 foreach (var result in items)
                 {
+                    if (ContentFilter.IsHiddenMangaBySetting(result))
+                        continue;
+
                     output.Add(new AnimeGeneralDetailsData
                     {
                         Id = GetInt(result, "mal_id"),

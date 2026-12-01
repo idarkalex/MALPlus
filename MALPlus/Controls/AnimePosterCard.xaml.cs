@@ -1,7 +1,11 @@
 using System.Collections;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using MALPlus.Converters;
+using MALPlus.XShared.Utils;
+using MALPlus.XShared.ViewModels;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace MALPlus.Controls;
 
@@ -15,12 +19,38 @@ public partial class AnimePosterCard : ContentView
 
     private string _appliedPosterUrl;
     private bool _hadNonNullBindingContext;
+    private AnimeItemViewModel _subscribedItemVm;
 
     /// <summary>
     ///     Set on cards constructed outside a recycled DataTemplate (e.g. live previews) so detaching
     ///     from a parent container never clears their explicit PosterUrl artwork.
     /// </summary>
     public bool IsStandalone { get; set; }
+
+    public static readonly BindableProperty QuickStepEnabledProperty =
+        BindableProperty.Create(nameof(QuickStepEnabled), typeof(bool), typeof(AnimePosterCard), true,
+            propertyChanged: (b, _, _) =>
+            {
+                var c = (AnimePosterCard)b;
+                c.UpdateTopRightBadgesVisibility();
+                c.UpdateQuickStepButtons();
+            });
+
+    public bool QuickStepEnabled
+    {
+        get => (bool)GetValue(QuickStepEnabledProperty);
+        set => SetValue(QuickStepEnabledProperty, value);
+    }
+
+    public static readonly BindableProperty QuickStepPreviewProperty =
+        BindableProperty.Create(nameof(QuickStepPreview), typeof(bool), typeof(AnimePosterCard), false,
+            propertyChanged: (b, _, _) => ((AnimePosterCard)b).UpdateQuickStepButtons());
+
+    public bool QuickStepPreview
+    {
+        get => (bool)GetValue(QuickStepPreviewProperty);
+        set => SetValue(QuickStepPreviewProperty, value);
+    }
 
     private static void OnPosterUrlChanged(BindableObject bindable, object oldValue, object newValue)
     {
@@ -33,18 +63,43 @@ public partial class AnimePosterCard : ContentView
             return;
 
         _appliedPosterUrl = url;
-        // Clear any recycled native bitmap synchronously before assigning the new source so
-        // WinUI/Android recycled cells never display stale artwork from a prior entry.
-        PosterImage.Source = null;
         if (string.IsNullOrWhiteSpace(url))
+        {
+            PosterImage.Source = null;
             return;
+        }
 
+#if ANDROID
+        // Clear any recycled native drawable synchronously without triggering a second MAUI Source pass.
+        if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
+            iv.SetImageDrawable(null);
+#else
+        PosterImage.Source = null;
+#endif
         PosterImage.Source = PosterImageConverter.Convert(url, typeof(ImageSource), null, CultureInfo.InvariantCulture) as ImageSource;
     }
 
     protected override void OnBindingContextChanged()
     {
         base.OnBindingContextChanged();
+
+        if (_subscribedItemVm != null)
+        {
+            _subscribedItemVm.PropertyChanged -= OnItemVmPropertyChanged;
+            _subscribedItemVm = null;
+        }
+
+        if (BindingContext is AnimeItemViewModel itemVm)
+        {
+            _subscribedItemVm = itemVm;
+            _subscribedItemVm.PropertyChanged += OnItemVmPropertyChanged;
+        }
+
+        UpdateQuickStepButtons();
+        UpdateLeftChipsPosition();
+        UpdateTopRightBadgesVisibility();
+        UpdateIndicatorsPosition();
+
         if (IsStandalone)
             return;
 
@@ -63,11 +118,30 @@ public partial class AnimePosterCard : ContentView
         }
     }
 
+    private void OnItemVmPropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AnimeItemViewModel.MyEpisodes) ||
+            e.PropertyName == nameof(AnimeItemViewModel.IncrementEpsVisibility) ||
+            e.PropertyName == nameof(AnimeItemViewModel.DecrementEpsVisibility) ||
+            e.PropertyName == nameof(AnimeItemViewModel.MyStatus) ||
+            e.PropertyName == nameof(AnimeItemViewModel.IsOnMyList))
+        {
+            MainThread.BeginInvokeOnMainThread(UpdateQuickStepButtons);
+        }
+        else if (e.PropertyName == nameof(AnimeItemViewModel.HasTags) ||
+                 e.PropertyName == nameof(AnimeItemViewModel.HasNote) ||
+                 e.PropertyName == nameof(AnimeItemViewModel.ShowEntryIndicators))
+        {
+            MainThread.BeginInvokeOnMainThread(() => OnIndicatorChanged(this, null, null));
+        }
+    }
+
     public static readonly BindableProperty TitleProperty =
         BindableProperty.Create(nameof(Title), typeof(string), typeof(AnimePosterCard), default(string));
 
     public static readonly BindableProperty TypeTagProperty =
-        BindableProperty.Create(nameof(TypeTag), typeof(string), typeof(AnimePosterCard), default(string));
+        BindableProperty.Create(nameof(TypeTag), typeof(string), typeof(AnimePosterCard), default(string),
+            propertyChanged: (b, _, _) => ((AnimePosterCard)b).UpdateLeftChipsPosition());
 
     /// <summary>
     /// Mean score, drawn as a second blue tag under the type tag. Tops and search results used
@@ -75,7 +149,67 @@ public partial class AnimePosterCard : ContentView
     /// belongs and left the type tag alone at the top.
     /// </summary>
     public static readonly BindableProperty ScoreTagProperty =
-        BindableProperty.Create(nameof(ScoreTag), typeof(string), typeof(AnimePosterCard), default(string));
+        BindableProperty.Create(nameof(ScoreTag), typeof(string), typeof(AnimePosterCard), default(string),
+            propertyChanged: OnScoreTagChanged);
+
+    public static readonly BindableProperty PersonalScoreTagProperty =
+        BindableProperty.Create(nameof(PersonalScoreTag), typeof(string), typeof(AnimePosterCard), default(string),
+            propertyChanged: OnScoreTagChanged);
+
+    public string PersonalScoreTag
+    {
+        get => (string)GetValue(PersonalScoreTagProperty);
+        set => SetValue(PersonalScoreTagProperty, value);
+    }
+
+    public static readonly BindableProperty HasScoreTagProperty =
+        BindableProperty.Create(nameof(HasScoreTag), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasScoreTag
+    {
+        get => (bool)GetValue(HasScoreTagProperty);
+        private set => SetValue(HasScoreTagProperty, value);
+    }
+
+    public static readonly BindableProperty HasPersonalScoreTagProperty =
+        BindableProperty.Create(nameof(HasPersonalScoreTag), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasPersonalScoreTag
+    {
+        get => (bool)GetValue(HasPersonalScoreTagProperty);
+        private set => SetValue(HasPersonalScoreTagProperty, value);
+    }
+
+    public static readonly BindableProperty HasBothScoreTagsProperty =
+        BindableProperty.Create(nameof(HasBothScoreTags), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasBothScoreTags
+    {
+        get => (bool)GetValue(HasBothScoreTagsProperty);
+        private set => SetValue(HasBothScoreTagsProperty, value);
+    }
+
+    public static readonly BindableProperty HasAnyScoreTagProperty =
+        BindableProperty.Create(nameof(HasAnyScoreTag), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasAnyScoreTag
+    {
+        get => (bool)GetValue(HasAnyScoreTagProperty);
+        private set => SetValue(HasAnyScoreTagProperty, value);
+    }
+
+    private static void OnScoreTagChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        var card = (AnimePosterCard)bindable;
+        var hasGlobal = !string.IsNullOrWhiteSpace(card.ScoreTag);
+        var hasPersonal = !string.IsNullOrWhiteSpace(card.PersonalScoreTag);
+        card.HasScoreTag = hasGlobal;
+        card.HasPersonalScoreTag = hasPersonal;
+        card.HasBothScoreTags = hasGlobal && hasPersonal;
+        card.HasAnyScoreTag = hasGlobal || hasPersonal;
+        card.UpdateLeftChipsPosition();
+        card.UpdateTopRightBadgesVisibility();
+    }
 
     public static readonly BindableProperty SeasonTagProperty =
         BindableProperty.Create(nameof(SeasonTag), typeof(string), typeof(AnimePosterCard), default(string));
@@ -131,6 +265,7 @@ public partial class AnimePosterCard : ContentView
             card.EffectiveBottomAirText = string.Empty;
             card.HasBottomAirTag = false;
         }
+        card.UpdateTopRightBadgesVisibility();
     }
 
     public static readonly BindableProperty BadgeVisibleProperty =
@@ -210,6 +345,7 @@ public partial class AnimePosterCard : ContentView
                               && !card.IsAiringExtra;
         card.HasBadgeExtraTop = !string.IsNullOrWhiteSpace(card.BadgeExtra) && !card.IsAiringExtra;
         UpdateBottomAir(card);
+        card.UpdateLeftChipsPosition();
     }
 
     /// <summary>
@@ -287,9 +423,40 @@ public partial class AnimePosterCard : ContentView
     private static void OnIndicatorChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var card = (AnimePosterCard)bindable;
-        card.HasTagIndicator = card.IndicatorsVisible && card.TagsPresent;
-        card.HasNoteIndicator = card.IndicatorsVisible && card.NotePresent;
+        card.HasTagIndicator = card.IndicatorsVisible && card.TagsPresent && Settings.ShowPosterTags;
+        card.HasNoteIndicator = card.IndicatorsVisible && card.NotePresent && Settings.ShowPosterNotes;
         card.HasAnyIndicator = card.HasTagIndicator || card.HasNoteIndicator;
+        card.UpdateIndicatorsPosition();
+    }
+
+    private void UpdateIndicatorsPosition()
+    {
+        if (IndicatorsLayout == null)
+            return;
+
+        double side = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
+        double bottom;
+        if (QuickStepLayout != null && QuickStepLayout.IsVisible)
+        {
+            double quickH = Math.Max(
+                QuickPlusButton != null && QuickPlusButton.IsVisible ? QuickPlusButton.HeightRequest : 0,
+                QuickMinusButton != null && QuickMinusButton.IsVisible ? QuickMinusButton.HeightRequest : 0);
+            if (quickH <= 0)
+                quickH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
+            double baseH = ShowBelowTitle ? quickH : Math.Max(quickH, TitleLabel?.HeightRequest ?? 32);
+            bottom = baseH + side;
+        }
+        else if (!ShowBelowTitle)
+        {
+            double titleH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 38 : 32);
+            bottom = titleH + side;
+        }
+        else
+        {
+            bottom = side;
+        }
+
+        IndicatorsLayout.Margin = new Thickness(0, 0, side, bottom);
     }
 
     /// <summary>
@@ -328,10 +495,108 @@ public partial class AnimePosterCard : ContentView
     {
         var card = (AnimePosterCard)bindable;
         card.HasRank = !string.IsNullOrWhiteSpace(card.RankTag);
+        card.UpdateTopRightBadgesVisibility();
+    }
+
+    private void UpdateLeftChipsPosition()
+    {
+        if (LeftChipsLayout == null)
+            return;
+        double side = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
+        bool pushDown = _currentScaleMode <= 1 &&
+                        HasBadge &&
+                        HasBothScoreTags &&
+                        string.IsNullOrWhiteSpace(TypeTag);
+        double top = pushDown ? side + (_currentScaleMode == 0 ? 18 : 22) : side;
+        LeftChipsLayout.Margin = new Thickness(side, top, 0, 0);
+    }
+
+    private void UpdateTopRightBadgesVisibility()
+    {
+        var hasBadges = HasBottomAirTag || HasRank;
+
+        if (BottomBadgesLayout != null)
+        {
+            BottomBadgesLayout.IsVisible = false;
+            BottomBadgesLayout.Margin = new Thickness(0);
+        }
+
+        if (DiscoverBottomBadgesLayout != null)
+        {
+            double side = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
+            bool titleBelow = ShowBelowTitle;
+            double bottomOffset;
+            if (titleBelow)
+            {
+                bool hasTwoQuickBtns = QuickStepEnabled && Settings.PosterQuickStepMode >= 2;
+                double quickH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
+                bottomOffset = hasTwoQuickBtns ? quickH + side : side;
+            }
+            else
+            {
+                double titleH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 38 : 32);
+                bottomOffset = titleH + side;
+            }
+
+            DiscoverBottomBadgesLayout.HorizontalOptions = LayoutOptions.Start;
+            DiscoverBottomBadgesLayout.Margin = new Thickness(side, 0, 0, bottomOffset);
+            DiscoverBottomBadgesLayout.IsVisible = hasBadges;
+        }
     }
 
     public static readonly BindableProperty TitleOverlayProperty =
-        BindableProperty.Create(nameof(TitleOverlay), typeof(bool), typeof(AnimePosterCard), true);
+        BindableProperty.Create(nameof(TitleOverlay), typeof(bool), typeof(AnimePosterCard), true,
+            propertyChanged: OnTitleOverlayChanged);
+
+    public static readonly BindableProperty ShowOverlayTitleProperty =
+        BindableProperty.Create(nameof(ShowOverlayTitle), typeof(bool), typeof(AnimePosterCard), true);
+
+    public static readonly BindableProperty ShowBelowTitleProperty =
+        BindableProperty.Create(nameof(ShowBelowTitle), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool ShowOverlayTitle
+    {
+        get => (bool)GetValue(ShowOverlayTitleProperty);
+        private set => SetValue(ShowOverlayTitleProperty, value);
+    }
+
+    public bool ShowBelowTitle
+    {
+        get => (bool)GetValue(ShowBelowTitleProperty);
+        private set => SetValue(ShowBelowTitleProperty, value);
+    }
+
+    private static void OnTitleOverlayChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        ((AnimePosterCard)bindable).UpdateTitlePlacement();
+    }
+
+    /// <summary>
+    ///     Returns the reserved footer height (dp) below a poster when titles are placed under cards.
+    /// </summary>
+    public static double GetTitleFooterHeight(double cardWidth)
+    {
+        if (cardWidth > 0 && cardWidth < 110d)
+            return 32d;
+        if (cardWidth >= 155d)
+            return 44d;
+        return 38d;
+    }
+
+    public static readonly BindableProperty CornerRadiusProperty =
+        BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(AnimePosterCard), -1d,
+            propertyChanged: OnCornerRadiusChanged);
+
+    public double CornerRadius
+    {
+        get => (double)GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
+    }
+
+    private static void OnCornerRadiusChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        ((AnimePosterCard)bindable).ApplyCornerRadius();
+    }
 
     public static readonly BindableProperty ChipSourceProperty =
         BindableProperty.Create(nameof(ChipSource), typeof(IEnumerable), typeof(AnimePosterCard), default(IEnumerable));
@@ -343,7 +608,140 @@ public partial class AnimePosterCard : ContentView
     public AnimePosterCard()
     {
         InitializeComponent();
-        RootGrid.BindingContext = this;
+        OuterGrid.BindingContext = this;
+        CardClipBorder.HandlerChanged += OnCardClipHandlerChanged;
+        Loaded += OnCardLoaded;
+        Unloaded += OnCardUnloaded;
+        UpdateTitlePlacement();
+        ApplyCornerRadius();
+#if WINDOWS
+        // Desktop has no touch hold: keeping the left button down is how a shelf is dragged, and
+        // the recognizer fired half a second into that drag and opened the poster options sheet
+        // over the page. Right-click opens the same menu, so the recognizer is removed here.
+        for (var i = GestureRecognizers.Count - 1; i >= 0; i--)
+        {
+            if (GestureRecognizers[i] is LongPressGestureRecognizer longPress)
+            {
+                longPress.LongPressed -= OnLongPressed;
+                GestureRecognizers.RemoveAt(i);
+            }
+        }
+#endif
+    }
+
+    private void OnCardClipHandlerChanged(object sender, EventArgs e)
+    {
+        ApplyCornerRadius();
+    }
+
+    private void OnCardLoaded(object sender, EventArgs e)
+    {
+        Settings.RoundedPostersChanged -= OnRoundedPostersChanged;
+        Settings.RoundedPostersChanged += OnRoundedPostersChanged;
+        Settings.PosterTitleBelowChanged -= OnPosterTitleBelowChanged;
+        Settings.PosterTitleBelowChanged += OnPosterTitleBelowChanged;
+        Settings.PosterQuickStepModeChanged -= OnPosterQuickStepModeChanged;
+        Settings.PosterQuickStepModeChanged += OnPosterQuickStepModeChanged;
+        UpdateTitlePlacement();
+        ApplyCornerRadius();
+        UpdateQuickStepButtons();
+        UpdateLeftChipsPosition();
+        UpdateTopRightBadgesVisibility();
+        UpdateIndicatorsPosition();
+    }
+
+    private void OnCardUnloaded(object sender, EventArgs e)
+    {
+        Settings.RoundedPostersChanged -= OnRoundedPostersChanged;
+        Settings.PosterTitleBelowChanged -= OnPosterTitleBelowChanged;
+        Settings.PosterQuickStepModeChanged -= OnPosterQuickStepModeChanged;
+    }
+
+    private void OnPosterQuickStepModeChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(UpdateQuickStepButtons);
+    }
+
+    private void OnRoundedPostersChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(ApplyCornerRadius);
+    }
+
+    private void OnPosterTitleBelowChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(UpdateTitlePlacement);
+    }
+
+    private int _appliedScaleMode = -1;
+    private bool? _appliedTitleBelow;
+
+    private void UpdateTitlePlacement()
+    {
+        var showBelow = TitleOverlay && Settings.PosterTitleBelow;
+        var showOverlay = TitleOverlay && !Settings.PosterTitleBelow;
+        if (ShowOverlayTitle != showOverlay)
+            ShowOverlayTitle = showOverlay;
+        if (ShowBelowTitle != showBelow)
+            ShowBelowTitle = showBelow;
+        if (_appliedScaleMode == _currentScaleMode && _appliedTitleBelow == showBelow)
+            return;
+        _appliedScaleMode = _currentScaleMode;
+        _appliedTitleBelow = showBelow;
+        ApplyCardScale(_currentScaleMode);
+    }
+
+    private double ResolveEffectiveCornerRadius()
+    {
+        var explicitRadius = CornerRadius;
+        if (explicitRadius >= 0d)
+            return explicitRadius;
+        return Settings.RoundedPosters ? 10d : 0d;
+    }
+
+    private void ApplyCornerRadius()
+    {
+        var radiusDp = ResolveEffectiveCornerRadius();
+#if ANDROID
+        if (CardClipBorder.StrokeShape != null)
+            CardClipBorder.StrokeShape = null;
+
+        if (CardClipBorder.Handler?.PlatformView is Android.Views.View platformView)
+        {
+            if (radiusDp > 0.1d)
+            {
+                var density = platformView.Resources?.DisplayMetrics?.Density ?? 1f;
+                var radiusPx = (float)(radiusDp * density);
+                if (platformView.OutlineProvider is RoundedRectOutlineProvider existing &&
+                    Math.Abs(existing.RadiusPx - radiusPx) < 0.5f)
+                {
+                    if (!platformView.ClipToOutline)
+                        platformView.ClipToOutline = true;
+                }
+                else
+                {
+                    platformView.OutlineProvider = new RoundedRectOutlineProvider(radiusPx);
+                    platformView.ClipToOutline = true;
+                    platformView.InvalidateOutline();
+                }
+            }
+            else if (platformView.ClipToOutline)
+            {
+                platformView.ClipToOutline = false;
+                platformView.OutlineProvider = Android.Views.ViewOutlineProvider.Background;
+                platformView.InvalidateOutline();
+            }
+        }
+#else
+        if (radiusDp > 0.1d)
+        {
+            if (CardClipBorder.StrokeShape is not RoundRectangle rr || rr.CornerRadius.TopLeft != radiusDp)
+                CardClipBorder.StrokeShape = new RoundRectangle { CornerRadius = radiusDp };
+        }
+        else if (CardClipBorder.StrokeShape != null)
+        {
+            CardClipBorder.StrokeShape = null;
+        }
+#endif
     }
 
     private int _currentScaleMode = 1;
@@ -365,128 +763,145 @@ public partial class AnimePosterCard : ContentView
         Dispatcher.Dispatch(() =>
         {
             if (_currentScaleMode == mode)
+            {
+                _appliedScaleMode = mode;
+                _appliedTitleBelow = TitleOverlay && Settings.PosterTitleBelow;
                 ApplyCardScale(mode);
+            }
         });
 #else
+        _appliedScaleMode = mode;
+        _appliedTitleBelow = TitleOverlay && Settings.PosterTitleBelow;
         ApplyCardScale(mode);
 #endif
     }
 
     private void ApplyCardScale(int mode)
     {
+        var titleBelow = ShowBelowTitle;
         switch (mode)
         {
             case 0: // Compact (e.g. 4-5 columns)
                 TitleLabel.FontSize = 9.5;
                 TitleLabel.HeightRequest = 26;
                 TitleLabel.Margin = new Thickness(4, 0, 4, 3);
+                BelowTitleLabel.FontSize = 10;
+                BelowTitleLabel.HeightRequest = 27;
+                BelowTitleLabel.Margin = new Thickness(3, 4, 3, 1);
 
                 var pad0 = new Thickness(4, 1.5);
                 LeftChipsLayout.Margin = new Thickness(4, 4, 0, 0);
                 TypeTagBorder.Padding = pad0;
-                TypeTagLabel.FontSize = 7.5;
+                TypeTagBorder.ChipFontSize = 7.5;
                 ScoreTagBorder.Padding = pad0;
-                ScoreTagLabel.FontSize = 7.5;
+                ScoreGlobalLabel.FontSize = 7.5;
+                ScorePersonalIcon.FontSize = 7;
+                ScorePersonalLabel.FontSize = 7.5;
                 SeasonTagBorder.Padding = pad0;
-                SeasonTagLabel.FontSize = 7.5;
+                SeasonTagBorder.ChipFontSize = 7.5;
 
                 BadgeBorder.Padding = pad0;
-                BadgeBorder.Margin = new Thickness(0, 4, 4, 0);
                 BadgeAccentLabel.FontSize = 7.5;
                 BadgeMainLabel.FontSize = 7.5;
                 BadgeExtraLabel.FontSize = 7.5;
 
-                TagIndicatorBorder.WidthRequest = 15;
-                TagIndicatorBorder.HeightRequest = 15;
-                TagIndicatorIcon.WidthRequest = 9;
-                TagIndicatorIcon.HeightRequest = 9;
-                NoteIndicatorBorder.WidthRequest = 15;
-                NoteIndicatorBorder.HeightRequest = 15;
-                NoteIndicatorIcon.WidthRequest = 9;
-                NoteIndicatorIcon.HeightRequest = 9;
-                IndicatorsLayout.Margin = new Thickness(0, 24, 4, 0);
+                TopRightStack.Margin = new Thickness(0, 4, 4, 0);
+                TagIndicatorIcon.FontSize = 10;
+                NoteIndicatorIcon.FontSize = 10;
 
-                BottomBadgesLayout.Margin = new Thickness(0, 0, 4, 27);
                 BottomAirBorder.Padding = pad0;
                 BottomAirLabel.FontSize = 7.5;
                 RankBorder.Padding = pad0;
                 RankLabel.FontSize = 7.5;
+                DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 4, titleBelow ? 4 : 27);
+                DiscoverAirBorder.Padding = pad0;
+                DiscoverAirLabel.FontSize = 7.5;
+                DiscoverRankBorder.Padding = pad0;
+                DiscoverRankLabel.FontSize = 7.5;
                 break;
 
             case 2: // Large (e.g. 2 columns)
                 TitleLabel.FontSize = 13;
                 TitleLabel.HeightRequest = 38;
                 TitleLabel.Margin = new Thickness(8, 0, 8, 5);
+                BelowTitleLabel.FontSize = 13;
+                BelowTitleLabel.HeightRequest = 36;
+                BelowTitleLabel.Margin = new Thickness(3, 6, 3, 2);
 
                 var pad2 = new Thickness(7.5, 3);
                 LeftChipsLayout.Margin = new Thickness(8, 8, 0, 0);
                 TypeTagBorder.Padding = pad2;
-                TypeTagLabel.FontSize = 10.5;
+                TypeTagBorder.ChipFontSize = 10.5;
                 ScoreTagBorder.Padding = pad2;
-                ScoreTagLabel.FontSize = 10.5;
+                ScoreGlobalLabel.FontSize = 10.5;
+                ScorePersonalIcon.FontSize = 9.5;
+                ScorePersonalLabel.FontSize = 10.5;
                 SeasonTagBorder.Padding = pad2;
-                SeasonTagLabel.FontSize = 10.5;
+                SeasonTagBorder.ChipFontSize = 10.5;
 
                 BadgeBorder.Padding = pad2;
-                BadgeBorder.Margin = new Thickness(0, 8, 8, 0);
                 BadgeAccentLabel.FontSize = 10.5;
                 BadgeMainLabel.FontSize = 10.5;
                 BadgeExtraLabel.FontSize = 10.5;
 
-                TagIndicatorBorder.WidthRequest = 20;
-                TagIndicatorBorder.HeightRequest = 20;
-                TagIndicatorIcon.WidthRequest = 13;
-                TagIndicatorIcon.HeightRequest = 13;
-                NoteIndicatorBorder.WidthRequest = 20;
-                NoteIndicatorBorder.HeightRequest = 20;
-                NoteIndicatorIcon.WidthRequest = 13;
-                NoteIndicatorIcon.HeightRequest = 13;
-                IndicatorsLayout.Margin = new Thickness(0, 35, 8, 0);
+                TopRightStack.Margin = new Thickness(0, 8, 8, 0);
+                TagIndicatorIcon.FontSize = 14;
+                NoteIndicatorIcon.FontSize = 14;
 
-                BottomBadgesLayout.Margin = new Thickness(0, 0, 8, 40);
                 BottomAirBorder.Padding = pad2;
                 BottomAirLabel.FontSize = 10.5;
                 RankBorder.Padding = pad2;
                 RankLabel.FontSize = 10.5;
+                DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 8, titleBelow ? 8 : 40);
+                DiscoverAirBorder.Padding = pad2;
+                DiscoverAirLabel.FontSize = 10.5;
+                DiscoverRankBorder.Padding = pad2;
+                DiscoverRankLabel.FontSize = 10.5;
                 break;
 
             default: // Classic / Standard (e.g. 3 columns)
                 TitleLabel.FontSize = 11;
                 TitleLabel.HeightRequest = 32;
                 TitleLabel.Margin = new Thickness(6, 0, 6, 4);
+                BelowTitleLabel.FontSize = 11.5;
+                BelowTitleLabel.HeightRequest = 32;
+                BelowTitleLabel.Margin = new Thickness(3, 5, 3, 1);
 
                 var pad1 = new Thickness(6, 2);
                 LeftChipsLayout.Margin = new Thickness(6, 6, 0, 0);
                 TypeTagBorder.Padding = pad1;
-                TypeTagLabel.FontSize = 9;
+                TypeTagBorder.ChipFontSize = 9;
                 ScoreTagBorder.Padding = pad1;
-                ScoreTagLabel.FontSize = 9;
+                ScoreGlobalLabel.FontSize = 9;
+                ScorePersonalIcon.FontSize = 8;
+                ScorePersonalLabel.FontSize = 9;
                 SeasonTagBorder.Padding = pad1;
-                SeasonTagLabel.FontSize = 9;
+                SeasonTagBorder.ChipFontSize = 9;
 
                 BadgeBorder.Padding = pad1;
-                BadgeBorder.Margin = new Thickness(0, 6, 6, 0);
                 BadgeAccentLabel.FontSize = 9;
                 BadgeMainLabel.FontSize = 9;
                 BadgeExtraLabel.FontSize = 9;
 
-                TagIndicatorBorder.WidthRequest = 18;
-                TagIndicatorBorder.HeightRequest = 18;
-                TagIndicatorIcon.WidthRequest = 11;
-                TagIndicatorIcon.HeightRequest = 11;
-                NoteIndicatorBorder.WidthRequest = 18;
-                NoteIndicatorBorder.HeightRequest = 18;
-                NoteIndicatorIcon.WidthRequest = 11;
-                NoteIndicatorIcon.HeightRequest = 11;
-                IndicatorsLayout.Margin = new Thickness(0, 30, 6, 0);
+                TopRightStack.Margin = new Thickness(0, 6, 6, 0);
+                TagIndicatorIcon.FontSize = 12;
+                NoteIndicatorIcon.FontSize = 12;
 
-                BottomBadgesLayout.Margin = new Thickness(0, 0, 6, 32);
                 BottomAirBorder.Padding = pad1;
                 BottomAirLabel.FontSize = 9;
                 RankBorder.Padding = pad1;
                 RankLabel.FontSize = 9;
+                DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 6, titleBelow ? 6 : 32);
+                DiscoverAirBorder.Padding = pad1;
+                DiscoverAirLabel.FontSize = 9;
+                DiscoverRankBorder.Padding = pad1;
+                DiscoverRankLabel.FontSize = 9;
                 break;
         }
+        UpdateQuickStepButtons();
+        UpdateLeftChipsPosition();
+        UpdateTopRightBadgesVisibility();
+        UpdateIndicatorsPosition();
 #if !WINDOWS
         try
         {
@@ -496,10 +911,138 @@ public partial class AnimePosterCard : ContentView
             BadgeBorder.InvalidateMeasure();
             BottomAirBorder.InvalidateMeasure();
             RankBorder.InvalidateMeasure();
+            DiscoverAirBorder.InvalidateMeasure();
+            DiscoverRankBorder.InvalidateMeasure();
             LeftChipsLayout.InvalidateMeasure();
+            TopRightStack.InvalidateMeasure();
         }
         catch { }
 #endif
+    }
+
+    private void UpdateQuickStepButtons()
+    {
+        if (QuickStepLayout == null)
+            return;
+
+        double sideMargin = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
+        double bottomMargin = _currentScaleMode == 0 ? 3 : (_currentScaleMode == 2 ? 5 : 4);
+
+        var stepMode = Settings.PosterQuickStepMode;
+        var itemVm = BindingContext as AnimeItemViewModel;
+        bool allowed = QuickStepEnabled && stepMode > 0 && (QuickStepPreview || (itemVm != null && itemVm.IsOnMyList));
+        if (!allowed)
+        {
+            QuickStepLayout.IsVisible = false;
+            TitleLabel.Margin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+            return;
+        }
+
+        bool canPlus = itemVm == null ||
+                       (itemVm.IncrementEpsVisibility &&
+                        (itemVm.AllEpisodesFocused == 0 || itemVm.MyEpisodesFocused < itemVm.AllEpisodesFocused));
+        bool canMinus = itemVm == null || itemVm.MyEpisodesFocused > 0;
+
+        bool showPlus = canPlus;
+        bool showMinus = (stepMode == 2 || stepMode == 3) && canMinus;
+
+        if (!showPlus && !showMinus)
+        {
+            QuickStepLayout.IsVisible = false;
+            TitleLabel.Margin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+            return;
+        }
+
+        QuickStepLayout.Margin = new Thickness(0);
+        QuickPlusButton.Opacity = 1.0;
+        QuickPlusButton.IsEnabled = true;
+        QuickPlusButton.BackgroundColor = Color.FromArgb("#0066FF");
+        QuickPlusLabel.TextColor = Colors.White;
+
+        QuickMinusButton.Opacity = 1.0;
+        QuickMinusButton.IsEnabled = true;
+        QuickMinusButton.BackgroundColor = Color.FromArgb("#15293D");
+        QuickMinusLabel.TextColor = Colors.White;
+
+        double largeSize = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
+        double largeFont = _currentScaleMode == 0 ? 12 : (_currentScaleMode == 2 ? 16 : 14);
+        double smallSize = _currentScaleMode == 0 ? 20 : (_currentScaleMode == 2 ? 28 : 24);
+        double smallFont = _currentScaleMode == 0 ? 9 : (_currentScaleMode == 2 ? 12 : 11);
+        double equalSize = _currentScaleMode == 0 ? 24 : (_currentScaleMode == 2 ? 32 : 28);
+        double equalFont = _currentScaleMode == 0 ? 11 : (_currentScaleMode == 2 ? 14 : 12.5);
+
+        QuickMinusButton.IsVisible = showMinus;
+        QuickPlusButton.IsVisible = showPlus;
+
+        double totalWidth = 0;
+        if (showPlus && showMinus)
+        {
+            if (stepMode == 2)
+            {
+                QuickMinusButton.WidthRequest = smallSize;
+                QuickMinusButton.HeightRequest = smallSize;
+                QuickMinusLabel.FontSize = smallFont;
+                QuickMinusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+
+                QuickPlusButton.WidthRequest = largeSize;
+                QuickPlusButton.HeightRequest = largeSize;
+                QuickPlusLabel.FontSize = largeFont;
+                QuickPlusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+                totalWidth = smallSize + largeSize;
+            }
+            else
+            {
+                QuickMinusButton.WidthRequest = equalSize;
+                QuickMinusButton.HeightRequest = equalSize;
+                QuickMinusLabel.FontSize = equalFont;
+                QuickMinusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+
+                QuickPlusButton.WidthRequest = equalSize;
+                QuickPlusButton.HeightRequest = equalSize;
+                QuickPlusLabel.FontSize = equalFont;
+                QuickPlusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(0) };
+                totalWidth = equalSize * 2d;
+            }
+        }
+        else if (showPlus)
+        {
+            double size = stepMode == 3 ? equalSize : largeSize;
+            double font = stepMode == 3 ? equalFont : largeFont;
+            QuickPlusButton.WidthRequest = size;
+            QuickPlusButton.HeightRequest = size;
+            QuickPlusLabel.FontSize = font;
+            QuickPlusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+            totalWidth = size;
+        }
+        else // showMinus only: takes the bottom-right slot
+        {
+            double size = stepMode == 2 ? largeSize : equalSize;
+            double font = stepMode == 2 ? largeFont : equalFont;
+            QuickMinusButton.WidthRequest = size;
+            QuickMinusButton.HeightRequest = size;
+            QuickMinusLabel.FontSize = font;
+            QuickMinusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+            totalWidth = size;
+        }
+
+        // Reserve right space on the overlay title so text never collides with flush bottom-right buttons
+        TitleLabel.Margin = ShowOverlayTitle
+            ? new Thickness(sideMargin, 0, totalWidth + 6d, bottomMargin)
+            : new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+
+        QuickStepLayout.IsVisible = true;
+    }
+
+    private void OnQuickPlusTapped(object sender, TappedEventArgs e)
+    {
+        if (BindingContext is AnimeItemViewModel vm && vm.IncrementWatchedCommand.CanExecute(null))
+            vm.IncrementWatchedCommand.Execute(null);
+    }
+
+    private void OnQuickMinusTapped(object sender, TappedEventArgs e)
+    {
+        if (BindingContext is AnimeItemViewModel vm && vm.DecrementWatchedCommand.CanExecute(null))
+            vm.DecrementWatchedCommand.Execute(null);
     }
 
     /// <summary>
@@ -508,12 +1051,11 @@ public partial class AnimePosterCard : ContentView
     /// </summary>
     public event EventHandler<object> LongPressed;
 
-#if WINDOWS
-    private Microsoft.UI.Xaml.UIElement _winElement;
-
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();
+        ApplyCornerRadius();
+#if WINDOWS
         if (_winElement != null)
         {
             _winElement.RightTapped -= OnWinRightTapped;
@@ -524,7 +1066,30 @@ public partial class AnimePosterCard : ContentView
             _winElement = element;
             _winElement.RightTapped += OnWinRightTapped;
         }
+#endif
     }
+
+#if ANDROID
+    private sealed class RoundedRectOutlineProvider : Android.Views.ViewOutlineProvider
+    {
+        public float RadiusPx { get; }
+
+        public RoundedRectOutlineProvider(float radiusPx)
+        {
+            RadiusPx = radiusPx;
+        }
+
+        public override void GetOutline(Android.Views.View view, Android.Graphics.Outline outline)
+        {
+            if (view == null || outline == null || view.Width <= 0 || view.Height <= 0)
+                return;
+            outline.SetRoundRect(0, 0, view.Width, view.Height, RadiusPx);
+        }
+    }
+#endif
+
+#if WINDOWS
+    private Microsoft.UI.Xaml.UIElement _winElement;
 
     private void OnWinRightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
     {

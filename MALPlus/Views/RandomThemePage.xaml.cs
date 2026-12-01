@@ -44,7 +44,70 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
     {
         InitializeComponent();
         BindingContext = this;
+#if WINDOWS
+        HookWindowsWheelBridge();
+#endif
     }
+
+#if WINDOWS
+    private Microsoft.UI.Xaml.Controls.WebView2 _hookedWinWebView;
+
+    private void HookWindowsWheelBridge()
+    {
+        if (ThemeVideo == null)
+            return;
+        ThemeVideo.HandlerChanged += (_, _) => AttachWindowsWebViewWheel();
+        AttachWindowsWebViewWheel();
+    }
+
+    private void AttachWindowsWebViewWheel()
+    {
+        if (ThemeVideo?.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.WebView2 wv2 || ReferenceEquals(_hookedWinWebView, wv2))
+            return;
+        _hookedWinWebView = wv2;
+        if (wv2.CoreWebView2 != null)
+        {
+            wv2.CoreWebView2.WebMessageReceived -= OnCoreWebMessageReceived;
+            wv2.CoreWebView2.WebMessageReceived += OnCoreWebMessageReceived;
+            VideoWebViewHelper.AttachWindowsMediaBehavior(ThemeVideo);
+        }
+        else
+        {
+            wv2.CoreWebView2Initialized += (_, _) =>
+            {
+                if (wv2.CoreWebView2 == null)
+                    return;
+                wv2.CoreWebView2.WebMessageReceived -= OnCoreWebMessageReceived;
+                wv2.CoreWebView2.WebMessageReceived += OnCoreWebMessageReceived;
+                VideoWebViewHelper.AttachWindowsMediaBehavior(ThemeVideo);
+            };
+        }
+    }
+
+    private void OnCoreWebMessageReceived(Microsoft.Web.WebView2.Core.CoreWebView2 sender, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        try
+        {
+            var msg = args.TryGetWebMessageAsString();
+            if (string.IsNullOrEmpty(msg) || !msg.StartsWith("WHEEL:", StringComparison.Ordinal))
+                return;
+            if (double.TryParse(msg.Substring(6), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var deltaY) &&
+                MainScrollView != null)
+            {
+                MainThread.BeginInvokeOnMainThread(async () =>
+                {
+                    try
+                    {
+                        var targetY = Math.Max(0, MainScrollView.ScrollY + deltaY);
+                        await MainScrollView.ScrollToAsync(0, targetY, false);
+                    }
+                    catch { }
+                });
+            }
+        }
+        catch { }
+    }
+#endif
 
     public string Slug { get; set; }
 
@@ -167,7 +230,13 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         if (VideoFrame == null || width <= 0 || double.IsNaN(width))
             return;
 
-        var wanted = width * 9d / 16d;
+        var videoWidth = OperatingSystem.IsWindows() ? Math.Min(width, 960d) : width;
+        if (OperatingSystem.IsWindows())
+        {
+            VideoFrame.HorizontalOptions = LayoutOptions.Center;
+            VideoFrame.WidthRequest = videoWidth;
+        }
+        var wanted = videoWidth * 9d / 16d;
         if (double.IsNaN(VideoFrame.HeightRequest) || Math.Abs(VideoFrame.HeightRequest - wanted) > 0.5)
             VideoFrame.HeightRequest = wanted;
     }
@@ -351,8 +420,8 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
                 return;
             }
 
-            await Launcher.Default.OpenAsync(new Uri("https://www.youtube.com/results?search_query=" +
-                                                    System.Net.WebUtility.UrlEncode(SongLine)));
+            PlayMediaUrl("https://www.youtube.com/results?search_query=" +
+                         System.Net.WebUtility.UrlEncode(SongLine));
         }
         catch (Exception ex)
         {
