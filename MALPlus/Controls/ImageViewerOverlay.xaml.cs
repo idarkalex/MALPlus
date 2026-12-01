@@ -11,10 +11,10 @@ namespace MALPlus.Controls;
 ///     Full screen cover viewer: the best quality cover MAL has, with save and share.
 ///     Dropped into a details page and driven with <see cref="Show" /> / <see cref="Hide" />.
 ///
-///     Zoom is anchored at the pinch centre, so the point between the fingers stays put instead of
-///     the picture sliding away, and panning is clamped to the rendered image inside the host (not
-///     to the host itself) so a zoomed cover cannot be dragged out of reach. Double tap toggles
-///     between reset and a 2x zoom centred on the tap.
+///     Pinch scales the picture around its centre and panning is clamped to the rendered image
+///     inside the host (not to the host itself), so a zoomed cover cannot be dragged out of reach.
+///     Double tap toggles between reset and 2x, and a 1:1 chip appears while zoomed because the pan
+///     recognizer can swallow the double tap once the picture is larger than the screen.
 /// </summary>
 public partial class ImageViewerOverlay : ContentView
 {
@@ -36,11 +36,13 @@ public partial class ImageViewerOverlay : ContentView
     private CancellationTokenSource _statusToken;
 
     // Gesture state. Device independent units, same space as the layout properties.
+    // Only one gesture drives the transform at a time: on Android the pan recognizer also fires
+    // during a two finger pinch, and letting both write TranslationX/Y made the picture jump
+    // between two positions (which read as the image being drawn twice).
     private double _pinchStartScale = MinScale;
-    private double _pinchStartX;
-    private double _pinchStartY;
     private double _panStartX;
     private double _panStartY;
+    private bool _isPinching;
 
     public ImageViewerOverlay()
     {
@@ -87,17 +89,23 @@ public partial class ImageViewerOverlay : ContentView
         SetSaveLabel(false);
         SaveButton.Opacity = 1;
         ShareButton.Opacity = 1;
-        ApplyTopInset();
         ResetZoom();
         Root.IsVisible = true;
+
+        // After the overlay is visible, so the platform view exists and its on-screen position can
+        // be measured. Without that the bar gets the whole status bar inset on top of the page's
+        // own safe area and ends up floating well below the top.
+        Dispatcher.Dispatch(ApplyTopInset);
 
         var generation = ++_loadGeneration;
         _ = LoadSourceAspectAsync(best, generation);
     }
 
     /// <summary>
-    ///     The window is edge to edge, so without this the bar (and its buttons) sits under the
-    ///     status bar: visible, but not touchable.
+    ///     The window is edge to edge, so the bar needs to clear the status bar. But the page may
+    ///     already start below it (MAUI applies the safe area), in which case adding the full inset
+    ///     again pushed the buttons far from the top. Only the part of the inset that the overlay
+    ///     does not already sit below is added.
     /// </summary>
     private void ApplyTopInset()
     {
@@ -106,7 +114,13 @@ public partial class ImageViewerOverlay : ContentView
         {
             var density = DeviceDisplay.MainDisplayInfo.Density;
             var topPx = WindowInsetsHelper.Insets().Top;
-            TopBar.Padding = new Thickness(16, (topPx / density) + 12, 16, 12);
+
+            var location = new int[2];
+            if (Root.Handler?.PlatformView is Android.Views.View native)
+                native.GetLocationOnScreen(location);
+
+            var extraPx = Math.Max(0, topPx - location[1]);
+            TopBar.Padding = new Thickness(16, (extraPx / density) + 8, 16, 10);
         }
         catch { }
 #endif
@@ -215,49 +229,23 @@ public partial class ImageViewerOverlay : ContentView
     }
 
     /// <summary>
-    ///     Zooms to <paramref name="targetScale" /> keeping the layout point
-    ///     (<paramref name="anchorX" />, <paramref name="anchorY" />), measured from the centre of
-    ///     the host, fixed.
+    ///     Pinch scales around the centre of the picture. Deliberately no focal-point translation:
+    ///     mixing an anchored translation with the pan recognizer (which also reports the two-finger
+    ///     centroid on Android) moved the image twice per frame and looked like a duplicate. Users
+    ///     zoom here and then drag with one finger.
     /// </summary>
-    private void ZoomTo(double targetScale, double anchorX, double anchorY)
-    {
-        var current = FullImage.Scale;
-        var next = Math.Clamp(targetScale, MinScale, MaxScale);
-        if (Math.Abs(next - current) < 0.001d)
-            return;
-
-        // A point at `anchor` relative to the centre scales by next/current around the centre, so
-        // to keep it fixed the translation moves by the difference.
-        var ratio = next / current;
-        FullImage.TranslationX = anchorX - (anchorX - FullImage.TranslationX) * ratio;
-        FullImage.TranslationY = anchorY - (anchorY - FullImage.TranslationY) * ratio;
-        FullImage.Scale = next;
-
-        ClampTranslation();
-    }
-
     private void OnPinchUpdated(object sender, PinchGestureUpdatedEventArgs e)
     {
         switch (e.Status)
         {
             case GestureStatus.Started:
+                _isPinching = true;
                 _pinchStartScale = FullImage.Scale;
-                _pinchStartX = FullImage.TranslationX;
-                _pinchStartY = FullImage.TranslationY;
                 break;
 
             case GestureStatus.Running:
             {
-                // e.Scale is relative to the gesture start. ScaleOrigin is normalised (0..1) inside
-                // the host, so turn it into an offset from the centre.
-                var anchorX = (e.ScaleOrigin.X - 0.5d) * ZoomHost.Width;
-                var anchorY = (e.ScaleOrigin.Y - 0.5d) * ZoomHost.Height;
-
                 var target = Math.Clamp(_pinchStartScale * e.Scale, MinScale, MaxScale);
-                var ratio = target / FullImage.Scale;
-
-                FullImage.TranslationX = anchorX - (anchorX - _pinchStartX) * ratio;
-                FullImage.TranslationY = anchorY - (anchorY - _pinchStartY) * ratio;
                 FullImage.Scale = target;
                 ClampTranslation();
                 UpdateZoomChrome();
@@ -266,6 +254,7 @@ public partial class ImageViewerOverlay : ContentView
 
             case GestureStatus.Completed:
             case GestureStatus.Canceled:
+                _isPinching = false;
                 if (FullImage.Scale <= MinScale + 0.02d)
                     ResetZoom();
                 else
@@ -279,6 +268,11 @@ public partial class ImageViewerOverlay : ContentView
 
     private void OnPanUpdated(object sender, PanUpdatedEventArgs e)
     {
+        // Ignore the pan while a pinch is in progress: both recognizers otherwise write the
+        // translation on every move and the picture appears to double.
+        if (_isPinching)
+            return;
+
         if (FullImage.Scale <= MinScale + 0.01d)
             return;
 
@@ -305,20 +299,8 @@ public partial class ImageViewerOverlay : ContentView
             return;
         }
 
-        // GetPosition is relative to the Image view, which fills the host. The anchor for ZoomTo is
-        // an offset from the centre.
-        var pos = e.GetPosition(FullImage);
-        if (pos is null)
-        {
-            ZoomTo(2d, 0, 0);
-        }
-        else
-        {
-            var anchorX = pos.Value.X - ZoomHost.Width / 2d;
-            var anchorY = pos.Value.Y - ZoomHost.Height / 2d;
-            ZoomTo(2d, anchorX, anchorY);
-        }
-
+        FullImage.Scale = 2d;
+        ClampTranslation();
         UpdateZoomChrome();
     }
 
@@ -342,12 +324,12 @@ public partial class ImageViewerOverlay : ContentView
         SaveLabel.Text = "Saving…";
         ShowStatus("Saving…", StatusKind.Neutral, sticky: true);
 
-        var saved = await ImageSaveService.SaveAsync(_url, _title);
+        var path = await ImageSaveService.SaveAsync(_url, _title);
 
         SaveButton.Opacity = 1;
-        SetSaveLabel(saved);
-        if (saved)
-            ShowStatus("Saved to Pictures", StatusKind.Success);
+        SetSaveLabel(!string.IsNullOrEmpty(path));
+        if (!string.IsNullOrEmpty(path))
+            ShowStatus(path, StatusKind.Success);
         else
             ShowStatus("Couldn't save the image", StatusKind.Error);
     }
@@ -397,12 +379,13 @@ public partial class ImageViewerOverlay : ContentView
         _statusToken = new CancellationTokenSource();
 
         StatusLabel.Text = text;
-        StatusPill.Stroke = new SolidColorBrush(kind switch
-        {
-            StatusKind.Success => Color.FromArgb("#FF2ECC71"),
-            StatusKind.Error => Color.FromArgb("#FFE74C3C"),
-            _ => Color.FromArgb("#331E3A52")
-        });
+        // Blue for everything but a failure: the request was for the popup to match the app's
+        // primary action instead of showing a one off green/neutral pill.
+        var accent = kind == StatusKind.Error
+            ? Color.FromArgb("#FFE74C3C")
+            : Color.FromArgb("#FF0066FF");
+        StatusPill.BackgroundColor = accent;
+        StatusPill.Stroke = new SolidColorBrush(accent);
 
         StatusPill.IsVisible = true;
         _ = FadeStatusAsync(sticky, _statusToken.Token);
@@ -423,7 +406,8 @@ public partial class ImageViewerOverlay : ContentView
             if (sticky)
                 return;
 
-            await Task.Delay(2400, token);
+            // Long enough to read a full path, which is the point of the success message.
+            await Task.Delay(3800, token);
             if (token.IsCancellationRequested)
                 return;
 

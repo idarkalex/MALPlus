@@ -33,21 +33,21 @@ public static class ImageSaveService
     }
 
     /// <summary>
-    ///     Saves the picture behind <paramref name="url" /> and returns whether it landed on disk.
-    ///     Never throws: the caller only needs to know if it worked.
+    ///     Saves the picture behind <paramref name="url" /> and returns the full path it landed on,
+    ///     or null when it could not be saved. Never throws.
     /// </summary>
-    public static async Task<bool> SaveAsync(string url, string title)
+    public static async Task<string> SaveAsync(string url, string title)
     {
         if (string.IsNullOrWhiteSpace(url) ||
             !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            return false;
+            return null;
 
         try
         {
             var bytes = await Client.GetByteArrayAsync(uri).ConfigureAwait(false);
             if (bytes == null || bytes.Length == 0)
-                return false;
+                return null;
 
             var ext = GuessExtension(uri, bytes);
             var name = BuildFileName(title, ext);
@@ -57,13 +57,13 @@ public static class ImageSaveService
 #elif WINDOWS
             return await SaveWindowsAsync(bytes, name).ConfigureAwait(false);
 #else
-            return false;
+            return null;
 #endif
         }
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS save failed: " + ex);
-            return false;
+            return null;
         }
     }
 
@@ -161,11 +161,12 @@ public static class ImageSaveService
     };
 
 #if ANDROID
-    private static bool SaveAndroid(byte[] bytes, string name, string ext)
+    private static string SaveAndroid(byte[] bytes, string name, string ext)
     {
         try
         {
-            var resolver = Android.App.Application.Context.ContentResolver;
+            var context = Android.App.Application.Context;
+            var resolver = context.ContentResolver;
             var collection = Android.Provider.MediaStore.Images.Media.ExternalContentUri;
 
             if (Android.OS.Build.VERSION.SdkInt >= Android.OS.BuildVersionCodes.Q)
@@ -182,19 +183,29 @@ public static class ImageSaveService
 
                 var item = resolver.Insert(collection, values);
                 if (item == null)
-                    return false;
+                    return null;
 
                 using (var stream = resolver.OpenOutputStream(item))
                 {
                     if (stream == null)
-                        return false;
+                        return null;
                     stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush();
                 }
 
                 var done = new Android.Content.ContentValues();
                 done.Put("is_pending", 0);
                 resolver.Update(item, done, null, null);
-                return true;
+
+                // The provider may rename on a collision ("name (1).jpg"), so read back the real
+                // path rather than guessing it from the requested name.
+                var path = QueryDataColumn(resolver, item)
+                           ?? BuildPicturesPath(name);
+
+                // Ask the scanner to refresh the gallery entry: on some OEM skins a MediaStore
+                // insert alone does not make the picture show up until the folder is rescanned.
+                ScanFile(context, path, ext);
+                return path;
             }
 
             // API 24-28: public Pictures folder plus a media scan so the gallery sees it.
@@ -208,25 +219,69 @@ public static class ImageSaveService
             using (var stream = new Java.IO.FileOutputStream(file))
             {
                 stream.Write(bytes);
+                stream.Flush();
             }
 
-            Android.Media.MediaScannerConnection.ScanFile(
-                Android.App.Application.Context,
-                new[] { file.AbsolutePath },
-                new[] { Mime(ext) },
-                null);
-            return true;
+            var absolute = file.AbsolutePath;
+            ScanFile(context, absolute, ext);
+            return absolute;
         }
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS save android failed: " + ex);
-            return false;
+            return null;
+        }
+    }
+
+    private static string QueryDataColumn(Android.Content.ContentResolver resolver, Android.Net.Uri item)
+    {
+        try
+        {
+            using var cursor = resolver.Query(item, new[] { "_data" }, null, null, null);
+            if (cursor != null && cursor.MoveToFirst())
+            {
+                var index = cursor.GetColumnIndex("_data");
+                if (index >= 0 && !cursor.IsNull(index))
+                    return cursor.GetString(index);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS save path query failed: " + ex);
+        }
+        return null;
+    }
+
+    private static string BuildPicturesPath(string name)
+    {
+        try
+        {
+            var pictures = Android.OS.Environment.GetExternalStoragePublicDirectory(
+                Android.OS.Environment.DirectoryPictures);
+            return new Java.IO.File(new Java.IO.File(pictures, "MALPlus"), name).AbsolutePath;
+        }
+        catch
+        {
+            return name;
+        }
+    }
+
+    private static void ScanFile(Android.Content.Context context, string path, string ext)
+    {
+        try
+        {
+            Android.Media.MediaScannerConnection.ScanFile(
+                context, new[] { path }, new[] { Mime(ext) }, null);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS save scan failed: " + ex);
         }
     }
 #endif
 
 #if WINDOWS
-    private static Task<bool> SaveWindowsAsync(byte[] bytes, string name)
+    private static Task<string> SaveWindowsAsync(byte[] bytes, string name)
     {
         try
         {
@@ -234,18 +289,18 @@ public static class ImageSaveService
             // so the plain Pictures path is used instead: same folder, no capability required.
             var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
             if (string.IsNullOrEmpty(pictures))
-                return Task.FromResult(false);
+                return Task.FromResult<string>(null);
 
             var dir = Path.Combine(pictures, "MALPlus");
             Directory.CreateDirectory(dir);
 
             var path = Path.Combine(dir, name);
             File.WriteAllBytes(path, bytes);
-            return Task.FromResult(true);
+            return Task.FromResult(path);
         }
         catch (Exception)
         {
-            return Task.FromResult(false);
+            return Task.FromResult<string>(null);
         }
     }
 #endif
