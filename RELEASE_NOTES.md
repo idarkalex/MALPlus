@@ -1,25 +1,30 @@
-# MAL+ v0.8.0
+# MAL+ v0.8.1
 
-## Visual Studio & Interactive Live Preview
-- **First-Launch & Update Showcase:** A guided visual setup welcomes first-time users and returning updaters, letting you tailor how MAL+ looks right from the start.
-- **Live Interactive Preview:** Displays real anime posters inside a live app frame that updates immediately as you switch themes, grid columns, spacing, poster badges, title language, or start page.
-- **Featured Access in Settings:** Reopen **Visual Studio (LIVE PREVIEW)** anytime from the top of **Settings** or **Appearance & Display**.
+## ✨ New & Redesigned
 
-## Live Theme Switching & Redesigned Settings
-- **Instant Runtime Themes:** Switching between **Midnight Blue**, **Dark AMOLED**, and **Real Dark** now updates active pages, cards, navigation bars, bottom sheets, and system bars immediately without restarting the app.
-- **Subcategory Settings Hub:** Organized Preferences into focused categories (*Appearance & Display*, *Poster Cards & Badges*, *Library & Tracking*, *Broadcast Calendar*, *Sharing & Social*, and *Data & Storage*) and fixed selector sheets exiting subcategories.
+### Windows Desktop Edition Redesign
+- **Complete Desktop UI Overhaul:** Dedicated navigation sidebar with quick access to Discover, Anime/Manga lists, Seasonal, Top rankings, Calendar, Recommendations, and Articles.
+- **Quick Inspector Drawer:** Single-clicking any card in lists opens a side quick-view drawer with full synopsis, metadata, genres, trailer playback, and inline status/episode/score editing.
+- **2-Column Desktop Details Page:** Panoramic blurred hero banner, floating quick actions, 8 horizontal section tabs, and an integrated video/trailer overlay.
 
-## Poster Grid & Visual Polish
-- **Grid Columns & Optional Spacing:** Pick your preferred mobile grid density (**Auto**, **2**, **3**, **4**, or **5** columns) and toggle between seamless (`0dp`) or spaced (`8dp`) poster grids, including Related cards.
-- **Cleaner Default Posters:** Posters start minimal with just the library status/progress badge; score chips, format tags, release season, aired episodes, and countdown badges can all be toggled live.
-- **Unified Details Styling:** Aligned colors, typography, star icons, spoiler blocks, and trailer controls across Anime Details, Characters, Staff, Reviews, and Recommendations, plus stronger lower-hero contrast for readable white titles over bright artwork.
+### Discover Hub & Home Experience
+- **New Bento Discover Hub:** Completely redesigned Discover tab with **Today's Pick** hero, **Continue Watching** with real airing schedules/countdowns, daily-rotating personalized rails, Trending, Rising, and Spotlight sections.
+- **Instant Stale-While-Revalidate Startup:** Cached Discover rails and airing data render immediately on launch and refresh silently in the background.
+- **AnimeThemes & ANN Integrations:** Built-in OP/ED player and improved Anime News Network article viewing.
 
-## Social Share Cards, Feeds & Discovery
-- **Cleaner Recommendation Cards:** *Recommend to friends* share cards omit empty personal progress bars and display total episode/chapter counts cleanly.
-- **In-Page Share Preview:** Sharing from lists or details keeps the bottom navigation bar visible underneath.
-- **Feeds, Random & Calendar:** Added activity filters in Friends Activity, shared Random Anime/Manga discovery controls, and refactored Calendar/Discover flows.
+### Lists, Cards & Media Viewer
+- **Full-Screen Cover Viewer:** Tap any cover on Details pages to view it in high quality with pinch/double-tap zoom, **Save** to Pictures, and **Share**.
+- **Detailed List Enhancements:** Visible user tag pills on list cards, clickable episode/chapter/volume progress badges for fast editing, and dynamic card height for multi-line titles.
+- **Poster Card Badges & Indicators:** Repositioned episode/countdown chips to bottom-left, added shadowed tag/note icons on bottom-right, and added independent toggles for **Show poster tags** and **Show poster notes** in Settings & Visual Studio.
+- **Visual Studio Onboarding:** Interactive layout & theme setup with real live poster previews.
 
-## Windows Desktop Edition & Diagnostics
-- **Windows Desktop Edition:** Added native WinUI 3 / .NET 11 MAUI desktop support with a dark-themed Inno Setup installer (`MALPlus-Setup-v0.8.0.exe`), self-contained single-file packaging, multi-column desktop grids, AnimeThemes OP/ED playback, OAuth login fixes, and cross-platform in-app auto-updates.
-- **Desktop Live Preview & Smooth Scrolling:** Fixed desktop live preview poster aspect ratios (supporting up to 10 posters on wider windows) and eliminated mid-scroll grid resets, recycled artwork duplication, and partial rows on long lists.
-- **Privacy-First Local Diagnostics:** Replaced remote telemetry with 100% local on-device diagnostic logging, startup tracing, and scroll/cache optimizations.
+### Settings & Updates
+- **Cleaner Navigation & Preferences:** Moved `PREFERENCES` above `BROWSE & RANKINGS` in More, moved `ABOUT & FEEDBACK` above `ACCOUNT` in Settings with a direct **View changelog** action, and added a 7-day snooze when choosing **Later** on update prompts.
+- **Content Filter Clarity & Defaults:** `Mature` (allows suggestive PG-13/R+ titles while hiding explicit 18+ content) is now the default content filter, with clearer descriptions across `Safe`, `Mature`, and `Unfiltered`.
+
+## 🐛 Fixes
+- **Missing Library Entries:** Fixed MAL `nsfw="gray"` titles (such as PG-13 / mild ecchi entries) disappearing from user lists and showing as *"Not on list"* on details pages; library syncs now always fetch all user entries regardless of catalog filter.
+- **Airing Countdowns & Multi-Stage Series:** Fixed AniList airing lookup prioritizing `RELEASING` over `FINISHED` stages, preserved valid cached episode counts, and fixed airing countdown tags on cards.
+- **Startup & Tab Switching:** Eliminated blank `Discover > Anime list` transitions and ensured primary tabs settle cleanly on launch.
+- **Menu & Sheet Borders:** Fixed full-width bottom `OptionsSheet` hairlines to render only on the top edge with flush side/bottom edges.
+- **Windows Stability:** Fixed WinUI layout/clip crashes when switching presets in Visual Studio and when opening anime details from Anime List with Quick Inspector active.
