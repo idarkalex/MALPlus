@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- Full screen cover viewer, dropped into a details page.
+
+     The chrome follows the rest of the app: the EM palette (EmSheet panel, EmAccent action, BrushText
+     labels). The action row sits on top and the title goes underneath it on its own line, so a long
+     series name gets the full width instead of being squeezed between the buttons.
+
+     Layout note: the zoom host is declared before the chrome so the chrome draws, and hit tests,
+     over it. Without that a panned/zoomed picture steals the taps from Share/Save/close. -->
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MALPlus.Controls.ImageViewerOverlay">
-    <Grid x:Name="Root" IsVisible="False" BackgroundColor="#FF000000">
+    <Grid x:Name="Root" IsVisible="False" BackgroundColor="#FF051522">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Clipped host: the zoomed image must never spill over the top bar.
-             Declared first so the bar below is drawn (and hit tested) on top of it. -->
+        <!-- Clipped host: the zoomed image must never spill over the chrome. -->
         <Grid Grid.Row="1" x:Name="ZoomHost" IsClippedToBounds="True">
             <Image x:Name="FullImage" Aspect="AspectFit"
                    Scale="1" TranslationX="0" TranslationY="0">
@@ -21,53 +28,83 @@
             </Image>
         </Grid>
 
-        <!-- Top bar: title on the left, share, save and close on the right.
-             Borders with a tap recognizer rather than Buttons: they sit inside an overlay
-             that is shown programmatically, and the buttons were not taking the tap. -->
-        <Grid x:Name="TopBar" Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8"
-              Padding="16,12" BackgroundColor="#CC000000">
-            <Label x:Name="TitleLabel"
-                   FontFamily="InterBold" FontSize="14" TextColor="White"
-                   VerticalOptions="Center" MaxLines="1" LineBreakMode="TailTruncation" />
+        <!-- Chrome: action row on top, title underneath. Borders with a tap recognizer rather than
+             Buttons: they sit inside an overlay shown programmatically, and Buttons there were not
+             taking the tap reliably on Android. -->
+        <Grid x:Name="TopBar" Grid.Row="0" RowDefinitions="Auto,Auto"
+              Padding="16,12" BackgroundColor="{StaticResource EmSheet}" Opacity="0.97">
 
-            <Border x:Name="ShareButton" Grid.Column="1"
-                    BackgroundColor="#330066FF" Stroke="#660066FF" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 17" HeightRequest="34" Padding="12,0"
-                    VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnShareTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="Share" FontFamily="InterSemiBold" FontSize="13" TextColor="White"
-                       VerticalOptions="Center" InputTransparent="True" />
-            </Border>
+            <!-- Action row. Share is the filled primary action, Save the outlined one, close the
+                 quiet icon. Right aligned so the title line below keeps the full width. -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+                <Border x:Name="ShareButton" Grid.Column="1"
+                        BackgroundColor="{StaticResource EmAccent}"
+                        Stroke="{StaticResource EmAccent}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 18" HeightRequest="36" Padding="18,0"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnShareTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="Share" FontFamily="InterSemiBold" FontSize="13" TextColor="White"
+                           VerticalOptions="Center" InputTransparent="True" />
+                </Border>
 
-            <Border x:Name="SaveButton" Grid.Column="2"
-                    BackgroundColor="#330066FF" Stroke="#660066FF" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 17" HeightRequest="34" Padding="12,0"
-                    VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnSaveTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="Save" FontFamily="InterSemiBold" FontSize="13" TextColor="White"
-                       VerticalOptions="Center" InputTransparent="True" />
-            </Border>
+                <Border x:Name="SaveButton" Grid.Column="2"
+                        BackgroundColor="Transparent"
+                        Stroke="{StaticResource EmAccent}" StrokeThickness="1.5"
+                        StrokeShape="RoundRectangle 18" HeightRequest="36" Padding="16,0"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSaveTapped" />
+                    </Border.GestureRecognizers>
+                    <Label x:Name="SaveLabel" Text="Save" FontFamily="InterSemiBold" FontSize="13"
+                           TextColor="{StaticResource EmAccent}"
+                           VerticalOptions="Center" InputTransparent="True" />
+                </Border>
 
-            <Border x:Name="CloseButton" Grid.Column="3"
-                    BackgroundColor="Transparent" StrokeThickness="0"
-                    HeightRequest="34" WidthRequest="34" VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnCloseTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="✕" FontFamily="InterBold" FontSize="15" TextColor="White"
-                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
-            </Border>
+                <Border x:Name="CloseButton" Grid.Column="3"
+                        BackgroundColor="#14FFFFFF" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 18" HeightRequest="36" WidthRequest="36"
+                        VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnCloseTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="✕" FontFamily="InterBold" FontSize="15" TextColor="{StaticResource BrushText}"
+                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                </Border>
+            </Grid>
+
+            <!-- Title gets its own line, full width, so long names are not truncated against the
+                 buttons. -->
+            <Label x:Name="TitleLabel" Grid.Row="1" Margin="0,10,0,2"
+                   FontFamily="InterBold" FontSize="18" TextColor="{StaticResource BrushText}"
+                   MaxLines="2" LineBreakMode="TailTruncation" />
         </Grid>
 
-        <!-- Inline feedback, so no dialog is needed -->
-        <Label x:Name="StatusLabel" Grid.Row="1"
-               FontFamily="InterSemiBold" FontSize="13" TextColor="White"
-               BackgroundColor="#CC000000" Padding="14,8"
-               HorizontalOptions="Center" VerticalOptions="End"
-               Margin="0,0,0,24" IsVisible="False" />
+        <!-- Inline feedback. Hidden and transparent until a save/share runs, then fades out on
+             its own: the old version left the message on screen forever. -->
+        <Border x:Name="StatusPill" Grid.Row="1" IsVisible="False" Opacity="0"
+                HorizontalOptions="Center" VerticalOptions="End"
+                Margin="0,0,0,32" Padding="16,10"
+                BackgroundColor="#E60A1F2E" Stroke="#331E3A52" StrokeThickness="1"
+                StrokeShape="RoundRectangle 20">
+            <Label x:Name="StatusLabel" Text="" FontFamily="InterSemiBold" FontSize="13"
+                   TextColor="{StaticResource BrushText}" />
+        </Border>
+
+        <!-- Reset affordance. Double tap resets too, but once the picture is zoomed the pan
+             recognizer can swallow the taps, so a visible way back to 1x is always offered.
+             Shown only while zoomed (see UpdateZoomChrome). -->
+        <Border x:Name="ResetZoomButton" Grid.Row="1" IsVisible="False"
+                HorizontalOptions="End" VerticalOptions="End"
+                Margin="0,0,20,24" Padding="14,9"
+                BackgroundColor="#E60A1F2E" Stroke="{StaticResource EmAccent}" StrokeThickness="1"
+                StrokeShape="RoundRectangle 18">
+            <Border.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnResetZoomTapped" />
+            </Border.GestureRecognizers>
+            <Label Text="1:1" FontFamily="InterBold" FontSize="13"
+                   TextColor="{StaticResource EmAccent}" InputTransparent="True" />
+        </Border>
     </Grid>
 </ContentView>

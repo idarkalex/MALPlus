@@ -46,7 +46,6 @@ public static class ImageSaveService
         try
         {
             var bytes = await Client.GetByteArrayAsync(uri).ConfigureAwait(false);
-            Console.WriteLine($"MALPLUS save downloaded bytes={(bytes == null ? 0 : bytes.Length)}");
             if (bytes == null || bytes.Length == 0)
                 return false;
 
@@ -74,17 +73,13 @@ public static class ImageSaveService
     /// </summary>
     public static async Task<string> DownloadToCacheAsync(string url, string title)
     {
-        if (string.IsNullOrWhiteSpace(url) ||
-            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        var bytes = await FetchBytesAsync(url).ConfigureAwait(false);
+        if (bytes == null || bytes.Length == 0)
             return null;
 
         try
         {
-            var bytes = await Client.GetByteArrayAsync(uri).ConfigureAwait(false);
-            if (bytes == null || bytes.Length == 0)
-                return null;
-
+            var uri = new Uri(url);
             var ext = GuessExtension(uri, bytes);
             var name = BuildFileName(title, ext);
             var path = Path.Combine(Microsoft.Maui.Storage.FileSystem.CacheDirectory, name);
@@ -94,6 +89,29 @@ public static class ImageSaveService
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS share failed: " + ex);
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Fetches the raw bytes of a remote picture. Returns null for anything that is not a plain
+    ///     http(s) URL or that fails to download. Used by save, share and the viewer's aspect probe.
+    /// </summary>
+    public static async Task<byte[]> FetchBytesAsync(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            return null;
+
+        try
+        {
+            var bytes = await Client.GetByteArrayAsync(uri).ConfigureAwait(false);
+            return bytes != null && bytes.Length > 0 ? bytes : null;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS fetch failed: " + ex);
             return null;
         }
     }
@@ -163,17 +181,13 @@ public static class ImageSaveService
                 values.Put("is_pending", 1);
 
                 var item = resolver.Insert(collection, values);
-                Console.WriteLine($"MALPLUS save insert sdk={Android.OS.Build.VERSION.SdkInt} item={item} name={name}");
                 if (item == null)
                     return false;
 
                 using (var stream = resolver.OpenOutputStream(item))
                 {
                     if (stream == null)
-                    {
-                        Console.WriteLine("MALPLUS save stream null");
                         return false;
-                    }
                     stream.Write(bytes, 0, bytes.Length);
                 }
 
