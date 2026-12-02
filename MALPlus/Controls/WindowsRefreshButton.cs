@@ -56,7 +56,7 @@ public class WindowsRefreshButton : ContentView
             {
                 badge.Opacity = 0.55;
                 Clicked?.Invoke(this, EventArgs.Empty);
-                await badge.FadeTo(1.0, 220);
+                await badge.FadeToAsync(1.0, 220);
             }
             catch
             {

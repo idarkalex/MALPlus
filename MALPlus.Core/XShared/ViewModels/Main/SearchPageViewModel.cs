@@ -5,11 +5,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using GalaSoft.MvvmLight;
-using GalaSoft.MvvmLight.Command;
+using CommunityToolkit.Mvvm.Input;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Anime;
 using MALPlus.Models.Models.MalSpecific;
+using MALPlus.XShared.Comm;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Comm.Manga;
 using MALPlus.XShared.Comm.Profile;
@@ -54,6 +54,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 if (args.ByGenre)
                     AvailableSelectionChoices = Enum.GetValues(typeof(AnimeGenreSearch))
                         .Cast<AnimeGenreSearch>()
+                        .Where(ContentFilter.AllowsGenre)
                         .Select(val => new SearchChoiceItem(val, FormatGenreLabel(val)))
                         .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase)
                         .ToList();
@@ -223,6 +224,9 @@ namespace MALPlus.XShared.ViewModels.Main
             }, token);
         }
         private List<SearchChoiceItem> _allGenreChoices;
+
+    /// <summary>The content mode the cached genre grid was built under.</summary>
+    private ContentFilterMode? _genreChoicesMode;
         private List<SearchChoiceItem> _filteredGenreChoices = new();
         private string _genreTabFilterQuery = string.Empty;
 
@@ -277,10 +281,15 @@ namespace MALPlus.XShared.ViewModels.Main
 
         public void EnsureGenresLoaded()
         {
-            if (_allGenreChoices == null)
+            // Rebuilt when the content setting changes as well as on first use: a grid built under
+            // Mature and shown again after a switch to Unfiltered would be missing categories, and one
+            // built under Unfiltered would offer categories the new mode refuses.
+            if (_allGenreChoices == null || _genreChoicesMode != Settings.ContentFilter)
             {
+                _genreChoicesMode = Settings.ContentFilter;
                 _allGenreChoices = Enum.GetValues(typeof(AnimeGenreSearch))
                     .Cast<AnimeGenreSearch>()
+                    .Where(ContentFilter.AllowsGenre)
                     .Select(genre => new SearchChoiceItem(genre, FormatGenreLabel(genre)))
                     .OrderBy(choice => choice.Name, StringComparer.CurrentCultureIgnoreCase)
                     .ToList();

@@ -22,8 +22,10 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 }
 
 $dotnetCandidates = @(
+    "D:\Desarrollo\sdks\dotnet11-ga",
     "D:\Desarrollo\sdks\dotnet11",
     "D:\Desarrollo\dotnet11",
+    (Join-Path $Root "..\sdks\dotnet11-ga"),
     (Join-Path $Root "..\sdks\dotnet11"),
     (Join-Path $Root "..\dotnet11"),
     "D:\Descargas\dotnet11"

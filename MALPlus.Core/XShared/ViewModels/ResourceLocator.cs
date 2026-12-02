@@ -1,14 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using GalaSoft.MvvmLight.Ioc;
 using MALPlus.Adapters;
 using MALPlus.Adapters.Credentials;
 using MALPlus.Models.Interfaces;
 using MALPlus.XShared.BL;
 using MALPlus.XShared.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+using MALPlus.XShared.Utils;
 using IHandyDataStorage = MALPlus.XShared.ViewModels.Interfaces.IHandyDataStorage;
 
 namespace MALPlus.XShared.ViewModels
@@ -16,49 +17,49 @@ namespace MALPlus.XShared.ViewModels
     public static class ResourceLocator
     {
         public static IApplicationDataService ApplicationDataService
-            => SimpleIoc.Default.GetInstance<IApplicationDataService>();
+            => AppServices.Get<IApplicationDataService>();
 
-        public static IPasswordVault PasswordVaultProvider => SimpleIoc.Default.GetInstance<IPasswordVault>();
+        public static IPasswordVault PasswordVaultProvider => AppServices.Get<IPasswordVault>();
 
-        public static IDataCache DataCacheService => SimpleIoc.Default.GetInstance<IDataCache>();
+        public static IDataCache DataCacheService => AppServices.Get<IDataCache>();
 
-        public static IMessageDialogProvider MessageDialogProvider => SimpleIoc.Default.GetInstance<IMessageDialogProvider>();
+        public static IMessageDialogProvider MessageDialogProvider => AppServices.Get<IMessageDialogProvider>();
 
-        public static IClipboardProvider ClipboardProvider => SimpleIoc.Default.GetInstance<IClipboardProvider>();
+        public static IClipboardProvider ClipboardProvider => AppServices.Get<IClipboardProvider>();
 
-        public static ISystemControlsLauncherService SystemControlsLauncherService  => SimpleIoc.Default.GetInstance<ISystemControlsLauncherService>();
+        public static ISystemControlsLauncherService SystemControlsLauncherService  => AppServices.Get<ISystemControlsLauncherService>();
 
-        public static ILiveTilesManager LiveTilesManager  => SimpleIoc.Default.GetInstance<ILiveTilesManager>();
+        public static ILiveTilesManager LiveTilesManager  => AppServices.Get<ILiveTilesManager>();
 
-        public static IImageDownloaderService ImageDownloaderService  => SimpleIoc.Default.GetInstance<IImageDownloaderService>();
+        public static IImageDownloaderService ImageDownloaderService  => AppServices.Get<IImageDownloaderService>();
 
-        public static ILocalDiagnosticsProvider LocalDiagnostics => SimpleIoc.Default.GetInstance<ILocalDiagnosticsProvider>();
+        public static ILocalDiagnosticsProvider LocalDiagnostics => AppServices.Get<ILocalDiagnosticsProvider>();
 
-        public static INotificationsTaskManager  NotificationsTaskManager  => SimpleIoc.Default.GetInstance<INotificationsTaskManager>();
+        public static INotificationsTaskManager  NotificationsTaskManager  => AppServices.Get<INotificationsTaskManager>();
 
-        public static IChangeLogProvider  ChangelogProvider  => SimpleIoc.Default.GetInstance<IChangeLogProvider>();
+        public static IChangeLogProvider  ChangelogProvider  => AppServices.Get<IChangeLogProvider>();
 
-        public static IHandyDataStorage HandyDataStorage => SimpleIoc.Default.GetInstance<IHandyDataStorage>();
+        public static IHandyDataStorage HandyDataStorage => AppServices.Get<IHandyDataStorage>();
 
-        public static ISchdeuledJobsManger SchdeuledJobsManger => SimpleIoc.Default.GetInstance<ISchdeuledJobsManger>();
+        public static ISchdeuledJobsManger SchdeuledJobsManger => AppServices.Get<ISchdeuledJobsManger>();
 
-        public static ICssManager CssManager => SimpleIoc.Default.GetInstance<ICssManager>();
+        public static ICssManager CssManager => AppServices.Get<ICssManager>();
 
-        public static IMalHttpContextProvider MalHttpContextProvider => SimpleIoc.Default.GetInstance<IMalHttpContextProvider>();
+        public static IMalHttpContextProvider MalHttpContextProvider => AppServices.Get<IMalHttpContextProvider>();
 
-        public static ISnackbarProvider SnackbarProvider => SimpleIoc.Default.GetInstance<ISnackbarProvider>();
+        public static ISnackbarProvider SnackbarProvider => AppServices.Get<ISnackbarProvider>();
 
-        public static IConnectionInfoProvider ConnectionInfoProvider => SimpleIoc.Default.GetInstance<IConnectionInfoProvider>();
+        public static IConnectionInfoProvider ConnectionInfoProvider => AppServices.Get<IConnectionInfoProvider>();
 
-        public static IDispatcherAdapter DispatcherAdapter => SimpleIoc.Default.GetInstance<IDispatcherAdapter>();
+        public static IDispatcherAdapter DispatcherAdapter => AppServices.Get<IDispatcherAdapter>();
 
-        public static IAiringInfoProvider AiringInfoProvider => SimpleIoc.Default.GetInstance<IAiringInfoProvider>();
+        public static IAiringInfoProvider AiringInfoProvider => AppServices.Get<IAiringInfoProvider>();
 
-        public static IDialogsProvider DialogsProvider => SimpleIoc.Default.GetInstance<IDialogsProvider>();
+        public static IDialogsProvider DialogsProvider => AppServices.Get<IDialogsProvider>();
 
-        public static IShareManager ShareManager => SimpleIoc.Default.GetInstance<IShareManager>();
+        public static IShareManager ShareManager => AppServices.Get<IShareManager>();
 
-        public static IEnglishTitlesProvider EnglishTitlesProvider => SimpleIoc.Default.GetInstance<IEnglishTitlesProvider>();
+        public static IEnglishTitlesProvider EnglishTitlesProvider => AppServices.Get<IEnglishTitlesProvider>();
 
         /// <summary>
         ///     Null until a platform registers one, which is why every caller null-checks it: a
@@ -70,7 +71,7 @@ namespace MALPlus.XShared.ViewModels
             {
                 try
                 {
-                    return SimpleIoc.Default.GetInstance<IMalWebSessionCleaner>();
+                    return AppServices.Get<IMalWebSessionCleaner>();
                 }
                 catch (Exception)
                 {
@@ -81,42 +82,42 @@ namespace MALPlus.XShared.ViewModels
 
         // Purely shared interfaces
 
-        public static IAnimeLibraryDataStorage AnimeLibraryDataStorage  => SimpleIoc.Default.GetInstance<IAnimeLibraryDataStorage>();
+        public static IAnimeLibraryDataStorage AnimeLibraryDataStorage  => AppServices.Get<IAnimeLibraryDataStorage>();
 
         public static void RegisterBase()
         {
-            SimpleIoc.Default.Register<IAnimeLibraryDataStorage, AnimeLibraryDataStorage>();
-            SimpleIoc.Default.Register<IHandyDataStorage, HandyDataStorage>();
-            SimpleIoc.Default.Register<IAiringInfoProvider, AiringInfoProvider>();
-            SimpleIoc.Default.Register<IShareManager, ShareManager>();
-            SimpleIoc.Default.Register<IEnglishTitlesProvider, EnglishTitlesProvider>();
+            AppServices.Services.AddSingleton<IAnimeLibraryDataStorage, AnimeLibraryDataStorage>();
+            AppServices.Services.AddSingleton<IHandyDataStorage, HandyDataStorage>();
+            AppServices.Services.AddSingleton<IAiringInfoProvider, AiringInfoProvider>();
+            AppServices.Services.AddSingleton<IShareManager, ShareManager>();
+            AppServices.Services.AddSingleton<IEnglishTitlesProvider, EnglishTitlesProvider>();
         }
 
         #region UsedByBackgroundTask
 
         public static void RegisterPasswordVaultAdapter(IPasswordVault vault)
         {
-            SimpleIoc.Default.Register<IPasswordVault>(() => vault);
+            AppServices.Services.AddSingleton<IPasswordVault>(_ => vault);
         }
 
         public static void RegisterAppDataServiceAdapter(IApplicationDataService appData)
         {
-            SimpleIoc.Default.Register<IApplicationDataService>(() => appData);
+            AppServices.Services.AddSingleton<IApplicationDataService>(_ => appData);
         }
 
         public static void RegisterMessageDialogAdapter(IMessageDialogProvider msgDialog)
         {
-            SimpleIoc.Default.Register<IMessageDialogProvider>(() => msgDialog);
+            AppServices.Services.AddSingleton<IMessageDialogProvider>(_ => msgDialog);
         }
 
         public static void RegisterHttpContextAdapter(IMalHttpContextProvider httpContext)
         {
-            SimpleIoc.Default.Register<IMalHttpContextProvider>(() => httpContext);
+            AppServices.Services.AddSingleton<IMalHttpContextProvider>(_ => httpContext);
         }
 
         public static void RegisterDataCacheAdapter(IDataCache dataCache)
         {
-            SimpleIoc.Default.Register<IDataCache>(() => dataCache);
+            AppServices.Services.AddSingleton<IDataCache>(_ => dataCache);
         }
 
         /// <summary>
@@ -126,7 +127,7 @@ namespace MALPlus.XShared.ViewModels
         /// </summary>
         public static void RegisterMalWebSessionCleaner(IMalWebSessionCleaner cleaner)
         {
-            SimpleIoc.Default.Register<IMalWebSessionCleaner>(() => cleaner);
+            AppServices.Services.AddSingleton<IMalWebSessionCleaner>(_ => cleaner);
         }
         #endregion
 

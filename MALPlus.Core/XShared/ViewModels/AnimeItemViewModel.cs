@@ -4,9 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using GalaSoft.MvvmLight;
-using GalaSoft.MvvmLight.Command;
-using GalaSoft.MvvmLight.Ioc;
+using CommunityToolkit.Mvvm.Input;
 using MALPlus.Adapters;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Interfaces;
@@ -1277,7 +1275,7 @@ private string _title;
                            {
                                try
                                {
-                                   SimpleIoc.Default.GetInstance<IPinTileService>().Load(this);
+                                   AppServices.Get<IPinTileService>().Load(this);
                                }
                                catch (Exception)
                                {

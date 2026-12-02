@@ -218,7 +218,7 @@ public class DiscoveryItem
                 {
                     // Always written, one way or the other. A list with no parts at all would build the
                     // bare endpoint "anime?", and the filter is decided in one place for a reason.
-                    ContentFilter.UsesSourceFilter ? "sfw" : "sfw=false"
+                    ContentFilter.FilterFragment()
                 };
                 if (filter != null)
                 {
@@ -363,6 +363,22 @@ public class DiscoveryItem
                 var id = idProp.GetInt32();
                 if (id <= 0)
                     return null;
+
+                // The same refusal the rest of the app applies, repeated here because this parser is the
+                // single door every Discover rail goes through (trending, random, hidden gem, the OP/ED
+                // list) and a cached payload from before the setting changed would otherwise walk
+                // straight past the server-side filter.
+                if (manga)
+                {
+                    if (ContentFilter.IsHiddenMangaBySetting(entry))
+                        return null;
+                }
+                else if (entry.TryGetProperty("rating", out var ratingProp) &&
+                         ratingProp.ValueKind == JsonValueKind.String &&
+                         ContentFilter.IsHiddenBySetting(ratingProp.GetString()))
+                {
+                    return null;
+                }
                 string title = entry.TryGetProperty("title", out var t) ? t.GetString() : null;
                 string type = entry.TryGetProperty("type", out var ty) ? ty.GetString() : null;
                 string img = null;

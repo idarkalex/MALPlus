@@ -1162,7 +1162,7 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 if (!GenreLookup.TryGetValue(kv.Key.Trim(), out var enumVal))
                     continue;
-                if (ContentFilter.UsesSourceFilter && (enumVal == AnimeGenreSearch.Hentai || enumVal == AnimeGenreSearch.Erotica))
+                if (!ContentFilter.AllowsGenre(enumVal))
                     continue;
 
                 var pos = genrePosCounts.TryGetValue(kv.Key, out var pc) ? pc : 0;

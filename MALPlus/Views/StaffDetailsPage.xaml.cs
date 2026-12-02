@@ -186,7 +186,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
         if (animate && TabContentHost.Width > 0)
         {
             TabContentHost.TranslationX = direction * TabContentHost.Width;
-            await TabContentHost.TranslateTo(0, 0, 160, Easing.CubicOut);
+            await TabContentHost.TranslateToAsync(0, 0, 160, Easing.CubicOut);
         }
         else
         {
@@ -213,7 +213,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
             TabContentHost.TranslationX = 0;
             return;
         }
-        await TabContentHost.TranslateTo(0, 0, 140, Easing.CubicOut);
+        await TabContentHost.TranslateToAsync(0, 0, 140, Easing.CubicOut);
         TabContentHost.TranslationX = 0;
     }
 

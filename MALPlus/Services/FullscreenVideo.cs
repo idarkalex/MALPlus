@@ -78,15 +78,15 @@ public static class FullscreenVideo
                 controller.Hide(global::Android.Views.WindowInsets.Type.StatusBars() |
                                 global::Android.Views.WindowInsets.Type.NavigationBars());
             }
-            else
+            else if (window?.DecorView is { } decor)
             {
-                // The binding types the property as StatusBarVisibility, so the flags go through an
-                // explicit conversion rather than being assigned straight.
-                window.DecorView?.SystemUiVisibility =
-                    (global::Android.Views.StatusBarVisibility)(
-                        global::Android.Views.SystemUiFlags.Fullscreen |
-                        global::Android.Views.SystemUiFlags.HideNavigation |
-                        global::Android.Views.SystemUiFlags.ImmersiveSticky);
+                // The compat controller is what Android 37 points the obsolete SystemUiVisibility
+                // property at: it wraps the same platform API and emulates it below API 30, so the
+                // pre-30 devices keep the immersive behaviour they had through the old flags.
+                var compat = new AndroidX.Core.View.WindowInsetsControllerCompat(window, decor);
+                compat.Hide(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
+                compat.SystemBarsBehavior =
+                    AndroidX.Core.View.WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
             }
 
             IsActive = true;
@@ -133,8 +133,13 @@ public static class FullscreenVideo
 
             window?.InsetsController?.Show(global::Android.Views.WindowInsets.Type.StatusBars() |
                                             global::Android.Views.WindowInsets.Type.NavigationBars());
-            window?.DecorView?.SystemUiVisibility =
-                (global::Android.Views.StatusBarVisibility)global::Android.Views.SystemUiFlags.Visible;
+            if (window?.DecorView is { } decor)
+            {
+                // Same replacement as Enter: below API 30 the compat controller is the only path, and
+                // the obsolete property it used to set is gone.
+                var compat = new AndroidX.Core.View.WindowInsetsControllerCompat(window, decor);
+                compat.Show(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
+            }
 
             // Both of these are undone here rather than left set. The whole app lays out inside the
             // bars the moment this goes back to true, and the cutout goes back to being reserved, so

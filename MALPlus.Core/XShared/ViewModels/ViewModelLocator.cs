@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using GalaSoft.MvvmLight.Ioc;
 using MALPlus.Models.Enums;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Delegates;
 using MALPlus.XShared.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+using MALPlus.XShared.Utils;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels.Clubs;
 using MALPlus.XShared.ViewModels.Details;
@@ -22,136 +23,136 @@ namespace MALPlus.XShared.ViewModels
         public static void RegisterBase()
         {
 
-            SimpleIoc.Default.Register<RecommendationsViewModel>();
-            SimpleIoc.Default.Register<SearchPageViewModel>();
-            SimpleIoc.Default.Register<CalendarPageViewModel>();
-            SimpleIoc.Default.Register<MalArticlesViewModel>();
-            SimpleIoc.Default.Register<MalMessagingViewModel>();
-            SimpleIoc.Default.Register<MalMessageDetailsViewModel>();
-            SimpleIoc.Default.Register<AnimeDetailsPageViewModel>();
-            SimpleIoc.Default.Register<AnimeListViewModel>();
-            SimpleIoc.Default.Register<ForumIndexViewModel>();
-            SimpleIoc.Default.Register<ForumsMainViewModel>();
-            SimpleIoc.Default.Register<ForumBoardViewModel>();
-            SimpleIoc.Default.Register<ForumTopicViewModel>();
-            SimpleIoc.Default.Register<ForumsStarredMessagesViewModel>();
-            SimpleIoc.Default.Register<ForumNewTopicViewModel>();
-            SimpleIoc.Default.Register<HistoryViewModel>();
-            SimpleIoc.Default.Register<CharacterDetailsViewModel>();
-            SimpleIoc.Default.Register<StaffDetailsViewModel>();
-            SimpleIoc.Default.Register<CharacterSearchViewModel>();
-            SimpleIoc.Default.Register<ProfilePageViewModel>();
-            SimpleIoc.Default.Register<LogInViewModel>();
-            SimpleIoc.Default.Register<WallpapersViewModel>();
-            SimpleIoc.Default.Register<PopularVideosViewModel>();
-            SimpleIoc.Default.Register<FriendsFeedsViewModel>();
-            SimpleIoc.Default.Register<NotificationsHubViewModel>();
-            SimpleIoc.Default.Register<ListComparisonViewModel>();
-            SimpleIoc.Default.Register<FriendsPageViewModel>();
-            SimpleIoc.Default.Register<ClubIndexViewModel>();
-            SimpleIoc.Default.Register<ClubDetailsViewModel>();
-            SimpleIoc.Default.Register<SearchEverywhereViewModel>();
+            AppServices.Services.AddSingleton<RecommendationsViewModel>();
+            AppServices.Services.AddSingleton<SearchPageViewModel>();
+            AppServices.Services.AddSingleton<CalendarPageViewModel>();
+            AppServices.Services.AddSingleton<MalArticlesViewModel>();
+            AppServices.Services.AddSingleton<MalMessagingViewModel>();
+            AppServices.Services.AddSingleton<MalMessageDetailsViewModel>();
+            AppServices.Services.AddSingleton<AnimeDetailsPageViewModel>();
+            AppServices.Services.AddSingleton<AnimeListViewModel>();
+            AppServices.Services.AddSingleton<ForumIndexViewModel>();
+            AppServices.Services.AddSingleton<ForumsMainViewModel>();
+            AppServices.Services.AddSingleton<ForumBoardViewModel>();
+            AppServices.Services.AddSingleton<ForumTopicViewModel>();
+            AppServices.Services.AddSingleton<ForumsStarredMessagesViewModel>();
+            AppServices.Services.AddSingleton<ForumNewTopicViewModel>();
+            AppServices.Services.AddSingleton<HistoryViewModel>();
+            AppServices.Services.AddSingleton<CharacterDetailsViewModel>();
+            AppServices.Services.AddSingleton<StaffDetailsViewModel>();
+            AppServices.Services.AddSingleton<CharacterSearchViewModel>();
+            AppServices.Services.AddSingleton<ProfilePageViewModel>();
+            AppServices.Services.AddSingleton<LogInViewModel>();
+            AppServices.Services.AddSingleton<WallpapersViewModel>();
+            AppServices.Services.AddSingleton<PopularVideosViewModel>();
+            AppServices.Services.AddSingleton<FriendsFeedsViewModel>();
+            AppServices.Services.AddSingleton<NotificationsHubViewModel>();
+            AppServices.Services.AddSingleton<ListComparisonViewModel>();
+            AppServices.Services.AddSingleton<FriendsPageViewModel>();
+            AppServices.Services.AddSingleton<ClubIndexViewModel>();
+            AppServices.Services.AddSingleton<ClubDetailsViewModel>();
+            AppServices.Services.AddSingleton<SearchEverywhereViewModel>();
 
             ResourceLocator.RegisterBase();
         }
 
         public static bool Mobile { get; set; }
 
-        public static MainViewModelBase GeneralMain => SimpleIoc.Default.GetInstance<MainViewModelBase>();
+        public static MainViewModelBase GeneralMain => AppServices.Get<MainViewModelBase>();
 
-        public static IHamburgerViewModel GeneralHamburger => SimpleIoc.Default.GetInstance<IHamburgerViewModel>();
+        public static IHamburgerViewModel GeneralHamburger => AppServices.Get<IHamburgerViewModel>();
 
-        public static INavMgr NavMgr => SimpleIoc.Default.GetInstance<INavMgr>();
+        public static INavMgr NavMgr => AppServices.Get<INavMgr>();
 
-        public static AnimeDetailsPageViewModel AnimeDetails => SimpleIoc.Default.GetInstance<AnimeDetailsPageViewModel>();
+        public static AnimeDetailsPageViewModel AnimeDetails => AppServices.Get<AnimeDetailsPageViewModel>();
 
-        public static AnimeListViewModel AnimeList => SimpleIoc.Default.GetInstance<AnimeListViewModel>();
+        public static AnimeListViewModel AnimeList => AppServices.Get<AnimeListViewModel>();
 
-        public static AnimeListViewModel MangaList => SimpleIoc.Default.GetInstance<AnimeListViewModel>("manga");
+        public static AnimeListViewModel MangaList => AppServices.Get<AnimeListViewModel>("manga");
 
-        public static ProfilePageViewModel ProfilePage => SimpleIoc.Default.GetInstance<ProfilePageViewModel>();
+        public static ProfilePageViewModel ProfilePage => AppServices.Get<ProfilePageViewModel>();
 
         public static RecommendationsViewModel Recommendations
-            => SimpleIoc.Default.GetInstance<RecommendationsViewModel>();
+            => AppServices.Get<RecommendationsViewModel>();
 
-        public static SearchPageViewModel SearchPage => SimpleIoc.Default.GetInstance<SearchPageViewModel>();
+        public static SearchPageViewModel SearchPage => AppServices.Get<SearchPageViewModel>();
 
         public static CalendarPageViewModel CalendarPage
-            => SimpleIoc.Default.GetInstance<CalendarPageViewModel>();
+            => AppServices.Get<CalendarPageViewModel>();
 
         public static MalArticlesViewModel MalArticles
-            => SimpleIoc.Default.GetInstance<MalArticlesViewModel>();
+            => AppServices.Get<MalArticlesViewModel>();
 
         public static MalMessagingViewModel MalMessaging
-            => SimpleIoc.Default.GetInstance<MalMessagingViewModel>();
+            => AppServices.Get<MalMessagingViewModel>();
 
         public static MalMessageDetailsViewModel MalMessageDetails
-            => SimpleIoc.Default.GetInstance<MalMessageDetailsViewModel>();
+            => AppServices.Get<MalMessageDetailsViewModel>();
 
         public static HistoryViewModel History
-            => SimpleIoc.Default.GetInstance<HistoryViewModel>();
+            => AppServices.Get<HistoryViewModel>();
 
         public static CharacterDetailsViewModel CharacterDetails
-            => SimpleIoc.Default.GetInstance<CharacterDetailsViewModel>();
+            => AppServices.Get<CharacterDetailsViewModel>();
 
         public static StaffDetailsViewModel StaffDetails
-            => SimpleIoc.Default.GetInstance<StaffDetailsViewModel>();
+            => AppServices.Get<StaffDetailsViewModel>();
 
         public static CharacterSearchViewModel CharacterSearch
-            => SimpleIoc.Default.GetInstance<CharacterSearchViewModel>();
+            => AppServices.Get<CharacterSearchViewModel>();
 
         public static SearchEverywhereViewModel SearchEverywhereViewModel
-            => SimpleIoc.Default.GetInstance<SearchEverywhereViewModel>();
+            => AppServices.Get<SearchEverywhereViewModel>();
 
         public static LogInViewModel LogIn
-            => SimpleIoc.Default.GetInstance<LogInViewModel>();
+            => AppServices.Get<LogInViewModel>();
 
         public static SettingsViewModelBase Settings
-            => SimpleIoc.Default.GetInstance<SettingsViewModelBase>();
+            => AppServices.Get<SettingsViewModelBase>();
 
         public static WallpapersViewModel Wallpapers
-            => SimpleIoc.Default.GetInstance<WallpapersViewModel>();
+            => AppServices.Get<WallpapersViewModel>();
 
         public static PopularVideosViewModel PopularVideos
-            => SimpleIoc.Default.GetInstance<PopularVideosViewModel>();
+            => AppServices.Get<PopularVideosViewModel>();
 
         public static FriendsFeedsViewModel FriendsFeeds
-            => SimpleIoc.Default.GetInstance<FriendsFeedsViewModel>();
+            => AppServices.Get<FriendsFeedsViewModel>();
 
         public static NotificationsHubViewModel NotificationsHub
-            => SimpleIoc.Default.GetInstance<NotificationsHubViewModel>();
+            => AppServices.Get<NotificationsHubViewModel>();
 
         public static ListComparisonViewModel Comparison
-            => SimpleIoc.Default.GetInstance<ListComparisonViewModel>();
+            => AppServices.Get<ListComparisonViewModel>();
 
         public static FriendsPageViewModel Friends
-            => SimpleIoc.Default.GetInstance<FriendsPageViewModel>();
+            => AppServices.Get<FriendsPageViewModel>();
 
         public static ClubIndexViewModel ClubIndex
-            => SimpleIoc.Default.GetInstance<ClubIndexViewModel>();
+            => AppServices.Get<ClubIndexViewModel>();
 
         public static ClubDetailsViewModel ClubDetails
-            => SimpleIoc.Default.GetInstance<ClubDetailsViewModel>();
+            => AppServices.Get<ClubDetailsViewModel>();
 
 
         //Forums
 
         public static ForumsMainViewModel ForumsMain
-            => SimpleIoc.Default.GetInstance<ForumsMainViewModel>();
+            => AppServices.Get<ForumsMainViewModel>();
 
         public static ForumIndexViewModel ForumsIndex
-            => SimpleIoc.Default.GetInstance<ForumIndexViewModel>();
+            => AppServices.Get<ForumIndexViewModel>();
 
         public static ForumBoardViewModel ForumsBoard
-            => SimpleIoc.Default.GetInstance<ForumBoardViewModel>();
+            => AppServices.Get<ForumBoardViewModel>();
 
         public static ForumTopicViewModel ForumsTopic
-            => SimpleIoc.Default.GetInstance<ForumTopicViewModel>();
+            => AppServices.Get<ForumTopicViewModel>();
 
         public static ForumNewTopicViewModel ForumsNewTopic
-            => SimpleIoc.Default.GetInstance<ForumNewTopicViewModel>();
+            => AppServices.Get<ForumNewTopicViewModel>();
 
         public static ForumsStarredMessagesViewModel StarredMessages
-            => SimpleIoc.Default.GetInstance<ForumsStarredMessagesViewModel>();
+            => AppServices.Get<ForumsStarredMessagesViewModel>();
     }
 }

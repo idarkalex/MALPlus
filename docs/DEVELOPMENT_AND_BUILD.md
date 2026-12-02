@@ -36,14 +36,14 @@ MAL+ is written in C# and XAML on top of **.NET 11** and **.NET MAUI (Multi-plat
 ## 2. Prerequisites & Environment Setup
 
 ### Step 1: Install .NET 11 SDK
-MAL+ pins a preview .NET 11 SDK in `global.json` (`11.0.100-rc.1`+ with `allowPrerelease: true`).
+MAL+ pins the .NET 11 GA SDK in `global.json` (`11.0.100`).
 
 1. Download the **.NET 11 SDK** installer or binaries from the [.NET Download Archive](https://dotnet.microsoft.com/download/dotnet/11.0).
 2. Verify installation in your terminal:
    ```bash
    dotnet --version
    ```
-   *Tip: Ensure your `global.json` is respected and reports an 11.x preview version.*
+   *Tip: Ensure your `global.json` is respected and reports the 11.0.100 SDK.*
 
 ### Step 2: Install .NET MAUI Workload
 Install the MAUI Android workload into your .NET 11 SDK:

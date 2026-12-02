@@ -3,8 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MALPlus.Services.LoadingPopupPage"
              BackgroundColor="#80000000">
-    <Frame VerticalOptions="Center" HorizontalOptions="Center" Padding="24"
-           BackgroundColor="{DynamicResource EmSheet}" CornerRadius="14" HasShadow="False">
+    <Border VerticalOptions="Center" HorizontalOptions="Center" Padding="24"
+            BackgroundColor="{DynamicResource EmSheet}" StrokeThickness="0"
+            StrokeShape="RoundRectangle 14">
         <VerticalStackLayout Spacing="12" WidthRequest="220">
             <Label x:Name="TitleLabel" FontFamily="InterBold" FontSize="16" TextColor="White"
                    HorizontalOptions="Center" />
@@ -12,5 +13,5 @@
                    HorizontalOptions="Center" />
             <ActivityIndicator IsRunning="True" Color="#0066FF" HorizontalOptions="Center" />
         </VerticalStackLayout>
-    </Frame>
+    </Border>
 </ContentPage>

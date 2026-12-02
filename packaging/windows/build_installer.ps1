@@ -11,8 +11,10 @@ $iss = Join-Path $scriptDir "MALPlus.iss"
 
 # Find dotnet
 $dotnetCandidates = @(
+    "D:\Desarrollo\sdks\dotnet11-ga\dotnet.exe",
     "D:\Desarrollo\sdks\dotnet11\dotnet.exe",
     "D:\Desarrollo\dotnet11\dotnet.exe",
+    (Join-Path $repoDir "..\sdks\dotnet11-ga\dotnet.exe"),
     (Join-Path $repoDir "..\sdks\dotnet11\dotnet.exe"),
     (Join-Path $repoDir "..\dotnet11\dotnet.exe"),
     "D:\Descargas\dotnet11\dotnet.exe"

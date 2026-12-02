@@ -2638,7 +2638,7 @@ case AnimeListWorkModes.SeasonalAnime:
         {
             var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
             var shareUrl = XShared.BL.ShareManager.FormatShareUrls(url);
-            GalaSoft.MvvmLight.Ioc.SimpleIoc.Default.GetInstance<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
+            AppServices.Get<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
         }));
 
         rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy link to clipboard", "icon_copy",

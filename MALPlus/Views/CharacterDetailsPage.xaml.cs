@@ -141,7 +141,7 @@ public partial class CharacterDetailsPage : ContentPage, ITabSwipeHost
         if (animate && TabContentHost != null && TabContentHost.Width > 0)
         {
             TabContentHost.TranslationX = direction * TabContentHost.Width;
-            await TabContentHost.TranslateTo(0, 0, 160, Easing.CubicOut);
+            await TabContentHost.TranslateToAsync(0, 0, 160, Easing.CubicOut);
         }
         else if (TabContentHost != null)
         {

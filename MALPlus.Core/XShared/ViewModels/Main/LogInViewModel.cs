@@ -6,8 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using System.Xml.Linq;
-using GalaSoft.MvvmLight;
-using GalaSoft.MvvmLight.Command;
+using CommunityToolkit.Mvvm.Input;
 using MALPlus.Models.Enums;
 using MALPlus.XShared.Comm;
 using MALPlus.XShared.Interfaces;
@@ -135,10 +134,10 @@ namespace MALPlus.XShared.ViewModels.Main
         public event EventHandler LogOutRequested;
 
         /// <summary>
-        ///     Cached in the field, which is the only reason this works at all. RelayCommand holds
-        ///     the delegate as a MvvmLight WeakAction: a command built inline from a lambda has no
-        ///     strong reference once the constructor returns, the collector takes it, and Execute
-        ///     becomes a silent no-op that still answers CanExecute == true.
+        ///     Cached in the field so the command instance is stable: CanExecuteChanged subscribers and
+        ///     the UI's requery both key off the same object. MvvmLight needed the field to keep the
+        ///     delegate alive; CommunityToolkit.Mvvm holds it strongly, but a stable instance is still
+        ///     the right shape.
         /// </summary>
         public ICommand LogInCommand => _logInCommand ??= new RelayCommand(AttemptAuthentication);
 

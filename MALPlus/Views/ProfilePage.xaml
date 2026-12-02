@@ -174,7 +174,7 @@
                                     <Label Text="PROFILE DETAILS" Style="{StaticResource ProfileSectionHeader}" />
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding CurrentData.Details}" Spacing="6">
                                         <BindableLayout.ItemTemplate>
-                                            <DataTemplate>
+                                            <DataTemplate x:DataType="{x:Null}">
                                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Padding="0,4">
                                                     <Label Grid.Column="0" Text="{Binding Item1}" FontFamily="InterSemiBold" FontSize="13"
                                                            TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
@@ -513,7 +513,7 @@
                                     <!-- Anime Status Rows -->
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding AnimeStatBars}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
-                                            <DataTemplate>
+                                            <DataTemplate x:DataType="vm:ProfilePageViewModel+StatBarItem">
                                                 <Grid ColumnDefinitions="Auto,85,*,40,46" ColumnSpacing="10" VerticalOptions="Center" Padding="0,2">
                                                     <!-- Colored Dot -->
                                                     <Border Grid.Column="0" WidthRequest="10" HeightRequest="10"
@@ -560,7 +560,7 @@
                                     <!-- Manga Status Rows -->
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding MangaStatBars}" Spacing="8">
                                         <BindableLayout.ItemTemplate>
-                                            <DataTemplate>
+                                            <DataTemplate x:DataType="vm:ProfilePageViewModel+StatBarItem">
                                                 <Grid ColumnDefinitions="Auto,85,*,40,46" ColumnSpacing="10" VerticalOptions="Center" Padding="0,2">
                                                     <!-- Colored Dot -->
                                                     <Border Grid.Column="0" WidthRequest="10" HeightRequest="10"

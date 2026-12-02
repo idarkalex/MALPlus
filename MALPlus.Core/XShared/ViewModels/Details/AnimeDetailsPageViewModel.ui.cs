@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using GalaSoft.MvvmLight.Command;
+using CommunityToolkit.Mvvm.Input;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Interfaces;
 using MALPlus.Models.Models.Anime;

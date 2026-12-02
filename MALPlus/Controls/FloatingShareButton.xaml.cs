@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
-using GalaSoft.MvvmLight.Ioc;
 using MALPlus.Adapters;
 using MALPlus.XShared.ViewModels;
 using Microsoft.Maui.Controls;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.Controls;
 
@@ -92,8 +92,8 @@ public partial class FloatingShareButton : ContentView
         TranslationY = 20;
         Opacity = 0;
         await Task.WhenAll(
-            this.FadeTo(1, 250, Easing.CubicOut),
-            this.TranslateTo(0, 0, 250, Easing.CubicOut)
+            this.FadeToAsync(1, 250, Easing.CubicOut),
+            this.TranslateToAsync(0, 0, 250, Easing.CubicOut)
         );
     }
 
@@ -105,8 +105,8 @@ public partial class FloatingShareButton : ContentView
         try
         {
             await Task.WhenAll(
-                this.FadeTo(0, 200, Easing.CubicIn),
-                this.TranslateTo(0, 20, 200, Easing.CubicIn)
+                this.FadeToAsync(0, 200, Easing.CubicIn),
+                this.TranslateToAsync(0, 20, 200, Easing.CubicIn)
             );
         }
         finally
@@ -130,7 +130,7 @@ public partial class FloatingShareButton : ContentView
                 var msg = ResourceLocator.ShareManager.GenerateMessage();
                 if (!string.IsNullOrEmpty(msg))
                 {
-                    var provider = SimpleIoc.Default.GetInstance<IShareProvider>();
+                    var provider = AppServices.Get<IShareProvider>();
                     provider?.Share(msg);
                 }
             }

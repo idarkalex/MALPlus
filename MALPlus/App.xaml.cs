@@ -15,13 +15,13 @@ public partial class App : Application
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.ImagePrewarmer = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync;
         ThemeService.ApplyTheme();
         MauiCrashDiagnostics.Install();
-        MainPage = new AppShell();
-        StartupTrace.Mark("shell-built");
     }
 
     protected override Window CreateWindow(IActivationState activationState)
     {
-        var window = new Window(MainPage ?? new AppShell())
+        var shell = new AppShell();
+        StartupTrace.Mark("shell-built");
+        var window = new Window(shell)
         {
             Title = "MAL+"
         };

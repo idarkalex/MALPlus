@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using MALPlus.Controls;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Misc;
+using MALPlus.XShared.Comm;
 using MALPlus.XShared.Comm.Discovery;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
@@ -51,7 +52,15 @@ public static class RandomDiscoveryService
         {
             var stored = await ResourceLocator.DataCacheService
                 .RetrieveDataRoaming<RoamingData<RandomFilter>>(key, -1);
-            return stored?.Data ?? new RandomFilter();
+            var filter = stored?.Data ?? new RandomFilter();
+
+            // A filter saved while the setting was looser still lists genres this mode refuses. Dropping
+            // them here rather than on save means the stored value is never rewritten behind the user's
+            // back, and the picker and the roll both read the same cleaned list.
+            if (filter.GenreIds != null && filter.GenreIds.Count > 0)
+                filter.GenreIds.RemoveAll(id => !ContentFilter.AllowsGenre((AnimeGenreSearch)id));
+
+            return filter;
         }
         catch
         {
@@ -305,6 +314,11 @@ public static class RandomDiscoveryService
             var rows = new List<OptionsSheetItem>();
             foreach (var id in all)
             {
+                // The genre grid and this list read the same setting: a category the mode refuses would
+                // be offered, picked, and then come back with nothing in it.
+                if (!ContentFilter.AllowsGenre((AnimeGenreSearch)id))
+                    continue;
+
                 var captured = id;
                 var on = filter.GenreIds.Contains(id);
                 rows.Add(new OptionsSheetItem(captured == 0 ? "Any" : DescribeGenre(captured),

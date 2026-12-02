@@ -293,7 +293,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         {
             if (Vm == null)
             {
-                await DisplayAlert("Reply", "Vm not available", "OK");
+                await OptionsSheetHost.ConfirmAsync("Reply", "Vm not available", "OK");
                 return;
             }
             Vm.ReplyMessage = Vm.ReplyMessage ?? string.Empty;
@@ -573,7 +573,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
 
                 if (!MALPlus.XShared.Utils.Credentials.Authenticated)
                 {
-                    _ = DisplayAlert("Poll", "Please log in first to vote in forum polls.", "OK");
+                    _ = OptionsSheetHost.ConfirmAsync("Poll", "Please log in first to vote in forum polls.", "OK");
                     return;
                 }
 
@@ -587,7 +587,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
                     {
                         await MainThread.InvokeOnMainThreadAsync(async () =>
                         {
-                            await DisplayAlert("Poll", "Could not submit vote to MyAnimeList (you may have already voted or this poll is closed).", "OK");
+                            await OptionsSheetHost.ConfirmAsync("Poll", "Could not submit vote to MyAnimeList (you may have already voted or this poll is closed).", "OK");
                         });
                     }
                 });

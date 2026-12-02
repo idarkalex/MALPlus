@@ -62,12 +62,12 @@
                      what makes it openable. -->
                 <Grid HeightRequest="460" IsClippedToBounds="True" BackgroundColor="Transparent">
                     <controls:BlurHeroView ImageUrl="{Binding HeroImage}" />
-                    <Frame HorizontalOptions="Center" VerticalOptions="Center"
-                           WidthRequest="300" HeightRequest="340" Padding="0" HasShadow="False"
-                           BackgroundColor="Transparent" BorderColor="Transparent">
+                    <Border HorizontalOptions="Center" VerticalOptions="Center"
+                            WidthRequest="300" HeightRequest="340" Padding="0"
+                            BackgroundColor="Transparent" StrokeThickness="0">
                         <Image Source="{Binding HeroImage, Converter={StaticResource ImageConverter}}"
                                Aspect="AspectFit" />
-                    </Frame>
+                    </Border>
 
                     <BoxView InputTransparent="True">
                         <BoxView.Background>
@@ -92,12 +92,13 @@
                         </Label>
 
                         <HorizontalStackLayout Spacing="6" Margin="0,0,0,4">
-                            <Frame Padding="8,2" CornerRadius="6" HasShadow="False"
-                                   BackgroundColor="#0066FF" BorderColor="Transparent"
-                                   IsVisible="{Binding HasMediaFormat}">
+                            <Border Padding="8,2" StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 6"
+                                    BackgroundColor="#0066FF"
+                                    IsVisible="{Binding HasMediaFormat}">
                                 <Label Text="{Binding MediaFormat}" FontFamily="InterBold" FontSize="11"
                                        TextColor="White" />
-                            </Frame>
+                            </Border>
                             <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
                                    VerticalOptions="Center" Margin="6,0"
                                    IsVisible="{Binding HasYear}" />

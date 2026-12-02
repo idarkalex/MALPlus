@@ -49,11 +49,9 @@ public class OptionsSheetItem
         /// <summary>
         ///     Strongly referenced work for this row, and the right way to give a row something to do.
         ///     <para>
-        ///     Not a RelayCommand: MvvmLight keeps the action in a WeakAction, so a lambda handed straight
-        ///     to that constructor has no strong reference left once the constructor returns, the collector
-        ///     takes the delegate, and Execute becomes a silent no-op that still answers CanExecute true.
-        ///     That is why the view model's own commands work, rooted in a field, and a row's inline lambda
-        ///     does not.
+        ///     A command would work too now that CommunityToolkit.Mvvm's RelayCommand holds its delegate
+        ///     strongly, but the sheet invokes the row directly and has no use for CanExecute or the
+        ///     command plumbing, so the row just keeps the action.
         ///     </para>
         /// </summary>
         public Action Action { get; }

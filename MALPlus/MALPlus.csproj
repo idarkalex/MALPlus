@@ -14,6 +14,9 @@
     <ApplicationDisplayVersion>0.8.2</ApplicationDisplayVersion>
     <ApplicationVersion>217</ApplicationVersion>
 
+    <!-- MAUI servicing release (SR1). The 11.0.100 workload manifest still ships 11.0.0. -->
+    <MauiVersion>11.0.10</MauiVersion>
+
     <!-- Android platform properties -->
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
     <RuntimeIdentifier Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>
@@ -32,11 +35,9 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <_MauiForceXamlCForDebug>true</_MauiForceXamlCForDebug>
-    <CheckEolTargetFramework>false</CheckEolTargetFramework>
-    <SkipValidateMauiImplicitPackageReferences>true</SkipValidateMauiImplicitPackageReferences>
     <RunAnalyzersDuringBuild Condition="'$(Configuration)' == 'Debug'">false</RunAnalyzersDuringBuild>
     <RunAnalyzersDuringLiveAnalysis Condition="'$(Configuration)' == 'Debug'">false</RunAnalyzersDuringLiveAnalysis>
-    <NoWarn>$(NoWarn);NU1703;CS0168;SYSLIB0013;CS0649;CS0169;CS0414;CS0067;CS4014;CS8509;CS0219;CS0162;CA1416;CA1422;MAUIG2024;MAUIG2045;CS0618;CS8632;CS0108;CS0419;CS1587</NoWarn>
+    <NoWarn>$(NoWarn);NU1703;CS0168;SYSLIB0013;CS0649;CS0169;CS0414;CS0067;CS4014;CS8509;CS0219;CS0162;CA1416;CA1422;CS8632;CS0108;CS0419;CS1587</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -54,6 +55,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MALPlus.Core\MALPlus.Core.csproj" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="3.119.1" />
   </ItemGroup>
 

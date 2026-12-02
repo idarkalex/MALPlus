@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using MALPlus.Controls;
 using Microsoft.Maui.Controls;
 using MALPlus.Views;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus;
 
@@ -174,7 +175,7 @@ public static class OptionsSheetHost
 
     private static void ExecuteShare(string finalText, bool attachCard, string cardPath)
     {
-        var provider = GalaSoft.MvvmLight.Ioc.SimpleIoc.Default.GetInstance<Adapters.IShareProvider>();
+        var provider = AppServices.Get<Adapters.IShareProvider>();
         if (attachCard && !string.IsNullOrEmpty(cardPath) && System.IO.File.Exists(cardPath))
             provider?.Share(finalText, cardPath);
         else

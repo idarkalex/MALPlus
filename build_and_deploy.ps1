@@ -52,10 +52,12 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 }
 
 # --- Toolchain Auto-Discovery ---
-# 1. Resolve .NET SDK (prefers .NET 11 preview)
+# 1. Resolve .NET SDK (prefers the .NET 11 GA install)
 $dotnetCandidates = @(
+    "D:\Desarrollo\sdks\dotnet11-ga\dotnet.exe",
     "D:\Desarrollo\sdks\dotnet11\dotnet.exe",
     "D:\Desarrollo\dotnet11\dotnet.exe",
+    (Join-Path $Root "..\sdks\dotnet11-ga\dotnet.exe"),
     (Join-Path $Root "..\sdks\dotnet11\dotnet.exe"),
     (Join-Path $Root "..\dotnet11\dotnet.exe"),
     "D:\Descargas\dotnet11\dotnet.exe"
@@ -344,10 +346,18 @@ if ($SkipInstall) {
     Write-Host "      $($apk.Name) ($sizeMb MB)"
     $releaseKs = $releaseKeystore
     if ($releaseKs -and (Test-Path $releaseKs) -and -not [string]::IsNullOrWhiteSpace($keystorePass)) {
-        $apksignerBat = "C:\Program Files (x86)\Android\android-sdk\build-tools\35.0.0\apksigner.bat"
-        if (-not (Test-Path $apksignerBat)) {
-            $found = Get-ChildItem -Path $env:ANDROID_HOME -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($found) { $apksignerBat = $found.FullName }
+        $apksignerBat = $null
+        if ($env:ANDROID_HOME) {
+            $buildTools = Join-Path $env:ANDROID_HOME "build-tools"
+            if (Test-Path $buildTools) {
+                $found = Get-ChildItem -Path $buildTools -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue |
+                    Sort-Object FullName -Descending | Select-Object -First 1
+                if ($found) { $apksignerBat = $found.FullName }
+            }
+            if (-not $apksignerBat) {
+                $found = Get-ChildItem -Path $env:ANDROID_HOME -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { $apksignerBat = $found.FullName }
+            }
         }
         if ($apksignerBat -and (Test-Path $apksignerBat)) {
             & $apksignerBat sign --ks $releaseKs --ks-pass "pass:$keystorePass" --ks-key-alias $keystoreAlias --key-pass "pass:$keystorePass" $apk.FullName 2>&1 | Out-Null

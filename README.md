@@ -174,7 +174,7 @@ Download the installer for your platform from the **[latest release](https://git
 
 > **New to Android development?** Follow the step-by-step **[Development and Build Guide](docs/DEVELOPMENT_AND_BUILD.md)** for toolchain setup, device configuration and contribution tips.
 
-**Prerequisites:** Windows 10/11 or Linux with the Android SDK, the [.NET 11 SDK](https://dotnet.microsoft.com/) (preview pinned in `global.json`), the MAUI Android workload (`dotnet workload install maui-android`), JDK 21 and Android SDK build tools 35.0.0+ with platform 33+.
+**Prerequisites:** Windows 10/11 or Linux with the Android SDK, the [.NET 11 SDK](https://dotnet.microsoft.com/) (GA pinned in `global.json`), the MAUI Android workload (`dotnet workload install maui-android`), JDK 21 and Android SDK build tools 35.0.0+ with platform 33+.
 
 **Dev loop** (incremental build and deploy over adb, WiFi or USB):
 

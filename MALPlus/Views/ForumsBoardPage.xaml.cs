@@ -252,7 +252,7 @@ public partial class ForumsBoardPage : ContentPage, IQueryAttributable, System.C
             return;
         }
 
-        await DisplayAlert("New topic",
+        await OptionsSheetHost.ConfirmAsync("New topic",
             "Topics can only be started from an anime or manga discussion board.", "OK");
     }
 }

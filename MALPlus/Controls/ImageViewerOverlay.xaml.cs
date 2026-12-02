@@ -588,7 +588,7 @@ public partial class ImageViewerOverlay : ContentView
     {
         try
         {
-            await StatusPill.FadeTo(1, 140, Easing.CubicOut);
+            await StatusPill.FadeToAsync(1, 140, Easing.CubicOut);
             if (sticky)
                 return;
 
@@ -596,7 +596,7 @@ public partial class ImageViewerOverlay : ContentView
             if (token.IsCancellationRequested)
                 return;
 
-            await StatusPill.FadeTo(0, 220, Easing.CubicIn);
+            await StatusPill.FadeToAsync(0, 220, Easing.CubicIn);
             if (!token.IsCancellationRequested)
                 StatusPill.IsVisible = false;
         }

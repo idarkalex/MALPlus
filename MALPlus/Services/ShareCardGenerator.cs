@@ -20,6 +20,7 @@ public static class ShareCardGenerator
     private static SKTypeface _mediumTypeface;
     private static SKTypeface _regularTypeface;
     private static SKBitmap _brandLogoBitmap;
+    private static SKImage _brandLogoImage;
     private static bool _assetsLoaded;
 
     private static async Task EnsureAssetsLoadedAsync()
@@ -63,6 +64,10 @@ public static class ShareCardGenerator
                     {
                         var rawLogo = SKBitmap.Decode(logoStream);
                         _brandLogoBitmap = CropTransparentBorders(rawLogo);
+                        if (_brandLogoBitmap != null)
+                        {
+                            _brandLogoImage = SKImage.FromBitmap(_brandLogoBitmap);
+                        }
                     }
                 }
             }
@@ -122,6 +127,11 @@ public static class ShareCardGenerator
 
         const int width = 780;
 
+        // The layout below is authored in "logical" pixels for a 780pt wide card. Drawing it at a
+        // higher scale keeps every constant (and the poster/text metrics) untouched while giving the
+        // exported PNG enough pixels to stay sharp on high-density screens and in chat previews.
+        const float renderScale = 2f;
+
         // Poster & Layout Measurements
         const float cardBorderPad = 1.5f;
         const float cardRadius = 32f;
@@ -140,13 +150,11 @@ public static class ShareCardGenerator
         using var titlePaint = new SKPaint
         {
             Color = SKColors.White,
-            TextSize = 33,
-            IsAntialias = true,
-            TextAlign = SKTextAlign.Center,
-            Typeface = _boldTypeface
+            IsAntialias = true
         };
+        using var titleFont = new SKFont(_boldTypeface ?? SKTypeface.Default, 33);
 
-        var titleLines = WrapText(model.Title ?? string.Empty, titlePaint, width - 120);
+        var titleLines = WrapText(model.Title ?? string.Empty, titleFont, width - 120);
         float titleTotalH = titleLines.Count * 42f;
 
         var preStatusLabel = CleanStatusLabel(model.StatusText, model.IsAnime);
@@ -208,37 +216,46 @@ public static class ShareCardGenerator
                            titleTotalH + progSectionH + boxH + gapAfterBoxes + logoH + bottomPad);
 
         SKBitmap coverBitmap = null;
-        var normalizedUrl = MalImageUrl.Normalize(model.ImageUrl);
-        if (!string.IsNullOrWhiteSpace(normalizedUrl))
+        foreach (var candidate in PosterUrlCandidates(model.ImageUrl))
         {
+            // The original upload is usually the sharpest copy MAL serves; once we have something
+            // big enough for the poster window there is nothing to gain from further downloads.
+            if (coverBitmap != null && coverBitmap.Width >= 700)
+                break;
+
             try
             {
-                var bytes = await _httpClient.GetByteArrayAsync(normalizedUrl).ConfigureAwait(false);
-                if (bytes != null && bytes.Length > 0)
+                var bytes = await _httpClient.GetByteArrayAsync(candidate).ConfigureAwait(false);
+                if (bytes == null || bytes.Length == 0)
+                    continue;
+
+                var decoded = SKBitmap.Decode(bytes);
+                if (decoded == null)
+                    continue;
+
+                if (coverBitmap == null || decoded.Width > coverBitmap.Width)
                 {
-                    coverBitmap = SKBitmap.Decode(bytes);
+                    coverBitmap?.Dispose();
+                    coverBitmap = decoded;
+                }
+                else
+                {
+                    decoded.Dispose();
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS ShareCardGenerator normalized image fetch failed: " + ex.Message);
-                if (!string.IsNullOrWhiteSpace(model.ImageUrl) && model.ImageUrl != normalizedUrl)
-                {
-                    try
-                    {
-                        var fallbackBytes = await _httpClient.GetByteArrayAsync(model.ImageUrl).ConfigureAwait(false);
-                        if (fallbackBytes != null && fallbackBytes.Length > 0)
-                        {
-                            coverBitmap = SKBitmap.Decode(fallbackBytes);
-                        }
-                    }
-                    catch { }
-                }
+                Console.WriteLine("MALPLUS ShareCardGenerator cover fetch failed (" + candidate + "): " + ex.Message);
             }
         }
 
-        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var surface = SKSurface.Create(new SKImageInfo(
+            (int)(width * renderScale), (int)(height * renderScale), SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
+        canvas.Scale(renderScale);
+
+        // SKBitmap drawing with sampling was replaced by SKImage + SKSamplingOptions in SkiaSharp 3.
+        using var coverImage = coverBitmap != null ? SKImage.FromBitmap(coverBitmap) : null;
 
         // 1. Transparent outer canvas + rounded card clip
         canvas.Clear(SKColors.Transparent);
@@ -253,18 +270,18 @@ public static class ShareCardGenerator
         }
 
         // 2. Blurred cover backdrop + lighter tint (so the anime art colors pop nicely!)
-        if (coverBitmap != null)
+        if (coverImage != null)
         {
             try
             {
-                using var blurFilter = SKImageFilter.CreateBlur(45, 45);
+                using var blurFilter = SKImageFilter.CreateBlur(45 * renderScale, 45 * renderScale);
                 using var blurPaint = new SKPaint
                 {
                     ImageFilter = blurFilter,
-                    IsAntialias = true,
-                    FilterQuality = SKFilterQuality.Medium
+                    IsAntialias = true
                 };
-                canvas.DrawBitmap(coverBitmap, new SKRect(0, 0, width, height), blurPaint);
+                canvas.DrawImage(coverImage, new SKRect(0, 0, width, height),
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), blurPaint);
             }
             catch { }
 
@@ -316,7 +333,7 @@ public static class ShareCardGenerator
         using (var shadowPaint = new SKPaint
         {
             Color = new SKColor(0, 0, 0, 240),
-            ImageFilter = SKImageFilter.CreateDropShadow(0, 8, 22, 22, new SKColor(0, 0, 0, 240)),
+            ImageFilter = SKImageFilter.CreateDropShadow(0, 8 * renderScale, 22 * renderScale, 22 * renderScale, new SKColor(0, 0, 0, 240)),
             IsAntialias = true
         })
         {
@@ -324,23 +341,23 @@ public static class ShareCardGenerator
         }
 
         // Draw cover or placeholder
-        if (coverBitmap != null)
+        if (coverImage != null)
         {
             canvas.Save();
             canvas.ClipRoundRect(new SKRoundRect(posterRect, 18, 18), antialias: true);
 
-            float scale = Math.Max(posterRect.Width / coverBitmap.Width, posterRect.Height / coverBitmap.Height);
-            float w = coverBitmap.Width * scale;
-            float h = coverBitmap.Height * scale;
+            float scale = Math.Max(posterRect.Width / coverImage.Width, posterRect.Height / coverImage.Height);
+            float w = coverImage.Width * scale;
+            float h = coverImage.Height * scale;
             float cx = posterRect.Left + (posterRect.Width - w) / 2f;
             float cy = posterRect.Top + (posterRect.Height - h) / 2f;
 
             using var coverPaint = new SKPaint
             {
-                IsAntialias = true,
-                FilterQuality = SKFilterQuality.High
+                IsAntialias = true
             };
-            canvas.DrawBitmap(coverBitmap, new SKRect(cx, cy, cx + w, cy + h), coverPaint);
+            canvas.DrawImage(coverImage, new SKRect(cx, cy, cx + w, cy + h),
+                new SKSamplingOptions(SKCubicResampler.Mitchell), coverPaint);
 
             canvas.Restore();
         }
@@ -369,46 +386,41 @@ public static class ShareCardGenerator
         var statusLabel = CleanStatusLabel(model.StatusText, model.IsAnime);
         var statusColor = GetStatusColor(statusLabel);
 
-        using var pillFontPaint = new SKPaint
-        {
-            TextSize = 17,
-            IsAntialias = true,
-            Typeface = _boldTypeface
-        };
+        using var pillFont = new SKFont(_boldTypeface ?? SKTypeface.Default, 17);
 
         const float padPillX = 18f;
-        float wStatus = pillFontPaint.MeasureText(statusLabel) + padPillX * 2f;
+        float wStatus = pillFont.MeasureText(statusLabel) + padPillX * 2f;
 
         string seasonLabel = CleanSeasonLabel(model.SeasonTag);
-        float wType = !string.IsNullOrWhiteSpace(typeLabel) ? pillFontPaint.MeasureText(typeLabel) + padPillX * 2f : 0;
-        float wSeason = !string.IsNullOrWhiteSpace(seasonLabel) ? pillFontPaint.MeasureText(seasonLabel) + padPillX * 2f : 0;
+        float wType = !string.IsNullOrWhiteSpace(typeLabel) ? pillFont.MeasureText(typeLabel) + padPillX * 2f : 0;
+        float wSeason = !string.IsNullOrWhiteSpace(seasonLabel) ? pillFont.MeasureText(seasonLabel) + padPillX * 2f : 0;
 
         const float pillGap = 10f;
         float totalRowW = wStatus + (wType > 0 ? wType + pillGap : 0) + (wSeason > 0 ? wSeason + pillGap : 0);
         float rx = (width - totalRowW) / 2f;
 
         // Draw 1. Status Pill
-        DrawCapsulePill(canvas, rx, currentY, wStatus, pillH, statusColor, null, SKColors.White, statusLabel, pillFontPaint);
+        DrawCapsulePill(canvas, rx, currentY, wStatus, pillH, statusColor, null, SKColors.White, statusLabel, pillFont);
         rx += wStatus + pillGap;
 
         // Draw 2. Type Pill (Same pill shape, dark sheet + border)
         if (wType > 0)
         {
-            DrawCapsulePill(canvas, rx, currentY, wType, pillH, new SKColor(0x0A, 0x1F, 0x2E), new SKColor(0x1E, 0x3A, 0x52), new SKColor(0xC8, 0xDA, 0xEB), typeLabel, pillFontPaint);
+            DrawCapsulePill(canvas, rx, currentY, wType, pillH, new SKColor(0x0A, 0x1F, 0x2E), new SKColor(0x1E, 0x3A, 0x52), new SKColor(0xC8, 0xDA, 0xEB), typeLabel, pillFont);
             rx += wType + pillGap;
         }
 
         // Draw 3. Season Pill (Same pill shape, dark sheet + border)
         if (wSeason > 0)
         {
-            DrawCapsulePill(canvas, rx, currentY, wSeason, pillH, new SKColor(0x0A, 0x1F, 0x2E), new SKColor(0x1E, 0x3A, 0x52), new SKColor(0xC8, 0xDA, 0xEB), seasonLabel, pillFontPaint);
+            DrawCapsulePill(canvas, rx, currentY, wSeason, pillH, new SKColor(0x0A, 0x1F, 0x2E), new SKColor(0x1E, 0x3A, 0x52), new SKColor(0xC8, 0xDA, 0xEB), seasonLabel, pillFont);
         }
 
         // 7. Title
         currentY += pillH + gapAfterPill;
         foreach (var line in titleLines)
         {
-            canvas.DrawText(line, width / 2f, currentY + 30, titlePaint);
+            canvas.DrawText(line, width / 2f, currentY + 30, SKTextAlign.Center, titleFont, titlePaint);
             currentY += 42f;
         }
 
@@ -422,25 +434,22 @@ public static class ShareCardGenerator
             using (var progLblPaint = new SKPaint
             {
                 Color = new SKColor(0x8F, 0xA8, 0xC0),
-                TextSize = 16,
-                IsAntialias = true,
-                Typeface = _mediumTypeface
+                IsAntialias = true
             })
+            using (var progLblFont = new SKFont(_mediumTypeface ?? SKTypeface.Default, 16))
             using (var progValPaint = new SKPaint
             {
                 Color = SKColors.White,
-                TextSize = 16,
-                IsAntialias = true,
-                TextAlign = SKTextAlign.Right,
-                Typeface = _boldTypeface
+                IsAntialias = true
             })
+            using (var progValFont = new SKFont(_boldTypeface ?? SKTypeface.Default, 16))
             {
                 string unitPlural = model.IsAnime ? "Episodes" : (model.IsVolumes ? "Volumes" : "Chapters");
                 string unitProgress = model.IsAnime ? "Episode progress" : (model.IsVolumes ? "Volume progress" : "Chapter progress");
                 string unitShort = model.IsAnime ? "eps" : (model.IsVolumes ? "vol" : "ch");
 
                 string progTitle = (isRecommendation || isPlanToWatch) ? unitPlural : unitProgress;
-                canvas.DrawText(progTitle, marginSide, currentY + 16, progLblPaint);
+                canvas.DrawText(progTitle, marginSide, currentY + 16, progLblFont, progLblPaint);
 
                 string progValStr;
                 if (isRecommendation || isPlanToWatch)
@@ -452,7 +461,7 @@ public static class ShareCardGenerator
                 else
                     progValStr = $"{watched} / ?";
 
-                canvas.DrawText(progValStr, width - marginSide, currentY + 16, progValPaint);
+                canvas.DrawText(progValStr, width - marginSide, currentY + 16, SKTextAlign.Right, progValFont, progValPaint);
             }
 
             currentY += progTextH;
@@ -508,19 +517,15 @@ public static class ShareCardGenerator
         };
         using var scoreNumPaint = new SKPaint
         {
-            TextSize = 36,
-            IsAntialias = true,
-            TextAlign = SKTextAlign.Center,
-            Typeface = _boldTypeface
+            IsAntialias = true
         };
+        using var scoreNumFont = new SKFont(_boldTypeface ?? SKTypeface.Default, 36);
         using var scoreLblPaint = new SKPaint
         {
             Color = new SKColor(0x8F, 0xA8, 0xC0),
-            TextSize = 15,
-            IsAntialias = true,
-            TextAlign = SKTextAlign.Center,
-            Typeface = _mediumTypeface
+            IsAntialias = true
         };
+        using var scoreLblFont = new SKFont(_mediumTypeface ?? SKTypeface.Default, 15);
 
         bool hasUserScore = model.Score > 0;
 
@@ -536,8 +541,8 @@ public static class ShareCardGenerator
 
             scoreNumPaint.Color = new SKColor(0xFB, 0xBF, 0x24); // Gold
             string myScoreStr = $"{model.Score}";
-            canvas.DrawText(myScoreStr, b1Rect.MidX, currentY + 44, scoreNumPaint);
-            canvas.DrawText("My score", b1Rect.MidX, currentY + 76, scoreLblPaint);
+            canvas.DrawText(myScoreStr, b1Rect.MidX, currentY + 44, SKTextAlign.Center, scoreNumFont, scoreNumPaint);
+            canvas.DrawText("My score", b1Rect.MidX, currentY + 76, SKTextAlign.Center, scoreLblFont, scoreLblPaint);
 
             // Box 2: Community
             float b2X = marginSide + boxW + boxGap;
@@ -547,8 +552,8 @@ public static class ShareCardGenerator
 
             scoreNumPaint.Color = new SKColor(0x10, 0xB9, 0x81); // Emerald
             string commStr = model.GlobalScore > 0 ? $"{model.GlobalScore:F2}" : "N/A";
-            canvas.DrawText(commStr, b2Rect.MidX, currentY + 44, scoreNumPaint);
-            canvas.DrawText("Community", b2Rect.MidX, currentY + 76, scoreLblPaint);
+            canvas.DrawText(commStr, b2Rect.MidX, currentY + 44, SKTextAlign.Center, scoreNumFont, scoreNumPaint);
+            canvas.DrawText("Community", b2Rect.MidX, currentY + 76, SKTextAlign.Center, scoreLblFont, scoreLblPaint);
         }
         else
         {
@@ -562,39 +567,36 @@ public static class ShareCardGenerator
 
             scoreNumPaint.Color = new SKColor(0x10, 0xB9, 0x81); // Emerald
             string commStr = model.GlobalScore > 0 ? $"{model.GlobalScore:F2}" : "N/A";
-            canvas.DrawText(commStr, singleRect.MidX, currentY + 44, scoreNumPaint);
-            canvas.DrawText("MAL Community Score", singleRect.MidX, currentY + 76, scoreLblPaint);
+            canvas.DrawText(commStr, singleRect.MidX, currentY + 44, SKTextAlign.Center, scoreNumFont, scoreNumPaint);
+            canvas.DrawText("MAL Community Score", singleRect.MidX, currentY + 76, SKTextAlign.Center, scoreLblFont, scoreLblPaint);
         }
 
         // 10. Official MAL+ Brand Wordmark Logo at bottom
         currentY += boxH + gapAfterBoxes;
-        if (_brandLogoBitmap != null)
+        if (_brandLogoImage != null)
         {
             float maxLogoW = 180f;
             float maxLogoH = logoH;
-            float scale = Math.Min(maxLogoW / _brandLogoBitmap.Width, maxLogoH / _brandLogoBitmap.Height);
-            float nw = _brandLogoBitmap.Width * scale;
-            float nh = _brandLogoBitmap.Height * scale;
+            float scale = Math.Min(maxLogoW / _brandLogoImage.Width, maxLogoH / _brandLogoImage.Height);
+            float nw = _brandLogoImage.Width * scale;
+            float nh = _brandLogoImage.Height * scale;
             float lx = (width - nw) / 2f;
             var logoRect = new SKRect(lx, currentY, lx + nw, currentY + nh);
             using var logoBmpPaint = new SKPaint
             {
-                IsAntialias = true,
-                FilterQuality = SKFilterQuality.High
+                IsAntialias = true
             };
-            canvas.DrawBitmap(_brandLogoBitmap, logoRect, logoBmpPaint);
+            canvas.DrawImage(_brandLogoImage, logoRect, new SKSamplingOptions(SKCubicResampler.Mitchell), logoBmpPaint);
         }
         else
         {
             using var logoPaint = new SKPaint
             {
                 Color = new SKColor(0x00, 0x66, 0xFF),
-                TextSize = 28,
-                IsAntialias = true,
-                TextAlign = SKTextAlign.Center,
-                Typeface = _boldTypeface
+                IsAntialias = true
             };
-            canvas.DrawText("MAL+", width / 2f, currentY + 26, logoPaint);
+            using var logoFont = new SKFont(_boldTypeface ?? SKTypeface.Default, 28);
+            canvas.DrawText("MAL+", width / 2f, currentY + 26, SKTextAlign.Center, logoFont, logoPaint);
         }
 
         // 11. Encode to PNG file
@@ -609,7 +611,7 @@ public static class ShareCardGenerator
         return filePath;
     }
 
-    private static void DrawCapsulePill(SKCanvas canvas, float x, float y, float w, float h, SKColor bg, SKColor? border, SKColor textCol, string text, SKPaint fontPaint)
+    private static void DrawCapsulePill(SKCanvas canvas, float x, float y, float w, float h, SKColor bg, SKColor? border, SKColor textCol, string text, SKFont font)
     {
         float radius = h / 2f;
         var rect = new SKRect(x, y, x + w, y + h);
@@ -634,12 +636,9 @@ public static class ShareCardGenerator
         using var txtPaint = new SKPaint
         {
             Color = textCol,
-            TextSize = fontPaint.TextSize,
-            IsAntialias = true,
-            TextAlign = SKTextAlign.Center,
-            Typeface = fontPaint.Typeface
+            IsAntialias = true
         };
-        canvas.DrawText(text, rect.MidX, rect.MidY + 6, txtPaint);
+        canvas.DrawText(text, rect.MidX, rect.MidY + 6, SKTextAlign.Center, font, txtPaint);
     }
 
     private static string CleanStatusLabel(string status, bool isAnime)
@@ -738,7 +737,53 @@ public static class ShareCardGenerator
         return cropped;
     }
 
-    private static List<string> WrapText(string text, SKPaint paint, float maxWidth)
+    /// <summary>
+    ///     Candidate cover URLs for the poster window, best first: the untouched original upload, the
+    ///     large variant the rest of the app uses, and finally whatever the caller handed over.
+    /// </summary>
+    private static IEnumerable<string> PosterUrlCandidates(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            yield break;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var normalized = MalImageUrl.Normalize(url);
+        if (!string.IsNullOrWhiteSpace(normalized))
+        {
+            var original = StripSizeSuffix(normalized);
+            if (!string.IsNullOrWhiteSpace(original) && seen.Add(original))
+                yield return original;
+
+            if (seen.Add(normalized))
+                yield return normalized;
+        }
+
+        if (!string.IsNullOrWhiteSpace(url) && seen.Add(url))
+            yield return url;
+    }
+
+    /// <summary>
+    ///     Drops the trailing MAL size letter (".../101060l.jpg" to ".../101060.jpg"). Normalize always
+    ///     leaves an "l" there, so removing exactly that character asks for the original upload.
+    /// </summary>
+    private static string StripSizeSuffix(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+
+        var dot = url.LastIndexOf('.');
+        if (dot <= 1)
+            return null;
+
+        var stem = url.Substring(0, dot);
+        if (stem.Length == 0 || stem[stem.Length - 1] != 'l')
+            return null;
+
+        return stem.Substring(0, stem.Length - 1) + url.Substring(dot);
+    }
+
+    private static List<string> WrapText(string text, SKFont font, float maxWidth)
     {
         var lines = new List<string>();
         if (string.IsNullOrWhiteSpace(text))
@@ -750,7 +795,7 @@ public static class ShareCardGenerator
         foreach (var word in words)
         {
             var testLine = string.IsNullOrEmpty(currentLine) ? word : $"{currentLine} {word}";
-            if (paint.MeasureText(testLine) <= maxWidth)
+            if (font.MeasureText(testLine) <= maxWidth)
             {
                 currentLine = testLine;
             }
@@ -774,9 +819,9 @@ public static class ShareCardGenerator
         if (lines.Count == 2 && words.Length > 2)
         {
             var last = lines[1];
-            if (paint.MeasureText(last + "...") > maxWidth)
+            if (font.MeasureText(last + "...") > maxWidth)
             {
-                while (last.Length > 0 && paint.MeasureText(last + "...") > maxWidth)
+                while (last.Length > 0 && font.MeasureText(last + "...") > maxWidth)
                     last = last[..^1];
                 lines[1] = last + "...";
             }

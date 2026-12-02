@@ -5,9 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using GalaSoft.MvvmLight;
-using GalaSoft.MvvmLight.Command;
-using GalaSoft.MvvmLight.Ioc;
+using CommunityToolkit.Mvvm.Input;
 using MALPlus.Adapters;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.AnimeScrapped;
@@ -140,7 +138,7 @@ namespace MALPlus.XShared.ViewModels.Main
                {
                    try
                    {
-                       SimpleIoc.Default.GetInstance<ICalendarExportProvider>().ExportToCalendar(entry);
+                       AppServices.Get<ICalendarExportProvider>().ExportToCalendar(entry);
                    }
                    catch (Exception)
                    {

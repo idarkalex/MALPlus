@@ -1,9 +1,10 @@
-using GalaSoft.MvvmLight.Ioc;
 using MALPlus.Adapters;
 using MALPlus.Adapters.Credentials;
 using MALPlus.XShared.Interfaces;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
+using MALPlus.XShared.ViewModels.Main;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MALPlus.Services;
 
@@ -15,36 +16,45 @@ public static class MauiViewModelLocator
 
         ViewModelLocator.RegisterBase();
 
-        SimpleIoc.Default.Register<MauiMainViewModel>();
-        SimpleIoc.Default.Register<MainViewModelBase>(() => SimpleIoc.Default.GetInstance<MauiMainViewModel>());
-        SimpleIoc.Default.Register<IHamburgerViewModel, MauiHamburgerViewModel>();
-        SimpleIoc.Default.Register<INavMgr, MauiNavMgr>();
+        var services = AppServices.Services;
 
-        SimpleIoc.Default.Register<IDataCache, MauiDataCache>();
-        SimpleIoc.Default.Register<IPasswordVault, MauiPasswordVault>();
-        SimpleIoc.Default.Register<IApplicationDataService, MauiApplicationDataService>();
-        SimpleIoc.Default.Register<IClipboardProvider, MauiClipboardProvider>();
-        SimpleIoc.Default.Register<ISystemControlsLauncherService, MauiSystemControlsLauncher>();
-        SimpleIoc.Default.Register<IMessageDialogProvider, MauiMessageDialogProvider>();
-        SimpleIoc.Default.Register<IImageDownloaderService, MauiImageDownloaderService>();
-        SimpleIoc.Default.Register<ILocalDiagnosticsProvider, MauiLocalDiagnosticsProvider>();
-        SimpleIoc.Default.Register<INotificationsTaskManager, MauiNotificationsTaskManager>();
-        SimpleIoc.Default.Register<ISchdeuledJobsManger, MauiScheduledJobsManager>();
-        SimpleIoc.Default.Register<ICssManager, MauiCssManager>();
-        SimpleIoc.Default.Register<IChangeLogProvider, MauiChangeLogProvider>();
-        SimpleIoc.Default.Register<IMalHttpContextProvider, MauiMalHttpContextProvider>();
-        SimpleIoc.Default.Register<IMalWebSessionCleaner, MalWebSessionCleaner>();
-        SimpleIoc.Default.Register<ISnackbarProvider, MauiSnackbarProvider>();
-        SimpleIoc.Default.Register<IConnectionInfoProvider, MauiConnectionInfoProvider>();
-        SimpleIoc.Default.Register<IDispatcherAdapter, MauiDispatcherAdapter>();
-        SimpleIoc.Default.Register<IAiringNotificationsAdapter, MauiAiringNotificationsAdapter>();
-        SimpleIoc.Default.Register<IDialogsProvider, MauiDialogsProvider>();
-        SimpleIoc.Default.Register<IShareProvider, MauiShareProvider>();
-        SimpleIoc.Default.Register<ILiveTilesManager, MauiLiveTilesManager>();
-        SimpleIoc.Default.Register<IPinTileService, MauiPinTileService>();
-        SimpleIoc.Default.Register<ICalendarExportProvider, MauiCalendarExportProvider>();
-        SimpleIoc.Default.Register<MauiSettingsViewModel>();
-        SimpleIoc.Default.Register<MALPlus.XShared.ViewModels.SettingsViewModelBase>(
-            () => SimpleIoc.Default.GetInstance<MauiSettingsViewModel>());
+        services.AddSingleton<MauiMainViewModel>();
+        services.AddSingleton<MainViewModelBase>(sp => sp.GetRequiredService<MauiMainViewModel>());
+        services.AddSingleton<IHamburgerViewModel, MauiHamburgerViewModel>();
+        services.AddSingleton<INavMgr, MauiNavMgr>();
+
+        services.AddSingleton<IDataCache, MauiDataCache>();
+        services.AddSingleton<IPasswordVault, MauiPasswordVault>();
+        services.AddSingleton<IApplicationDataService, MauiApplicationDataService>();
+        services.AddSingleton<IClipboardProvider, MauiClipboardProvider>();
+        services.AddSingleton<ISystemControlsLauncherService, MauiSystemControlsLauncher>();
+        services.AddSingleton<IMessageDialogProvider, MauiMessageDialogProvider>();
+        services.AddSingleton<IImageDownloaderService, MauiImageDownloaderService>();
+        services.AddSingleton<ILocalDiagnosticsProvider, MauiLocalDiagnosticsProvider>();
+        services.AddSingleton<INotificationsTaskManager, MauiNotificationsTaskManager>();
+        services.AddSingleton<ISchdeuledJobsManger, MauiScheduledJobsManager>();
+        services.AddSingleton<ICssManager, MauiCssManager>();
+        services.AddSingleton<IChangeLogProvider, MauiChangeLogProvider>();
+        services.AddSingleton<IMalHttpContextProvider, MauiMalHttpContextProvider>();
+        services.AddSingleton<IMalWebSessionCleaner, MalWebSessionCleaner>();
+        services.AddSingleton<ISnackbarProvider, MauiSnackbarProvider>();
+        services.AddSingleton<IConnectionInfoProvider, MauiConnectionInfoProvider>();
+        services.AddSingleton<IDispatcherAdapter, MauiDispatcherAdapter>();
+        services.AddSingleton<IAiringNotificationsAdapter, MauiAiringNotificationsAdapter>();
+        services.AddSingleton<IDialogsProvider, MauiDialogsProvider>();
+        services.AddSingleton<IShareProvider, MauiShareProvider>();
+        services.AddSingleton<ILiveTilesManager, MauiLiveTilesManager>();
+        services.AddSingleton<IPinTileService, MauiPinTileService>();
+        services.AddSingleton<ICalendarExportProvider, MauiCalendarExportProvider>();
+
+        // The manga list is the same view model type as the anime list, under a key. This is what
+        // SimpleIoc's GetInstance<T>("manga") used to express. The constructor dependency is
+        // resolved from the container, the same as the default registration.
+        services.AddKeyedSingleton<AnimeListViewModel>("manga");
+
+        services.AddSingleton<MauiSettingsViewModel>();
+        services.AddSingleton<SettingsViewModelBase>(sp => sp.GetRequiredService<MauiSettingsViewModel>());
+
+        AppServices.Build();
     }
 }

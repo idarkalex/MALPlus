@@ -9,7 +9,7 @@ Thank you for your interest in contributing to **MAL+**! This project is a moder
 > 📖 **First time setting up?** Read our detailed step-by-step **[Development & Build Guide](docs/DEVELOPMENT_AND_BUILD.md)** covering everything from installing prerequisites to running on a physical device over USB or Wi-Fi.
 
 To build and run MAL+ locally, you will need:
-- **.NET 11 SDK** (preview/RC version pinned in `global.json`)
+- **.NET 11 SDK** (GA version pinned in `global.json`)
 - .NET MAUI Android workload (`dotnet workload install maui-android`)
 - **Android SDK** (API platforms 33, 34, 35, and 37 preview)
 - **JDK 21** (Microsoft OpenJDK recommended)

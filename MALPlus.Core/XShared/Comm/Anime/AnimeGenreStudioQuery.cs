@@ -36,7 +36,12 @@ namespace MALPlus.XShared.Comm.Anime
 
         public async Task<List<AnimeGeneralDetailsData>> GetAnime()
         {
-            var cacheKey = _genreMode ? $"genre_v11_{_genre}_{_page}" : $"studio_v11_{_studio}_{_page}";
+            // The mode is part of the key for the same reason it is part of the home cache key: a genre
+            // page fetched under one setting is not the answer to the question asked under another, and
+            // the served-from-cache shortcut below would hand it over untouched.
+            var cacheKey = _genreMode
+                ? $"genre_v12_{_genre}_{ContentFilter.CacheTag}_{_page}"
+                : $"studio_v12_{_studio}_{ContentFilter.CacheTag}_{_page}";
             var cacheRegion = _genreMode ? "AnimesByGenre" : "AnimesByStudio";
             var output = await DataCache.RetrieveData<List<AnimeGeneralDetailsData>>(cacheKey, cacheRegion, 1)
                          ?? new List<AnimeGeneralDetailsData>();
@@ -54,6 +59,13 @@ namespace MALPlus.XShared.Comm.Anime
 
                 foreach (var entry in items)
                 {
+                    // The query already refuses the explicit tier for Mature; this is the second line of
+                    // defence for a source that ignores the parameter or a response that predates the
+                    // setting, and it runs before the row is built so nothing downstream sees it.
+                    if (!ContentFilter.UsesSourceFilter &&
+                        ContentFilter.IsHiddenBySetting(GetString(entry, "rating")))
+                        continue;
+
                     output.Add(new AnimeGeneralDetailsData
                     {
                         Title = GetString(entry, "title"),

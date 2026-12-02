@@ -996,7 +996,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             {
                 var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
                 var shareUrl = XShared.BL.ShareManager.FormatShareUrls(url);
-                GalaSoft.MvvmLight.Ioc.SimpleIoc.Default.GetInstance<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
+                AppServices.Get<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
             }));
 
             rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy link to clipboard", "icon_copy",
@@ -3391,8 +3391,8 @@ private void HideVideoLoading()
             var nextTarget = commit ? 0 : (direction > 0 ? width : -width);
 
             await Task.WhenAll(
-                currentPanel.TranslateTo(currentTarget, 0, SwipeSettleLength, Easing.CubicOut),
-                nextPanel.TranslateTo(nextTarget, 0, SwipeSettleLength, Easing.CubicOut));
+                currentPanel.TranslateToAsync(currentTarget, 0, SwipeSettleLength, Easing.CubicOut),
+                nextPanel.TranslateToAsync(nextTarget, 0, SwipeSettleLength, Easing.CubicOut));
 
             if (commit && Vm != null)
             {
@@ -3590,8 +3590,8 @@ private void HideVideoLoading()
         TabContentHost.TranslationX = offset;
         TabContentHost.Opacity = 1;
         await Task.WhenAll(
-            TabContentHost.TranslateTo(0, 0, TabTransitionLength, Easing.CubicOut),
-            TabContentHost.FadeTo(1, TabTransitionLength / 2));
+            TabContentHost.TranslateToAsync(0, 0, TabTransitionLength, Easing.CubicOut),
+            TabContentHost.FadeToAsync(1, TabTransitionLength / 2));
     }
 
     private int? FindAdjacentVisibleTab(int current, int direction)

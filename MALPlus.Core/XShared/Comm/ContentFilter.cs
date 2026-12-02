@@ -44,22 +44,66 @@ namespace MALPlus.XShared.Comm
         /// </remarks>
         public static string Query(string query)
         {
-            var filter = UsesSourceFilter ? "sfw" : "sfw=false";
+            var filter = FilterFragment();
             var combined = string.IsNullOrWhiteSpace(query) ? filter : query + "&" + filter;
             return combined.Replace("&&", "&").Trim('&');
         }
 
         /// <summary>
-        ///     Adds content filtering parameters specifically tailored for Tenrai's seasonal anime endpoints,
-        ///     leveraging server-side `rating_exclude=rx` for Mature mode instead of discarding rows client-side.
+        ///     The content decision on its own, for the callers that assemble their query by hand.
         /// </summary>
-        public static string SeasonalFilter()
+        /// <remarks>
+        ///     The random and discovery queries build their parameter list piece by piece instead of
+        ///     handing a string to <see cref="Query"/>, which is how Mature mode ended up asking for
+        ///     <c>sfw=false</c> and nothing else: the server answered with the whole explicit tier and
+        ///     nothing dropped it. <c>rating_exclude=rx</c> is accepted by every Tenrai collection
+        ///     endpoint (anime, manga, top, schedules), measured: it took the airing rail from 366 rows
+        ///     to 303 and the top list from 30843 to 29194, and left the endpoints that have no rating
+        ///     to exclude untouched.
+        ///     <para>
+        ///     Safe is <c>sfw</c> because that is the only filter the source can express on its own;
+        ///     Mature asks for everything and refuses the explicit rating in the same breath.
+        ///     </para>
+        /// </remarks>
+        public static string FilterFragment()
         {
             if (Settings.ContentFilter == ContentFilterMode.Safe)
                 return "sfw";
             if (Settings.ContentFilter == ContentFilterMode.Mature)
                 return "sfw=false&rating_exclude=rx";
             return "sfw=false";
+        }
+
+        /// <summary>
+        ///     Adds content filtering parameters specifically tailored for Tenrai's seasonal anime endpoints,
+        ///     leveraging server-side `rating_exclude=rx` for Mature mode instead of discarding rows client-side.
+        /// </summary>
+        public static string SeasonalFilter() => FilterFragment();
+
+        /// <summary>
+        ///     True when a genre may be offered in a picker or picked at random under the current setting.
+        /// </summary>
+        /// <remarks>
+        ///     Hentai is the explicit tier wearing a genre label: MAL files almost all of it under
+        ///     <c>Rx - Hentai</c>, and the handful of entries in the genre that carry <c>R+</c> are still
+        ///     explicit work, so the middle setting does not offer it. Erotica is the suggestive end of
+        ///     the same scale and belongs to Mature; Safe refuses it along with the rest of the suggestive
+        ///     tier. A picker that offers a category the setting refuses would return an empty page, and
+        ///     an empty page reads as a broken screen rather than as a filter.
+        ///     <para>
+        ///     This is the pair with <see cref="AllowsMangaSubcategory"/>: one for the anime genre grid,
+        ///     one for the manga subcategory list, both reading the same setting.
+        ///     </para>
+        /// </remarks>
+        public static bool AllowsGenre(AnimeGenreSearch genre)
+        {
+            if (Settings.ContentFilter == ContentFilterMode.Unfiltered)
+                return true;
+            if (genre == AnimeGenreSearch.Hentai)
+                return false;
+            if (genre == AnimeGenreSearch.Erotica && Settings.ContentFilter == ContentFilterMode.Safe)
+                return false;
+            return true;
         }
 
         /// <summary>
