@@ -35,6 +35,10 @@ namespace MALPlus.XShared.ViewModels.Details
         /// </summary>
         public string AllEpisodesBind => AllEpisodes > 0 ? AllEpisodes.ToString() : "?";
 
+        public bool ShowHeroEpisodesChip => AnimeMode && !string.Equals(Type, "Movie", StringComparison.OrdinalIgnoreCase);
+
+        public string HeroEpisodesChipBind => AllEpisodes == 1 ? "1 EP" : $"{AllEpisodesBind} EPS";
+
         /// <summary>
         ///     The hero stepper is always on. It used to be bound to the inverse of
         ///     <c>AddAnimeVisibility</c>, so an entry that was not on the list showed no counter at

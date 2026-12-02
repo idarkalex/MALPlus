@@ -461,13 +461,28 @@ public static class AppUpdateService
                 AppLog.Warn("Update", $"Could not fetch remote release notes: {ex.Message}");
             }
 
-            if (string.IsNullOrWhiteSpace(changelogText))
-            {
-                changelogText = @"• Redesigned Discover hub with Today's Pick, personalized bento rails, and AnimeThemes / ANN integrations.
+            const string v081Highlights = @"v0.8.1
+• Redesigned Discover hub with Today's Pick, personalized bento rails, and AnimeThemes / ANN integrations.
 • Complete Windows Desktop Edition redesign with navigation sidebar, Quick Inspector drawer, and 2-column details view.
 • Unified poster & detailed list cards with custom tags, clickable episode/volume progress, and independent tag/note icons.
 • Full-screen cover viewer with pinch/double-tap zoom, save to Pictures, and share.
 • Fixed missing gray-flagged library entries, airing episode countdowns, startup tab loading, and Windows Quick Inspector stability.";
+
+            if (string.IsNullOrWhiteSpace(changelogText))
+            {
+                changelogText = @"v0.8.2 (Fixes & Polish)
+• Navigation & Tab Preloading: staggered background preloading for Anime, Manga, More, and Discover tabs so startup and tab switching stay smooth.
+• Discover & Windows Performance: virtualized mobile Discover rails, cached local hero blur backgrounds, and bounded in-memory poster caching on Windows.
+• Share Cards Coherence: hidden EP bars on Movies/One-shots and Plan to Watch/Read, proper Plan to Read & Volume labels, preserved Rewatch/Reread counts, and real status on score-only edits.
+• Rounded Share Card PNGs & Share Preview: exported directly with rounded transparent corners, larger borderless preview, cleaner message box, and full-fit popup without scrolling.
+• Visual Studio Onboarding: shown once on startup for v0.8.2 while keeping existing user settings untouched.
+
+" + v081Highlights;
+            }
+            else if (AppInfo.VersionString == "0.8.2" &&
+                     !changelogText.Contains("0.8.1", StringComparison.OrdinalIgnoreCase))
+            {
+                changelogText = $"{changelogText.TrimEnd()}\n\n{v081Highlights}";
             }
 
             await OptionsSheetHost.ShowChangelogAsync(

@@ -18,7 +18,51 @@ public class StringToImageSourceConverter : IValueConverter
     private static readonly ConcurrentDictionary<string, FileImageSource> LocalSources = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, byte> DownloadStarted = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, string> UrlToPath = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, byte> ExistingCacheFiles = new(StringComparer.OrdinalIgnoreCase);
+    private static volatile bool _cacheIndexReady;
+    private static int _cacheIndexStarted;
     private static readonly Lazy<string> CacheDir = new(() => FileSystem.CacheDirectory);
+
+    static StringToImageSourceConverter()
+    {
+        EnsureCacheIndexStarted();
+    }
+
+    private static void EnsureCacheIndexStarted()
+    {
+        if (Interlocked.CompareExchange(ref _cacheIndexStarted, 1, 0) != 0)
+            return;
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var dir = CacheDir.Value;
+                if (Directory.Exists(dir))
+                {
+                    foreach (var file in Directory.EnumerateFiles(dir, "*.img"))
+                        ExistingCacheFiles.TryAdd(file, 0);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                _cacheIndexReady = true;
+            }
+        });
+    }
+
+    private static void TrimCachesIfNeeded()
+    {
+        if (LocalSources.Count > 800)
+            LocalSources.Clear();
+        if (Sources.Count > 800)
+            Sources.Clear();
+        if (UrlToPath.Count > 1500)
+            UrlToPath.Clear();
+    }
 
     public static event Action<string> ImageDownloaded;
 
@@ -70,9 +114,14 @@ public class StringToImageSourceConverter : IValueConverter
         // With a stable cache name the file can already be on disk from a previous
         // session, so serve it immediately instead of going back to the network.
         // Cache path calculation is memoized to avoid JNI calls to FileSystem and repeated SHA1 hashing.
+        TrimCachesIfNeeded();
         var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
-        if (File.Exists(path))
+        var existsOnDisk = _cacheIndexReady
+            ? ExistingCacheFiles.ContainsKey(path)
+            : ExistingCacheFiles.ContainsKey(path) || File.Exists(path);
+        if (existsOnDisk)
         {
+            ExistingCacheFiles.TryAdd(path, 0);
             var cached = new FileImageSource { File = path };
             LocalSources[url] = cached;
             return cached;
@@ -126,6 +175,20 @@ public class StringToImageSourceConverter : IValueConverter
     {
         var hash = System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(url));
         return System.Convert.ToHexString(hash).ToLowerInvariant() + ".img";
+    }
+
+    public static string TryGetCachedFilePath(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+        url = CleanCacheKeyUrl(url);
+        var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
+        if (ExistingCacheFiles.ContainsKey(path) || File.Exists(path))
+        {
+            ExistingCacheFiles.TryAdd(path, 0);
+            return path;
+        }
+        return null;
     }
 
     public static async Task PrewarmUrlAsync(string url)
@@ -184,6 +247,7 @@ public class StringToImageSourceConverter : IValueConverter
                         if (bytes == null || bytes.Length == 0 || LooksLikeHtml(bytes))
                             return;
                         await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                        ExistingCacheFiles.TryAdd(path, 0);
                         downloadedNow = true;
                     }
                 }

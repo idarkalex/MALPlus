@@ -1067,8 +1067,8 @@
                                 <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
                             <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                    IsVisible="{Binding AnimeMode}">
-                                <Label Text="{Binding AllEpisodesBind, StringFormat='{0} EPS'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                                    IsVisible="{Binding ShowHeroEpisodesChip}">
+                                <Label Text="{Binding HeroEpisodesChipBind}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
                             <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
@@ -1111,28 +1111,28 @@
                             </Grid>
 
                             <!-- Compact rectangular squircle stepper (Option B: subtle translucent minus, signature blue plus) -->
-                            <Border Grid.Column="1" StrokeShape="RoundRectangle 7"
+                            <Border Grid.Column="1" StrokeShape="RoundRectangle 8"
                                     BackgroundColor="#59000000" Stroke="#33FFFFFF" StrokeThickness="1"
-                                    Padding="0" VerticalOptions="End" HeightRequest="28"
+                                    Padding="0" VerticalOptions="Fill" MinimumHeightRequest="0"
                                     IsVisible="{Binding IsEpisodeStepperVisible}">
-                                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" IsClippedToBounds="True">
+                                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" VerticalOptions="Fill" IsClippedToBounds="True">
                                     <Button Grid.Column="0" Command="{Binding DecrementEpsCommand}"
                                             IsVisible="{Binding IsDecrementButtonEnabled}"
-                                            FontFamily="InterBold" FontSize="14" Text="−"
+                                            FontFamily="InterBold" FontSize="16" Text="−"
                                             BackgroundColor="#26FFFFFF" TextColor="#D1D5DB" BorderWidth="0" CornerRadius="0"
-                                            WidthRequest="28" HeightRequest="28" Padding="0" />
-                                    <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="12"
+                                            WidthRequest="34" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0" />
+                                    <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="13"
                                            TextColor="White" VerticalOptions="Center" HorizontalOptions="Center" VerticalTextAlignment="Center"
-                                           Padding="8,0">
+                                           Padding="10,0">
                                         <Label.GestureRecognizers>
                                             <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                         </Label.GestureRecognizers>
                                     </Label>
                                     <Button Grid.Column="2" Command="{Binding IncrementEpsCommand}"
                                             IsVisible="{Binding IsIncrementButtonEnabled}"
-                                            FontFamily="InterBold" FontSize="15" Text="+"
+                                            FontFamily="InterBold" FontSize="17" Text="+"
                                             BackgroundColor="{StaticResource EmAccent}" TextColor="White" BorderWidth="0" CornerRadius="0"
-                                            WidthRequest="28" HeightRequest="28" Padding="0" />
+                                            WidthRequest="34" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0" />
                                 </Grid>
                             </Border>
                         </Grid>

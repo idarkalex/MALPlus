@@ -23,6 +23,8 @@ namespace MALPlus.XShared.BL
 
         public List<AnimeItemAbstraction> AllLoadedAuthAnimeItems { get; set; } = new List<AnimeItemAbstraction>();
         public List<AnimeItemAbstraction> AllLoadedAuthMangaItems { get; set; } = new List<AnimeItemAbstraction>();
+        public bool HasLoadedAuthAnimeLibrary { get; set; }
+        public bool HasLoadedAuthMangaLibrary { get; set; }
         public List<AnimeItemAbstraction> AllLoadedSeasonalAnimeItems { get; set; } = new List<AnimeItemAbstraction>();
         public List<AnimeItemAbstraction> AllLoadedSeasonalMangaItems { get; set; } = new List<AnimeItemAbstraction>();
 
@@ -52,6 +54,8 @@ namespace MALPlus.XShared.BL
             AllLoadedMangaItemAbstractions.Clear();
             AllLoadedSeasonalAnimeItems.Clear();
             AllLoadedSeasonalMangaItems.Clear();
+            HasLoadedAuthAnimeLibrary = false;
+            HasLoadedAuthMangaLibrary = false;
         }
 
         public async Task EnsureOthersLibraryLoadedAsync(string user)

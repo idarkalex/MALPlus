@@ -131,18 +131,25 @@ namespace MALPlus.XShared.BL
 
                 if (statusDiff.diff != null)
                 {
-                    statusText = FormatStatus(statusDiff.diff.NewStatus, statusDiff.diff.IsAnime);
+                    if (statusDiff.diff.NewStatus == AnimeStatus.Completed && statusDiff.diff.RewatchCount > 0)
+                        statusText = statusDiff.diff.IsAnime ? $"Rewatched {statusDiff.diff.RewatchCount}×" : $"Reread {statusDiff.diff.RewatchCount}×";
+                    else
+                        statusText = FormatStatus(statusDiff.diff.NewStatus, statusDiff.diff.IsAnime);
                 }
                 else if (rewatchDiff.diff != null)
                 {
                     if (rewatchDiff.e == ShareEvent.StartedRewatching)
                         statusText = rewatchDiff.diff.IsAnime ? "Rewatching" : "Rereading";
                     else
-                        statusText = $"Rewatched {rewatchDiff.diff.RewatchCount}×";
+                        statusText = rewatchDiff.diff.IsAnime ? $"Rewatched {rewatchDiff.diff.RewatchCount}×" : $"Reread {rewatchDiff.diff.RewatchCount}×";
                 }
                 else if (epDiff.diff != null)
                 {
                     statusText = epDiff.diff.IsAnime ? "Watching" : "Reading";
+                }
+                else if (primaryDiff.NewStatus != 0)
+                {
+                    statusText = FormatStatus(primaryDiff.NewStatus, primaryDiff.IsAnime);
                 }
 
                 if (epDiff.diff != null)
@@ -178,12 +185,23 @@ namespace MALPlus.XShared.BL
                     ?? primaryDiff.TotalEpisodes;
 
                 float globalScore = primaryDiff.GlobalScore;
-                if (globalScore <= 0 && statusDiff.diff?.GlobalScore > 0)
-                    globalScore = statusDiff.diff.GlobalScore;
-                if (globalScore <= 0 && epDiff.diff?.GlobalScore > 0)
-                    globalScore = epDiff.diff.GlobalScore;
-                if (globalScore <= 0 && scoreDiff.diff?.GlobalScore > 0)
-                    globalScore = scoreDiff.diff.GlobalScore;
+                if (globalScore <= 0)
+                {
+                    foreach (var item in _lastEvents)
+                    {
+                        if (item.diff?.GlobalScore > 0)
+                        {
+                            globalScore = item.diff.GlobalScore;
+                            break;
+                        }
+                    }
+                }
+                if (globalScore <= 0 && DataCache.TryRetrieveDataForId(primaryDiff.Id, out var cachedMeta) && cachedMeta.GlobalScore > 0)
+                    globalScore = cachedMeta.GlobalScore;
+
+                var seasonTag = !string.IsNullOrWhiteSpace(primaryDiff.SeasonTag)
+                    ? primaryDiff.SeasonTag
+                    : _lastEvents.Select(x => x.diff?.SeasonTag).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
 
                 if (statusText != null && statusText.Equals("completed", StringComparison.OrdinalIgnoreCase) && total > 0 && watched == 0)
                 {
@@ -195,16 +213,17 @@ namespace MALPlus.XShared.BL
                     Id = primaryDiff.Id,
                     Title = primaryDiff.Title,
                     IsAnime = primaryDiff.IsAnime,
+                    IsVolumes = epDiff.diff?.IsVolumes ?? primaryDiff.IsVolumes,
                     ImageUrl = primaryDiff.ImageUrl,
                     Type = primaryDiff.Type ?? (primaryDiff.IsAnime ? "Anime" : "Manga"),
-                    SeasonTag = primaryDiff.SeasonTag,
+                    SeasonTag = seasonTag,
                     StatusText = statusText,
                     ProgressText = progressText,
                     Score = score,
                     GlobalScore = globalScore,
                     WatchedEpisodes = watched,
                     TotalEpisodes = total,
-                    RewatchCount = rewatchDiff.diff?.RewatchCount ?? 0,
+                    RewatchCount = rewatchDiff.diff?.RewatchCount ?? statusDiff.diff?.RewatchCount ?? primaryDiff.RewatchCount,
                     ShareText = msg,
                     Url = primaryDiff.Url
                 };

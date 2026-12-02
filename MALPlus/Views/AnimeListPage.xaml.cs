@@ -931,7 +931,11 @@ Season? routeSeason = null, int? routeYear = null)
 #else
             StatusWordGroup.IsVisible = isList || byGenre || byStudio;
 #endif
+#if WINDOWS
             SeasonSelectors.IsVisible = seasonal;
+#else
+            SeasonSelectors.IsVisible = seasonal && !_panelFilterOpen;
+#endif
             TypeSelector.IsVisible = topPanel;
             if (topPanel)
             {
@@ -976,8 +980,10 @@ Season? routeSeason = null, int? routeYear = null)
             // status chevron goes away and the sort control takes its place.
             if (StatusChevronButton != null)
                 StatusChevronButton.IsVisible = !(byGenre || byStudio);
+            var topMangaOrAdapted = _lastMode == (int)AnimeListWorkModes.TopManga ||
+                                    _lastMode == (int)AnimeListWorkModes.MangaAdapted;
             if (SortButton != null)
-                SortButton.IsVisible = StatusBar.IsVisible && (isList || byGenre || byStudio);
+                SortButton.IsVisible = StatusBar.IsVisible && (isList || byGenre || byStudio || seasonal || topMangaOrAdapted);
             UpdatePanelBackNavigation();
         }
         catch (Exception ex)
@@ -1198,13 +1204,27 @@ Season? routeSeason = null, int? routeYear = null)
 
             var isManga = _lastMode == (int)AnimeListWorkModes.Manga;
             var unitsLabel = isManga ? "Volumes / Chapters" : "Episodes";
+            var seasonal = _lastMode == (int)AnimeListWorkModes.SeasonalAnime;
+            var topMangaOrAdapted = _lastMode == (int)AnimeListWorkModes.TopManga ||
+                                    _lastMode == (int)AnimeListWorkModes.MangaAdapted;
             var catalogue = _lastMode == (int)AnimeListWorkModes.AnimeByGenre ||
-                            _lastMode == (int)AnimeListWorkModes.AnimeByStudio;
+                            _lastMode == (int)AnimeListWorkModes.AnimeByStudio ||
+                            seasonal ||
+                            topMangaOrAdapted;
 
             // A catalogue has no personal score, watch history or completion date, so those rows
             // would sort every card by the same zero. Only the fields the source actually fills
             // are offered.
-            var choices = catalogue
+            var choices = topMangaOrAdapted
+                ? new (string Label, SortOptions Option, bool Descending)[]
+                {
+                    ("Default order", SortOptions.SortNothing, false),
+                    ("Title (A → Z)", SortOptions.SortTitle, false),
+                    ("Title (Z → A)", SortOptions.SortTitle, true),
+                    ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
+                    ("Community score (Lowest first)", SortOptions.SortGlobalScore, false)
+                }
+                : catalogue
                 ? new (string Label, SortOptions Option, bool Descending)[]
                 {
                     ("Default order", SortOptions.SortNothing, false),
@@ -1230,7 +1250,9 @@ Season? routeSeason = null, int? routeYear = null)
 
             var rows = choices.Select(c =>
             {
-                var isSelected = (c.Option == currentOption && c.Descending == currentDesc);
+                var isSelected = c.Option == SortOptions.SortNothing
+                    ? currentOption == SortOptions.SortNothing
+                    : (c.Option == currentOption && c.Descending == currentDesc);
                 return new OptionsSheetItem(c.Label, null, action: () =>
                 {
                     _customSortOption = c.Option;
@@ -1247,7 +1269,11 @@ Season? routeSeason = null, int? routeYear = null)
                 }, value: isSelected ? "✓" : null);
             }).ToList();
 
-            var currentStatusLabel = StatusLabel?.Text;
+            var currentStatusLabel = seasonal
+                ? $"{_shownSeason} {_shownYear}"
+                : topMangaOrAdapted
+                    ? TypeLabel?.Text
+                    : StatusLabel?.Text;
             var subtitle = catalogue
                 ? $"Change the order of {currentStatusLabel}".TrimEnd()
                 : Settings.IndividualSortPerList && !string.IsNullOrWhiteSpace(currentStatusLabel)
@@ -2575,23 +2601,31 @@ case AnimeListWorkModes.SeasonalAnime:
         {
             rows.Add(new MALPlus.Controls.OptionsSheetItem("Share my progress", "icon_user", action: async () =>
             {
+                var isVolumes = !isAnime && XShared.Utils.Settings.MangaFocusVolumes;
+                var watched = vm.MyEpisodesFocused;
+                var total = vm.AllEpisodesFocused;
+                var statusText = vm.IsRewatching
+                    ? (isAnime ? "Rewatching" : "Rereading")
+                    : vm.MyStatus.ToString();
                 var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
-                    vm.Title, vm.Id, isAnime, vm.MyStatus.ToString(), (int)vm.MyScore, vm.MyEpisodes, vm.AllEpisodes);
+                    vm.Title, vm.Id, isAnime, statusText, (int)vm.MyScore, watched, total);
                 var url = $"https://myanimelist.net/{(isAnime ? "anime" : "manga")}/{vm.Id}";
                 var model = new MALPlus.Models.Models.Anime.ShareCardModel
                 {
                     Id = vm.Id,
                     Title = vm.Title,
                     IsAnime = isAnime,
+                    IsVolumes = isVolumes,
                     ImageUrl = XShared.Utils.MalImageUrl.Normalize(vm.ImgUrl),
                     Score = (int)vm.MyScore,
                     GlobalScore = vm.GlobalScore,
                     Type = vm.Type,
                     SeasonTag = vm.SeasonTag,
-                    WatchedEpisodes = vm.MyEpisodes,
-                    TotalEpisodes = vm.AllEpisodes,
-                    StatusText = vm.MyStatus.ToString(),
-                    ProgressText = vm.AllEpisodes > 0 ? $"{vm.MyEpisodes}/{vm.AllEpisodes}" : $"{vm.MyEpisodes} eps",
+                    WatchedEpisodes = watched,
+                    TotalEpisodes = total,
+                    RewatchCount = vm.RewatchingCount,
+                    StatusText = statusText,
+                    ProgressText = total > 0 ? $"{watched}/{total}" : $"{watched} {(isAnime ? "eps" : (isVolumes ? "vol" : "ch"))}",
                     ShareText = msg,
                     Url = url
                 };

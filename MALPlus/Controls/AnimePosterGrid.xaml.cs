@@ -254,9 +254,18 @@ public partial class AnimePosterGrid : ContentView
         if (e.LastVisibleItemIndex < 0 || _airWarmed == 0)
             return;
         var lastItem = MapVisibleIndexToItemIndex(e.LastVisibleItemIndex);
-        if (lastItem >= _airWarmed - AirWarmWindow / 2)
-            WarmAirTimes();
+        if (lastItem >= _airWarmed - AirWarmWindow / 2 && !_airWarmPending)
+        {
+            _airWarmPending = true;
+            Dispatcher.Dispatch(() =>
+            {
+                _airWarmPending = false;
+                WarmAirTimes();
+            });
+        }
     }
+
+    private bool _airWarmPending;
 
     public static readonly BindableProperty SpanProperty =
         BindableProperty.Create(nameof(Span), typeof(int), typeof(AnimePosterGrid), 0,
@@ -713,6 +722,9 @@ public partial class AnimePosterGrid : ContentView
                 };
             }
 
+            if (ItemsView.ItemSizingStrategy != ItemSizingStrategy.MeasureAllItems)
+                ItemsView.ItemSizingStrategy = ItemSizingStrategy.MeasureAllItems;
+
             if (!ReferenceEquals(_appliedTemplate, listTemplate))
             {
                 _appliedTemplate = listTemplate;
@@ -921,6 +933,8 @@ public partial class AnimePosterGrid : ContentView
         // every card again. That is what a scroll through already-loaded posters was stuttering against:
         // nothing about the grid had changed, but all of it was being rebuilt on every row that arrived.
         var wantedTemplate = CellTemplate ?? (DataTemplate)Root.Resources["DefaultCellTemplate"];
+        if (ItemsView.ItemSizingStrategy != ItemSizingStrategy.MeasureFirstItem)
+            ItemsView.ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem;
         if (!ReferenceEquals(_appliedTemplate, wantedTemplate))
         {
             _appliedTemplate = wantedTemplate;

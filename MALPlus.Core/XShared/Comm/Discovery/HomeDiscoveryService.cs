@@ -385,6 +385,15 @@ namespace MALPlus.XShared.Comm.Discovery
             return CalendarTimeZone.ToZone(nextUtc, CalendarTimeZone.Resolved).Date == localDay.Date;
         }
 
+        public static async Task<bool> HasFreshDailyPickAsync()
+        {
+            var cacheKey = $"personalized_{CurrentDayKey()}_{CurrentCacheTag()}";
+            var cached = await SafeRetrieveCacheAsync<HomePersonalizedResult>(cacheKey).ConfigureAwait(false);
+            return cached?.Payload?.ForYouItems != null &&
+                   cached.Payload.ForYouItems.Count > 0 &&
+                   (DateTime.UtcNow - cached.FetchedUtc).TotalHours < DailyRailTtlHours;
+        }
+
         public static Task WarmFeedCacheAsync(
             IReadOnlyList<AnimeItemAbstraction> animeLibrary,
             IReadOnlyList<AnimeItemAbstraction> mangaLibrary,
@@ -500,10 +509,13 @@ namespace MALPlus.XShared.Comm.Discovery
                 if (cachedPers.Payload.ForYouItems.Count > 0)
                 {
                     preloadedPersonalized = cachedPers.Payload;
-                    var pick = cachedPers.Payload.ForYouItems[0];
-                    TryClaimShown(pick.Id);
-                    emittedDailyPick = true;
-                    onDailyMatchReady?.Invoke(pick);
+                    if (persFresh)
+                    {
+                        var pick = cachedPers.Payload.ForYouItems[0];
+                        TryClaimShown(pick.Id);
+                        emittedDailyPick = true;
+                        onDailyMatchReady?.Invoke(pick);
+                    }
 
                     var forYouRailItems = DedupItems(cachedPers.Payload.ForYouItems, minCount: 6);
                     if (forYouRailItems.Count > 0)
@@ -636,6 +648,7 @@ namespace MALPlus.XShared.Comm.Discovery
 
             // Fast exit if EVERYTHING needed is already cached & enriched
             var allRailsCached = preloadedPersonalized != null &&
+                                 !persStale &&
                                  preloadedTrending != null &&
                                  preloadedSpotlight != null &&
                                  preloadedRising != null;

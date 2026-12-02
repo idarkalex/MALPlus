@@ -959,23 +959,31 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             {
                 rows.Add(new MALPlus.Controls.OptionsSheetItem("Share my progress", "icon_user", action: async () =>
                 {
+                    var isVolumes = !vm.AnimeMode && XShared.Utils.Settings.MangaFocusVolumes;
+                    var watched = isVolumes ? vm.MyVolumes : vm.MyEpisodes;
+                    var total = isVolumes ? vm.AllVolumes : vm.AllEpisodes;
+                    var statusText = vm.IsRewatching
+                        ? (vm.AnimeMode ? "Rewatching" : "Rereading")
+                        : vm.MyStatus.ToString();
                     var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
-                        vm.Title, vm.Id, vm.AnimeMode, vm.MyStatus.ToString(), (int)vm.MyScore, vm.MyEpisodes, vm.AllEpisodes);
+                        vm.Title, vm.Id, vm.AnimeMode, statusText, (int)vm.MyScore, watched, total);
                     var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
                     var model = new MALPlus.Models.Models.Anime.ShareCardModel
                     {
                         Id = vm.Id,
                         Title = vm.Title,
                         IsAnime = vm.AnimeMode,
+                        IsVolumes = isVolumes,
                         ImageUrl = vm.DetailImage,
                         Score = (int)vm.MyScore,
                         GlobalScore = vm.GlobalScore,
                         Type = vm.Type,
                         SeasonTag = !string.IsNullOrWhiteSpace(vm.GeneralSeason) ? vm.GeneralSeason : vm.StartYear,
-                        WatchedEpisodes = vm.MyEpisodes,
-                        TotalEpisodes = vm.AllEpisodes,
-                        StatusText = vm.MyStatus.ToString(),
-                        ProgressText = vm.AllEpisodes > 0 ? $"{vm.MyEpisodes}/{vm.AllEpisodes}" : $"{vm.MyEpisodes} eps",
+                        WatchedEpisodes = watched,
+                        TotalEpisodes = total,
+                        RewatchCount = vm.RewatchCount,
+                        StatusText = statusText,
+                        ProgressText = total > 0 ? $"{watched}/{total}" : $"{watched} {(vm.AnimeMode ? "eps" : (isVolumes ? "vol" : "ch"))}",
                         ShareText = msg,
                         Url = url
                     };
@@ -3830,8 +3838,19 @@ private void HideVideoLoading()
 
         _lastProgressiveAppendTimestamp = now;
         _lastProgressiveAppendScrollY = e.ScrollY;
-        AppendNextProgressiveChunk();
+        if (!_progressiveAppendQueued)
+        {
+            _progressiveAppendQueued = true;
+            Dispatcher.Dispatch(() =>
+            {
+                _progressiveAppendQueued = false;
+                AppendNextProgressiveChunk();
+            });
+        }
     }
+
+    private bool _progressiveAppendQueued;
+    private double _lastHeroProgress = double.NaN;
 
     private void ResetHeaderLayoutState()
     {
@@ -3846,6 +3865,7 @@ private void HideVideoLoading()
             TabContentHost.TranslationX = 0;
         if (TabContentHost != null)
             TabContentHost.TranslationY = 0;
+        _lastHeroProgress = double.NaN;
         ApplyHeroState(0);
         Dispatcher.Dispatch(UpdateHeaderSpacer);
     }
@@ -3910,14 +3930,23 @@ private void HideVideoLoading()
     private void ApplyHeroState(double scrollY)
     {
 #if WINDOWS
+        var clamped = Math.Clamp(scrollY, 0.0, Math.Max(0.0, HeroCollapseRange));
+        if (!double.IsNaN(_lastHeroProgress) && Math.Abs(clamped - _lastHeroProgress) < 0.25)
+            return;
+        _lastHeroProgress = clamped;
+
         if (HeaderFlow != null)
-            HeaderFlow.TranslationY = -Math.Min(scrollY, HeroCollapseRange);
+            HeaderFlow.TranslationY = -clamped;
         if (HeroScrim != null)
-            HeroScrim.Opacity = Math.Clamp(scrollY / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
+            HeroScrim.Opacity = Math.Clamp(clamped / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
 #else
         if (HeaderFlow == null || HeroContainer == null || PosterContainer == null || HeroScrim == null)
             return;
         var progress = GetCollapseProgress(scrollY);
+        if (!double.IsNaN(_lastHeroProgress) && Math.Abs(progress - _lastHeroProgress) < 0.001)
+            return;
+        _lastHeroProgress = progress;
+
         var offset = HeroCollapseRange * progress;
         HeaderFlow.TranslationY = -offset;
         var targetScale = GetPosterTargetScale();

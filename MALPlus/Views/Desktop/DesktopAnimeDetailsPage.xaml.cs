@@ -590,8 +590,14 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         {
             rows.Add(new OptionsSheetItem("Share my progress", "icon_user", action: async () =>
             {
+                var isVolumes = !vm.AnimeMode && XShared.Utils.Settings.MangaFocusVolumes;
+                var watched = isVolumes ? vm.MyVolumes : vm.MyEpisodes;
+                var total = isVolumes ? vm.AllVolumes : vm.AllEpisodes;
+                var statusText = vm.IsRewatching
+                    ? (vm.AnimeMode ? "Rewatching" : "Rereading")
+                    : vm.MyStatus.ToString();
                 var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
-                    vm.Title, vm.Id, vm.AnimeMode, vm.MyStatus.ToString(), (int)vm.MyScore, vm.MyEpisodes, vm.AllEpisodes);
+                    vm.Title, vm.Id, vm.AnimeMode, statusText, (int)vm.MyScore, watched, total);
                 var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
                 DetailsSheet.Dismiss();
                 await OptionsSheetHost.ShowSharePreviewAsync(new ShareCardModel
@@ -599,15 +605,17 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
                     Id = vm.Id,
                     Title = vm.Title,
                     IsAnime = vm.AnimeMode,
+                    IsVolumes = isVolumes,
                     ImageUrl = vm.DetailImage,
                     Score = (int)vm.MyScore,
                     GlobalScore = vm.GlobalScore,
                     Type = vm.Type,
                     SeasonTag = !string.IsNullOrWhiteSpace(vm.GeneralSeason) ? vm.GeneralSeason : vm.StartYear,
-                    WatchedEpisodes = vm.MyEpisodes,
-                    TotalEpisodes = vm.AllEpisodes,
-                    StatusText = vm.MyStatus.ToString(),
-                    ProgressText = vm.AllEpisodes > 0 ? $"{vm.MyEpisodes}/{vm.AllEpisodes}" : $"{vm.MyEpisodes} eps",
+                    WatchedEpisodes = watched,
+                    TotalEpisodes = total,
+                    RewatchCount = vm.RewatchCount,
+                    StatusText = statusText,
+                    ProgressText = total > 0 ? $"{watched}/{total}" : $"{watched} {(vm.AnimeMode ? "eps" : (isVolumes ? "vol" : "ch"))}",
                     ShareText = msg,
                     Url = url
                 });

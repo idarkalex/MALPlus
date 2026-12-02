@@ -26,10 +26,34 @@ public partial class DiscoverHomeTestPage : ContentPage
         public VerticalStackLayout Root { get; init; }
         public HorizontalStackLayout CardsHost { get; init; }
         public ScrollView Scroll { get; init; }
+        public CollectionView RailCollection { get; init; }
         public HomeRail Rail { get; set; }
         public int RenderedCount { get; set; }
         public bool Appending { get; set; }
     }
+
+#if !WINDOWS
+    private sealed class DiscoverRailCardItem : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public DiscoveryItem Item { get; init; }
+        public AnimeItemViewModel Vm { get; init; }
+        public double CardWidth { get; init; }
+        public double CardHeight { get; set; }
+        public string PosterUrl { get; init; }
+        public string Title { get; init; }
+        public string TypeTag { get; init; }
+        public string ScoreTag { get; init; }
+        public string SeasonTag { get; init; }
+        public string BottomAirTag { get; set; }
+        public string BadgeAccent { get; set; }
+        public Color BadgeAccentColor { get; set; }
+        public string BadgeMain { get; set; }
+
+        public void NotifyAllChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+#endif
 
     private const int InitialRailCardCount = 5;
     private const int IncrementalRailCardBatch = 5;
@@ -111,6 +135,29 @@ public partial class DiscoverHomeTestPage : ContentPage
 
         foreach (var entry in _railViews.Values)
         {
+            if (entry.RailCollection != null)
+            {
+                if (Math.Abs(entry.RailCollection.HeightRequest - (targetHeight + 6d)) > 0.5)
+                    entry.RailCollection.HeightRequest = targetHeight + 6d;
+#if !WINDOWS
+                if (entry.RailCollection.ItemsSource is IEnumerable<DiscoverRailCardItem> items)
+                {
+                    foreach (var it in items)
+                    {
+                        if (Math.Abs(it.CardHeight - targetHeight) > 0.5)
+                        {
+                            it.CardHeight = targetHeight;
+                            it.NotifyAllChanged();
+                        }
+                    }
+                }
+#endif
+                continue;
+            }
+
+            if (entry.CardsHost == null)
+                continue;
+
             foreach (var child in entry.CardsHost.Children)
             {
                 if (child is AnimePosterCard card && Math.Abs(card.HeightRequest - targetHeight) > 0.5)
@@ -194,7 +241,9 @@ public partial class DiscoverHomeTestPage : ContentPage
                     if (continueRail.Items.Count > 0 && !ct.IsCancellationRequested)
                         MainThread.BeginInvokeOnMainThread(() => EnqueueRail(continueRail));
 
-                    if (string.Equals(_dailyPickItem?.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase) &&
+                    if ((string.Equals(_dailyPickItem?.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase) ||
+                         _dailyPickItem == null ||
+                         !await HomeDiscoveryService.HasFreshDailyPickAsync().ConfigureAwait(false)) &&
                         !ct.IsCancellationRequested)
                     {
                         await HomeDiscoveryService.LoadHomeFeedAsync(
@@ -466,9 +515,9 @@ public partial class DiscoverHomeTestPage : ContentPage
             HeroSeasonChip.IsVisible = false;
         }
 
-        if (item.AllEpisodes > 0)
+        if (item.AllEpisodes > 0 && !string.Equals(item.Type, "Movie", StringComparison.OrdinalIgnoreCase))
         {
-            HeroEpsChip.Text = $"{item.AllEpisodes} EPS";
+            HeroEpsChip.Text = item.AllEpisodes == 1 ? "1 EP" : $"{item.AllEpisodes} EPS";
             HeroEpsChip.IsVisible = true;
         }
         else
@@ -617,6 +666,13 @@ public partial class DiscoverHomeTestPage : ContentPage
 
             var oldItems = existing.Rail?.Items;
             existing.Rail = rail;
+#if !WINDOWS
+            if (existing.RailCollection != null)
+            {
+                existing.RailCollection.ItemsSource = BuildDiscoverRailItems(rail.Items);
+                return;
+            }
+#endif
             var targetCount = Math.Min(Math.Max(existing.RenderedCount, InitialRailCardCount), rail.Items.Count);
             for (int i = 0; i < targetCount; i++)
             {
@@ -646,6 +702,77 @@ public partial class DiscoverHomeTestPage : ContentPage
 
         var accent = ThemeColor("EmAccent", "#0066FF");
 
+#if !WINDOWS
+        var posterHeight = AnimePosterGrid.DefaultCellHeight;
+        var cellWidth = Math.Round(posterHeight * AnimePosterGrid.PosterAspect);
+        var cellHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
+        var railItems = BuildDiscoverRailItems(rail.Items);
+
+        var railCollection = new CollectionView
+        {
+            HeightRequest = cellHeight + 6d,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            SelectionMode = SelectionMode.None,
+            ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem,
+            ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Horizontal)
+            {
+                ItemSpacing = 10
+            },
+            ItemTemplate = CreateDiscoverRailCardTemplate(),
+            ItemsSource = railItems
+        };
+
+        var titleLabel = new Label
+        {
+            Text = rail.Title,
+            FontFamily = "InterBold",
+            FontSize = 17,
+            TextColor = ThemeColor("BrushText", "#FFFFFF"),
+            VerticalOptions = LayoutOptions.Center,
+            MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation
+        };
+
+        var headerLeft = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitionCollection
+            {
+                new ColumnDefinition(GridLength.Auto),
+                new ColumnDefinition(GridLength.Star)
+            },
+            ColumnSpacing = 10,
+            VerticalOptions = LayoutOptions.Center
+        };
+        headerLeft.Add(new BoxView
+        {
+            WidthRequest = 3,
+            HeightRequest = 18,
+            CornerRadius = 2,
+            Color = accent,
+            VerticalOptions = LayoutOptions.Center
+        }, 0, 0);
+        headerLeft.Add(titleLabel, 1, 0);
+
+        var root = new VerticalStackLayout
+        {
+            Spacing = 9,
+            Children = { headerLeft, railCollection }
+        };
+
+        var state = new RailRenderState
+        {
+            Root = root,
+            RailCollection = railCollection,
+            Rail = rail,
+            RenderedCount = railItems.Count
+        };
+
+        _railViews[rail.Id] = state;
+        if (rail.Id == "continue")
+            ContinueHost.Children.Add(root);
+        else
+            InsertRailSorted(root);
+#else
         var cardsHost = new HorizontalStackLayout
         {
             Spacing = 10,
@@ -719,9 +846,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         };
 
         hScroll.SizeChanged += (_, _) => EnsureRailFillsViewport(state);
-#if WINDOWS
         AttachDesktopCarouselHandlers(hScroll, state);
-#endif
 
         _railViews[rail.Id] = state;
         if (rail.Id == "continue")
@@ -729,6 +854,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         else
             InsertRailSorted(root);
         EnsureRailFillsViewport(state);
+#endif
     }
 
 #if WINDOWS
@@ -988,6 +1114,122 @@ public partial class DiscoverHomeTestPage : ContentPage
         else
             RailsHost.Children.Insert(targetIndex, railRoot);
     }
+
+#if !WINDOWS
+    private DataTemplate CreateDiscoverRailCardTemplate() => new(() =>
+    {
+        var posterCard = new AnimePosterCard
+        {
+            QuickStepEnabled = false,
+            CornerRadius = 10,
+            TitleOverlay = true,
+            BadgeVisible = true
+        };
+        posterCard.SetBinding(VisualElement.WidthRequestProperty, nameof(DiscoverRailCardItem.CardWidth));
+        posterCard.SetBinding(VisualElement.HeightRequestProperty, nameof(DiscoverRailCardItem.CardHeight));
+        posterCard.SetBinding(AnimePosterCard.PosterUrlProperty, nameof(DiscoverRailCardItem.PosterUrl));
+        posterCard.SetBinding(AnimePosterCard.TitleProperty, nameof(DiscoverRailCardItem.Title));
+        posterCard.SetBinding(AnimePosterCard.TypeTagProperty, nameof(DiscoverRailCardItem.TypeTag));
+        posterCard.SetBinding(AnimePosterCard.ScoreTagProperty, nameof(DiscoverRailCardItem.ScoreTag));
+        posterCard.SetBinding(AnimePosterCard.SeasonTagProperty, nameof(DiscoverRailCardItem.SeasonTag));
+        posterCard.SetBinding(AnimePosterCard.BottomAirTagProperty, nameof(DiscoverRailCardItem.BottomAirTag));
+        posterCard.SetBinding(AnimePosterCard.BadgeAccentProperty, nameof(DiscoverRailCardItem.BadgeAccent));
+        posterCard.SetBinding(AnimePosterCard.BadgeAccentColorProperty, nameof(DiscoverRailCardItem.BadgeAccentColor));
+        posterCard.SetBinding(AnimePosterCard.BadgeMainProperty, nameof(DiscoverRailCardItem.BadgeMain));
+
+        posterCard.LongPressed += async (s, _) =>
+        {
+            if (s is AnimePosterCard c && c.BindingContext is DiscoverRailCardItem cardItem)
+                await HandleCardLongPressAsync(cardItem.Item, cardItem.Vm);
+        };
+
+        var cardTap = new TapGestureRecognizer();
+        cardTap.Tapped += async (s, _) =>
+        {
+            if (Environment.TickCount64 < _suppressCardTapUntilTick)
+                return;
+            if (s is AnimePosterCard c && c.BindingContext is DiscoverRailCardItem cardItem)
+                await NavigateToDetailsAsync(cardItem.Item);
+        };
+        posterCard.GestureRecognizers.Add(cardTap);
+        return posterCard;
+    });
+
+    private List<DiscoverRailCardItem> BuildDiscoverRailItems(IReadOnlyList<DiscoveryItem> items)
+    {
+        var posterHeight = AnimePosterGrid.DefaultCellHeight;
+        var cellWidth = Math.Round(posterHeight * AnimePosterGrid.PosterAspect);
+        var cellHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
+        var list = new List<DiscoverRailCardItem>(items.Count);
+
+        foreach (var item in items)
+        {
+            var vm = AnimeItemFactory.CreateFromDiscovery(item);
+            if (vm != null && (vm.Airing || string.Equals(item.ReasonBadge, "Airing today", StringComparison.OrdinalIgnoreCase) || vm.MyStatus == AnimeStatus.Watching))
+                vm.RefreshTimeTillNextAirInBackground();
+
+            var reasonOverride = BuildContinueBadgeTag(item.ReasonBadge);
+            var bottomAirTag = reasonOverride
+                ?? (!string.IsNullOrWhiteSpace(vm?.BottomAirTag) ? vm.BottomAirTag : null);
+
+            var accentColor = !string.IsNullOrWhiteSpace(vm?.LibraryBadgeAccentColor) &&
+                              Color.TryParse(vm.LibraryBadgeAccentColor, out var parsedColor)
+                ? parsedColor
+                : Colors.White;
+
+            var cardItem = new DiscoverRailCardItem
+            {
+                Item = item,
+                Vm = vm,
+                CardWidth = cellWidth,
+                CardHeight = cellHeight,
+                PosterUrl = vm?.ImgUrl ?? item.ImgUrl,
+                Title = item.Title ?? string.Empty,
+                TypeTag = !string.IsNullOrWhiteSpace(vm?.TypeTag) ? vm.TypeTag : (Settings.ShowFormatTag ? item.Type : null),
+                ScoreTag = !string.IsNullOrWhiteSpace(vm?.CardScore)
+                    ? vm.CardScore
+                    : (Settings.PosterScoreDisplay == 0 && item.Score > 0 ? item.Score.ToString("0.00", CultureInfo.InvariantCulture) : null),
+                SeasonTag = vm?.SeasonTag,
+                BottomAirTag = bottomAirTag,
+                BadgeAccent = vm?.LibraryBadgeAccent,
+                BadgeAccentColor = accentColor,
+                BadgeMain = vm?.LibraryBadgeMain
+            };
+
+            if (vm != null)
+            {
+                PropertyChangedEventHandler handler = (_, args) =>
+                {
+                    if (args.PropertyName == nameof(AnimeItemViewModel.BottomAirTag) ||
+                        args.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeMain) ||
+                        args.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeAccent) ||
+                        args.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeAccentColor))
+                    {
+                        MainThread.BeginInvokeOnMainThread(() =>
+                        {
+                            cardItem.BottomAirTag = reasonOverride
+                                ?? (!string.IsNullOrWhiteSpace(vm.BottomAirTag) ? vm.BottomAirTag : null);
+                            cardItem.BadgeAccent = vm.LibraryBadgeAccent;
+                            cardItem.BadgeMain = vm.LibraryBadgeMain;
+                            if (!string.IsNullOrWhiteSpace(vm.LibraryBadgeAccentColor) &&
+                                Color.TryParse(vm.LibraryBadgeAccentColor, out var updatedColor))
+                            {
+                                cardItem.BadgeAccentColor = updatedColor;
+                            }
+                            cardItem.NotifyAllChanged();
+                        });
+                    }
+                };
+                vm.PropertyChanged += handler;
+                _vmSubscriptions.Add((vm, handler));
+            }
+
+            list.Add(cardItem);
+        }
+
+        return list;
+    }
+#endif
 
     private View BuildAppPosterCard(DiscoveryItem item)
     {

@@ -49,7 +49,7 @@
         </ResourceDictionary>
     </ContentView.Resources>
 
-    <CollectionView x:Name="ItemsView" SelectionMode="None">
+    <CollectionView x:Name="ItemsView" SelectionMode="None" ItemSizingStrategy="MeasureFirstItem">
         <CollectionView.ItemsLayout>
             <GridItemsLayout Orientation="Vertical" Span="3"
                              HorizontalItemSpacing="0" VerticalItemSpacing="0" />

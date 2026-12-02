@@ -7,6 +7,7 @@ namespace MALPlus.Models.Models.Anime
         public string Title { get; set; }
         public int Id { get; set; }
         public bool IsAnime { get; set; } = true;
+        public bool IsVolumes { get; set; }
         public string ImageUrl { get; set; }
         public string StatusText { get; set; }
         public string ProgressText { get; set; }

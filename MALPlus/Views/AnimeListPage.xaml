@@ -147,7 +147,7 @@
                             HorizontalOptions="{OnPlatform WinUI=End, Default=Fill}">
                         <Grid ColumnDefinitions="*,Auto">
                             <Entry x:Name="PanelFilterEntry" Grid.Column="0"
-                                   Placeholder="{OnPlatform WinUI='Filter this panel…', Default=''}"
+                                   Placeholder="{OnPlatform WinUI='Filter this panel…', Default='Filter…'}"
                                    PlaceholderColor="{DynamicResource TabChipInactiveText}"
                                    FontFamily="Inter" FontSize="14" TextColor="{StaticResource BrushText}"
                                    HeightRequest="34" VerticalOptions="Center"
@@ -255,8 +255,8 @@
             </Grid>
             <Border HorizontalOptions="Start" VerticalOptions="Start" WidthRequest="266"
                     Margin="0,-3,0,0" Padding="0,6,0,6"
-                    StrokeThickness="1" Stroke="{DynamicResource EmBorderBrush}"
-                    BackgroundColor="{DynamicResource EmSheet}" StrokeShape="RoundRectangle 0 0 0 16">
+                    StrokeThickness="0"
+                    BackgroundColor="{DynamicResource EmSheet}" StrokeShape="RoundRectangle 0">
                 <VerticalStackLayout x:Name="StatusDropdownList" Spacing="0" />
             </Border>
         </Grid>

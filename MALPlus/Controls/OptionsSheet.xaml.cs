@@ -268,6 +268,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         try
         {
             ApplyCompactShape();
+            RowsScroll.MaximumHeightRequest = 640;
 
             Header.IsVisible = true;
             CloseButton.IsVisible = true;
@@ -293,27 +294,18 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             {
                 Aspect = Aspect.AspectFit,
                 IsVisible = false,
-                HorizontalOptions = LayoutOptions.Fill,
+                HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Fill
             };
 
-            var cardGrid = new Grid();
-            cardGrid.Children.Add(spinner);
-            cardGrid.Children.Add(previewImage);
-
-            var previewCard = new Border
+            var previewCard = new Grid
             {
-                BackgroundColor = Services.ThemeService.CurrentBackground,
-                Stroke = Services.ThemeService.CurrentBorder,
-                StrokeThickness = 1.5,
-                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(12) },
-                WidthRequest = 140,
-                HeightRequest = 208,
-                HorizontalOptions = LayoutOptions.Center,
-                Margin = new Thickness(0, 4, 0, 8),
-                Padding = 0,
-                Content = cardGrid
+                HeightRequest = 260,
+                HorizontalOptions = LayoutOptions.Fill,
+                Margin = new Thickness(0, 2, 0, 8)
             };
+            previewCard.Children.Add(spinner);
+            previewCard.Children.Add(previewImage);
 
             string cardPath = null;
             _ = Task.Run(async () =>
@@ -352,11 +344,12 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                 FontSize = 13,
                 TextColor = Colors.White,
                 BackgroundColor = Colors.Transparent,
-                HeightRequest = 110,
+                VerticalTextAlignment = TextAlignment.Start,
+                HeightRequest = 100,
                 VerticalOptions = LayoutOptions.Fill
             };
 #if ANDROID
-            EnableVerticalScroll(editor);
+            EnableVerticalScroll(editor, stripNativeChrome: true);
 #endif
 
             var editorBorder = new Border
@@ -365,7 +358,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                 Stroke = Color.FromArgb("#25FFFFFF"),
                 StrokeThickness = 1,
                 StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(10) },
-                Padding = new Thickness(10, 6),
+                Padding = new Thickness(12, 8),
                 Margin = new Thickness(0, 0, 0, 6),
                 Content = editor
             };
@@ -911,6 +904,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         // These four numbers are the card's css, in one place, for every panel that uses this shape:
         // the confirms, the note and tag prompts, and everything raised through OptionsSheetHost.
         Panel.Padding = new Thickness(0, 14, 0, 12);
+        ItemsHost.Padding = new Thickness(12, 0);
         Header.Margin = new Thickness(20, 0, 12, 8);
         Handle.IsVisible = false;
 
@@ -1092,6 +1086,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                     InnerPanel.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(27, 27, 0, 0) };
                 }
                 Header.Margin = new Thickness(20, 6, 12, 10);
+                ItemsHost.Padding = new Thickness(12, 0, 12, 12);
                 RowsScroll.MaximumHeightRequest = 620;
                 Handle.IsVisible = true;
                 // The card collapses the handle's row rather than the handle, so the sheet has to give
@@ -1473,10 +1468,16 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
     }
 
 #if ANDROID
-    private static void EnableVerticalScroll(Editor editor)
+    private static void EnableVerticalScroll(Editor editor, bool stripNativeChrome = false)
     {
         void Setup(Android.Widget.EditText et)
         {
+            if (stripNativeChrome)
+            {
+                et.Background = null;
+                et.SetPadding(0, 0, 0, 0);
+                et.Gravity = Android.Views.GravityFlags.Top | Android.Views.GravityFlags.Start;
+            }
             et.VerticalScrollBarEnabled = true;
             et.OverScrollMode = Android.Views.OverScrollMode.Always;
             et.ScrollBarStyle = Android.Views.ScrollbarStyles.InsideInset;

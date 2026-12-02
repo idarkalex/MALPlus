@@ -1,0 +1,6 @@
+v0.8.2 — Fixes & Polish (from v0.8.1):
+• Navigation & Performance: staggered Anime/Manga/More/Discover tab preloading, virtualized Discover rails, and Windows poster caching.
+• Share Cards & Preview: hidden EP bars on Movies/One-shots & PTW/PTR, Volume & Rewatch labels, rounded transparent PNGs, larger borderless preview, and no popup scroll.
+
+v0.8.1:
+• Redesigned Discover Hub & Windows Desktop Edition, Cover Viewer, and <27 MB R8 APK.

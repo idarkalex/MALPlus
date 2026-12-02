@@ -125,7 +125,7 @@ public partial class MainTabsPage : ContentPage
             {
                 await InitializationRoutines.AwaitableCompletion.Task.ConfigureAwait(false);
                 await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
-                await Task.Delay(250).ConfigureAwait(false);
+                await Task.Delay(1200).ConfigureAwait(false);
                 if (!Credentials.Authenticated)
                     return;
 
@@ -137,7 +137,7 @@ public partial class MainTabsPage : ContentPage
                         if (mangaSlot?.Page is AnimeListPage mangaPage)
                             mangaPage.PreloadRootData();
                     }).ConfigureAwait(false);
-                    await Task.Delay(150).ConfigureAwait(false);
+                    await Task.Delay(450).ConfigureAwait(false);
                 }
 
                 if (!string.Equals(ActiveSection, "more", StringComparison.OrdinalIgnoreCase))
@@ -148,7 +148,7 @@ public partial class MainTabsPage : ContentPage
                         if (moreSlot?.Page is MorePage morePage)
                             morePage.Preload();
                     }).ConfigureAwait(false);
-                    await Task.Delay(150).ConfigureAwait(false);
+                    await Task.Delay(450).ConfigureAwait(false);
                 }
 
                 if (!string.Equals(ActiveSection, "discover", StringComparison.OrdinalIgnoreCase))

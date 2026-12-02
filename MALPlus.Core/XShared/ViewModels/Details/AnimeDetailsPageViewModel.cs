@@ -485,13 +485,13 @@ namespace MALPlus.XShared.ViewModels.Details
             }
         }
 
-        public ObservableCollection<AnimeReviewData> Reviews { get; } = new ObservableCollection<AnimeReviewData>();
+        public SmartObservableCollection<AnimeReviewData> Reviews { get; } = new SmartObservableCollection<AnimeReviewData>();
 
         public SmartObservableCollection<DirectRecommendationData> Recommendations { get; } =
             new SmartObservableCollection<DirectRecommendationData>();
 
-        public ObservableCollection<RelatedAnimeData> RelatedAnime { get; } =
-            new ObservableCollection<RelatedAnimeData>();
+        public SmartObservableCollection<RelatedAnimeData> RelatedAnime { get; } =
+            new SmartObservableCollection<RelatedAnimeData>();
 
         public List<Tuple<string, string>> LeftDetailsRow { get; set; } =
             new List<Tuple<string, string>>();
@@ -942,15 +942,17 @@ private static string FormatCompact(int value)
                 _allEpisodes = value;
                 RaisePropertyChanged(() => AllEpisodes);
                 RaisePropertyChanged(() => AllEpisodesBind);
+                RaisePropertyChanged(() => HeroEpisodesChipBind);
+                RaisePropertyChanged(() => ShowHeroEpisodesChip);
                 RaisePropertyChanged(() => MyEpisodesBind);
                 RaisePropertyChanged(() => MyEpisodesStepperBind);
             }
         }
 
-        private int AllVolumes
+        public int AllVolumes
         {
             get { return _animeItemReference?.AllVolumes ?? _allVolumes; }
-            set { _allVolumes = value; }
+            private set { _allVolumes = value; }
         }
 
         public DirectRecommendationData CurrentRecommendationsSelectedItem { get; set; }
@@ -1016,6 +1018,8 @@ private static string FormatCompact(int value)
                 RaisePropertyChanged(() => LastAiredValue);
                 RaisePropertyChanged(() => Synopsis);
                 RaisePropertyChanged(() => Type);
+                RaisePropertyChanged(() => ShowHeroEpisodesChip);
+                RaisePropertyChanged(() => HeroEpisodesChipBind);
                 RaisePropertyChanged(() => Status);
                 RaisePropertyChanged(() => StartDate);
                 RaisePropertyChanged(() => EndDate);
@@ -1622,6 +1626,7 @@ RaisePropertyChanged(() => GeneralSeason);
                 ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeScoreChanged, new AnimeShareDiff
                 {
                     Title = Title,
+                    NewStatus = MyStatus,
                     NewScore = (int) MyScore,
                     Id = Id,
                     IsAnime = AnimeMode,
@@ -1744,6 +1749,7 @@ RaisePropertyChanged(() => GeneralSeason);
                     Id = Id,
                     IsAnime = AnimeMode,
                     Title = Title,
+                    NewStatus = MyStatus,
                     NewScore = (int)MyScore,
                     ImageUrl = _imgUrl,
                     Type = Type,
@@ -1803,6 +1809,7 @@ RaisePropertyChanged(() => GeneralSeason);
                     Id = Id,
                     IsAnime = AnimeMode,
                     Title = Title,
+                    NewStatus = MyStatus,
                     NewScore = (int)MyScore,
                     RewatchCount = count,
                     ImageUrl = _imgUrl,
@@ -1863,6 +1870,7 @@ RaisePropertyChanged(() => GeneralSeason);
                 Id = Id,
                 IsAnime = AnimeMode,
                 Title = Title,
+                NewStatus = MyStatus,
                 NewScore = (int)MyScore,
                 ImageUrl = _imgUrl,
                 Type = Type,
@@ -2148,6 +2156,7 @@ RaisePropertyChanged(() => GeneralSeason);
                     Id = Id,
                     AllEpisodes = AllEpisodes,
                     MalId = MalId,
+                    GlobalScore = _globalScore,
                     MyStatus = Settings.DefaultStatusAfterAdding,
                     MyEpisodes = 0,
                     MyScore = 0,
@@ -2162,6 +2171,7 @@ RaisePropertyChanged(() => GeneralSeason);
                     Id = Id,
                     AllEpisodes = AllEpisodes,
                     MalId = MalId,
+                    GlobalScore = _globalScore,
                     MyStatus = Settings.DefaultStatusAfterAdding,
                     MyEpisodes = 0,
                     MyScore = 0,
@@ -2176,7 +2186,7 @@ RaisePropertyChanged(() => GeneralSeason);
             MyScore = 0;
             MyStatus = Settings.DefaultStatusAfterAdding;
             MyEpisodes = 0;
-            RaisePropertyChanged(() => GlobalScore); //trigger setter of anime item
+            GlobalScore = _globalScore;
             var itemVm = _animeItemReference as AnimeItemViewModel;
             if (string.Equals(Status, "Currently Airing", StringComparison.CurrentCultureIgnoreCase) && itemVm != null)
                 itemVm.Airing = true;
@@ -2497,6 +2507,8 @@ RaisePropertyChanged(() => GeneralSeason);
             _broadcast = data.Broadcast ?? "";
 
             RaisePropertyChanged(() => Type);
+            RaisePropertyChanged(() => ShowHeroEpisodesChip);
+            RaisePropertyChanged(() => HeroEpisodesChipBind);
             RaisePropertyChanged(() => StartYear);
             RaisePropertyChanged(() => Status);
             RaisePropertyChanged(() => Title);
@@ -3287,8 +3299,7 @@ RaisePropertyChanged(() => ProducersVisible);
                     }
 
                     _loadedReviews = true;
-                    foreach (var rev in revs)
-                        Reviews.Add(rev);
+                    Reviews.ReplaceRange(revs);
                     NoReviewsDataNoticeVisibility = Reviews.Count <= 0;
                 }
                 catch (Exception ex)
@@ -3564,10 +3575,9 @@ RaisePropertyChanged(() => ProducersVisible);
                             var air = AnimeItemViewModel.ResolveAirCountdown(item.Id, null);
                             item.BottomAirTag = !string.IsNullOrEmpty(air) ? air : item.AirDayTillBind;
                         }
-
-                        RelatedAnime.Add(item);
                     }
 
+                    RelatedAnime.ReplaceRange(related);
                     NoRelatedDataNoticeVisibility = RelatedAnime.Count <= 0;
                 }
                 catch (Exception ex)

@@ -12,6 +12,10 @@ namespace MALPlus.Controls;
 public partial class AnimePosterCard : ContentView
 {
     private static readonly StringToImageSourceConverter PosterImageConverter = new();
+    private static readonly Color QuickPlusBgColor = Color.FromArgb("#0066FF");
+    private static readonly Color QuickMinusBgColor = Color.FromArgb("#15293D");
+    private static readonly CornerRadius QuickTopLeftCorner = new(8, 0, 0, 0);
+    private static readonly CornerRadius QuickZeroCorner = new(0);
 
     public static readonly BindableProperty PosterUrlProperty =
         BindableProperty.Create(nameof(PosterUrl), typeof(string), typeof(AnimePosterCard), default(string),
@@ -456,7 +460,9 @@ public partial class AnimePosterCard : ContentView
             bottom = side;
         }
 
-        IndicatorsLayout.Margin = new Thickness(0, 0, side, bottom);
+        var nextMargin = new Thickness(0, 0, side, bottom);
+        if (IndicatorsLayout.Margin != nextMargin)
+            IndicatorsLayout.Margin = nextMargin;
     }
 
     /// <summary>
@@ -508,7 +514,9 @@ public partial class AnimePosterCard : ContentView
                         HasBothScoreTags &&
                         string.IsNullOrWhiteSpace(TypeTag);
         double top = pushDown ? side + (_currentScaleMode == 0 ? 18 : 22) : side;
-        LeftChipsLayout.Margin = new Thickness(side, top, 0, 0);
+        var nextMargin = new Thickness(side, top, 0, 0);
+        if (LeftChipsLayout.Margin != nextMargin)
+            LeftChipsLayout.Margin = nextMargin;
     }
 
     private void UpdateTopRightBadgesVisibility()
@@ -933,8 +941,11 @@ public partial class AnimePosterCard : ContentView
         bool allowed = QuickStepEnabled && stepMode > 0 && (QuickStepPreview || (itemVm != null && itemVm.IsOnMyList));
         if (!allowed)
         {
-            QuickStepLayout.IsVisible = false;
-            TitleLabel.Margin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+            if (QuickStepLayout.IsVisible)
+                QuickStepLayout.IsVisible = false;
+            var idleMargin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+            if (TitleLabel.Margin != idleMargin)
+                TitleLabel.Margin = idleMargin;
             return;
         }
 
@@ -948,21 +959,29 @@ public partial class AnimePosterCard : ContentView
 
         if (!showPlus && !showMinus)
         {
-            QuickStepLayout.IsVisible = false;
-            TitleLabel.Margin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+            if (QuickStepLayout.IsVisible)
+                QuickStepLayout.IsVisible = false;
+            var idleMargin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+            if (TitleLabel.Margin != idleMargin)
+                TitleLabel.Margin = idleMargin;
             return;
         }
 
-        QuickStepLayout.Margin = new Thickness(0);
-        QuickPlusButton.Opacity = 1.0;
-        QuickPlusButton.IsEnabled = true;
-        QuickPlusButton.BackgroundColor = Color.FromArgb("#0066FF");
-        QuickPlusLabel.TextColor = Colors.White;
+        if (QuickStepLayout.Margin != Thickness.Zero)
+            QuickStepLayout.Margin = Thickness.Zero;
+        if (QuickPlusButton.Opacity != 1.0) QuickPlusButton.Opacity = 1.0;
+        if (!QuickPlusButton.IsEnabled) QuickPlusButton.IsEnabled = true;
+        if (!Equals(QuickPlusButton.BackgroundColor, QuickPlusBgColor))
+            QuickPlusButton.BackgroundColor = QuickPlusBgColor;
+        if (!Equals(QuickPlusLabel.TextColor, Colors.White))
+            QuickPlusLabel.TextColor = Colors.White;
 
-        QuickMinusButton.Opacity = 1.0;
-        QuickMinusButton.IsEnabled = true;
-        QuickMinusButton.BackgroundColor = Color.FromArgb("#15293D");
-        QuickMinusLabel.TextColor = Colors.White;
+        if (QuickMinusButton.Opacity != 1.0) QuickMinusButton.Opacity = 1.0;
+        if (!QuickMinusButton.IsEnabled) QuickMinusButton.IsEnabled = true;
+        if (!Equals(QuickMinusButton.BackgroundColor, QuickMinusBgColor))
+            QuickMinusButton.BackgroundColor = QuickMinusBgColor;
+        if (!Equals(QuickMinusLabel.TextColor, Colors.White))
+            QuickMinusLabel.TextColor = Colors.White;
 
         double largeSize = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
         double largeFont = _currentScaleMode == 0 ? 12 : (_currentScaleMode == 2 ? 16 : 14);
@@ -971,36 +990,36 @@ public partial class AnimePosterCard : ContentView
         double equalSize = _currentScaleMode == 0 ? 24 : (_currentScaleMode == 2 ? 32 : 28);
         double equalFont = _currentScaleMode == 0 ? 11 : (_currentScaleMode == 2 ? 14 : 12.5);
 
-        QuickMinusButton.IsVisible = showMinus;
-        QuickPlusButton.IsVisible = showPlus;
+        if (QuickMinusButton.IsVisible != showMinus) QuickMinusButton.IsVisible = showMinus;
+        if (QuickPlusButton.IsVisible != showPlus) QuickPlusButton.IsVisible = showPlus;
 
         double totalWidth = 0;
         if (showPlus && showMinus)
         {
             if (stepMode == 2)
             {
-                QuickMinusButton.WidthRequest = smallSize;
-                QuickMinusButton.HeightRequest = smallSize;
-                QuickMinusLabel.FontSize = smallFont;
-                QuickMinusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+                if (QuickMinusButton.WidthRequest != smallSize) QuickMinusButton.WidthRequest = smallSize;
+                if (QuickMinusButton.HeightRequest != smallSize) QuickMinusButton.HeightRequest = smallSize;
+                if (QuickMinusLabel.FontSize != smallFont) QuickMinusLabel.FontSize = smallFont;
+                SetCornerRadius(QuickMinusButton, QuickTopLeftCorner);
 
-                QuickPlusButton.WidthRequest = largeSize;
-                QuickPlusButton.HeightRequest = largeSize;
-                QuickPlusLabel.FontSize = largeFont;
-                QuickPlusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+                if (QuickPlusButton.WidthRequest != largeSize) QuickPlusButton.WidthRequest = largeSize;
+                if (QuickPlusButton.HeightRequest != largeSize) QuickPlusButton.HeightRequest = largeSize;
+                if (QuickPlusLabel.FontSize != largeFont) QuickPlusLabel.FontSize = largeFont;
+                SetCornerRadius(QuickPlusButton, QuickTopLeftCorner);
                 totalWidth = smallSize + largeSize;
             }
             else
             {
-                QuickMinusButton.WidthRequest = equalSize;
-                QuickMinusButton.HeightRequest = equalSize;
-                QuickMinusLabel.FontSize = equalFont;
-                QuickMinusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+                if (QuickMinusButton.WidthRequest != equalSize) QuickMinusButton.WidthRequest = equalSize;
+                if (QuickMinusButton.HeightRequest != equalSize) QuickMinusButton.HeightRequest = equalSize;
+                if (QuickMinusLabel.FontSize != equalFont) QuickMinusLabel.FontSize = equalFont;
+                SetCornerRadius(QuickMinusButton, QuickTopLeftCorner);
 
-                QuickPlusButton.WidthRequest = equalSize;
-                QuickPlusButton.HeightRequest = equalSize;
-                QuickPlusLabel.FontSize = equalFont;
-                QuickPlusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(0) };
+                if (QuickPlusButton.WidthRequest != equalSize) QuickPlusButton.WidthRequest = equalSize;
+                if (QuickPlusButton.HeightRequest != equalSize) QuickPlusButton.HeightRequest = equalSize;
+                if (QuickPlusLabel.FontSize != equalFont) QuickPlusLabel.FontSize = equalFont;
+                SetCornerRadius(QuickPlusButton, QuickZeroCorner);
                 totalWidth = equalSize * 2d;
             }
         }
@@ -1008,29 +1027,45 @@ public partial class AnimePosterCard : ContentView
         {
             double size = stepMode == 3 ? equalSize : largeSize;
             double font = stepMode == 3 ? equalFont : largeFont;
-            QuickPlusButton.WidthRequest = size;
-            QuickPlusButton.HeightRequest = size;
-            QuickPlusLabel.FontSize = font;
-            QuickPlusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+            if (QuickPlusButton.WidthRequest != size) QuickPlusButton.WidthRequest = size;
+            if (QuickPlusButton.HeightRequest != size) QuickPlusButton.HeightRequest = size;
+            if (QuickPlusLabel.FontSize != font) QuickPlusLabel.FontSize = font;
+            SetCornerRadius(QuickPlusButton, QuickTopLeftCorner);
             totalWidth = size;
         }
         else // showMinus only: takes the bottom-right slot
         {
             double size = stepMode == 2 ? largeSize : equalSize;
             double font = stepMode == 2 ? largeFont : equalFont;
-            QuickMinusButton.WidthRequest = size;
-            QuickMinusButton.HeightRequest = size;
-            QuickMinusLabel.FontSize = font;
-            QuickMinusButton.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8, 0, 0, 0) };
+            if (QuickMinusButton.WidthRequest != size) QuickMinusButton.WidthRequest = size;
+            if (QuickMinusButton.HeightRequest != size) QuickMinusButton.HeightRequest = size;
+            if (QuickMinusLabel.FontSize != font) QuickMinusLabel.FontSize = font;
+            SetCornerRadius(QuickMinusButton, QuickTopLeftCorner);
             totalWidth = size;
         }
 
         // Reserve right space on the overlay title so text never collides with flush bottom-right buttons
-        TitleLabel.Margin = ShowOverlayTitle
+        var targetTitleMargin = ShowOverlayTitle
             ? new Thickness(sideMargin, 0, totalWidth + 6d, bottomMargin)
             : new Thickness(sideMargin, 0, sideMargin, bottomMargin);
+        if (TitleLabel.Margin != targetTitleMargin)
+            TitleLabel.Margin = targetTitleMargin;
 
-        QuickStepLayout.IsVisible = true;
+        if (!QuickStepLayout.IsVisible)
+            QuickStepLayout.IsVisible = true;
+    }
+
+    private static void SetCornerRadius(Border border, CornerRadius radius)
+    {
+        if (border.StrokeShape is RoundRectangle rr)
+        {
+            if (rr.CornerRadius != radius)
+                rr.CornerRadius = radius;
+        }
+        else
+        {
+            border.StrokeShape = new RoundRectangle { CornerRadius = radius };
+        }
     }
 
     private void OnQuickPlusTapped(object sender, TappedEventArgs e)

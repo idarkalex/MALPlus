@@ -592,7 +592,8 @@ public class MauiPasswordVault : IPasswordVault
         if (!_primed)
         {
             _primed = true;
-            Task.Run(() => TryReadSecureStorage("MALPlus"));
+            if (!string.Equals(domain, "MALPlus", StringComparison.Ordinal))
+                Task.Run(() => TryReadSecureStorage("MALPlus"));
         }
         try
         {

@@ -123,8 +123,8 @@ public static class ShareCardGenerator
         const int width = 780;
 
         // Poster & Layout Measurements
-        const float cardBorderPad = 12f;
-        const float cardRadius = 30f;
+        const float cardBorderPad = 1.5f;
+        const float cardRadius = 32f;
         const float topPad = 32f;
 
         const float posterW = 500f;
@@ -150,9 +150,44 @@ public static class ShareCardGenerator
         float titleTotalH = titleLines.Count * 42f;
 
         var preStatusLabel = CleanStatusLabel(model.StatusText, model.IsAnime);
+        string typeLabel = CleanTypeLabel(model.Type, model.IsAnime);
+        bool isSingleUnitFormat = string.Equals(typeLabel, "MOVIE", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(typeLabel, "ONE-SHOT", StringComparison.OrdinalIgnoreCase);
+
         bool isRecommendation = string.Equals(preStatusLabel, "Recommended", StringComparison.OrdinalIgnoreCase);
-        bool showProgressRow = !isRecommendation || model.TotalEpisodes > 0;
-        bool showProgressBar = !isRecommendation;
+        bool isPlanToWatch = string.Equals(preStatusLabel, "Plan to Watch", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(preStatusLabel, "Plan to Read", StringComparison.OrdinalIgnoreCase);
+        bool isCompleted = string.Equals(preStatusLabel, "Completed", StringComparison.OrdinalIgnoreCase);
+
+        int watched = model.WatchedEpisodes;
+        int total = model.TotalEpisodes;
+        if (isCompleted && total > 0 && (watched == 0 || watched < total))
+        {
+            watched = total;
+        }
+
+        bool showProgressRow;
+        bool showProgressBar;
+        if (isSingleUnitFormat)
+        {
+            showProgressRow = false;
+            showProgressBar = false;
+        }
+        else if (isRecommendation || isPlanToWatch)
+        {
+            showProgressRow = total > 0;
+            showProgressBar = false;
+        }
+        else if (isCompleted)
+        {
+            showProgressRow = total > 0 || watched > 0;
+            showProgressBar = total > 0 || watched > 0;
+        }
+        else
+        {
+            showProgressRow = true;
+            showProgressBar = true;
+        }
 
         const float gapAfterTitle = 12f;
         const float progTextH = 22f;
@@ -205,8 +240,17 @@ public static class ShareCardGenerator
         using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
 
-        // 1. Base dark background (#051522)
-        canvas.Clear(new SKColor(0x05, 0x15, 0x22));
+        // 1. Transparent outer canvas + rounded card clip
+        canvas.Clear(SKColors.Transparent);
+        var cardRect = new SKRect(cardBorderPad, cardBorderPad, width - cardBorderPad, height - cardBorderPad);
+
+        canvas.Save();
+        canvas.ClipRoundRect(new SKRoundRect(cardRect, cardRadius, cardRadius), antialias: true);
+
+        using (var baseBgPaint = new SKPaint { Color = new SKColor(0x05, 0x15, 0x22), IsAntialias = true })
+        {
+            canvas.DrawRect(cardRect, baseBgPaint);
+        }
 
         // 2. Blurred cover backdrop + lighter tint (so the anime art colors pop nicely!)
         if (coverBitmap != null)
@@ -242,6 +286,8 @@ public static class ShareCardGenerator
             using var gradPaint = new SKPaint { Shader = gradShader };
             canvas.DrawRect(new SKRect(0, height * 0.58f, width, height), gradPaint);
         }
+
+        canvas.Restore();
 
         // 3. Collectible Card Outer Double Bezel
         using var borderPaint = new SKPaint
@@ -333,10 +379,8 @@ public static class ShareCardGenerator
         const float padPillX = 18f;
         float wStatus = pillFontPaint.MeasureText(statusLabel) + padPillX * 2f;
 
-        string typeLabel = CleanTypeLabel(model.Type, model.IsAnime);
-        float wType = !string.IsNullOrWhiteSpace(typeLabel) ? pillFontPaint.MeasureText(typeLabel) + padPillX * 2f : 0;
-
         string seasonLabel = CleanSeasonLabel(model.SeasonTag);
+        float wType = !string.IsNullOrWhiteSpace(typeLabel) ? pillFontPaint.MeasureText(typeLabel) + padPillX * 2f : 0;
         float wSeason = !string.IsNullOrWhiteSpace(seasonLabel) ? pillFontPaint.MeasureText(seasonLabel) + padPillX * 2f : 0;
 
         const float pillGap = 10f;
@@ -368,18 +412,9 @@ public static class ShareCardGenerator
             currentY += 42f;
         }
 
-        // 8. Episode / Chapter Progress Bar (or simple total count for recommendations)
+        // 8. Episode / Chapter / Volume Progress Bar (or simple total count for recommendations / PTW)
         const float marginSide = 65f;
         const float contentW = width - marginSide * 2f;
-
-        int watched = model.WatchedEpisodes;
-        int total = model.TotalEpisodes;
-
-        // If completed, ensure watched reflects total if known
-        if (statusLabel.Equals("Completed", StringComparison.OrdinalIgnoreCase) && total > 0 && (watched == 0 || watched < total))
-        {
-            watched = total;
-        }
 
         if (showProgressRow)
         {
@@ -400,20 +435,20 @@ public static class ShareCardGenerator
                 Typeface = _boldTypeface
             })
             {
-                string progTitle = isRecommendation
-                    ? (model.IsAnime ? "Episodes" : "Chapters")
-                    : (model.IsAnime ? "Episode progress" : "Chapter progress");
+                string unitPlural = model.IsAnime ? "Episodes" : (model.IsVolumes ? "Volumes" : "Chapters");
+                string unitProgress = model.IsAnime ? "Episode progress" : (model.IsVolumes ? "Volume progress" : "Chapter progress");
+                string unitShort = model.IsAnime ? "eps" : (model.IsVolumes ? "vol" : "ch");
+
+                string progTitle = (isRecommendation || isPlanToWatch) ? unitPlural : unitProgress;
                 canvas.DrawText(progTitle, marginSide, currentY + 16, progLblPaint);
 
                 string progValStr;
-                if (isRecommendation)
+                if (isRecommendation || isPlanToWatch)
                     progValStr = $"{total}";
                 else if (total > 0)
                     progValStr = $"{watched} / {total}";
                 else if (watched > 0)
-                    progValStr = $"{watched} {(model.IsAnime ? "eps" : "ch")}";
-                else if (statusLabel.Equals("Completed", StringComparison.OrdinalIgnoreCase))
-                    progValStr = "Completed";
+                    progValStr = $"{watched} {unitShort}";
                 else
                     progValStr = $"{watched} / ?";
 
@@ -624,7 +659,9 @@ public static class ShareCardGenerator
         if (s.Contains("drop", StringComparison.OrdinalIgnoreCase))
             return "Dropped";
         if (s.Contains("plan", StringComparison.OrdinalIgnoreCase) || s.Contains("ptw", StringComparison.OrdinalIgnoreCase) || s.Contains("ptr", StringComparison.OrdinalIgnoreCase))
-            return "Plan to Watch";
+            return isAnime ? "Plan to Watch" : "Plan to Read";
+        if (s.StartsWith("rewatched ", StringComparison.OrdinalIgnoreCase) || s.StartsWith("reread ", StringComparison.OrdinalIgnoreCase))
+            return char.ToUpperInvariant(s[0]) + s.Substring(1);
         if (s.Contains("rewatch", StringComparison.OrdinalIgnoreCase))
             return "Rewatching";
         if (s.Contains("reread", StringComparison.OrdinalIgnoreCase))

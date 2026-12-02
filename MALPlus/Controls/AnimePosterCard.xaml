@@ -208,19 +208,11 @@
             <Label x:Name="TagIndicatorIcon"
                    Text="&#xf02b;" FontFamily="FontAwesome" FontSize="12"
                    TextColor="White" VerticalOptions="Center"
-                   IsVisible="{Binding HasTagIndicator}">
-                <Label.Shadow>
-                    <Shadow Brush="Black" Offset="0,1" Radius="2.5" Opacity="0.95" />
-                </Label.Shadow>
-            </Label>
+                   IsVisible="{Binding HasTagIndicator}" />
             <Label x:Name="NoteIndicatorIcon"
                    Text="&#xf249;" FontFamily="FontAwesome" FontSize="12"
                    TextColor="White" VerticalOptions="Center"
-                   IsVisible="{Binding HasNoteIndicator}">
-                <Label.Shadow>
-                    <Shadow Brush="Black" Offset="0,1" Radius="2.5" Opacity="0.95" />
-                </Label.Shadow>
-            </Label>
+                   IsVisible="{Binding HasNoteIndicator}" />
         </HorizontalStackLayout>
 
         <!-- The label box is two lines tall so long titles have room, which used to leave a one

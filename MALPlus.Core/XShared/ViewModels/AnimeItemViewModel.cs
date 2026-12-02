@@ -1355,6 +1355,22 @@ private string _title;
         /// <summary>
         ///     3rd poster chip for release season (e.g. 'Fall 24'), rendered beneath score when enabled.
         /// </summary>
+        private float ResolveShareGlobalScore()
+        {
+            if (GlobalScore > 0)
+                return GlobalScore;
+            return DataCache.TryRetrieveDataForId(Id, out var vd) && vd.GlobalScore > 0
+                ? vd.GlobalScore
+                : 0f;
+        }
+
+        private string ResolveShareSeasonTag()
+        {
+            if (!string.IsNullOrEmpty(SeasonTag))
+                return SeasonTag;
+            return ParentAbstraction.RepresentsAnime ? (ResolveSeasonDisplay() ?? string.Empty) : string.Empty;
+        }
+
         public string SeasonTag
         {
             get
@@ -1718,8 +1734,8 @@ private string _title;
                     IsVolumes = Settings.MangaFocusVolumes,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
                     Type = Type,
-                    SeasonTag = SeasonTag,
-                    GlobalScore = GlobalScore
+                    SeasonTag = ResolveShareSeasonTag(),
+                    GlobalScore = ResolveShareGlobalScore()
                 });
             }
 
@@ -1762,10 +1778,11 @@ private string _title;
                     NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
+                    IsVolumes = Settings.MangaFocusVolumes,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
                     Type = Type,
-                    SeasonTag = SeasonTag,
-                    GlobalScore = GlobalScore
+                    SeasonTag = ResolveShareSeasonTag(),
+                    GlobalScore = ResolveShareGlobalScore()
                 });
             }
 
@@ -1822,8 +1839,8 @@ private string _title;
                         IsVolumes = Settings.MangaFocusVolumes,
                         ImageUrl = MalImageUrl.Normalize(ImgUrl),
                         Type = Type,
-                        SeasonTag = SeasonTag,
-                        GlobalScore = GlobalScore
+                        SeasonTag = ResolveShareSeasonTag(),
+                        GlobalScore = ResolveShareGlobalScore()
                     });
                 }
                 AdjustIncrementButtonsVisibility();
@@ -1922,8 +1939,8 @@ private string _title;
                     Type = Type,
                     NewEpisodes = MyStatus == AnimeStatus.Completed && AllEpisodesFocused > 0 ? AllEpisodesFocused : MyEpisodesFocused,
                     TotalEpisodes = AllEpisodesFocused,
-                    SeasonTag = SeasonTag,
-                    GlobalScore = GlobalScore
+                    SeasonTag = ResolveShareSeasonTag(),
+                    GlobalScore = ResolveShareGlobalScore()
                 });
             }
             if (MyStatus == AnimeStatus.Completed && _allEpisodes != 0)
@@ -1958,15 +1975,17 @@ private string _title;
                 ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeScoreChanged, new AnimeShareDiff
                 {
                     Title = Title,
+                    NewStatus = MyStatus,
                     NewScore = (int)MyScore,
                     Id = Id,
                     IsAnime = ParentAbstraction.RepresentsAnime,
+                    IsVolumes = Settings.MangaFocusVolumes,
                     ImageUrl = MalImageUrl.Normalize(ImgUrl),
                     Type = Type,
                     NewEpisodes = MyEpisodesFocused,
                     TotalEpisodes = AllEpisodesFocused,
-                    SeasonTag = SeasonTag,
-                    GlobalScore = GlobalScore
+                    SeasonTag = ResolveShareSeasonTag(),
+                    GlobalScore = ResolveShareGlobalScore()
                 });
             }
             LoadingUpdate = false;
@@ -2205,15 +2224,18 @@ private string _title;
                                 ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeEpisodesChanged, new AnimeShareDiff
                                 {
                                     Title = Title,
+                                    NewStatus = AnimeStatus.Completed,
                                     NewEpisodes = MyEpisodes,
                                     TotalEpisodes = AllEpisodes,
                                     NewScore = (int)MyScore,
+                                    RewatchCount = RewatchingCount,
                                     Id = Id,
                                     IsAnime = ParentAbstraction.RepresentsAnime,
+                                    IsVolumes = Settings.MangaFocusVolumes,
                                     ImageUrl = ImgUrl,
                                     Type = Type,
-                                    SeasonTag = SeasonTag,
-                                    GlobalScore = GlobalScore
+                                    SeasonTag = ResolveShareSeasonTag(),
+                                    GlobalScore = ResolveShareGlobalScore()
                                 });
 
                                 AdjustIncrementButtonsVisibility();

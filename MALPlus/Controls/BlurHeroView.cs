@@ -36,7 +36,21 @@ public class BlurHeroView : SKCanvasView
             return;
         try
         {
-            var bytes = await _http.GetByteArrayAsync(url, token).ConfigureAwait(false);
+            byte[] bytes = null;
+            var cachedPath = MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(url);
+            if (!string.IsNullOrEmpty(cachedPath))
+            {
+                try
+                {
+                    bytes = await File.ReadAllBytesAsync(cachedPath, token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    bytes = null;
+                }
+            }
+            if (bytes == null)
+                bytes = await _http.GetByteArrayAsync(url, token).ConfigureAwait(false);
             if (token.IsCancellationRequested)
                 return;
             SKBitmap src = null;

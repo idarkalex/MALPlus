@@ -1156,7 +1156,7 @@ namespace MALPlus.XShared.Utils
 
         #region Updates
 
-        public const string CurrentOnboardingVersion = "0.8.1";
+        public const string CurrentOnboardingVersion = "0.8.2";
 
         public static string LastOnboardingVersion
         {

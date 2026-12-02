@@ -185,6 +185,24 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 var source = _animeItems;
                 var filter = _panelFilter?.Trim() ?? "";
+
+                if (string.IsNullOrEmpty(filter) && source != null && IsUnchangedPrefixOf(source))
+                {
+                    var tail = source.Count - DisplayedItems.Count;
+                    if (tail > 0)
+                    {
+                        var additions = new List<AnimeItemViewModel>(tail);
+                        for (int i = DisplayedItems.Count; i < source.Count; i++)
+                            additions.Add(source[i]);
+                        if (DisplayedItems.Count == 0)
+                            DisplayedItems.AddRange(additions);
+                        else
+                            DisplayedItems.AppendRange(additions);
+                    }
+                    RaisePropertyChanged(() => PanelFilterEmpty);
+                    return;
+                }
+
                 // Materialised, because the prefix check below needs to compare entry by entry and
                 // because a lazily filtered sequence cannot be walked twice.
                 var matches = new List<AnimeItemViewModel>();
@@ -448,7 +466,7 @@ namespace MALPlus.XShared.ViewModels.Main
         ///     different order, a missing entry, a re-filtered list or a different panel.
         ///     </para>
         /// </remarks>
-        private bool IsUnchangedPrefixOf(List<AnimeItemViewModel> wanted)
+        private bool IsUnchangedPrefixOf(IList<AnimeItemViewModel> wanted)
         {
             if (DisplayedItems.Count > wanted.Count)
                 return false;
@@ -530,6 +548,8 @@ namespace MALPlus.XShared.ViewModels.Main
 
             _animeLibraryDataStorage.AnimeRemoved += OnAnimeEntryRemoved;
             ResourceLocator.AiringInfoProvider.AiringsUpdated += OnAiringsUpdated;
+            if (_animeItems != null)
+                _animeItems.CollectionChanged += OnSourceItemsChanged;
 
             for (int i = 2000; i < DateTime.Now.Year + 2; i++)
             {
@@ -1025,13 +1045,21 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
 
             }
-            if (HasBandRange)
-                // In ranking bands (1-250, 251-500), pages are fetched in parallel and need sorting by global rank.
-                items = items.OrderBy(item => item.Index > 0 ? item.Index : int.MaxValue);
-            else if (WorkMode == AnimeListWorkModes.TopAnime || WorkMode == AnimeListWorkModes.TopManga)
-                // Filtered Top tabs (Airing, Popular, Favourited, etc.) have their items numbered
-                // sequentially by category rank (1..25, 26..50). Sorting by Index preserves the exact category stream order.
-                items = items.OrderBy(item => item.Index);
+            if (WorkMode == AnimeListWorkModes.TopAnime)
+            {
+                items = HasBandRange
+                    // In ranking bands (1-250, 251-500), pages are fetched in parallel and need sorting by global rank.
+                    ? items.OrderBy(item => item.Index > 0 ? item.Index : int.MaxValue)
+                    // Filtered Top tabs (Airing, Popular, Favourited, etc.) have their items numbered
+                    // sequentially by category rank (1..25, 26..50). Sorting by Index preserves the exact category stream order.
+                    : items.OrderBy(item => item.Index);
+            }
+            else if (WorkMode == AnimeListWorkModes.TopManga || WorkMode == AnimeListWorkModes.MangaAdapted)
+            {
+                items = SortOption == SortOptions.SortNothing
+                    ? items.OrderBy(item => item.Index > 0 ? item.Index : int.MaxValue)
+                    : ApplySorting(items, SortOption, SortDescending, WorkMode);
+            }
             else
                 items = ApplySorting(items, SortOption, SortDescending, WorkMode);
             //Add all abstractions to current set (spread across pages)
@@ -1086,6 +1114,11 @@ namespace MALPlus.XShared.ViewModels.Main
                 var saved = WorkMode == AnimeListWorkModes.Manga ? Settings.MangaSortOrder : Settings.AnimeSortOrder;
                 if (WorkMode == AnimeListWorkModes.SeasonalAnime)
                     option = SortOptions.SortScore;
+                else if (WorkMode == AnimeListWorkModes.TopManga || WorkMode == AnimeListWorkModes.MangaAdapted)
+                {
+                    option = SortOptions.SortNothing;
+                    _sortDescending = false;
+                }
                 else
                     option = saved;
             }
@@ -2464,15 +2497,25 @@ catch (Exception)
                 EmptyNoticeContent = "We have come up empty...";
             }
 
+            List<AnimeItemAbstraction> pendingAddedAuthItems = null;
             switch (requestedMode)
             {
                 case AnimeListWorkModes.Anime:
                     _attemptedAnimeFetch = true;
                     _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions = new List<AnimeItemAbstraction>();
                     if (force)
+                    {
                         _animeLibraryDataStorage.AllLoadedAuthAnimeItems = new List<AnimeItemAbstraction>();
-                    else if (_animeLibraryDataStorage.AllLoadedAuthAnimeItems.Count > 0 && string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
-                        _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions = _animeLibraryDataStorage.AllLoadedAuthAnimeItems;
+                        _animeLibraryDataStorage.HasLoadedAuthAnimeLibrary = false;
+                    }
+                    else if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase) &&
+                             _animeLibraryDataStorage.AllLoadedAuthAnimeItems.Count > 0)
+                    {
+                        if (_animeLibraryDataStorage.HasLoadedAuthAnimeLibrary)
+                            _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions = _animeLibraryDataStorage.AllLoadedAuthAnimeItems;
+                        else
+                            pendingAddedAuthItems = _animeLibraryDataStorage.AllLoadedAuthAnimeItems.ToList();
+                    }
 
                     if (_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count > 0)
                     {
@@ -2484,9 +2527,18 @@ catch (Exception)
                     _attemptedMangaFetch = true;
                     _animeLibraryDataStorage.AllLoadedMangaItemAbstractions = new List<AnimeItemAbstraction>();
                     if (force)
+                    {
                         _animeLibraryDataStorage.AllLoadedAuthMangaItems = new List<AnimeItemAbstraction>();
-                    else if (_animeLibraryDataStorage.AllLoadedAuthMangaItems.Count > 0 && string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
-                        _animeLibraryDataStorage.AllLoadedMangaItemAbstractions = _animeLibraryDataStorage.AllLoadedAuthMangaItems;
+                        _animeLibraryDataStorage.HasLoadedAuthMangaLibrary = false;
+                    }
+                    else if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase) &&
+                             _animeLibraryDataStorage.AllLoadedAuthMangaItems.Count > 0)
+                    {
+                        if (_animeLibraryDataStorage.HasLoadedAuthMangaLibrary)
+                            _animeLibraryDataStorage.AllLoadedMangaItemAbstractions = _animeLibraryDataStorage.AllLoadedAuthMangaItems;
+                        else
+                            pendingAddedAuthItems = _animeLibraryDataStorage.AllLoadedAuthMangaItems.ToList();
+                    }
 
                     if (_animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Count > 0)
                     {
@@ -2600,16 +2652,40 @@ catch (Exception)
                         foreach (var item in data)
                             _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Add(new AnimeItemAbstraction(auth, item as AnimeLibraryItemData));
 
+                        if (pendingAddedAuthItems != null && pendingAddedAuthItems.Count > 0)
+                        {
+                            foreach (var pending in pendingAddedAuthItems)
+                            {
+                                if (pending != null && !_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Any(a => a.Id == pending.Id || (pending.MalId > 0 && a.MalId == pending.MalId)))
+                                    _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Add(pending);
+                            }
+                        }
+
                         if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
+                        {
                             _animeLibraryDataStorage.AllLoadedAuthAnimeItems = _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions;
+                            _animeLibraryDataStorage.HasLoadedAuthAnimeLibrary = true;
+                        }
 
                         break;
                     case AnimeListWorkModes.Manga:
                         foreach (var item in data)
                             _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Add(new AnimeItemAbstraction(auth && Settings.SelectedApiType == ApiType.Mal, item as MangaLibraryItemData)); //read only manga for hummingbird
 
+                        if (pendingAddedAuthItems != null && pendingAddedAuthItems.Count > 0)
+                        {
+                            foreach (var pending in pendingAddedAuthItems)
+                            {
+                                if (pending != null && !_animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Any(a => a.Id == pending.Id || (pending.MalId > 0 && a.MalId == pending.MalId)))
+                                    _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Add(pending);
+                            }
+                        }
+
                         if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
+                        {
                             _animeLibraryDataStorage.AllLoadedAuthMangaItems = _animeLibraryDataStorage.AllLoadedMangaItemAbstractions;
+                            _animeLibraryDataStorage.HasLoadedAuthMangaLibrary = true;
+                        }
                         break;
                     default:
                         throw new ArgumentOutOfRangeException();

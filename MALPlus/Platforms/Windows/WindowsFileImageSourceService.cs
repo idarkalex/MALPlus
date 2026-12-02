@@ -20,6 +20,10 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
 {
     private static readonly string BaseDir = AppContext.BaseDirectory;
     private static readonly ConcurrentDictionary<string, WImageSource> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, WImageSource> ImgCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentQueue<string> ImgCacheOrder = new();
+    private static readonly ConcurrentDictionary<string, string?> ResolvedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private const int MaxImgCacheEntries = 160;
 
     public override Task<IImageSourceServiceResult<WImageSource>?> GetImageSourceAsync(IImageSource imageSource, float scale = 1, CancellationToken cancellationToken = default) =>
         GetImageSourceAsync((IFileImageSource)imageSource, scale, cancellationToken);
@@ -30,37 +34,41 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
             return null;
 
         var filename = imageSource.File;
-        var useStaticCache = !filename.EndsWith(".img", StringComparison.OrdinalIgnoreCase);
+        var isPosterImg = filename.EndsWith(".img", StringComparison.OrdinalIgnoreCase);
+        var useStaticCache = !isPosterImg;
 
         if (useStaticCache && Cache.TryGetValue(filename, out var cached))
             return new ImageSourceServiceResult(cached);
+        if (isPosterImg && ImgCache.TryGetValue(filename, out var cachedImg))
+            return new ImageSourceServiceResult(cachedImg);
 
         try
         {
             var resolvedPath = ResolveFilePath(filename);
-            if (!string.IsNullOrEmpty(resolvedPath) && File.Exists(resolvedPath))
+            if (!string.IsNullOrEmpty(resolvedPath))
             {
-                var file = await StorageFile.GetFileFromPathAsync(resolvedPath);
-                var stream = await file.OpenReadAsync();
+                var bytes = await File.ReadAllBytesAsync(resolvedPath, cancellationToken).ConfigureAwait(false);
 
                 return await MainThread.InvokeOnMainThreadAsync(async () =>
                 {
                     try
                     {
                         if (useStaticCache && Cache.TryGetValue(filename, out var c))
-                        {
-                            stream.Dispose();
                             return new ImageSourceServiceResult(c);
-                        }
+                        if (isPosterImg && ImgCache.TryGetValue(filename, out var ci))
+                            return new ImageSourceServiceResult(ci);
 
-                        using (stream)
-                        {
-                            var bitmap = new BitmapImage();
-                            await bitmap.SetSourceAsync(stream);
-                            if (useStaticCache)
-                                Cache[filename] = bitmap;
-                            return (IImageSourceServiceResult<WImageSource>?)new ImageSourceServiceResult(bitmap);
-                        }
+                        using var ms = new MemoryStream(bytes, writable: false);
+                        using var ras = ms.AsRandomAccessStream();
+                        var bitmap = new BitmapImage();
+                        if (isPosterImg)
+                            bitmap.DecodePixelWidth = 320;
+                        await bitmap.SetSourceAsync(ras);
+                        if (useStaticCache)
+                            Cache[filename] = bitmap;
+                        else
+                            CachePosterBitmap(filename, bitmap);
+                        return (IImageSourceServiceResult<WImageSource>?)new ImageSourceServiceResult(bitmap);
                     }
                     catch (Exception ex)
                     {
@@ -91,10 +99,31 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
         }
     }
 
+    private static void CachePosterBitmap(string key, WImageSource bitmap)
+    {
+        if (ImgCache.TryAdd(key, bitmap))
+        {
+            ImgCacheOrder.Enqueue(key);
+            while (ImgCache.Count > MaxImgCacheEntries && ImgCacheOrder.TryDequeue(out var oldest))
+                ImgCache.TryRemove(oldest, out _);
+        }
+    }
+
     private static string? ResolveFilePath(string filename)
     {
-        if (Path.IsPathRooted(filename) && File.Exists(filename))
-            return filename;
+        if (ResolvedPaths.TryGetValue(filename, out var cachedPath))
+            return cachedPath;
+
+        string? found = null;
+        if (Path.IsPathRooted(filename))
+        {
+            if (File.Exists(filename))
+                found = filename;
+            // Do not permanently cache negative hits for .img files that may be downloading.
+            if (found != null || !filename.EndsWith(".img", StringComparison.OrdinalIgnoreCase))
+                ResolvedPaths[filename] = found;
+            return found;
+        }
 
         var clean = Path.GetFileName(filename);
         if (clean.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
@@ -110,16 +139,25 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
             if (!Directory.Exists(dir)) continue;
 
             var direct = Path.Combine(dir, filename);
-            if (File.Exists(direct)) return direct;
+            if (File.Exists(direct))
+            {
+                found = direct;
+                break;
+            }
 
             foreach (var ext in candidateExtensions)
             {
                 var candidate = Path.Combine(dir, clean + ext);
                 if (File.Exists(candidate))
-                    return candidate;
+                {
+                    found = candidate;
+                    break;
+                }
             }
+            if (found != null) break;
         }
 
-        return null;
+        ResolvedPaths[filename] = found;
+        return found;
     }
 }

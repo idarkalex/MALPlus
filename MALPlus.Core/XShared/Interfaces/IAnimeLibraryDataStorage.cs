@@ -27,6 +27,8 @@ namespace MALPlus.XShared.Interfaces
 
         List<AnimeItemAbstraction> AllLoadedAuthAnimeItems { get; set; }
         List<AnimeItemAbstraction> AllLoadedAuthMangaItems { get; set; }
+        bool HasLoadedAuthAnimeLibrary { get; set; }
+        bool HasLoadedAuthMangaLibrary { get; set; }
         List<AnimeItemAbstraction> AllLoadedSeasonalAnimeItems { get; set; }
         List<AnimeItemAbstraction> AllLoadedSeasonalMangaItems { get; set; }
 
