@@ -68,6 +68,7 @@
 - **3 Dark-First Themes.** Choose between **Midnight Blue**, **Dark AMOLED** (pure `#000000` black) and **Real Dark**, with live preview in Visual Studio setup.
 - **Customizable poster cards.** Format chips (TV, OVA, Movie...), score display modes (community rating, personal score or hidden) and release season tags.
 - **Redesigned Anime & Manga Details.** Blurred poster hero, tap-to-zoom full-screen cover viewer with save & share, airing countdowns, cast, franchise relations and reviews.
+- **Share Cards.** Generate crisp visual cards for any anime or manga showing your status, progress bar, personal score and community rating ready to share anywhere.
 - **Native forums & More hub.** Categorized More hub (*Browse & Rankings*, *Community & Media*, *Social & Activity*), ANN news & articles, clubs, friends activity and MAL forums.
 
 **Listen**
@@ -92,16 +93,19 @@
 
 <table align="center">
   <tr>
-    <td align="center"><img src="images/preview-library.png" alt="Modern Grid (Midnight Blue)" width="190px" /><br><sub><b>Modern Grid (Midnight)</b></sub></td>
-    <td align="center"><img src="images/preview-amoled.png" alt="Dark AMOLED Theme" width="190px" /><br><sub><b>Dark AMOLED Theme</b></sub></td>
-    <td align="center"><img src="images/preview-compact.png" alt="Compact Seamless Grid" width="190px" /><br><sub><b>Compact Seamless</b></sub></td>
-    <td align="center"><img src="images/preview-list.png" alt="Detailed List View" width="190px" /><br><sub><b>Detailed List</b></sub></td>
+    <td align="center"><img src="images/preview-library.png" alt="Modern Grid (Midnight Blue)" width="210px" /><br><sub><b>Modern Grid (Midnight)</b></sub></td>
+    <td align="center"><img src="images/preview-amoled.png" alt="Dark AMOLED Theme" width="210px" /><br><sub><b>Dark AMOLED Theme</b></sub></td>
+    <td align="center"><img src="images/preview-compact.png" alt="Compact Seamless Grid" width="210px" /><br><sub><b>Compact Seamless</b></sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="images/preview-discover.png" alt="Discover Hub" width="190px" /><br><sub><b>Discover Hub</b></sub></td>
-    <td align="center"><img src="images/preview-details.png" alt="Anime Details" width="190px" /><br><sub><b>Anime Details</b></sub></td>
-    <td align="center"><img src="images/preview-manga.png" alt="Manga Library" width="190px" /><br><sub><b>Manga Library</b></sub></td>
-    <td align="center"><img src="images/preview-more.png" alt="More Hub" width="190px" /><br><sub><b>More Hub</b></sub></td>
+    <td align="center"><img src="images/preview-list.png" alt="Detailed List View" width="210px" /><br><sub><b>Detailed List</b></sub></td>
+    <td align="center"><img src="images/preview-discover.png" alt="Discover Hub" width="210px" /><br><sub><b>Discover Hub</b></sub></td>
+    <td align="center"><img src="images/preview-details.png" alt="Anime Details" width="210px" /><br><sub><b>Anime Details</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/preview-manga.png" alt="Manga Library" width="210px" /><br><sub><b>Manga Library</b></sub></td>
+    <td align="center"><img src="images/preview-share-card.png" alt="Share Card" width="210px" /><br><sub><b>Share Card</b></sub></td>
+    <td align="center"><img src="images/preview-more.png" alt="More Hub" width="210px" /><br><sub><b>More Hub</b></sub></td>
   </tr>
 </table>
 
