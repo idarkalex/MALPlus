@@ -79,24 +79,10 @@ namespace MALPlus.XShared.Comm.Anime
                     }
                 }
 
-                var isAnime = item.Type == RelatedItemType.Anime || (item.Type != RelatedItemType.Manga && _animeMode);
-                var cached = await DataCache.RetrieveAnimeSearchResultsData(item.Id.ToString(), isAnime);
-                if (cached != null)
-                {
-                    if (string.IsNullOrEmpty(item.MediaType) && !string.IsNullOrEmpty(cached.Type))
-                        item.MediaType = NormalizeMediaType(cached.Type);
-                    if (item.AllEpisodes == 0 && cached.AllEpisodes > 0)
-                        item.AllEpisodes = cached.AllEpisodes;
-                    if (string.IsNullOrEmpty(item.ScoreTag) && cached.GlobalScore > 0)
-                        item.ScoreTag = cached.GlobalScore.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-                    if (string.IsNullOrEmpty(item.SeasonTag) && !string.IsNullOrEmpty(cached.StartDate))
-                    {
-                        var s = Utils.Utilities.SeasonToCapitalLetterWithYear(cached.StartDate);
-                        if (!string.IsNullOrEmpty(s) && s != "N/A")
-                            item.SeasonTag = s;
-                    }
-                }
-
+                // The per-item search cache used to be read here for every related row before the
+                // batch below, which is a file read and a JSON deserialize per row on every open.
+                // The batch already covers all of them, so the file is only consulted afterwards,
+                // for the rows the batch could not fill (offline, or not in the response).
                 if (string.IsNullOrEmpty(item.ScoreTag) || string.IsNullOrEmpty(item.MediaType))
                     missing.Add(item);
             }
@@ -123,11 +109,7 @@ namespace MALPlus.XShared.Comm.Anime
 
                     try
                     {
-                        var raw = await TenraiClient.GetRawJsonAsync(endpoint);
-                        if (string.IsNullOrEmpty(raw))
-                            continue;
-
-                        using var doc = JsonDocument.Parse(raw);
+                        using var doc = await TenraiClient.GetJsonDocumentAsync(endpoint);
                         var entries = new List<JsonElement>();
 
                         if (doc.RootElement.TryGetProperty("data", out var dataEl))
@@ -215,6 +197,39 @@ namespace MALPlus.XShared.Comm.Anime
                     {
                         Console.WriteLine($"MALPLUS RelatedEnrich batch failed: {ex.GetType().Name} - {ex.Message}");
                     }
+                }
+            }
+
+            // Offline / partial fallback, only for the rows the batch did not fill.
+            foreach (var item in missing)
+            {
+                if (!string.IsNullOrEmpty(item.ScoreTag) && !string.IsNullOrEmpty(item.MediaType))
+                    continue;
+
+                try
+                {
+                    var isAnime = item.Type == RelatedItemType.Anime ||
+                                  (item.Type != RelatedItemType.Manga && _animeMode);
+                    var cached = await DataCache.RetrieveAnimeSearchResultsData(item.Id.ToString(), isAnime);
+                    if (cached == null)
+                        continue;
+
+                    if (string.IsNullOrEmpty(item.MediaType) && !string.IsNullOrEmpty(cached.Type))
+                        item.MediaType = NormalizeMediaType(cached.Type);
+                    if (item.AllEpisodes == 0 && cached.AllEpisodes > 0)
+                        item.AllEpisodes = cached.AllEpisodes;
+                    if (string.IsNullOrEmpty(item.ScoreTag) && cached.GlobalScore > 0)
+                        item.ScoreTag = cached.GlobalScore.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                    if (string.IsNullOrEmpty(item.SeasonTag) && !string.IsNullOrEmpty(cached.StartDate))
+                    {
+                        var s = Utils.Utilities.SeasonToCapitalLetterWithYear(cached.StartDate);
+                        if (!string.IsNullOrEmpty(s) && s != "N/A")
+                            item.SeasonTag = s;
+                    }
+                }
+                catch (Exception)
+                {
+                    // A cache miss is not an error.
                 }
             }
         }

@@ -38,11 +38,13 @@ public static class AppLog
         private readonly string _name;
         private readonly long _threshold;
         private readonly System.Diagnostics.Stopwatch _sw;
+        private readonly long _allocStart;
 
         public PerformanceScope(string name, long threshold)
         {
             _name = name;
             _threshold = threshold;
+            _allocStart = GC.GetTotalAllocatedBytes(false);
             _sw = System.Diagnostics.Stopwatch.StartNew();
         }
 
@@ -50,10 +52,11 @@ public static class AppLog
         {
             _sw.Stop();
             var ms = _sw.ElapsedMilliseconds;
+            var allocMb = (GC.GetTotalAllocatedBytes(false) - _allocStart) / 1048576.0;
             if (ms >= _threshold)
-                Warn("Performance", $"[Lag] {_name} took {ms}ms (threshold: {_threshold}ms)");
+                Warn("Performance", $"[Lag] {_name} took {ms}ms alloc={allocMb:F1}MB (threshold: {_threshold}ms)");
             else
-                Debug("Performance", $"{_name} finished in {ms}ms");
+                Debug("Performance", $"{_name} finished in {ms}ms alloc={allocMb:F1}MB");
         }
     }
 

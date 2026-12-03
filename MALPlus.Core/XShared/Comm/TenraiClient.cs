@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -79,14 +79,254 @@ namespace MALPlus.XShared.Comm
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         };
 
-        private static readonly Dictionary<string, (JsonElement data, DateTime fetchedAt)> _dataCache = new Dictionary<string, (JsonElement, DateTime)>();
+        /// <summary>
+        ///     One parsed payload, kept alive by the cache and shared by every reader.
+        /// </summary>
+        /// <remarks>
+        ///     The document is deliberately NOT disposed when the entry is evicted or replaced.
+        ///     Every JsonElement handed out holds a reference to its parent document, so a caller
+        ///     that is still reading one keeps the buffer alive on its own; disposing here would
+        ///     turn those elements into ObjectDisposedException. Dropping the cache reference is
+        ///     enough: once the last element goes, the document and its buffer are collected.
+        /// </remarks>
+        private sealed class CachedPayload
+        {
+            public JsonDocument Document;
+            public DateTime FetchedAt;
+            public long Stamp;
+            public int SizeBytes;
+        }
+
+        private sealed class CachedPage
+        {
+            public JsonDocument Document;
+            public bool HasNext;
+            public DateTime FetchedAt;
+            public long Stamp;
+            public int SizeBytes;
+        }
+
+        // Unbounded caches were the ANR: every title ever opened kept its characters, staff,
+        // episodes and recommendations (a full JsonDocument each) for the life of the process,
+        // which walked the managed heap into the hundreds of megabytes and turned every gen2
+        // collection into a multi-second stall. These caps are entry AND byte based because one
+        // long-runner's cast list is not the same size as a twelve-episode season.
+        private const int DataCacheMaxEntries = 24;
+        private const long DataCacheMaxBytes = 32L * 1024 * 1024;
+        private const int PaginatedCacheMaxEntries = 12;
+        private const long PaginatedCacheMaxBytes = 16L * 1024 * 1024;
+
+        private static readonly Dictionary<string, CachedPayload> _dataCache = new();
+        private static readonly Queue<(string key, long stamp)> _dataCacheOrder = new();
+        private static long _dataCacheStamp;
+        private static long _dataCacheBytes;
+
+        private static readonly Dictionary<string, CachedPage> _paginatedCache = new();
+        private static readonly Queue<(string key, long stamp)> _paginatedCacheOrder = new();
+        private static long _paginatedCacheStamp;
+        private static long _paginatedCacheBytes;
+
         private static readonly ConcurrentDictionary<string, Task<JsonElement>> _inFlight = new();
         private static readonly object _cacheLock = new object();
         private const int DataCacheTtlMinutes = 30;
+        private const int PaginatedCacheTtlMinutes = 5;
 
         static TenraiClient()
         {
             Client.DefaultRequestHeaders.Add("User-Agent", "MalPlus/3.0");
+        }
+
+        /// <summary>
+        ///     A cached payload, shared instead of cloned. Returns false when there is nothing fresh
+        ///     to serve; the caller then fetches and stores.
+        /// </summary>
+        private static bool TryGetCachedData(string endpoint, out JsonElement data)
+        {
+            lock (_cacheLock)
+            {
+                if (_dataCache.TryGetValue(endpoint, out var cached))
+                {
+                    if (DateTime.UtcNow - cached.FetchedAt < TimeSpan.FromMinutes(DataCacheTtlMinutes))
+                    {
+                        TouchDataLocked(endpoint, cached);
+                        data = cached.Document.RootElement.GetProperty("data");
+                        return true;
+                    }
+
+                    RemoveDataLocked(endpoint, cached);
+                }
+            }
+
+            data = default;
+            return false;
+        }
+
+        private static void TouchDataLocked(string endpoint, CachedPayload entry)
+        {
+            entry.Stamp = ++_dataCacheStamp;
+            _dataCacheOrder.Enqueue((endpoint, entry.Stamp));
+
+            // Touches enqueue an entry per read, so the order queue would outgrow the cache it
+            // orders. Rebuilding it from the live entries keeps it proportional to the cap.
+            if (_dataCacheOrder.Count > DataCacheMaxEntries * 8)
+            {
+                _dataCacheOrder.Clear();
+                foreach (var pair in _dataCache.OrderBy(p => p.Value.Stamp))
+                    _dataCacheOrder.Enqueue((pair.Key, pair.Value.Stamp));
+            }
+        }
+
+        private static void StoreDataLocked(string endpoint, JsonDocument document, int sizeBytes)
+        {
+            if (_dataCache.TryGetValue(endpoint, out var previous))
+                RemoveDataLocked(endpoint, previous);
+
+            var entry = new CachedPayload
+            {
+                Document = document,
+                FetchedAt = DateTime.UtcNow,
+                Stamp = ++_dataCacheStamp,
+                SizeBytes = sizeBytes
+            };
+
+            _dataCache[endpoint] = entry;
+            _dataCacheOrder.Enqueue((endpoint, entry.Stamp));
+            _dataCacheBytes += sizeBytes;
+            TrimDataCacheLocked();
+        }
+
+        private static void RemoveDataLocked(string endpoint, CachedPayload entry)
+        {
+            _dataCache.Remove(endpoint);
+            _dataCacheBytes -= entry.SizeBytes;
+            if (_dataCacheBytes < 0)
+                _dataCacheBytes = 0;
+        }
+
+        private static void TrimDataCacheLocked()
+        {
+            while (_dataCache.Count > DataCacheMaxEntries || _dataCacheBytes > DataCacheMaxBytes)
+            {
+                if (!_dataCacheOrder.TryDequeue(out var oldest))
+                {
+                    // Nothing left to evict but the dictionary still says otherwise: drop the
+                    // least recently used entry directly rather than spinning.
+                    if (_dataCache.Count == 0)
+                        break;
+                    var victim = _dataCache.OrderBy(p => p.Value.Stamp).First();
+                    RemoveDataLocked(victim.Key, victim.Value);
+                    continue;
+                }
+
+                if (!_dataCache.TryGetValue(oldest.key, out var current) || current.Stamp != oldest.stamp)
+                    continue;
+
+                RemoveDataLocked(oldest.key, current);
+            }
+        }
+
+        private static bool TryGetCachedPage(string endpoint, out List<JsonElement> items, out bool hasNext)
+        {
+            lock (_cacheLock)
+            {
+                if (_paginatedCache.TryGetValue(endpoint, out var cached))
+                {
+                    if (DateTime.UtcNow - cached.FetchedAt < TimeSpan.FromMinutes(PaginatedCacheTtlMinutes))
+                    {
+                        TouchPageLocked(endpoint, cached);
+                        items = MaterializeItems(cached.Document);
+                        hasNext = cached.HasNext;
+                        return true;
+                    }
+
+                    RemovePageLocked(endpoint, cached);
+                }
+            }
+
+            items = null;
+            hasNext = false;
+            return false;
+        }
+
+        private static void TouchPageLocked(string endpoint, CachedPage entry)
+        {
+            entry.Stamp = ++_paginatedCacheStamp;
+            _paginatedCacheOrder.Enqueue((endpoint, entry.Stamp));
+
+            if (_paginatedCacheOrder.Count > PaginatedCacheMaxEntries * 8)
+            {
+                _paginatedCacheOrder.Clear();
+                foreach (var pair in _paginatedCache.OrderBy(p => p.Value.Stamp))
+                    _paginatedCacheOrder.Enqueue((pair.Key, pair.Value.Stamp));
+            }
+        }
+
+        private static void StorePageLocked(string endpoint, JsonDocument document, bool hasNext, int sizeBytes)
+        {
+            if (_paginatedCache.TryGetValue(endpoint, out var previous))
+                RemovePageLocked(endpoint, previous);
+
+            var entry = new CachedPage
+            {
+                Document = document,
+                HasNext = hasNext,
+                FetchedAt = DateTime.UtcNow,
+                Stamp = ++_paginatedCacheStamp,
+                SizeBytes = sizeBytes
+            };
+
+            _paginatedCache[endpoint] = entry;
+            _paginatedCacheOrder.Enqueue((endpoint, entry.Stamp));
+            _paginatedCacheBytes += sizeBytes;
+            TrimPaginatedCacheLocked();
+        }
+
+        private static void RemovePageLocked(string endpoint, CachedPage entry)
+        {
+            _paginatedCache.Remove(endpoint);
+            _paginatedCacheBytes -= entry.SizeBytes;
+            if (_paginatedCacheBytes < 0)
+                _paginatedCacheBytes = 0;
+        }
+
+        private static void TrimPaginatedCacheLocked()
+        {
+            while (_paginatedCache.Count > PaginatedCacheMaxEntries ||
+                   _paginatedCacheBytes > PaginatedCacheMaxBytes)
+            {
+                if (!_paginatedCacheOrder.TryDequeue(out var oldest))
+                {
+                    if (_paginatedCache.Count == 0)
+                        break;
+                    var victim = _paginatedCache.OrderBy(p => p.Value.Stamp).First();
+                    RemovePageLocked(victim.Key, victim.Value);
+                    continue;
+                }
+
+                if (!_paginatedCache.TryGetValue(oldest.key, out var current) || current.Stamp != oldest.stamp)
+                    continue;
+
+                RemovePageLocked(oldest.key, current);
+            }
+        }
+
+        private static List<JsonElement> MaterializeItems(JsonDocument document)
+        {
+            var items = new List<JsonElement>();
+            if (document.RootElement.TryGetProperty("data", out var data) &&
+                data.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in data.EnumerateArray())
+                    items.Add(item);
+            }
+
+            return items;
+        }
+
+        private static string PreviewPayload(JsonElement root)
+        {
+            var raw = root.GetRawText();
+            return raw.Length <= 160 ? raw : raw.Substring(0, 160);
         }
 
         private static Task<string> GetStringAsync(string endpoint)
@@ -127,6 +367,38 @@ namespace MALPlus.XShared.Comm
 
         private static async Task<string> GetStringCoreAsync(string url, CancellationToken cancellationToken = default)
         {
+            using var response = await SendWithRetriesAsync(url, cancellationToken);
+            return await response.Content.ReadAsStringAsync(cancellationToken);
+        }
+
+        /// <summary>
+        ///     Parses straight off the response stream instead of materializing the whole body as a
+        ///     string first. A season of episodes is megabytes of JSON, and the string copy landed on
+        ///     the large object heap only to be thrown away a moment later; the document parser reads
+        ///     the UTF-8 bytes as they arrive and keeps a single pooled buffer.
+        /// </summary>
+        private static async Task<(JsonDocument Document, int SizeBytes)> ParseDocumentCoreAsync(
+            string url, CancellationToken cancellationToken = default)
+        {
+            using var response = await SendWithRetriesAsync(url, cancellationToken);
+            var declaredSize = response.Content.Headers.ContentLength;
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            // Content-Length is the compressed size when the server gzips, which is fine: the caps
+            // are a ballpark guard against a handful of huge payloads, not an exact accounting.
+            var size = declaredSize.HasValue && declaredSize.Value > 0
+                ? (int)System.Math.Min(declaredSize.Value, int.MaxValue)
+                : 32 * 1024;
+            return (document, size);
+        }
+
+        /// <summary>
+        ///     Issues a request and applies the retry/backoff policy, handing back the live response.
+        ///     The caller owns it and must dispose it.
+        /// </summary>
+        private static async Task<HttpResponseMessage> SendWithRetriesAsync(string url, CancellationToken cancellationToken)
+        {
             for (int attempt = 1; attempt <= MaxAttempts; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -140,7 +412,9 @@ namespace MALPlus.XShared.Comm
                     // many are waiting to go.
                     await ThrottleAsync(cancellationToken);
 
-                    response = await Client.GetAsync(url, cancellationToken);
+                    // ResponseHeadersRead: the body is consumed by the caller (as a string or
+                    // straight into the JSON parser) instead of being buffered twice.
+                    response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -158,42 +432,47 @@ namespace MALPlus.XShared.Comm
                     RateLimiter.Release();
                 }
 
-                using (response)
+                var status = (int)response.StatusCode;
+
+                if (status == 429)
                 {
-                    var status = (int)response.StatusCode;
-
-                    if (status == 429)
+                    // Capped hard, and it was not fifteen seconds for no reason. A throttled
+                    // response used to park the panel for up to fourteen seconds of backoff,
+                    // which read as the app hanging rather than as a refused page. The header
+                    // is still honoured, but only up to two seconds; past that the caller is
+                    // better served by whatever it already has than by a silent wait.
+                    var retryAfterSeconds = response.Headers.RetryAfter?.Delta?.TotalSeconds;
+                    var delay = System.Math.Min(retryAfterSeconds ?? 1.0 * attempt, 2.0);
+                    response.Dispose();
+                    if (attempt < MaxAttempts)
                     {
-                        // Capped hard, and it was not fifteen seconds for no reason. A throttled
-                        // response used to park the panel for up to fourteen seconds of backoff,
-                        // which read as the app hanging rather than as a refused page. The header
-                        // is still honoured, but only up to two seconds; past that the caller is
-                        // better served by whatever it already has than by a silent wait.
-                        var retryAfterSeconds = response.Headers.RetryAfter?.Delta?.TotalSeconds;
-                        var delay = Math.Min(retryAfterSeconds ?? 1.0 * attempt, 2.0);
-                        if (attempt < MaxAttempts)
-                        {
-                            await Task.Delay(TimeSpan.FromSeconds(delay), cancellationToken);
-                            continue;
-                        }
-                        throw new HttpRequestException("Tenrai rate limit exceeded (429).");
+                        await Task.Delay(TimeSpan.FromSeconds(delay), cancellationToken);
+                        continue;
                     }
 
-                    if (status >= 500)
-                    {
-                        if (attempt < MaxAttempts)
-                        {
-                            await Task.Delay(TimeSpan.FromSeconds(2 * attempt), cancellationToken);
-                            continue;
-                        }
-                        throw new HttpRequestException($"Tenrai server error {(int)response.StatusCode}.");
-                    }
-
-                    if (!response.IsSuccessStatusCode)
-                        throw new HttpRequestException($"Tenrai request failed: {(int)response.StatusCode}");
-
-                    return await response.Content.ReadAsStringAsync(cancellationToken);
+                    throw new HttpRequestException("Tenrai rate limit exceeded (429).");
                 }
+
+                if (status >= 500)
+                {
+                    response.Dispose();
+                    if (attempt < MaxAttempts)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(2 * attempt), cancellationToken);
+                        continue;
+                    }
+
+                    throw new HttpRequestException($"Tenrai server error {status}.");
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var failedStatus = status;
+                    response.Dispose();
+                    throw new HttpRequestException($"Tenrai request failed: {failedStatus}");
+                }
+
+                return response;
             }
 
             throw new HttpRequestException("Unexpected retry exhaustion.");
@@ -202,6 +481,19 @@ namespace MALPlus.XShared.Comm
         public static Task<string> GetRawJsonAsync(string endpoint)
         {
             return GetStringAsync(endpoint);
+        }
+
+        /// <summary>
+        ///     Parses a payload straight from the response stream, without first materializing the
+        ///     whole body as a string. The caller owns the returned document and must dispose it.
+        ///     Use this instead of <see cref="GetRawJsonAsync"/> plus JsonDocument.Parse: a batch
+        ///     endpoint can be several megabytes, and the intermediate string was a large-object
+        ///     heap allocation that existed only to be thrown away.
+        /// </summary>
+        public static async Task<JsonDocument> GetJsonDocumentAsync(string endpoint)
+        {
+            var (document, _) = await GetDocumentWithMirrorsAsync(endpoint, CancellationToken.None);
+            return document;
         }
 
         public static async Task<JsonElement> GetDataAsync(string endpoint)
@@ -227,23 +519,19 @@ namespace MALPlus.XShared.Comm
 
         private static async Task<JsonElement> GetDataArraySingleFlightAsync(string endpoint)
         {
-            lock (_cacheLock)
-            {
-                if (_dataCache.TryGetValue(endpoint, out var cached) && DateTime.UtcNow - cached.fetchedAt < TimeSpan.FromMinutes(DataCacheTtlMinutes))
-                    return cached.data.Clone();
-            }
+            if (TryGetCachedData(endpoint, out var cached))
+                return cached;
 
             if (_inFlight.TryGetValue(endpoint, out var existing))
-                return (await existing).Clone();
+                return await existing;
 
             var task = GetDataArrayCoreAsync(endpoint);
             if (!_inFlight.TryAdd(endpoint, task))
-                return (await _inFlight[endpoint]).Clone();
+                return await _inFlight[endpoint];
 
             try
             {
-                var result = await task;
-                return result.Clone();
+                return await task;
             }
             finally
             {
@@ -253,43 +541,49 @@ namespace MALPlus.XShared.Comm
 
         private static async Task<JsonElement> GetDataArrayCoreAsync(string endpoint)
         {
-            var json = await GetStringAsync(endpoint);
-            using var doc = JsonDocument.Parse(json);
+            var (doc, size) = await GetDocumentWithMirrorsAsync(endpoint, CancellationToken.None);
             var root = doc.RootElement;
 
             if (root.ValueKind != JsonValueKind.Object ||
                 root.TryGetProperty("status", out _) ||
                 root.TryGetProperty("error", out _))
+            {
+                var preview = PreviewPayload(root);
+                doc.Dispose();
                 throw new InvalidOperationException(
-                    $"Tenrai returned no data for '{endpoint}': {json.Substring(0, System.Math.Min(160, json.Length))}");
+                    $"Tenrai returned no data for '{endpoint}': {preview}");
+            }
 
-            var result = root.GetProperty("data").Clone();
-            if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)
+            if (!root.TryGetProperty("data", out var result) ||
+                result.ValueKind != JsonValueKind.Array ||
+                result.GetArrayLength() == 0)
+            {
+                doc.Dispose();
                 throw new InvalidOperationException($"Tenrai payload looks empty for '{endpoint}'");
+            }
 
-            lock (_cacheLock) _dataCache[endpoint] = (result.Clone(), DateTime.UtcNow);
-            return result;
+            // The document stays owned by the cache and is shared, not cloned: a clone copies the
+            // whole payload, and at a dozen endpoints per details open that was the per-navigation
+            // garbage that fed the collection pauses.
+            lock (_cacheLock) StoreDataLocked(endpoint, doc, size);
+            return doc.RootElement.GetProperty("data");
         }
 
         private static async Task<JsonElement> GetDataSingleFlightAsync(string endpoint, TimeSpan? timeout)
         {
-            lock (_cacheLock)
-            {
-                if (_dataCache.TryGetValue(endpoint, out var cached) && DateTime.UtcNow - cached.fetchedAt < TimeSpan.FromMinutes(DataCacheTtlMinutes))
-                    return cached.data.Clone();
-            }
+            if (TryGetCachedData(endpoint, out var cached))
+                return cached;
 
             if (_inFlight.TryGetValue(endpoint, out var existing))
-                return (await existing).Clone();
+                return await existing;
 
             var task = GetDataCoreAsync(endpoint, timeout);
             if (!_inFlight.TryAdd(endpoint, task))
-                return (await _inFlight[endpoint]).Clone();
+                return await _inFlight[endpoint];
 
             try
             {
-                var result = await task;
-                return result.Clone();
+                return await task;
             }
             finally
             {
@@ -299,8 +593,21 @@ namespace MALPlus.XShared.Comm
 
         private static async Task<JsonElement> GetDataCoreAsync(string endpoint, TimeSpan? timeout)
         {
-            var json = timeout.HasValue ? await GetStringAsync(endpoint, timeout.Value) : await GetStringAsync(endpoint);
-            using var doc = JsonDocument.Parse(json);
+            JsonDocument doc;
+            int size;
+
+            if (timeout.HasValue)
+            {
+                // Parse off the stream under a cancellation deadline rather than letting HttpClient
+                // buffer a whole string first. Same bound, one less multi-megabyte copy.
+                using var deadline = new CancellationTokenSource(timeout.Value);
+                (doc, size) = await GetDocumentWithMirrorsAsync(endpoint, deadline.Token);
+            }
+            else
+            {
+                (doc, size) = await GetDocumentWithMirrorsAsync(endpoint, CancellationToken.None);
+            }
+
             var root = doc.RootElement;
 
             // Tenrai answers failures with an error envelope instead of a data object. Caching one
@@ -309,15 +616,23 @@ namespace MALPlus.XShared.Comm
             if (root.ValueKind != JsonValueKind.Object ||
                 root.TryGetProperty("status", out _) ||
                 root.TryGetProperty("error", out _))
+            {
+                var preview = PreviewPayload(root);
+                doc.Dispose();
                 throw new InvalidOperationException(
-                    $"Tenrai returned no data for '{endpoint}': {json.Substring(0, System.Math.Min(160, json.Length))}");
+                    $"Tenrai returned no data for '{endpoint}': {preview}");
+            }
 
-            var result = root.GetProperty("data").Clone();
-            if (result.ValueKind != JsonValueKind.Object || CountProperties(result) < 3)
+            if (!root.TryGetProperty("data", out var data) ||
+                data.ValueKind != JsonValueKind.Object ||
+                CountProperties(data) < 3)
+            {
+                doc.Dispose();
                 throw new InvalidOperationException($"Tenrai payload looks truncated for '{endpoint}'");
+            }
 
-            lock (_cacheLock) _dataCache[endpoint] = (result.Clone(), DateTime.UtcNow);
-            return result;
+            lock (_cacheLock) StoreDataLocked(endpoint, doc, size);
+            return doc.RootElement.GetProperty("data");
         }
 
         private static int CountProperties(JsonElement element)
@@ -355,59 +670,56 @@ namespace MALPlus.XShared.Comm
             throw lastError ?? new HttpRequestException("All Tenrai mirrors failed.");
         }
 
-        private static async Task<string> GetStringAsync(string endpoint, TimeSpan timeout)
+        private static async Task<(JsonDocument Document, int SizeBytes)> GetDocumentWithMirrorsAsync(
+            string endpoint, CancellationToken cancellationToken)
         {
-            var client = new HttpClient { Timeout = timeout };
-            client.DefaultRequestHeaders.Add("User-Agent", "MalPlus/3.0");
-            try
+            Exception lastError = null;
+            foreach (var baseUrl in BaseUrls)
             {
-                await RateLimiter.WaitAsync();
                 try
                 {
-                    var sinceLast = DateTime.UtcNow - _lastRequest;
-                    if (sinceLast.TotalMilliseconds < RequestSpacingMs)
-                        await Task.Delay(RequestSpacingMs - (int)sinceLast.TotalMilliseconds);
-
-                    _lastRequest = DateTime.UtcNow;
-                    using (var response = await client.GetAsync($"{BaseUrls[0]}/{endpoint}"))
-                    {
-                        if (!response.IsSuccessStatusCode)
-                            throw new HttpRequestException($"Tenrai request failed: {(int)response.StatusCode}");
-                        return await response.Content.ReadAsStringAsync();
-                    }
+                    return await ParseDocumentCoreAsync($"{baseUrl}/{endpoint}", cancellationToken);
                 }
-                finally
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    RateLimiter.Release();
+                    throw;
+                }
+                catch (HttpRequestException e)
+                {
+                    lastError = e;
+                }
+                catch (TaskCanceledException e)
+                {
+                    lastError = e;
                 }
             }
-            finally
-            {
-                client.Dispose();
-            }
+
+            throw lastError ?? new HttpRequestException("All Tenrai mirrors failed.");
         }
 
-        private static readonly Dictionary<string, (List<JsonElement> items, bool hasNext, DateTime fetchedAt)> _paginatedCache = new Dictionary<string, (List<JsonElement>, bool, DateTime)>();
         public static async Task<(List<JsonElement> Items, bool HasNextPage)> GetPaginatedAsync(string endpoint, CancellationToken cancellationToken = default)
         {
-            lock (_cacheLock)
-            {
-                if (_paginatedCache.TryGetValue(endpoint, out var cached) && DateTime.UtcNow - cached.fetchedAt < TimeSpan.FromMinutes(5))
-                    return (cached.items.Select(e => e.Clone()).ToList(), cached.hasNext);
-            }
-            var json = await GetStringAsync(endpoint, cancellationToken);
-            using var doc = JsonDocument.Parse(json);
+            if (TryGetCachedPage(endpoint, out var cachedItems, out var cachedHasNext))
+                return (cachedItems, cachedHasNext);
+
+            var (doc, size) = await GetDocumentWithMirrorsAsync(endpoint, cancellationToken);
             var root = doc.RootElement;
-            var data = root.GetProperty("data");
-            var items = new List<JsonElement>();
-            foreach (var item in data.EnumerateArray())
-                items.Add(item.Clone());
+
+            if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
+            {
+                var preview = PreviewPayload(root);
+                doc.Dispose();
+                throw new InvalidOperationException($"Tenrai returned no data for '{endpoint}': {preview}");
+            }
 
             var hasNext = false;
-            if (root.TryGetProperty("pagination", out var pagination))
-                hasNext = pagination.GetProperty("has_next_page").GetBoolean();
+            if (root.TryGetProperty("pagination", out var pagination) &&
+                pagination.TryGetProperty("has_next_page", out var hasNextValue) &&
+                hasNextValue.ValueKind == JsonValueKind.True)
+                hasNext = true;
 
-            lock (_cacheLock) _paginatedCache[endpoint] = (items.Select(e => e.Clone()).ToList(), hasNext, DateTime.UtcNow);
+            var items = MaterializeItems(doc);
+            lock (_cacheLock) StorePageLocked(endpoint, doc, hasNext, size);
             return (items, hasNext);
         }
 

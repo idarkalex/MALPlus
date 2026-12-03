@@ -2708,14 +2708,66 @@ RaisePropertyChanged(() => GeneralSeason);
             return MalId > 0;
         }
 
+        private static long _lastUserScrollTicks;
+
         /// <summary>
-        ///     Warms the remaining tabs in the order the user actually reaches them
-        ///     (Details -> Episodes -> Reviews -> Recommendations -> Related ->
-        ///     Characters/Staff) instead of firing them all at once, and keeps one step in
-        ///     flight so the tabs never queue behind each other on a slow circuit.
-        ///     Details is plain text out of the payload we already hold, so it goes first and
-        ///     is effectively free; the network-heavy tabs follow in the background so they
-        ///     are already there when the user taps them.
+        ///     Called from the page's scroll handler. The tab warm-up reads it to stay out of the
+        ///     way while the reader is actually dragging the list: that is precisely when the ANR
+        ///     reported the main thread missing MotionEvent MOVE, and a warm-up step landing on
+        ///     the same moment adds a parse and a batch of property notifications to a thread that
+        ///     already has work queued.
+        /// </summary>
+        public void NotifyUserScrolled()
+        {
+            _lastUserScrollTicks = Environment.TickCount64;
+        }
+
+        private static async Task WaitForScrollIdleAsync()
+        {
+            // 700ms without a scroll event counts as idle.
+            while (Environment.TickCount64 - _lastUserScrollTicks < 700)
+                await Task.Delay(150);
+        }
+
+        /// <summary>
+        ///     Puts just the newest page of episodes on screen. The full walk of a long-runner is
+        ///     twelve requests and tens of megabytes of JSON, and the Episodes tab asks for the
+        ///     full list itself the moment it is opened. Doing it during the open is what made
+        ///     every visit to a long-running title allocate ~30MB before the reader had touched
+        ///     anything, and that churn is what ended in the gen2 collection that froze the UI.
+        ///     The hero's countdown and the first rows come from this page, so the tab is never
+        ///     empty while the rest is still on the network.
+        /// </summary>
+        private async Task PreloadEpisodesHeadAsync()
+        {
+            if (!AnimeMode)
+                return;
+            var currentAnimeId = MalId;
+            if (currentAnimeId <= 0)
+                return;
+            var isAiring = string.Equals(Status, "Currently Airing", StringComparison.CurrentCultureIgnoreCase);
+            if (!isAiring)
+                return;
+            try
+            {
+                var head = await new AnimeEpisodesQuery().GetLastEpisodesWithScheduleAsync(currentAnimeId);
+                if (head == null || head.Count == 0 || MalId != currentAnimeId)
+                    return;
+                foreach (var ep in head)
+                    ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                PublishEpisodes(head);
+            }
+            catch
+            {
+                // the tab fetches the list on tap regardless
+            }
+        }
+
+        /// <summary>
+        ///     Warms the tabs in the order the user actually reaches them, but only once the
+        ///     entry has settled: Details and the newest episode page are immediate, the heavy
+        ///     poster/review tabs wait a few seconds so a visitor who is just passing through
+        ///     never pays for them. The page loads any tab on tap in the meantime.
         /// </summary>
         private async Task PreloadTabsInOrderAsync()
         {
@@ -2734,9 +2786,44 @@ RaisePropertyChanged(() => GeneralSeason);
             //what left them all cold until they were tapped.
             var detailsLoad = LoadDetails();
 
+            // Let the entry settle before warming anything else. Bouncing between titles (which
+            // is exactly when the app used to freeze) started the whole chain for every entry
+            // the user passed through. Details still starts immediately above; the rest is
+            // skipped if the reader has already moved on.
+            await Task.Delay(1500);
+            if (!StillCurrent())
+            {
+                try { await detailsLoad; } catch { }
+                return;
+            }
+
+            // Only the newest episode page: see PreloadEpisodesHeadAsync.
+            if (AnimeMode && await WaitForMalIdAsync(entryId))
+            {
+                await WaitForScrollIdleAsync();
+                if (!StillCurrent())
+                {
+                    try { await detailsLoad; } catch { }
+                    return;
+                }
+                try { await PreloadEpisodesHeadAsync(); }
+                catch { }
+            }
+
+            // The remaining tabs are a reader's convenience, not a browsing cost. A visitor who
+            // is still here after a few seconds gets them warm; one who is already scrolling or
+            // has moved on never pays for them. The page loads any of them on tap in the
+            // meantime, which is the path that used to be broken and is now guarded by
+            // RunTabLoadOnce.
+            await Task.Delay(4000);
+            if (!StillCurrent())
+            {
+                try { await detailsLoad; } catch { }
+                return;
+            }
+
             var steps = new Func<Task>[]
                          {
-                             async () => { if (AnimeMode && await WaitForMalIdAsync(entryId)) await LoadEpisodes(); },
                              async () => { if (AnimeMode && await WaitForMalIdAsync(entryId)) await LoadReviews(); },
                              async () => { if (AnimeMode && await WaitForMalIdAsync(entryId)) await LoadRecommendations(); },
                              async () => { if (AnimeMode && await WaitForMalIdAsync(entryId)) await LoadRelatedAnime(); },
@@ -2746,9 +2833,10 @@ RaisePropertyChanged(() => GeneralSeason);
             //The remembered tab goes FIRST, and the rest keep the canonical order. Rotating the
             //whole chain used to push Episodes and Reviews behind the slow poster grids, which is
             //precisely the "the tabs only load when I tap them" behaviour. Tab 0 is General
-            //(already on screen) and tab 1 is Details (started above), so tab N maps to step N-2.
+            //(already on screen), tab 1 is Episodes and tab 2 is Details (both handled above),
+            //so tab N maps to step N-3.
             var preferred = -1;
-            try { preferred = Settings.DetailsLastTab - 2; }
+            try { preferred = Settings.DetailsLastTab - 3; }
             catch { }
             if (preferred < 0 || preferred >= steps.Length)
                 preferred = -1;
@@ -2756,6 +2844,12 @@ RaisePropertyChanged(() => GeneralSeason);
             if (preferred >= 0)
             {
                 await Task.Delay(1);
+                await WaitForScrollIdleAsync();
+                if (!StillCurrent())
+                {
+                    try { await detailsLoad; } catch { }
+                    return;
+                }
                 try
                 {
                     await steps[preferred]();
@@ -2773,6 +2867,9 @@ RaisePropertyChanged(() => GeneralSeason);
 
                 // hand the UI thread and CPU back between tabs so the entry stays interactive
                 await Task.Delay(400);
+                await WaitForScrollIdleAsync();
+                if (!StillCurrent())
+                    break;
                 try
                 {
                     await step();

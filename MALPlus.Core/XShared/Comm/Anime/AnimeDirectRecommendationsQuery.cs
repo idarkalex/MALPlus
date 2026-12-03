@@ -82,9 +82,11 @@ namespace MALPlus.XShared.Comm.Anime
                     output = output.Take(MaxReturnedItems).ToList();
 
                 using var cachedCancellation = new CancellationTokenSource(EnrichmentTimeout);
+                var completed = false;
                 try
                 {
                     await PopulateMetadataAsync(output, cachedCancellation.Token);
+                    completed = true;
                 }
                 catch (OperationCanceledException)
                 {
@@ -94,7 +96,8 @@ namespace MALPlus.XShared.Comm.Anime
                 }
                 await DataCache.SaveDirectRecommendationsData(_animeId, output, _animeMode);
                 Console.WriteLine($"MALPLUS RecQuery anime={_animeId} cache yielded n={output.Count} type={output.Count(x => !string.IsNullOrEmpty(x.MediaType))} eps={output.Count(x => x.AllEpisodes > 0)}");
-                StartBackgroundEnrichment(output);
+                if (!completed)
+                    StartBackgroundEnrichment(output);
                 return output;
             }
 
@@ -105,9 +108,11 @@ namespace MALPlus.XShared.Comm.Anime
             if (output != null && output.Count > 0)
             {
                 using var cancellation = new CancellationTokenSource(EnrichmentTimeout);
+                var completed = false;
                 try
                 {
                     await PopulateMetadataAsync(output, cancellation.Token);
+                    completed = true;
                 }
                 catch (OperationCanceledException)
                 {
@@ -116,7 +121,11 @@ namespace MALPlus.XShared.Comm.Anime
                 {
                 }
                 await DataCache.SaveDirectRecommendationsData(_animeId, output, _animeMode);
-                StartBackgroundEnrichment(output);
+                // Only a pass that was cut short has anything left to do. Re-running a
+                // completed pass asked Tenrai for the same rows a second time and threw
+                // the answer away, which was most of this tab's allocation on a cold open.
+                if (!completed)
+                    StartBackgroundEnrichment(output);
                 return output;
             }
 
@@ -313,7 +322,11 @@ namespace MALPlus.XShared.Comm.Anime
             if (output == null || output.Count == 0)
                 return;
 
-            // 1. Check local cache first for all items
+            // 1. Volatile cache only. It is a dictionary lookup. The per-item file cache used to be
+            // consulted here for all thirty rows, which meant thirty file reads plus thirty JSON
+            // deserializations on EVERY details open: ~9MB of garbage and ~400ms of CPU just to
+            // avoid one batched request that already covers every one of them. The file cache is
+            // still the offline fallback below, but only for what the batch could not fill.
             var stillMissing = new List<DirectRecommendationData>();
             foreach (var item in output)
             {
@@ -333,23 +346,6 @@ namespace MALPlus.XShared.Comm.Anime
                     }
                 }
 
-                var animeMode = item.Type == RelatedItemType.Manga ? false : _animeMode;
-                var cached = await DataCache.RetrieveAnimeSearchResultsData(item.Id.ToString(), animeMode);
-                if (cached != null)
-                {
-                    if (!item.HasSpecificMediaType && !string.IsNullOrEmpty(cached.Type))
-                        item.MediaType = NormalizeMediaType(cached.Type);
-                    if (item.AllEpisodes == 0 && cached.AllEpisodes > 0)
-                        item.AllEpisodes = cached.AllEpisodes;
-                    if (string.IsNullOrEmpty(item.ScoreTag) && cached.GlobalScore > 0)
-                        item.ScoreTag = cached.GlobalScore.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-                    if (string.IsNullOrEmpty(item.SeasonTag) && !string.IsNullOrEmpty(cached.StartDate))
-                    {
-                        var s = Utils.Utilities.SeasonToCapitalLetterWithYear(cached.StartDate);
-                        if (!string.IsNullOrEmpty(s) && s != "N/A")
-                            item.SeasonTag = s;
-                    }
-                }
                 if (!item.HasSpecificMediaType || item.AllEpisodes == 0 || string.IsNullOrEmpty(item.ScoreTag))
                     stillMissing.Add(item);
             }
@@ -380,11 +376,7 @@ namespace MALPlus.XShared.Comm.Anime
 
                         try
                         {
-                            var raw = await TenraiClient.GetRawJsonAsync(endpoint);
-                            if (string.IsNullOrEmpty(raw))
-                                continue;
-
-                            using var doc = JsonDocument.Parse(raw);
+                            using var doc = await TenraiClient.GetJsonDocumentAsync(endpoint);
                             var entries = new List<JsonElement>();
 
                             if (doc.RootElement.TryGetProperty("data", out var dataEl))
@@ -476,6 +468,39 @@ namespace MALPlus.XShared.Comm.Anime
                         {
                             Console.WriteLine($"MALPLUS RecEnrich batch failed: {ex.GetType().Name} - {ex.Message}");
                         }
+                    }
+                }
+
+                // Offline / partial fallback: only rows the batch could not fill get a per-item file
+                // read. On the happy path this loop finds nothing and costs nothing.
+                foreach (var item in stillMissing)
+                {
+                    if (item.HasSpecificMediaType && item.AllEpisodes > 0 && !string.IsNullOrEmpty(item.ScoreTag))
+                        continue;
+
+                    try
+                    {
+                        var animeMode = item.Type == RelatedItemType.Manga ? false : _animeMode;
+                        var cached = await DataCache.RetrieveAnimeSearchResultsData(item.Id.ToString(), animeMode);
+                        if (cached == null)
+                            continue;
+
+                        if (!item.HasSpecificMediaType && !string.IsNullOrEmpty(cached.Type))
+                            item.MediaType = NormalizeMediaType(cached.Type);
+                        if (item.AllEpisodes == 0 && cached.AllEpisodes > 0)
+                            item.AllEpisodes = cached.AllEpisodes;
+                        if (string.IsNullOrEmpty(item.ScoreTag) && cached.GlobalScore > 0)
+                            item.ScoreTag = cached.GlobalScore.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                        if (string.IsNullOrEmpty(item.SeasonTag) && !string.IsNullOrEmpty(cached.StartDate))
+                        {
+                            var s = Utils.Utilities.SeasonToCapitalLetterWithYear(cached.StartDate);
+                            if (!string.IsNullOrEmpty(s) && s != "N/A")
+                                item.SeasonTag = s;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // A cache miss is not an error.
                     }
                 }
             }

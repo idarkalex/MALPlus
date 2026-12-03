@@ -97,6 +97,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             TitleSection.IsVisible = !enabled;
         if (ActionBar != null)
             ActionBar.IsVisible = !enabled;
+        if (TabStripScroll != null)
+            TabStripScroll.Padding = enabled ? new Thickness(14, 12, 14, 8) : new Thickness(14, 0, 14, 8);
 
         if (!enabled)
             return;
@@ -129,6 +131,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     private int _initializedId;
     private bool _initializedAnimeMode;
     private int _entryVersion;
+    private string _charStaffSignature;
     private bool _isAppearing;
     private int _lastTabIndex = -1;
     private bool _episodesLoaded;
@@ -1380,6 +1383,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        using var perf = MALPlus.Services.AppLog.Measure("details-appearing", 200);
+        MALPlus.Services.UiWatchdog.Start();
         BackgroundColor = MALPlus.Services.ThemeService.CurrentBackground;
         if (RandomFloatingControls != null)
             RandomFloatingControls.IsVisible = IsRandomMode;
@@ -1449,6 +1454,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             _initializedId = args.Id;
             _initializedAnimeMode = args.AnimeMode;
             _entryVersion++;
+            MALPlus.Services.UiWatchdog.Phase("details-init");
             ResetTabLoadedFlags();
             ResetPageStateForEntry();
             _loadingTabs.Clear();
@@ -1469,13 +1475,25 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     private async Task InitAsyncSafe(AnimeDetailsPageViewModel vm, AnimeDetailsPageNavigationArgs args)
     {
+        using var perf = MALPlus.Services.AppLog.Measure("details-init", 400);
         try
         {
             _generalError = string.Empty;
             NotifyStateProperties();
             await vm.InitAsync(args, fakeDelay: false);
-            while (vm.LoadingGlobal)
+
+            // The wait is bounded and entry-aware. A load that never clears LoadingGlobal used to
+            // park this continuation forever, so the tab strip and the character/staff bindings
+            // below never ran and the page looked frozen even though the UI thread was idle.
+            var version = _entryVersion;
+            var waitStarted = DateTime.UtcNow;
+            while (vm.LoadingGlobal && DateTime.UtcNow - waitStarted < TimeSpan.FromSeconds(15))
+            {
                 await Task.Delay(100);
+                if (version != _entryVersion)
+                    return;
+            }
+
             if (PageScroll != null)
                 await SafeScrollToAsync(PageScroll, 0, 0, false);
             if (PageScroll != null && PageScroll.Width > 0)
@@ -1751,6 +1769,25 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             var charTarget = Math.Min(cap, Math.Min(pairs?.Count ?? 0, _charactersShown));
             var mangaTarget = Math.Min(cap, Math.Min(mangaCharacters?.Count ?? 0, _mangaCharactersShown));
             var staffTarget = Math.Min(staffCap, Math.Min(staff?.Count ?? 0, _staffShown));
+
+            // Every property notification used to clear and rebuild all three card lists, and a
+            // details load fires dozens of them. Building the cards is not free and the collections
+            // raise a change per row, so an unchanged source is left alone. Reference hashes are in
+            // the signature because a reload can hand back the same count with different people.
+            var signature = string.Join("|",
+                _entryVersion, animeMode,
+                pairs == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(pairs),
+                mangaCharacters == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(mangaCharacters),
+                staff == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(staff),
+                pairs?.Count ?? -1, mangaCharacters?.Count ?? -1, staff?.Count ?? -1,
+                charTarget, mangaTarget, staffTarget);
+            if (signature == _charStaffSignature &&
+                DisplayedCharacters.Count == charTarget &&
+                DisplayedMangaCharacters.Count == mangaTarget &&
+                DisplayedStaff.Count == staffTarget)
+                return;
+
+            _charStaffSignature = signature;
             DisplayedCharacters.Clear();
             DisplayedMangaCharacters.Clear();
             DisplayedStaff.Clear();
@@ -1793,6 +1830,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     private void ResetPageStateForEntry()
     {
+        _charStaffSignature = null;
         _generalError = string.Empty;
         _detailsError = string.Empty;
         _episodesError = string.Empty;
@@ -1828,6 +1866,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     private async void LoadTabData(int tabIndex)
     {
+        using var perf = MALPlus.Services.AppLog.Measure("details-tab-" + tabIndex, 300);
         var entryVersion = _entryVersion;
         var loadingKey = (tabIndex, entryVersion);
         if (!_loadingTabs.Add(loadingKey))
@@ -1839,6 +1878,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         global::Android.Util.Log.Info("MALPlusTabs",
             $"tap tab={tabIndex} warm={IsTabWarm(tabIndex)} entry={_initializedId}");
         LogMemory($"tab{tabIndex}-tap");
+        MALPlus.Services.UiWatchdog.Phase("tab-" + tabIndex);
 
         var entryId = _initializedId;
         var entryAnimeMode = _initializedAnimeMode;
@@ -3794,10 +3834,20 @@ private void HideVideoLoading()
     }
 
     /// <summary>
+    ///     Absorbs taps on the lower hero content (chips, title, status row) so they never
+    ///     fall through to the poster viewer hit area behind it.
+    /// </summary>
+    private void OnHeroContentAbsorbTapped(object sender, TappedEventArgs e)
+    {
+    }
+
+    /// <summary>
     ///     Opens the cover at its original size, with the save action.
     /// </summary>
     private void OnPosterTapped(object sender, TappedEventArgs e)
     {
+        if (PageScroll != null && PageScroll.ScrollY > Math.Max(40, HeroCollapseRange * 0.45))
+            return;
         var vm = Vm;
         if (vm == null || string.IsNullOrWhiteSpace(vm.DetailImage))
             return;
@@ -3820,6 +3870,9 @@ private void HideVideoLoading()
         return base.OnBackButtonPressed();
     }
 
+    private double _headerPanVelocityY;
+    private long _headerPanLastTicks;
+
     private void OnHeaderPanUpdated(object sender, PanUpdatedEventArgs e)
     {
         switch (e.StatusType)
@@ -3827,6 +3880,8 @@ private void HideVideoLoading()
             case GestureStatus.Started:
                 _headerPanActive = true;
                 _headerPanLastY = e.TotalY;
+                _headerPanVelocityY = 0;
+                _headerPanLastTicks = Environment.TickCount64;
                 break;
             case GestureStatus.Running:
                 if (!_headerPanActive || PageScroll == null)
@@ -3834,16 +3889,29 @@ private void HideVideoLoading()
                 var currentY = e.TotalY;
                 var deltaY = currentY - _headerPanLastY;
                 _headerPanLastY = currentY;
-                if (Math.Abs(deltaY) < 0.5 || Math.Abs(e.TotalX) > Math.Abs(deltaY) * 1.25)
+                if (Math.Abs(deltaY) < 0.1)
                     return;
+                if (Math.Abs(e.TotalX) > Math.Max(12, Math.Abs(e.TotalY) * 1.5))
+                    return;
+                var now = Environment.TickCount64;
+                var dt = Math.Max(1, now - _headerPanLastTicks);
+                _headerPanVelocityY = deltaY / dt;
+                _headerPanLastTicks = now;
                 var maxScroll = Math.Max(0, PageScroll.ContentSize.Height - PageScroll.Height);
                 var target = Math.Clamp(PageScroll.ScrollY - deltaY, 0, maxScroll);
                 _ = SafeScrollToAsync(PageScroll, 0, target, false);
                 break;
             case GestureStatus.Completed:
             case GestureStatus.Canceled:
+                if (_headerPanActive && PageScroll != null && Math.Abs(_headerPanVelocityY) > 0.15)
+                {
+                    var max = Math.Max(0, PageScroll.ContentSize.Height - PageScroll.Height);
+                    var fling = Math.Clamp(PageScroll.ScrollY - _headerPanVelocityY * 180.0, 0, max);
+                    _ = SafeScrollToAsync(PageScroll, 0, fling, true);
+                }
                 _headerPanActive = false;
                 _headerPanLastY = 0;
+                _headerPanVelocityY = 0;
                 break;
         }
     }
@@ -3858,11 +3926,15 @@ private void HideVideoLoading()
 
     private void OnPageScrolled(object sender, ScrolledEventArgs e)
     {
+        MALPlus.Services.UiWatchdog.Phase("scroll");
+        Vm?.NotifyUserScrolled();
 #if WINDOWS
+        var clamped = Math.Clamp(e.ScrollY, 0.0, Math.Max(0.0, HeroCollapseRange));
         if (HeaderFlow != null)
         {
-            HeaderFlow.TranslationY = -Math.Min(e.ScrollY, HeroCollapseRange);
+            HeaderFlow.TranslationY = -clamped;
         }
+        UpdateHeroTopActionsTranslation(clamped);
         if (HeroScrim != null)
         {
             HeroScrim.Opacity = Math.Clamp(e.ScrollY / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
@@ -3990,6 +4062,7 @@ private void HideVideoLoading()
 
         if (HeaderFlow != null)
             HeaderFlow.TranslationY = -clamped;
+        UpdateHeroTopActionsTranslation(clamped);
         if (HeroScrim != null)
             HeroScrim.Opacity = Math.Clamp(clamped / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
 #else
@@ -4002,6 +4075,7 @@ private void HideVideoLoading()
 
         var offset = HeroCollapseRange * progress;
         HeaderFlow.TranslationY = -offset;
+        UpdateHeroTopActionsTranslation(offset);
         var targetScale = GetPosterTargetScale();
         var scale = 1 + (targetScale - 1) * progress;
         PosterContainer.ScaleX = scale;
@@ -4009,6 +4083,16 @@ private void HideVideoLoading()
         PosterContainer.TranslationY = offset * 0.5;
         HeroScrim.Opacity = progress;
 #endif
+    }
+
+    private void UpdateHeroTopActionsTranslation(double offset)
+    {
+        if (HeroTopActionsA != null)
+            HeroTopActionsA.TranslationY = offset;
+        if (HeroTopActionsB != null)
+            HeroTopActionsB.TranslationY = offset;
+        if (HeroTopActionsC != null)
+            HeroTopActionsC.TranslationY = offset;
     }
 
     private double GetCollapseProgress(double scrollY)
@@ -4046,6 +4130,7 @@ private void HideVideoLoading()
             MainThread.BeginInvokeOnMainThread(AppendNextProgressiveChunk);
             return;
         }
+        MALPlus.Services.UiWatchdog.Phase("chunk");
         var tab = Vm?.DetailsPivotSelectedIndex ?? -1;
         // Only the active tab grows, so scrolling a long Episodes list never quietly appends
         // rows to a list nobody is looking at. OnPageScrolled keeps one append per 120px of

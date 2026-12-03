@@ -38,9 +38,11 @@ namespace MALPlus.XShared.Comm.Anime
             {
                 var result = new List<AnimeEpisode>();
                 int page = 1;
-                while (true)
+                int attempt = 0;
+                const int MaxPages = 60;
+
+                while (page <= MaxPages)
                 {
-                    var attempt = 0;
                     try
                     {
                         var (items, hasNext) = await TenraiClient.GetPaginatedAsync($"anime/{animeId}/episodes?page={page}", cancellationToken);
@@ -60,6 +62,10 @@ namespace MALPlus.XShared.Comm.Anime
                             });
                         }
 
+                        // A page that succeeded clears the budget: the retries are for a page that
+                        // cannot be had, not for the whole walk.
+                        attempt = 0;
+
                         if (!hasNext)
                             break;
 
@@ -78,14 +84,18 @@ namespace MALPlus.XShared.Comm.Anime
                     }
                     catch
                     {
+                        // The counter used to be declared INSIDE this loop, so it reset on every
+                        // failure and a single unavailable page retried forever, once a second,
+                        // leaving the Episodes tab loading until the app was killed.
                         attempt++;
                         if (attempt >= 3)
-                            return result;
+                            break;
                         await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
                     }
                 }
 
-                _cache[animeId] = (result, DateTime.UtcNow, 1);
+                if (result.Count > 0)
+                    _cache[animeId] = (result, DateTime.UtcNow, page);
                 return result;
             }
             catch

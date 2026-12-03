@@ -355,6 +355,7 @@ public class MauiPasswordVault : IPasswordVault
 
     private static readonly object Sync = new();
     private static readonly Dictionary<string, VaultCredential> Cache = new();
+    private static readonly HashSet<string> FailedDomains = new();
     private static bool _primed;
 
     public void Add(VaultCredential credential)
@@ -362,7 +363,10 @@ public class MauiPasswordVault : IPasswordVault
         if (credential == null)
             return;
         lock (Sync)
+        {
             Cache[credential.Domain] = credential;
+            FailedDomains.Remove(credential.Domain);
+        }
         WriteFallbackFile(credential);
         // Deliberately not awaited with a short cap. The first SecureStorage write has to
         // create the Tink keyset in the AndroidKeyStore, which on this device takes well
@@ -393,14 +397,63 @@ public class MauiPasswordVault : IPasswordVault
         {
             if (Cache.TryGetValue(domain, out var cached))
                 return cached;
+            if (FailedDomains.Contains(domain))
+                throw new Exception("Credential not found.");
         }
 
-        var credential = TryReadSecureStorage(domain) ?? TryReadFallbackFile(domain);
+        // The encrypted mirror is a plain file in the app sandbox and answers in microseconds,
+        // so it is always worth trying before the keystore, which is the part that can hang.
+        var credential = TryReadFallbackFile(domain);
+        if (credential != null)
+        {
+            lock (Sync)
+                Cache[domain] = credential;
+            return credential;
+        }
+
+        if (MainThread.IsMainThread)
+        {
+            // SecureStorage is EncryptedSharedPreferences + Tink + AndroidKeyStore and has been
+            // measured taking seconds to fail. Waiting for it here is exactly the freeze that
+            // produced "Waited 5001ms for MotionEvent": never block the UI on it. The read is
+            // handed to a worker so a later call (or the next launch) gets it from the cache.
+            ScheduleBackgroundRead(domain);
+            throw new Exception("Credential not found.");
+        }
+
+        credential = TryReadSecureStorage(domain);
+        lock (Sync)
+        {
+            if (credential != null)
+                Cache[domain] = credential;
+            else
+                FailedDomains.Add(domain);
+        }
+
         if (credential == null)
             throw new Exception("Credential not found.");
-        lock (Sync)
-            Cache[domain] = credential;
         return credential;
+    }
+
+    private static void ScheduleBackgroundRead(string domain)
+    {
+        _ = Task.Run(() =>
+        {
+            lock (Sync)
+            {
+                if (Cache.ContainsKey(domain) || FailedDomains.Contains(domain))
+                    return;
+            }
+
+            var credential = TryReadSecureStorage(domain);
+            lock (Sync)
+            {
+                if (credential != null)
+                    Cache[domain] = credential;
+                else
+                    FailedDomains.Add(domain);
+            }
+        });
     }
 
     /// <summary>
@@ -624,20 +677,29 @@ public class MauiPasswordVault : IPasswordVault
 
     private static void TryResetBrokenStore()
     {
-        try
+        // Cleanup only. It used to be Task.Run(...).Wait(ReadTimeoutMs) from inside the read
+        // failure path, which doubled the worst-case stall to eight seconds before the caller
+        // got an answer. The store is dropped in the background instead.
+        _ = Task.Run(() =>
         {
-            Task.Run(() => SecureStorage.Default.RemoveAll()).Wait(ReadTimeoutMs);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine("MALPLUS vault reset failed: " + ex.GetType().Name);
-        }
+            try
+            {
+                SecureStorage.Default.RemoveAll();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MALPLUS vault reset failed: " + ex.GetType().Name);
+            }
+        });
     }
 
     public void Reset()
     {
         lock (Sync)
+        {
             Cache.Clear();
+            FailedDomains.Clear();
+        }
         DeleteFallbackFiles();
         _ = Task.Run(async () =>
         {
