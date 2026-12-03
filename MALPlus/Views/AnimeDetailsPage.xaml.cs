@@ -3810,24 +3810,6 @@ private void HideVideoLoading()
     /// </summary>
     private void OnPosterButtonClicked(object sender, EventArgs e) => OnPosterTapped(sender, null);
 
-    /// <summary>
-    ///     Variant A covers the whole hero, so the poster tap is decided by position: only the
-    ///     upper-left area (above the chips and left of the top actions) opens the viewer. The
-    ///     status row and the top buttons are below/right of that area and keep their own taps.
-    /// </summary>
-    private void OnHeroVariantATapped(object sender, TappedEventArgs e)
-    {
-        if (HeroLayout.Current != HeroLayoutVariant.A)
-            return;
-
-        var pos = e.GetPosition((View)sender);
-        if (pos == null)
-            return;
-
-        if (pos.Value.Y < 270 && pos.Value.X < 760)
-            OnPosterTapped(sender, e);
-    }
-
     protected override bool OnBackButtonPressed()
     {
         if (ImageViewer != null && ImageViewer.IsOpen)

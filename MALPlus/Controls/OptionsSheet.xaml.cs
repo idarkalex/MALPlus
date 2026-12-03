@@ -1193,11 +1193,11 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             BackgroundColor = _colorSheet,
             StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(12) },
             Padding = new Thickness(12, hasPreview ? 6 : (hasDesc ? 8 : 0)),
-            MinimumHeightRequest = hasPreview ? 56 : 48
+            MinimumHeightRequest = hasPreview ? 56 : 40
         };
         if (!hasDesc && !hasPreview)
         {
-            border.HeightRequest = 48;
+            border.HeightRequest = 40;
         }
 
         var grid = new Grid
