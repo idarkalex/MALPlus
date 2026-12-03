@@ -945,6 +945,8 @@ private static string FormatCompact(int value)
                 RaisePropertyChanged(() => ShowHeroEpisodesChip);
                 RaisePropertyChanged(() => MyEpisodesBind);
                 RaisePropertyChanged(() => MyEpisodesStepperBind);
+                RaisePropertyChanged(() => HeroProgressFraction);
+                RaisePropertyChanged(() => IsHeroProgressVisible);
             }
         }
 

@@ -1154,6 +1154,25 @@ protected ICommand _requestNavigationCommand;
             set => Settings.MakeGridItemsSmaller = value;
         }
 
+        /// <summary>
+        ///     Which anime/manga details header to show. 0 is the classic hero; 1..3 are the
+        ///     redesign variants. Kept as an index because the settings picker binds to a number.
+        /// </summary>
+        public int HeroLayoutIndex
+        {
+            get => Settings.HeroLayout;
+            set
+            {
+                if (value < 0 || value > 3)
+                    value = 0;
+                if (Settings.HeroLayout != value)
+                {
+                    Settings.HeroLayout = value;
+                    RaisePropertyChanged(() => HeroLayoutIndex);
+                }
+            }
+        }
+
         public bool SyncFavsFromTimeToTime
         {
             get => Settings.SyncFavsFromTimeToTime;

@@ -60,6 +60,36 @@ namespace MALPlus.XShared.ViewModels.Details
     public string MyEpisodesStepperBind => MyEpisodesBind;
 
         /// <summary>
+        ///     Fraction of the series watched or read, from 0 to 1. Zero when MAL does not know a
+        ///     total, because a line with no denominator would be a guess.
+        /// </summary>
+        public double HeroProgressFraction
+        {
+            get
+            {
+                if (AllEpisodes <= 0 || MyEpisodes <= 0)
+                    return 0;
+                return Math.Min(1.0, (double)MyEpisodes / AllEpisodes);
+            }
+        }
+
+        /// <summary>
+        ///     True only while the entry is in progress: started, not finished, and with a known
+        ///     total. Movies and entries nobody has started have no line to draw.
+        /// </summary>
+        public bool IsHeroProgressVisible
+        {
+            get
+            {
+                if (AllEpisodes <= 0 || MyEpisodes <= 0 || MyEpisodes >= AllEpisodes)
+                    return false;
+                return MyStatus == AnimeStatus.Watching
+                       || MyStatus == AnimeStatus.OnHold
+                       || MyStatus == AnimeStatus.Dropped;
+            }
+        }
+
+        /// <summary>
         ///     The plus button doubles as "start this entry" while it is off the list.
         /// </summary>
         public bool IsStepperStartCommand => AddAnimeVisibility;
@@ -80,6 +110,8 @@ namespace MALPlus.XShared.ViewModels.Details
                 RaisePropertyChanged(() => MyEpisodesStepperBind);
                 RaisePropertyChanged(() => IsIncrementButtonEnabled);
                 RaisePropertyChanged(() => IsDecrementButtonEnabled);
+                RaisePropertyChanged(() => HeroProgressFraction);
+                RaisePropertyChanged(() => IsHeroProgressVisible);
             }
         }
 
@@ -111,6 +143,8 @@ namespace MALPlus.XShared.ViewModels.Details
                 RaisePropertyChanged(() => IsRewatchingButtonVisibility);
                 RaisePropertyChanged(() => IsIncrementButtonEnabled);
                 RaisePropertyChanged(() => IsDecrementButtonEnabled);
+                RaisePropertyChanged(() => HeroProgressFraction);
+                RaisePropertyChanged(() => IsHeroProgressVisible);
             }
         }
 

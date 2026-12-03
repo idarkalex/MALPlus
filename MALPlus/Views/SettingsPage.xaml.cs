@@ -17,6 +17,14 @@ public partial class SettingsPage : ContentPage
         ("Unfiltered", "Shows all content, including explicit (18+)")
     };
 
+    private static readonly (string Title, string Desc)[] HeroLayoutOptions = new[]
+    {
+        ("Classic", "The header the app has always had"),
+        ("A", "Status row inside the hero, over the gradient"),
+        ("B", "Status row in its own bar under the hero"),
+        ("C", "Hybrid: score and favourite right, stepper wraps if needed")
+    };
+
     private static readonly (string ShortLabel, string SheetTitle, string SheetDesc)[] LibrarySortDisplayOptions = new[]
     {
         ("Title (A-Z)", "Title (A → Z)", "Alphabetical order by series title"),
@@ -201,6 +209,15 @@ public partial class SettingsPage : ContentPage
                 ContentFilterValueLabel.Text = (idx >= 0 && idx < ContentFilterOptions.Length)
                     ? ContentFilterOptions[idx].Title
                     : "Mature";
+            }
+
+            // 4b. Hero layout
+            if (HeroLayoutValueLabel != null)
+            {
+                var idx = vm.HeroLayoutIndex;
+                HeroLayoutValueLabel.Text = (idx >= 0 && idx < HeroLayoutOptions.Length)
+                    ? HeroLayoutOptions[idx].Title
+                    : "Classic";
             }
 
             // 5. Start week on
@@ -511,6 +528,40 @@ public partial class SettingsPage : ContentPage
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS OnPickContentFilterClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickHeroLayoutClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var current = vm.HeroLayoutIndex;
+            var rows = HeroLayoutOptions.Select((opt, idx) =>
+                new OptionsSheetItem(opt.Title, null, description: opt.Desc, value: idx == current ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Hero layout",
+                "Anime & Manga details header", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = -1;
+            for (int i = 0; i < HeroLayoutOptions.Length; i++)
+            {
+                if (HeroLayoutOptions[i].Title == picked)
+                {
+                    newIndex = i;
+                    break;
+                }
+            }
+            if (newIndex >= 0 && newIndex != current)
+            {
+                vm.HeroLayoutIndex = newIndex;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS OnPickHeroLayoutClicked failed: " + ex.Message);
         }
     }
 

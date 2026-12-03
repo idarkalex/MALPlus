@@ -63,9 +63,51 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     private double GetHeroCollapsedHeight()
     {
+        if (HeroLayout.Enabled)
+        {
+            // The redesign keeps the same expanded hero; what collapses is its bottom content.
+            // B's content is the status bar, A/C's is the stack above the progress line.
+            View content = HeroLayout.Current switch
+            {
+                HeroLayoutVariant.B => HeroVariantBContent,
+                HeroLayoutVariant.C => HeroVariantCContent,
+                _ => HeroVariantAContent
+            };
+            if (content != null && content.Height > 60 && !double.IsNaN(content.Height))
+                return Math.Round(content.Height);
+            return 170;
+        }
+
         if (TitleSection != null && TitleSection.Height > 60 && !double.IsNaN(TitleSection.Height))
             return Math.Round(TitleSection.Height);
         return 140;
+    }
+
+    /// <summary>
+    ///     Shows the layout the Hero setting asks for. The classic TitleSection and ActionBar stay
+    ///     in the tree, hidden, so switching back is one line and there is nothing to rebuild.
+    /// </summary>
+    private void ApplyHeroLayout()
+    {
+        var enabled = HeroLayout.Enabled;
+
+        if (HeroRedesign != null)
+            HeroRedesign.IsVisible = enabled;
+        if (TitleSection != null)
+            TitleSection.IsVisible = !enabled;
+        if (ActionBar != null)
+            ActionBar.IsVisible = !enabled;
+
+        if (!enabled)
+            return;
+
+        var variant = HeroLayout.Current;
+        if (HeroVariantA != null)
+            HeroVariantA.IsVisible = variant == HeroLayoutVariant.A;
+        if (HeroVariantB != null)
+            HeroVariantB.IsVisible = variant == HeroLayoutVariant.B;
+        if (HeroVariantC != null)
+            HeroVariantC.IsVisible = variant == HeroLayoutVariant.C;
     }
     private const uint TabTransitionLength = 110;
     private const uint SwipeSettleLength = 120;
@@ -1352,6 +1394,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnPosterGridSpacingChanged;
         if (PageScroll?.Width > 0)
             UpdateRelatedCardDimensions(PageScroll.Width);
+        ApplyHeroLayout();
         AttachSubscriptions();
         EnsureInitialized();
     }
@@ -3711,6 +3754,10 @@ private void HideVideoLoading()
     /// </summary>
     private void UpdateHeroMetaLayout()
     {
+        // The redesign has its own status row; the classic meta layout is hidden with TitleSection.
+        if (HeroLayout.Enabled)
+            return;
+
         if (HeroMetaLayout == null || StatusMetaGroup == null ||
             LastAiredMetaGroup == null)
             return;
@@ -3755,6 +3802,30 @@ private void HideVideoLoading()
         if (vm == null || string.IsNullOrWhiteSpace(vm.DetailImage))
             return;
         ImageViewer.Show(vm.DetailImage, vm.Title);
+    }
+
+    /// <summary>
+    ///     The redesign's poster hit area is a Button (a bare BoxView is not reliably hit-tested),
+    ///     so it needs the Clicked signature rather than the gesture one.
+    /// </summary>
+    private void OnPosterButtonClicked(object sender, EventArgs e) => OnPosterTapped(sender, null);
+
+    /// <summary>
+    ///     Variant A covers the whole hero, so the poster tap is decided by position: only the
+    ///     upper-left area (above the chips and left of the top actions) opens the viewer. The
+    ///     status row and the top buttons are below/right of that area and keep their own taps.
+    /// </summary>
+    private void OnHeroVariantATapped(object sender, TappedEventArgs e)
+    {
+        if (HeroLayout.Current != HeroLayoutVariant.A)
+            return;
+
+        var pos = e.GetPosition((View)sender);
+        if (pos == null)
+            return;
+
+        if (pos.Value.Y < 270 && pos.Value.X < 760)
+            OnPosterTapped(sender, e);
     }
 
     protected override bool OnBackButtonPressed()

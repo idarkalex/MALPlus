@@ -551,6 +551,24 @@
                                 <Switch Grid.Column="1" IsToggled="{Binding PosterTitleBelow}"
                                         SemanticProperties.Description="Title below posters" />
                             </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Anime/Manga details hero layout -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickHeroLayoutClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Hero layout" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Anime &amp; Manga details header (Classic, A, B, C)" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="HeroLayoutValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
                         </VerticalStackLayout>
                     </Border>
 

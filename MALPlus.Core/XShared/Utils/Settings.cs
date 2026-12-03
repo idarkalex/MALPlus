@@ -1154,6 +1154,21 @@ namespace MALPlus.XShared.Utils
 
         #endregion Content
 
+        #region Appearance
+
+        /// <summary>
+        ///     Which header layout the anime/manga details page uses. 0 is the classic hero the app
+        ///     has always had; 1..3 are the redesign variants, kept behind the setting so the old
+        ///     layout is one choice away.
+        /// </summary>
+        public static int HeroLayout
+        {
+            get => (int)(ApplicationDataService[nameof(HeroLayout)] ?? 0);
+            set => ApplicationDataService[nameof(HeroLayout)] = value;
+        }
+
+        #endregion Appearance
+
         #region Updates
 
         public const string CurrentOnboardingVersion = "0.8.2";
