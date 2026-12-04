@@ -66,15 +66,32 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (HeroLayout.Enabled)
         {
             // The redesign keeps the same expanded hero; what collapses is its bottom content.
-            // B's content is the status bar, A/C's is the stack above the progress line.
+            // A keeps the chips inside that content stack; B and C pin the chips to the top of
+            // the header, so their pinned row has to be added to the collapsed height to leave
+            // room for it above the title row.
             View content = HeroLayout.Current switch
             {
                 HeroLayoutVariant.B => HeroVariantBContent,
                 HeroLayoutVariant.C => HeroVariantCContent,
                 _ => HeroVariantAContent
             };
+            View chips = HeroLayout.Current switch
+            {
+                HeroLayoutVariant.B => HeroChipsB,
+                HeroLayoutVariant.C => HeroChipsC,
+                _ => null
+            };
             if (content != null && content.Height > 60 && !double.IsNaN(content.Height))
+            {
+                if (chips != null)
+                {
+                    // 12 top padding + 4 gap between the pinned chips row and the title row.
+                    var chipsHeight = chips.Height > 0 && !double.IsNaN(chips.Height) ? chips.Height : 38;
+                    var total = content.Height + chipsHeight + 4;
+                    return Math.Min(HeroExpandedHeight, Math.Round(total));
+                }
                 return Math.Round(content.Height);
+            }
             return 170;
         }
 
@@ -4089,10 +4106,15 @@ private void HideVideoLoading()
     {
         if (HeroTopActionsA != null)
             HeroTopActionsA.TranslationY = offset;
-        if (HeroTopActionsB != null)
-            HeroTopActionsB.TranslationY = offset;
-        if (HeroTopActionsC != null)
-            HeroTopActionsC.TranslationY = offset;
+        // B and C keep the chips at the top of the header, so they stay visible in the
+        // collapsed hero exactly like A's chips do. Their action columns are not pinned:
+        // they scroll away with the hero, which keeps them from covering the title and the
+        // stepper once the header is collapsed. A's chips are already part of the bottom
+        // content stack and must not be translated twice.
+        if (HeroChipsB != null)
+            HeroChipsB.TranslationY = offset;
+        if (HeroChipsC != null)
+            HeroChipsC.TranslationY = offset;
     }
 
     private double GetCollapseProgress(double scrollY)

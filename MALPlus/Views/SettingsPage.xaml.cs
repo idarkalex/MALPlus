@@ -21,8 +21,8 @@ public partial class SettingsPage : ContentPage
     {
         ("Classic", "The header the app has always had"),
         ("A", "Status row inside the hero, over the gradient"),
-        ("B", "Status row in its own bar under the hero"),
-        ("C", "Hybrid: score and favourite right, stepper wraps if needed")
+        ("B", "Chips on top, actions vertical on the right"),
+        ("C", "Chips on top, play left, menu and share right")
     };
 
     private static readonly (string ShortLabel, string SheetTitle, string SheetDesc)[] LibrarySortDisplayOptions = new[]

@@ -1267,135 +1267,40 @@
                                  IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
                     </Grid>
 
-                    <!-- Variant B: status row in its own bar under the hero, progress line between -->
+                    <!-- Variant B: exact copy of A; chips on top, more/share/trailer vertical top-right -->
                     <Grid x:Name="HeroVariantB" IsVisible="False" InputTransparent="True" CascadeInputTransparent="False">
-                        <HorizontalStackLayout x:Name="HeroTopActionsB" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0" ZIndex="10"
-                                               InputTransparent="True" CascadeInputTransparent="False">
-                            <Button Text="⋯" Command="{Binding ShowMoreCommand}" FontFamily="InterBold" FontSize="18"
-                                    BackgroundColor="#59000000" TextColor="White" BorderWidth="0" CornerRadius="20"
-                                    WidthRequest="40" HeightRequest="40" Padding="0" />
-                            <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20"
-                                    BackgroundColor="#59000000" Stroke="#33FFFFFF" StrokeThickness="1" Padding="0">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnShareButtonTapped" />
-                                </Border.GestureRecognizers>
-                                <Image Source="icon_share.svg" WidthRequest="18" HeightRequest="18"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <Button Text="▶" Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
-                                    FontFamily="InterBold" FontSize="14" BackgroundColor="#59000000" TextColor="White"
-                                    BorderWidth="0" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
-                        </HorizontalStackLayout>
-
-                        <VerticalStackLayout VerticalOptions="End" Padding="20,10,20,78"
+                        <VerticalStackLayout x:Name="HeroChipsB" VerticalOptions="Start" HorizontalOptions="Fill"
+                                             Padding="20,12,20,0" ZIndex="10"
                                              InputTransparent="True" CascadeInputTransparent="False">
                             <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Center" AlignItems="Center" Margin="0,0,0,2">
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
-                                    <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                        IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                                    <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                        IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                                    <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                        IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
-                                    <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
-                                    <Border.IsVisible>
-                                        <MultiBinding Converter="{StaticResource MultiAnd}">
-                                            <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
-                                            <Binding Path="TimeTillNextAir" Converter="{StaticResource BoolVis}" ConverterParameter="nonempty" />
-                                        </MultiBinding>
-                                    </Border.IsVisible>
-                                    <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                                <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
+                                <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
+                                <Border.IsVisible>
+                                    <MultiBinding Converter="{StaticResource MultiAnd}">
+                                        <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
+                                        <Binding Path="TimeTillNextAir" Converter="{StaticResource BoolVis}" ConverterParameter="nonempty" />
+                                    </MultiBinding>
+                                </Border.IsVisible>
+                                <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
                             </FlexLayout>
-
-                            <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="26" TextColor="White"
-                                   HorizontalTextAlignment="Center" HorizontalOptions="Center"
-                                   MaxLines="2" LineBreakMode="TailTruncation">
-                                <Label.Shadow>
-                                    <Shadow Brush="#CC000000" Offset="0,2" Radius="6" Opacity="0.9" />
-                                </Label.Shadow>
-                            </Label>
                         </VerticalStackLayout>
 
-                        <Border x:Name="HeroVariantBContent" VerticalOptions="End" BackgroundColor="{DynamicResource EmSheet}" Padding="16,0,16,10">
-                            <VerticalStackLayout InputTransparent="True" CascadeInputTransparent="False">
-                                <BoxView HeightRequest="3" BackgroundColor="#0066FF" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
-                                         IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
-                                <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto" ColumnSpacing="4" Padding="0,8,0,0" VerticalOptions="Center"
-                                      InputTransparent="True" CascadeInputTransparent="False">
-                                    <Button Grid.Column="0" Text="{Binding MyStatusBind, StringFormat='{0} ▾'}" Clicked="OnStatusClicked"
-                                            FontFamily="InterBold" FontSize="13" BackgroundColor="Transparent" TextColor="White"
-                                            BorderWidth="0" Padding="0" MinimumWidthRequest="0" HeightRequest="32" HorizontalOptions="Start" />
-                                    <Button Grid.Column="2" Text="{Binding MyScoreBind, StringFormat='★ {0}'}" Clicked="OnScoreClicked"
-                                            FontFamily="InterBold" FontSize="12" BackgroundColor="Transparent" TextColor="White"
-                                            BorderWidth="0" Padding="0" MinimumWidthRequest="0" HeightRequest="32" />
-                                    <Button Grid.Column="4" Text="♥" Command="{Binding ToggleFavouriteCommand}"
-                                            IsEnabled="{Binding IsFavouriteButtonEnabled}" FontFamily="InterBold" FontSize="16"
-                                            BackgroundColor="Transparent" TextColor="#B3FFFFFF" BorderWidth="0" Padding="0"
-                                            MinimumWidthRequest="0" WidthRequest="32" HeightRequest="32">
-                                        <Button.Triggers>
-                                            <DataTrigger TargetType="Button" Binding="{Binding IsFavourite}" Value="True">
-                                                <Setter Property="TextColor" Value="#FF4D6D" />
-                                            </DataTrigger>
-                                        </Button.Triggers>
-                                    </Button>
-                                    <Border Grid.Column="6" StrokeShape="RoundRectangle 8"
-                                            BackgroundColor="{DynamicResource EmSheet}"
-                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                            Padding="0" HeightRequest="34" VerticalOptions="Center">
-                                        <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" IsClippedToBounds="True">
-                                            <Button Grid.Column="0" Text="−" Command="{Binding DecrementEpsCommand}"
-                                                    IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="16"
-                                                    BackgroundColor="Transparent" TextColor="{DynamicResource TabChipInactiveText}"
-                                                    BorderWidth="0" CornerRadius="0" WidthRequest="32" VerticalOptions="Fill"
-                                                    MinimumHeightRequest="0" Padding="0">
-                                                <Button.Triggers>
-                                                    <DataTrigger TargetType="Button" Binding="{Binding IsDecrementButtonEnabled}" Value="False">
-                                                        <Setter Property="Opacity" Value="0.35" />
-                                                    </DataTrigger>
-                                                </Button.Triggers>
-                                            </Button>
-                                            <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="13"
-                                                   TextColor="White" VerticalOptions="Center" HorizontalOptions="Center"
-                                                   VerticalTextAlignment="Center" Padding="2,0,10,0">
-                                                <Label.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
-                                                </Label.GestureRecognizers>
-                                            </Label>
-                                            <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
-                                                    VerticalOptions="Fill">
-                                                <Border.StrokeShape>
-                                                    <RoundRectangle CornerRadius="0,7,0,7" />
-                                                </Border.StrokeShape>
-                                                <Button Text="+" Command="{Binding IncrementEpsCommand}"
-                                                        IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="17"
-                                                        BackgroundColor="Transparent" TextColor="White" BorderWidth="0" CornerRadius="0"
-                                                        WidthRequest="38" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
-                                                    <Button.Triggers>
-                                                        <DataTrigger TargetType="Button" Binding="{Binding IsIncrementButtonEnabled}" Value="False">
-                                                            <Setter Property="Opacity" Value="0.35" />
-                                                        </DataTrigger>
-                                                    </Button.Triggers>
-                                                </Button>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                </Grid>
-                            </VerticalStackLayout>
-                        </Border>
-                    </Grid>
-
-                    <!-- Variant C: hybrid, score/favourite right and the stepper on its own line -->
-                    <Grid x:Name="HeroVariantC" IsVisible="False" InputTransparent="True" CascadeInputTransparent="False">
-                        <HorizontalStackLayout x:Name="HeroTopActionsC" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0" ZIndex="10"
+                        <VerticalStackLayout x:Name="HeroTopActionsB" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0" ZIndex="10"
                                                InputTransparent="True" CascadeInputTransparent="False">
                             <Button Text="⋯" Command="{Binding ShowMoreCommand}" FontFamily="InterBold" FontSize="18"
                                     BackgroundColor="#59000000" TextColor="White" BorderWidth="0" CornerRadius="20"
@@ -1411,37 +1316,10 @@
                             <Button Text="▶" Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
                                     FontFamily="InterBold" FontSize="14" BackgroundColor="#59000000" TextColor="White"
                                     BorderWidth="0" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
-                        </HorizontalStackLayout>
+                        </VerticalStackLayout>
 
-                        <VerticalStackLayout x:Name="HeroVariantCContent" VerticalOptions="End" Padding="20,10,20,12"
-                                             InputTransparent="True" CascadeInputTransparent="False">
-                            <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Center" AlignItems="Center" Margin="0,0,0,2">
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
-                                    <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                        IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                                    <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                        IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                                    <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
-                                        IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
-                                    <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
-                                    <Border.IsVisible>
-                                        <MultiBinding Converter="{StaticResource MultiAnd}">
-                                            <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
-                                            <Binding Path="TimeTillNextAir" Converter="{StaticResource BoolVis}" ConverterParameter="nonempty" />
-                                        </MultiBinding>
-                                    </Border.IsVisible>
-                                    <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                                </Border>
-                            </FlexLayout>
-
+                        <VerticalStackLayout x:Name="HeroVariantBContent" VerticalOptions="End" Padding="20,10,20,12"
+                                             ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
                             <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="26" TextColor="White"
                                    HorizontalTextAlignment="Center" HorizontalOptions="Center"
                                    MaxLines="2" LineBreakMode="TailTruncation" Margin="0,0,0,4">
@@ -1450,7 +1328,7 @@
                                 </Label.Shadow>
                             </Label>
 
-                            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="4" VerticalOptions="Center"
+                            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto" ColumnSpacing="4" VerticalOptions="Center"
                                   InputTransparent="True" CascadeInputTransparent="False">
                                 <Button Grid.Column="0" Text="{Binding MyStatusBind, StringFormat='{0} ▾'}" Clicked="OnStatusClicked"
                                         FontFamily="InterBold" FontSize="13" BackgroundColor="Transparent" TextColor="White"
@@ -1468,49 +1346,180 @@
                                         </DataTrigger>
                                     </Button.Triggers>
                                 </Button>
-                            </Grid>
-
-                            <Border Margin="0,8,0,0" StrokeShape="RoundRectangle 8"
-                                    BackgroundColor="{DynamicResource EmSheet}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    Padding="0" HeightRequest="34" HorizontalOptions="Center">
-                                <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" IsClippedToBounds="True">
-                                    <Button Grid.Column="0" Text="−" Command="{Binding DecrementEpsCommand}"
-                                            IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="16"
-                                            BackgroundColor="Transparent" TextColor="{DynamicResource TabChipInactiveText}"
-                                            BorderWidth="0" CornerRadius="0" WidthRequest="32" VerticalOptions="Fill"
-                                            MinimumHeightRequest="0" Padding="0">
-                                        <Button.Triggers>
-                                            <DataTrigger TargetType="Button" Binding="{Binding IsDecrementButtonEnabled}" Value="False">
-                                                <Setter Property="Opacity" Value="0.35" />
-                                            </DataTrigger>
-                                        </Button.Triggers>
-                                    </Button>
-                                    <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="13"
-                                           TextColor="White" VerticalOptions="Center" HorizontalOptions="Center"
-                                           VerticalTextAlignment="Center" Padding="2,0,10,0">
-                                        <Label.GestureRecognizers>
-                                            <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
-                                        </Label.GestureRecognizers>
-                                    </Label>
-                                    <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
-                                            VerticalOptions="Fill">
-                                        <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="0,7,0,7" />
-                                        </Border.StrokeShape>
-                                        <Button Text="+" Command="{Binding IncrementEpsCommand}"
-                                                IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="17"
-                                                BackgroundColor="Transparent" TextColor="White" BorderWidth="0" CornerRadius="0"
-                                                WidthRequest="38" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
+                                <Border Grid.Column="6" StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{DynamicResource EmSheet}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        Padding="0" HeightRequest="34" VerticalOptions="Center">
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" IsClippedToBounds="True">
+                                        <Button Grid.Column="0" Text="−" Command="{Binding DecrementEpsCommand}"
+                                                IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="16"
+                                                BackgroundColor="Transparent" TextColor="{DynamicResource TabChipInactiveText}"
+                                                BorderWidth="0" CornerRadius="0" WidthRequest="32" VerticalOptions="Fill"
+                                                MinimumHeightRequest="0" Padding="0">
                                             <Button.Triggers>
-                                                <DataTrigger TargetType="Button" Binding="{Binding IsIncrementButtonEnabled}" Value="False">
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsDecrementButtonEnabled}" Value="False">
                                                     <Setter Property="Opacity" Value="0.35" />
                                                 </DataTrigger>
                                             </Button.Triggers>
                                         </Button>
-                                    </Border>
-                                </Grid>
+                                        <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="13"
+                                               TextColor="White" VerticalOptions="Center" HorizontalOptions="Center"
+                                               VerticalTextAlignment="Center" Padding="2,0,10,0">
+                                            <Label.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
+                                            </Label.GestureRecognizers>
+                                        </Label>
+                                        <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                                VerticalOptions="Fill">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="0,7,0,7" />
+                                            </Border.StrokeShape>
+                                            <Button Text="+" Command="{Binding IncrementEpsCommand}"
+                                                    IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="17"
+                                                    BackgroundColor="Transparent" TextColor="White" BorderWidth="0" CornerRadius="0"
+                                                    WidthRequest="38" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
+                                                <Button.Triggers>
+                                                    <DataTrigger TargetType="Button" Binding="{Binding IsIncrementButtonEnabled}" Value="False">
+                                                        <Setter Property="Opacity" Value="0.35" />
+                                                    </DataTrigger>
+                                                </Button.Triggers>
+                                            </Button>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <BoxView HeightRequest="3" HorizontalOptions="Fill" VerticalOptions="End"
+                                 BackgroundColor="#0066FF" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
+                                 IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
+                    </Grid>
+
+                    <!-- Variant C: exact copy of A; chips on top, trailer top-left, more/share top-right -->
+                    <Grid x:Name="HeroVariantC" IsVisible="False" InputTransparent="True" CascadeInputTransparent="False">
+                        <VerticalStackLayout x:Name="HeroChipsC" VerticalOptions="Start" HorizontalOptions="Fill"
+                                             Padding="20,12,20,0" ZIndex="10"
+                                             InputTransparent="True" CascadeInputTransparent="False">
+                            <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Center" AlignItems="Center" Margin="0,0,0,2">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                                <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                    IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
+                                <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
+                                <Border.IsVisible>
+                                    <MultiBinding Converter="{StaticResource MultiAnd}">
+                                        <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
+                                        <Binding Path="TimeTillNextAir" Converter="{StaticResource BoolVis}" ConverterParameter="nonempty" />
+                                    </MultiBinding>
+                                </Border.IsVisible>
+                                <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                            </Border>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="HeroPlayLeftC" HorizontalOptions="Start" VerticalOptions="Start" Spacing="8" Margin="12,12,0,0" ZIndex="10"
+                                               InputTransparent="True" CascadeInputTransparent="False">
+                            <Button Text="▶" Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
+                                    FontFamily="InterBold" FontSize="14" BackgroundColor="#59000000" TextColor="White"
+                                    BorderWidth="0" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="HeroTopActionsC" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0" ZIndex="10"
+                                               InputTransparent="True" CascadeInputTransparent="False">
+                            <Button Text="⋯" Command="{Binding ShowMoreCommand}" FontFamily="InterBold" FontSize="18"
+                                    BackgroundColor="#59000000" TextColor="White" BorderWidth="0" CornerRadius="20"
+                                    WidthRequest="40" HeightRequest="40" Padding="0" />
+                            <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20"
+                                    BackgroundColor="#59000000" Stroke="#33FFFFFF" StrokeThickness="1" Padding="0">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnShareButtonTapped" />
+                                </Border.GestureRecognizers>
+                                <Image Source="icon_share.svg" WidthRequest="18" HeightRequest="18"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout x:Name="HeroVariantCContent" VerticalOptions="End" Padding="20,10,20,12"
+                                             ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
+                            <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="26" TextColor="White"
+                                   HorizontalTextAlignment="Center" HorizontalOptions="Center"
+                                   MaxLines="2" LineBreakMode="TailTruncation" Margin="0,0,0,4">
+                                <Label.Shadow>
+                                    <Shadow Brush="#CC000000" Offset="0,2" Radius="6" Opacity="0.9" />
+                                </Label.Shadow>
+                            </Label>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto" ColumnSpacing="4" VerticalOptions="Center"
+                                  InputTransparent="True" CascadeInputTransparent="False">
+                                <Button Grid.Column="0" Text="{Binding MyStatusBind, StringFormat='{0} ▾'}" Clicked="OnStatusClicked"
+                                        FontFamily="InterBold" FontSize="13" BackgroundColor="Transparent" TextColor="White"
+                                        BorderWidth="0" Padding="0" MinimumWidthRequest="0" HeightRequest="32" HorizontalOptions="Start" />
+                                <Button Grid.Column="2" Text="{Binding MyScoreBind, StringFormat='★ {0}'}" Clicked="OnScoreClicked"
+                                        FontFamily="InterBold" FontSize="12" BackgroundColor="Transparent" TextColor="White"
+                                        BorderWidth="0" Padding="0" MinimumWidthRequest="0" HeightRequest="32" />
+                                <Button Grid.Column="4" Text="♥" Command="{Binding ToggleFavouriteCommand}"
+                                        IsEnabled="{Binding IsFavouriteButtonEnabled}" FontFamily="InterBold" FontSize="16"
+                                        BackgroundColor="Transparent" TextColor="#B3FFFFFF" BorderWidth="0" Padding="0"
+                                        MinimumWidthRequest="0" WidthRequest="32" HeightRequest="32">
+                                    <Button.Triggers>
+                                        <DataTrigger TargetType="Button" Binding="{Binding IsFavourite}" Value="True">
+                                            <Setter Property="TextColor" Value="#FF4D6D" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                                <Border Grid.Column="6" StrokeShape="RoundRectangle 8"
+                                        BackgroundColor="{DynamicResource EmSheet}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        Padding="0" HeightRequest="34" VerticalOptions="Center">
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" IsClippedToBounds="True">
+                                        <Button Grid.Column="0" Text="−" Command="{Binding DecrementEpsCommand}"
+                                                IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="16"
+                                                BackgroundColor="Transparent" TextColor="{DynamicResource TabChipInactiveText}"
+                                                BorderWidth="0" CornerRadius="0" WidthRequest="32" VerticalOptions="Fill"
+                                                MinimumHeightRequest="0" Padding="0">
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsDecrementButtonEnabled}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.35" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
+                                        </Button>
+                                        <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="13"
+                                               TextColor="White" VerticalOptions="Center" HorizontalOptions="Center"
+                                               VerticalTextAlignment="Center" Padding="2,0,10,0">
+                                            <Label.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
+                                            </Label.GestureRecognizers>
+                                        </Label>
+                                        <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                                VerticalOptions="Fill">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="0,7,0,7" />
+                                            </Border.StrokeShape>
+                                            <Button Text="+" Command="{Binding IncrementEpsCommand}"
+                                                    IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="17"
+                                                    BackgroundColor="Transparent" TextColor="White" BorderWidth="0" CornerRadius="0"
+                                                    WidthRequest="38" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
+                                                <Button.Triggers>
+                                                    <DataTrigger TargetType="Button" Binding="{Binding IsIncrementButtonEnabled}" Value="False">
+                                                        <Setter Property="Opacity" Value="0.35" />
+                                                    </DataTrigger>
+                                                </Button.Triggers>
+                                            </Button>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </VerticalStackLayout>
 
                         <BoxView HeightRequest="3" HorizontalOptions="Fill" VerticalOptions="End"
