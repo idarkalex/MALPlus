@@ -154,7 +154,7 @@
                                     Clicked="OnTabButtonClicked" CommandParameter="0" />
                             <Button x:Name="TabBtnHistory" Text="History" Style="{StaticResource TabChipButtonStyle}"
                                     Clicked="OnTabButtonClicked" CommandParameter="1" />
-                            <Button x:Name="TabBtnFavourites" Text="Favourites" Style="{StaticResource TabChipButtonStyle}"
+                            <Button x:Name="TabBtnFavourites" Text="Favorites" Style="{StaticResource TabChipButtonStyle}"
                                     Clicked="OnTabButtonClicked" CommandParameter="2" />
                             <Button x:Name="TabBtnStats" Text="Stats" Style="{StaticResource TabChipButtonStyle}"
                                     Clicked="OnTabButtonClicked" CommandParameter="3" />
@@ -369,7 +369,7 @@
                             <Border Style="{StaticResource CardBorderStyle}"
                                     IsVisible="{Binding FavAnime.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                                 <VerticalStackLayout Spacing="8">
-                                    <Label Text="FAVOURITE ANIME" Style="{StaticResource ProfileSectionHeader}" />
+                                    <Label Text="FAVORITE ANIME" Style="{StaticResource ProfileSectionHeader}" />
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding FavAnime}" Spacing="6">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="tviewmodels:AnimeItemViewModel">
@@ -399,7 +399,7 @@
                             <Border Style="{StaticResource CardBorderStyle}"
                                     IsVisible="{Binding FavManga.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                                 <VerticalStackLayout Spacing="8">
-                                    <Label Text="FAVOURITE MANGA" Style="{StaticResource ProfileSectionHeader}" />
+                                    <Label Text="FAVORITE MANGA" Style="{StaticResource ProfileSectionHeader}" />
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding FavManga}" Spacing="6">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="tviewmodels:AnimeItemViewModel">
@@ -429,7 +429,7 @@
                             <Border Style="{StaticResource CardBorderStyle}"
                                     IsVisible="{Binding FavouriteCharacters.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                                 <VerticalStackLayout Spacing="8">
-                                    <Label Text="FAVOURITE CHARACTERS" Style="{StaticResource ProfileSectionHeader}" />
+                                    <Label Text="FAVORITE CHARACTERS" Style="{StaticResource ProfileSectionHeader}" />
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding FavouriteCharacters}" Spacing="6">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="tviewmodels:FavouriteViewModel">
@@ -459,7 +459,7 @@
                             <Border Style="{StaticResource CardBorderStyle}"
                                     IsVisible="{Binding FavouriteStaff.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                                 <VerticalStackLayout Spacing="8">
-                                    <Label Text="FAVOURITE STAFF" Style="{StaticResource ProfileSectionHeader}" />
+                                    <Label Text="FAVORITE STAFF" Style="{StaticResource ProfileSectionHeader}" />
                                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding FavouriteStaff}" Spacing="6">
                                         <BindableLayout.ItemTemplate>
                                             <DataTemplate x:DataType="tviewmodels:FavouriteViewModel">
@@ -488,7 +488,7 @@
                             <!-- Empty Notice -->
                             <Border Style="{StaticResource CardBorderStyle}"
                                     IsVisible="{Binding HasNoFavourites}">
-                                <Label Text="No favourites added yet" FontFamily="Inter" FontSize="13"
+                                <Label Text="No favorites added yet" FontFamily="Inter" FontSize="13"
                                        TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" Padding="0,16" />
                             </Border>
                         </VerticalStackLayout>

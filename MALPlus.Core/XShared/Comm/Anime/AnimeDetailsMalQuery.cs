@@ -209,11 +209,14 @@ namespace MALPlus.XShared.Comm.Anime
                 var popularity = GetInt(data, "popularity");
                 var members = GetInt(data, "members");
                 var favorites = GetInt(data, "favorites");
-                if (score > 0) stats.Add($"Score: {score:N2} (scored by {scoredBy:N0} users)");
+                // The UI is English, but the scrape ran under the device culture, so "26.189"
+                // (es-ES) came out where an English user expects "26,189". Formatting the
+                // numbers invariantly here is the only place it can be fixed for every caller.
+                if (score > 0) stats.Add($"Score: {score.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)} (scored by {scoredBy.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)})");
                 if (rank > 0) stats.Add($"Rank: #{rank}");
                 if (popularity > 0) stats.Add($"Popularity: #{popularity}");
-                if (members > 0) stats.Add($"Members: {members:N0}");
-                if (favorites > 0) stats.Add($"Favorites: {favorites:N0}");
+                if (members > 0) stats.Add($"Members: {members.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
+                if (favorites > 0) stats.Add($"Favorites: {favorites.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
                 output.Statistics.AddRange(stats);
 
                 output.AlternativeTitles.Add(GetString(data, "title_japanese"));

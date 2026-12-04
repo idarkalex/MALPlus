@@ -562,7 +562,7 @@ public partial class MorePage : ContentPage
         TopAnimeType.Movies => "Movies",
         TopAnimeType.Ovas => "OVAs",
         TopAnimeType.Popular => "Popular",
-        TopAnimeType.Favourited => "Favourited",
+        TopAnimeType.Favourited => "Favorited",
         _ => type.ToString()
     };
 
@@ -577,7 +577,7 @@ public partial class MorePage : ContentPage
         MangaTopType.Manhwa => "Manhwa",
         MangaTopType.Manhua => "Manhua",
         MangaTopType.Popular => "Popular",
-        MangaTopType.Favourited => "Favourited",
+        MangaTopType.Favourited => "Favorited",
         _ => type.ToString()
     };
 

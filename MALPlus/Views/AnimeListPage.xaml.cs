@@ -1645,7 +1645,7 @@ Season? routeSeason = null, int? routeYear = null)
         TopAnimeType.Movies => "Movies",
         TopAnimeType.Ovas => "OVAs",
         TopAnimeType.Popular => "Popular",
-        TopAnimeType.Favourited => "Favourited",
+        TopAnimeType.Favourited => "Favorited",
         _ => type.ToString()
     };
 
@@ -2841,7 +2841,7 @@ case AnimeListWorkModes.SeasonalAnime:
         {
             if (PosterSheet == null || vm == null) return;
             PosterSheet.OpenPrompt("Tags", "Separate them with commas", vm.Notes,
-                "favourite, rewatching...", 200, true,
+                "favorite, rewatching...", 200, true,
                 value => _ = vm.ChangeTagsAsync(value), null, keyboard: Keyboard.Text);
             MainActivity.ArmMenuBackCallback(() => PosterSheet.Dismiss());
         }

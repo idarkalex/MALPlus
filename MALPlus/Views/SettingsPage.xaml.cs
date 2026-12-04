@@ -17,13 +17,49 @@ public partial class SettingsPage : ContentPage
         ("Unfiltered", "Shows all content, including explicit (18+)")
     };
 
-    private static readonly (string Title, string Desc)[] HeroLayoutOptions = new[]
+    // Five rows is what the sheet can show on a phone without the last one falling outside the
+    // panel's touch area, so the three trials live behind one row and open their own short sheet.
+    private static readonly (string Title, string Desc)[] HeroLayoutOptions = new (string Title, string Desc)[]
     {
-        ("Classic", "The header the app has always had"),
-        ("A", "Status row inside the hero, over the gradient"),
-        ("B", "Chips on top, actions vertical on the right"),
-        ("C", "Chips on top, play left, menu and share right")
+        ("Classic", null),
+        ("A (status in hero)", null),
+        ("B (actions right)", null),
+        ("C (play left)", null),
+        ("Trials (D/E/F)", null)
     };
+
+    private static readonly (string Title, string Desc)[] HeroTrialOptions = new (string Title, string Desc)[]
+    {
+        ("D (segmented bar)", "White clapperboard"),
+        ("E (separate pills)", "Orange clapperboard"),
+        ("F (two rows)", "Film strip")
+    };
+
+    private static int HeroLayoutIndexForTitle(string title)
+    {
+        // The last main row is the "Trials" placeholder, not a variant, so it is excluded here.
+        for (var i = 0; i < HeroLayoutOptions.Length - 1; i++)
+        {
+            if (HeroLayoutOptions[i].Title == title)
+                return i;
+        }
+        for (var i = 0; i < HeroTrialOptions.Length; i++)
+        {
+            if (HeroTrialOptions[i].Title == title)
+                return HeroLayoutOptions.Length - 1 + i;
+        }
+        return -1;
+    }
+
+    private static string HeroLayoutTitleForIndex(int index)
+    {
+        if (index >= 0 && index < HeroLayoutOptions.Length - 1)
+            return HeroLayoutOptions[index].Title;
+        var trial = index - (HeroLayoutOptions.Length - 1);
+        if (trial >= 0 && trial < HeroTrialOptions.Length)
+            return HeroTrialOptions[trial].Title;
+        return HeroLayoutOptions[0].Title;
+    }
 
     private static readonly (string ShortLabel, string SheetTitle, string SheetDesc)[] LibrarySortDisplayOptions = new[]
     {
@@ -215,9 +251,7 @@ public partial class SettingsPage : ContentPage
             if (HeroLayoutValueLabel != null)
             {
                 var idx = vm.HeroLayoutIndex;
-                HeroLayoutValueLabel.Text = (idx >= 0 && idx < HeroLayoutOptions.Length)
-                    ? HeroLayoutOptions[idx].Title
-                    : "Classic";
+                HeroLayoutValueLabel.Text = HeroLayoutTitleForIndex(idx);
             }
 
             // 5. Start week on
@@ -543,16 +577,17 @@ public partial class SettingsPage : ContentPage
             ).ToList();
             var picked = await OptionsSheetHost.PickAsync("Hero layout",
                 "Anime & Manga details header", rows);
-            if (string.IsNullOrEmpty(picked)) return;
-            var newIndex = -1;
-            for (int i = 0; i < HeroLayoutOptions.Length; i++)
+            if (picked == "Trials (D/E/F)")
             {
-                if (HeroLayoutOptions[i].Title == picked)
-                {
-                    newIndex = i;
-                    break;
-                }
+                var trialRows = HeroTrialOptions.Select((opt, idx) =>
+                    new OptionsSheetItem(opt.Title, null, description: opt.Desc,
+                        value: current == HeroLayoutOptions.Length - 1 + idx ? "✓" : null)
+                ).ToList();
+                picked = await OptionsSheetHost.PickAsync("Hero layout",
+                    "Action-row and trailer trials", trialRows);
             }
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = HeroLayoutIndexForTitle(picked);
             if (newIndex >= 0 && newIndex != current)
             {
                 vm.HeroLayoutIndex = newIndex;

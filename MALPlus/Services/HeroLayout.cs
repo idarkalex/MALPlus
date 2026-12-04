@@ -8,14 +8,19 @@ namespace MALPlus.Services;
 /// <remarks>
 ///     Classic is the layout the app has always had. A, B and C are the redesign attempts; they
 ///     differ only in where the status row and the progress line sit, so the poster hero itself is
-///     the same in all of them.
+///     the same in all of them. D, E and F are the action-row trials: they reuse B's hero whole and
+///     only swap the status/score/favourite/progress row (segmented bar, separate pills, two rows)
+///     and the trailer glyph, so the three can be compared on the device without a rebuild.
 /// </remarks>
 public enum HeroLayoutVariant
 {
     Classic = 0,
     A = 1,
     B = 2,
-    C = 3
+    C = 3,
+    D = 4,
+    E = 5,
+    F = 6
 }
 
 /// <summary>
@@ -32,11 +37,20 @@ public static class HeroLayout
         get
         {
             var value = Settings.HeroLayout;
-            return value >= (int)HeroLayoutVariant.A && value <= (int)HeroLayoutVariant.C
+            return value >= (int)HeroLayoutVariant.A && value <= (int)HeroLayoutVariant.F
                 ? (HeroLayoutVariant)value
                 : HeroLayoutVariant.Classic;
         }
     }
 
     public static bool Enabled => Current != HeroLayoutVariant.Classic;
+
+    /// <summary>
+    ///     B and its action-row trials share the same hero block, so they also share the
+    ///     edge-to-edge treatment that paints the poster behind the status bar. A, C and Classic
+    ///     keep the old inset.
+    /// </summary>
+    public static bool BleedsUnderStatusBar =>
+        Current is HeroLayoutVariant.B or HeroLayoutVariant.D
+            or HeroLayoutVariant.E or HeroLayoutVariant.F;
 }

@@ -58,8 +58,11 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     /// </summary>
     private const int RelatedShowCap = 100;
     private const double HeroExpandedHeight = 460;
+    private double _heroInsetDp;
+    private double _rootPaddingTop = -1;
+    private double HeroVisualHeight => HeroExpandedHeight + _heroInsetDp;
     private double HeroCollapsedHeight => GetHeroCollapsedHeight();
-    private double HeroCollapseRange => HeroExpandedHeight - HeroCollapsedHeight;
+    private double HeroCollapseRange => HeroVisualHeight - HeroCollapsedHeight;
 
     private double GetHeroCollapsedHeight()
     {
@@ -71,13 +74,13 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             // room for it above the title row.
             View content = HeroLayout.Current switch
             {
-                HeroLayoutVariant.B => HeroVariantBContent,
+                HeroLayoutVariant.B or HeroLayoutVariant.D or HeroLayoutVariant.E or HeroLayoutVariant.F => HeroVariantBContent,
                 HeroLayoutVariant.C => HeroVariantCContent,
                 _ => HeroVariantAContent
             };
             View chips = HeroLayout.Current switch
             {
-                HeroLayoutVariant.B => HeroChipsB,
+                HeroLayoutVariant.B or HeroLayoutVariant.D or HeroLayoutVariant.E or HeroLayoutVariant.F => HeroChipsB,
                 HeroLayoutVariant.C => HeroChipsC,
                 _ => null
             };
@@ -90,7 +93,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                     // so the chips remain the height the title has to clear.
                     var chipsHeight = chips.Height > 0 && !double.IsNaN(chips.Height) ? chips.Height : 38;
                     var total = content.Height + chipsHeight + 4;
-                    return Math.Min(HeroExpandedHeight, Math.Round(total));
+                    return Math.Min(HeroVisualHeight, Math.Round(total));
                 }
                 return Math.Round(content.Height);
             }
@@ -120,16 +123,158 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             TabStripScroll.Padding = enabled ? new Thickness(14, 12, 14, 8) : new Thickness(14, 0, 14, 8);
 
         if (!enabled)
+        {
+            ApplyHeroInsets(false);
             return;
+        }
 
         var variant = HeroLayout.Current;
+        var sharedHero = variant is HeroLayoutVariant.B or HeroLayoutVariant.D
+            or HeroLayoutVariant.E or HeroLayoutVariant.F;
+
         if (HeroVariantA != null)
             HeroVariantA.IsVisible = variant == HeroLayoutVariant.A;
         if (HeroVariantB != null)
-            HeroVariantB.IsVisible = variant == HeroLayoutVariant.B;
+            HeroVariantB.IsVisible = sharedHero;
         if (HeroVariantC != null)
             HeroVariantC.IsVisible = variant == HeroLayoutVariant.C;
+
+        // D/E/F are the action-row trials and reuse B's hero wholesale.
+        if (HeroRowB != null)
+            HeroRowB.IsVisible = variant == HeroLayoutVariant.B;
+        if (HeroRowD != null)
+            HeroRowD.IsVisible = variant == HeroLayoutVariant.D;
+        if (HeroRowE != null)
+            HeroRowE.IsVisible = variant == HeroLayoutVariant.E;
+        if (HeroRowF != null)
+            HeroRowF.IsVisible = variant == HeroLayoutVariant.F;
+
+        if (HeroTrailerHostB != null)
+            HeroTrailerHostB.IsVisible = variant is HeroLayoutVariant.D
+                or HeroLayoutVariant.E or HeroLayoutVariant.F;
+        if (HeroTrailerGlyphD != null)
+            HeroTrailerGlyphD.IsVisible = variant == HeroLayoutVariant.D;
+        if (HeroTrailerGlyphE != null)
+            HeroTrailerGlyphE.IsVisible = variant == HeroLayoutVariant.E;
+        if (HeroTrailerGlyphF != null)
+            HeroTrailerGlyphF.IsVisible = variant == HeroLayoutVariant.F;
+
+        ApplyHeroInsets(sharedHero);
     }
+
+    /// <summary>
+    ///     The B-family hero is drawn behind the status bar. The page keeps its safe area, so the
+    ///     header is pulled up by the inset and the hero grows upward by the same amount: its
+    ///     bottom, and therefore the ActionBar and the tabs, stay exactly where they were. A, C
+    ///     and Classic keep the old inset.
+    /// </summary>
+    private void ApplyHeroInsets(bool bleed)
+    {
+        var inset = 0d;
+        if (bleed)
+        {
+            inset = GetTopInsetDp();
+            // The insets are not guaranteed to be readable while the page is still being built.
+            if (inset <= 0 && _heroInsetRetry++ < 8)
+                Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100),
+                    () => ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar));
+        }
+        else
+        {
+            _heroInsetRetry = 0;
+        }
+
+        _heroInsetDp = inset;
+        var heroHeight = HeroExpandedHeight + inset;
+
+        // The 39 dp at the top of the page is the root grid's safe-area padding. Leaving it in
+        // place clips the hero even when the header is pulled up, so the bleed variants remove it
+        // and put the same padding back on the pinned chips and the poster instead.
+        if (PageRoot != null)
+        {
+            // Remember the original inset once: restoring a value we just zeroed would lose it.
+            if (_rootPaddingTop < 0)
+                _rootPaddingTop = PageRoot.Padding.Top;
+            var pad = PageRoot.Padding;
+            PageRoot.Padding = new Thickness(pad.Left, bleed ? 0 : _rootPaddingTop, pad.Right, pad.Bottom);
+        }
+
+#if ANDROID
+        // The platform applies the status-bar inset as padding on one of the ancestor
+        // ViewGroups, and a ViewGroup clips its children to that padding box by default. The
+        // header is translated up into the status bar, so the clip has to go or the top 39 dp
+        // stay empty. Walking the chain is deliberate: which view owns the padding is a platform
+        // detail, and the header's own handler is not always the one. The handler is not
+        // guaranteed to be attached while the page is still appearing, so this retries.
+        _clipFixRetry = 0;
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(60), ApplyNativeClipFix);
+#endif
+
+        if (HeroContainer != null)
+            HeroContainer.HeightRequest = heroHeight;
+        if (HeroVisual != null)
+            HeroVisual.HeightRequest = heroHeight;
+        if (HeroRedesign != null)
+            HeroRedesign.HeightRequest = heroHeight;
+        if (HeaderFlow != null)
+        {
+            HeaderFlow.Margin = new Thickness(0, 0, 0, 0);
+            HeaderFlow.TranslationY = -inset;
+        }
+        // The poster is vertically centred, so the extra space would move it down half an inset.
+        // A bottom margin gives that space back and leaves the poster where it was.
+        if (PosterContainer != null)
+            PosterContainer.Margin = new Thickness(0, 0, 0, inset);
+        if (PosterTapTarget != null)
+            PosterTapTarget.Margin = new Thickness(0, 56 + inset, 0, 0);
+
+        if (HeroChipsB != null)
+            HeroChipsB.Padding = new Thickness(20, 12 + inset, 20, 0);
+        if (HeroMoreB != null)
+            HeroMoreB.Margin = new Thickness(0, -2 + inset, 8, 0);
+        if (HeroTrailerHostB != null)
+            HeroTrailerHostB.Margin = new Thickness(8, -2 + inset, 0, 0);
+
+        Dispatcher.Dispatch(UpdateHeaderSpacer);
+    }
+
+    private static double GetTopInsetDp()
+    {
+        try
+        {
+            return Services.WindowInsetsHelper.Insets().Top / GetDisplayDensity();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+#if ANDROID
+    /// <summary>
+    ///     Disables the padding clip on every ancestor of the fixed header. The platform insets
+    ///     the page as ViewGroup padding and clips to it, which would cut the hero at the status
+    ///     bar even though the header is translated up into it.
+    /// </summary>
+    private void ApplyNativeClipFix()
+    {
+        var chain = new System.Text.StringBuilder();
+        var parent = (HeaderFlow?.Handler?.PlatformView as global::Android.Views.View)?.Parent;
+        while (parent is global::Android.Views.ViewGroup vg)
+        {
+            vg.SetClipToPadding(false);
+            chain.Append(vg.GetType().Name).Append(' ');
+            parent = vg.Parent;
+        }
+
+        if (chain.Length == 0 && _clipFixRetry++ < 12)
+        {
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), ApplyNativeClipFix);
+            return;
+        }
+    }
+#endif
+
     private const uint TabTransitionLength = 110;
     private const uint SwipeSettleLength = 120;
     private bool _swipeTabBusy;
@@ -151,6 +296,10 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     private bool _initializedAnimeMode;
     private int _entryVersion;
     private string _charStaffSignature;
+#if DEBUG
+    private long _lastCharStaffBindMs;
+    internal long LastCharStaffBindMsForSmoke => _lastCharStaffBindMs;
+#endif
     private bool _isAppearing;
     private int _lastTabIndex = -1;
     private bool _episodesLoaded;
@@ -161,6 +310,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     private readonly HashSet<(int Tab, int Version)> _loadingTabs = new();
     private AnimeDetailsPageViewModel _subscribedVm;
     private int _headerSpacerRetry;
+    private int _heroInsetRetry;
+    private int _clipFixRetry;
     private double _headerPanLastY;
     private bool _headerPanActive;
     private double _lastViewportWidth = -1;
@@ -890,16 +1041,19 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             var onList = !vm.AddAnimeVisibility;
             var rows = new List<MALPlus.Controls.OptionsSheetItem>();
 
-            // B and C dropped the share chip in favour of this menu, so the share entry lives
-            // here. Only B also dropped the trailer button; C still plays it from the hero, so
-            // offering it twice would just add noise.
+            // B and its action-row trials (D/E/F) dropped the share chip in favour of this menu,
+            // so the share entry lives here. Only B also dropped the hero trailer button; C, D,
+            // E and F all play it from the hero, so offering it twice would just add noise.
+            var variant = HeroLayout.Current;
             if (HeroLayout.Enabled &&
-                (HeroLayout.Current == HeroLayoutVariant.B || HeroLayout.Current == HeroLayoutVariant.C))
+                (variant == HeroLayoutVariant.B || variant == HeroLayoutVariant.C ||
+                 variant == HeroLayoutVariant.D || variant == HeroLayoutVariant.E ||
+                 variant == HeroLayoutVariant.F))
             {
                 rows.Add(new MALPlus.Controls.OptionsSheetItem("Share", "icon_share",
                     submenu: sheet => OpenShareMenuSubmenu(sheet, vm)));
 
-                if (HeroLayout.Current == HeroLayoutVariant.B && vm.HasTrailer)
+                if (variant == HeroLayoutVariant.B && vm.HasTrailer)
                 {
                     rows.Add(new MALPlus.Controls.OptionsSheetItem("Watch trailer", "icon_video",
                         action: () =>
@@ -1250,7 +1404,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 return;
 
             DetailsSheet.OpenPrompt("Tags", "Separate them with commas", vm.TagsText,
-                "favourite, rewatching...", 200, false,
+                "favorite, rewatching...", 200, false,
                 value => _ = vm.ChangeTagsAsync(value), null,
                 keyboard: Keyboard.Text);
         }
@@ -3997,7 +4151,7 @@ private void HideVideoLoading()
         var clamped = Math.Clamp(e.ScrollY, 0.0, Math.Max(0.0, HeroCollapseRange));
         if (HeaderFlow != null)
         {
-            HeaderFlow.TranslationY = -clamped;
+            HeaderFlow.TranslationY = -_heroInsetDp - clamped;
         }
         UpdateHeroTopActionsTranslation(clamped);
         if (HeroScrim != null)
@@ -4050,7 +4204,7 @@ private void HideVideoLoading()
         if (TabStripScroll != null)
             _ = SafeScrollToAsync(TabStripScroll, 0, 0, false);
         if (HeaderFlow != null)
-            HeaderFlow.TranslationY = 0;
+            HeaderFlow.TranslationY = -_heroInsetDp;
         if (TabContentHost != null)
             TabContentHost.TranslationX = 0;
         if (TabContentHost != null)
@@ -4126,10 +4280,12 @@ private void HideVideoLoading()
         _lastHeroProgress = clamped;
 
         if (HeaderFlow != null)
-            HeaderFlow.TranslationY = -clamped;
+            HeaderFlow.TranslationY = -_heroInsetDp - clamped;
         UpdateHeroTopActionsTranslation(clamped);
         if (HeroScrim != null)
             HeroScrim.Opacity = Math.Clamp(clamped / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
+        if (HeaderFade != null)
+            HeaderFade.Opacity = HeroScrim != null ? HeroScrim.Opacity : 0;
 #else
         if (HeaderFlow == null || HeroContainer == null || PosterContainer == null || HeroScrim == null)
             return;
@@ -4139,7 +4295,7 @@ private void HideVideoLoading()
         _lastHeroProgress = progress;
 
         var offset = HeroCollapseRange * progress;
-        HeaderFlow.TranslationY = -offset;
+        HeaderFlow.TranslationY = -_heroInsetDp - offset;
         UpdateHeroTopActionsTranslation(offset);
         var targetScale = GetPosterTargetScale();
         var scale = 1 + (targetScale - 1) * progress;
@@ -4147,6 +4303,8 @@ private void HideVideoLoading()
         PosterContainer.ScaleY = scale;
         PosterContainer.TranslationY = offset * 0.5;
         HeroScrim.Opacity = progress;
+        if (HeaderFade != null)
+            HeaderFade.Opacity = progress;
 #endif
     }
 
@@ -4165,6 +4323,8 @@ private void HideVideoLoading()
             HeroChipsC.TranslationY = offset;
         if (HeroMoreB != null)
             HeroMoreB.TranslationY = offset;
+        if (HeroTrailerHostB != null)
+            HeroTrailerHostB.TranslationY = offset;
         if (HeroMoreC != null)
             HeroMoreC.TranslationY = offset;
         if (HeroPlayLeftC != null)

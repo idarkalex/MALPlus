@@ -751,13 +751,37 @@ private static string FormatCompact(int value)
             MalStatRows.Clear();
             if (_rankNumber > 0) MalStatRows.Add(new Tuple<string, string>("Rank", $"#{_rankNumber}"));
             if (_popularityNumber > 0) MalStatRows.Add(new Tuple<string, string>("Popularity", $"#{_popularityNumber}"));
-            if (_membersNumber > 0) MalStatRows.Add(new Tuple<string, string>("Members", FormatCompact(_membersNumber)));
-            if (_favoritesNumber > 0) MalStatRows.Add(new Tuple<string, string>("Favourites", FormatCompact(_favoritesNumber)));
+            // Members and Favourites used to be printed compact ("188.2K") while the line next to
+            // them printed the full scrape, so one block mixed precisions. Full numbers everywhere.
+            if (_membersNumber > 0) MalStatRows.Add(new Tuple<string, string>("Members", _membersNumber.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)));
+            if (_favoritesNumber > 0) MalStatRows.Add(new Tuple<string, string>("Favorites", _favoritesNumber.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)));
             var scoredBy = (stats ?? Enumerable.Empty<Tuple<string, string>>())
                 .FirstOrDefault(r => r.Item1.Equals("Scored by", StringComparison.OrdinalIgnoreCase));
             if (scoredBy != null && !string.IsNullOrWhiteSpace(scoredBy.Item2))
-                MalStatRows.Add(new Tuple<string, string>("Scored by", scoredBy.Item2.Trim()));
+                MalStatRows.Add(new Tuple<string, string>("Scored by", NormalizeCount(scoredBy.Item2)));
             RaisePropertyChanged(() => MalStatsVisible);
+        }
+
+        /// <summary>
+        ///     The scrape can carry "26.189 users" ( MAL prints the group separator of the reader's
+        ///     locale, and the app may also have been started in another one). Turn the count into
+        ///     an invariant, grouped number, dropping the redundant "users" suffix: the row label
+        ///     already says "Scored by".
+        /// </summary>
+        private static string NormalizeCount(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return text;
+            var value = text.Trim();
+            if (value.EndsWith(" users", StringComparison.OrdinalIgnoreCase))
+                value = value.Substring(0, value.Length - 6).Trim();
+            // A plain count always round-trips under at least one of the two cultures.
+            if (int.TryParse(value, System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.CurrentCulture, out var count) ||
+                int.TryParse(value, System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.InvariantCulture, out count))
+                return count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            return value;
         }
 
         public void UpdateUserDatesInDetailsRows()

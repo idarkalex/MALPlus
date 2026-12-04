@@ -562,7 +562,7 @@ public partial class DesktopSidebar : ContentView
                 TopAnimeType.Movies => "Movies",
                 TopAnimeType.Ovas => "OVAs",
                 TopAnimeType.Popular => "Popular",
-                TopAnimeType.Favourited => "Favourited",
+                TopAnimeType.Favourited => "Favorited",
                 _ => picked.ToString()
             };
             var subKey = $"top_anime_{picked}";
@@ -596,7 +596,7 @@ public partial class DesktopSidebar : ContentView
                 MangaTopType.Manhwa => "Manhwa",
                 MangaTopType.Manhua => "Manhua",
                 MangaTopType.Popular => "Popular",
-                MangaTopType.Favourited => "Favourited",
+                MangaTopType.Favourited => "Favorited",
                 _ => picked.ToString()
             };
             var subKey = $"top_manga_{picked}";

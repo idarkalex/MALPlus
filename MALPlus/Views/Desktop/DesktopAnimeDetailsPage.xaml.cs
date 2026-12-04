@@ -543,7 +543,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
                 DetailsSheet.OpenPrompt("Note", null, vm.Comment, "Write a note...", 2000, false,
                     val => _ = vm.ChangeCommentAsync(val), null, multiline: true)));
             rows.Add(new OptionsSheetItem("Tags", "icon_tag", action: () =>
-                DetailsSheet.OpenPrompt("Tags", "Separate them with commas", vm.TagsText, "favourite, rewatching...", 200, false,
+                DetailsSheet.OpenPrompt("Tags", "Separate them with commas", vm.TagsText, "favorite, rewatching...", 200, false,
                     val => _ = vm.ChangeTagsAsync(val), null, keyboard: Keyboard.Text)));
         }
 

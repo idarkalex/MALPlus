@@ -1156,14 +1156,16 @@ protected ICommand _requestNavigationCommand;
 
         /// <summary>
         ///     Which anime/manga details header to show. 0 is the classic hero; 1..3 are the
-        ///     redesign variants. Kept as an index because the settings picker binds to a number.
+        ///     redesign variants and 4..6 are the action-row trials. Kept as an index because the
+        ///     settings picker binds to a number.
         /// </summary>
         public int HeroLayoutIndex
         {
             get => Settings.HeroLayout;
             set
             {
-                if (value < 0 || value > 3)
+                // 6 is the last trial (F); the enum lives in the app layer, so the bound is inline.
+                if (value < 0 || value > 6)
                     value = 0;
                 if (Settings.HeroLayout != value)
                 {
