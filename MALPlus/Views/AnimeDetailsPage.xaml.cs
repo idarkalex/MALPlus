@@ -228,6 +228,10 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         {
             HeaderFlow.Margin = new Thickness(0, 0, 0, 0);
             HeaderFlow.TranslationY = -inset;
+            // Invalidate the cached progress so ApplyHeroState re-applies the current scroll
+            // offset instead of leaving HeaderFlow at -inset while Poster/Chips stay collapsed.
+            _lastHeroProgress = double.NaN;
+            ApplyHeroState(PageScroll?.ScrollY ?? 0);
         }
         // The poster is vertically centred, so the extra space would move it down half an inset.
         // A bottom margin gives that space back and leaves the poster where it was.
@@ -1911,9 +1915,28 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (e.PropertyName == nameof(AnimeDetailsPageViewModel.LastAired) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.Status) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.GlobalScoreBind) ||
-            e.PropertyName == nameof(AnimeDetailsPageViewModel.MyStatusBind))
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.MyStatusBind) ||
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.IsFavourite))
         {
+            // A status/score/favourite press must not move the hero. The mutation re-lays-out the
+            // content and the ScrollView clamps ScrollY (often to 0), which would re-expand a
+            // collapsed hero. Remember where the hero was and put it back after the refresh.
+            var heroScrollY = PageScroll != null
+                ? Math.Clamp(PageScroll.ScrollY, 0, Math.Max(0, HeroCollapseRange))
+                : 0;
+
             UpdateHeroMetaLayout();
+            // The refresh can also put the safe-area padding back on the root grid, leaving a black
+            // band under the status bar. Re-running the inset pass zeroes it and re-disables the clip.
+            ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar);
+
+            if (PageScroll != null)
+            {
+                // If the content shrank and clamped the scroll, restore the hero's position.
+                if (Math.Abs(PageScroll.ScrollY - heroScrollY) > 1)
+                    _ = SafeScrollToAsync(PageScroll, 0, heroScrollY, false);
+                ApplyHeroState(heroScrollY);
+            }
         }
         if (e.PropertyName == nameof(AnimeDetailsPageViewModel.DetailsPivotSelectedIndex))
         {
@@ -2025,6 +2048,9 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 DisplayedStaff.Count == staffTarget)
                 return;
 
+#if DEBUG
+            var bindSw = System.Diagnostics.Stopwatch.StartNew();
+#endif
             _charStaffSignature = signature;
             DisplayedCharacters.Clear();
             DisplayedMangaCharacters.Clear();
@@ -2042,6 +2068,10 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             OnPropertyChanged(nameof(CharactersListHeight));
             OnPropertyChanged(nameof(MangaCharactersListHeight));
             OnPropertyChanged(nameof(StaffListHeight));
+#if DEBUG
+            bindSw.Stop();
+            _lastCharStaffBindMs = bindSw.ElapsedMilliseconds;
+#endif
             Console.WriteLine($"MALPlusTabs rows pairs={pairs?.Count ?? 0}/{DisplayedCharacters.Count} manga={mangaCharacters?.Count ?? 0}/{DisplayedMangaCharacters.Count} staff={staff?.Count ?? 0}/{DisplayedStaff.Count} related={Vm.RelatedAnime.Count}/{DisplayedRelated.Count} tabListH={TabListHeight}");
         }
         catch (Exception ex)
@@ -2529,6 +2559,11 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     {
         try
         {
+            // Remember where the hero was: the status change re-lays-out the content and the
+            // ScrollView clamps ScrollY (often to 0) before this handler runs, so use the cached
+            // pre-press position instead of the (already lost) PageScroll.ScrollY.
+            var heroScrollY = Math.Clamp(_lastHeroScrollY, 0, Math.Max(0, HeroCollapseRange));
+
             var options = new[]
             {
                 AnimeStatus.Watching, AnimeStatus.Completed, AnimeStatus.OnHold,
@@ -2553,12 +2588,18 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
             var choice = await OptionsSheetHost.PickAsync("Set status", null, rows);
             if (string.IsNullOrEmpty(choice))
+            {
+                RestoreHeroScroll(heroScrollY);
                 return;
+            }
 
             var index = Array.IndexOf(options.Select(status =>
                 MALPlus.XShared.Utils.Utilities.StatusToString((int)status, !Vm.AnimeMode, false)).ToArray(), choice);
             if (index < 0)
+            {
+                RestoreHeroScroll(heroScrollY);
                 return;
+            }
 
             // Off the list there is no entry behind ChangeStatus, which writes straight onto the
             // library item. Setting a status is a decision to start following the entry, so it is put
@@ -2571,16 +2612,23 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 // watch. Choosing "On hold" from an entry that was not on the list landed on Plan to
                 // watch every time for that reason and nothing else.
                 if (!await Vm.AddToListAsync())
+                {
+                    RestoreHeroScroll(heroScrollY);
                     return;
+                }
             }
 
             if (options[index] == AnimeStatus.Completed && Vm.IsRewatching)
             {
                 await Vm.CompleteRewatchAsync();
+                RestoreHeroScroll(heroScrollY);
                 return;
             }
 
             Vm.ChangeStatus(options[index]);
+            // The sheet closing and status mutation both re-lay-out the content and can clamp
+            // ScrollY, so restore the hero's pre-press position after the mutation runs.
+            RestoreHeroScroll(heroScrollY);
         }
         catch (Exception ex)
         {
@@ -2592,11 +2640,18 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     {
         try
         {
+            // Remember where the hero was before the score change re-lays-out the content (use the
+            // cached pre-press position; PageScroll.ScrollY is already clamped by the time we run).
+            var heroScrollY = Math.Clamp(_lastHeroScrollY, 0, Math.Max(0, HeroCollapseRange));
+
             var rows = Enumerable.Range(0, 11)
                 .Select(score => new OptionsSheetItem(score == 0 ? "0 (clear)" : score.ToString(), "icon_score"))
                 .Reverse()
                 .ToArray();
             var choice = await OptionsSheetHost.PickAsync("Set score", null, rows);
+            // The sheet opening re-lays-out the content and clamps ScrollY to 0, so restore the
+            // hero's position on the way out (even on cancel) from the cached pre-press value.
+            RestoreHeroScroll(heroScrollY);
             if (string.IsNullOrEmpty(choice))
                 return;
             var number = choice.Split(' ')[0];
@@ -2607,6 +2662,29 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         {
             Console.WriteLine("MALPLUS OnScoreClicked failed: " + ex.GetType().Name);
         }
+    }
+
+    /// <summary>
+    ///     Puts the hero back where it was after a status/score/favourite change. The mutation
+    ///     re-lays-out the content and the ScrollView clamps ScrollY (often to 0) before any
+    ///     handler runs, so the pre-press position comes from the cached <see cref="_lastHeroScrollY" />,
+    ///     not from PageScroll.ScrollY. The scroll is restored on the next dispatcher pass, once the
+    ///     new content height is known, and the collapse is re-asserted from it.
+    /// </summary>
+    private void RestoreHeroScroll(double heroScrollY)
+    {
+        if (PageScroll == null || heroScrollY <= 0)
+            return;
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(50), () =>
+        {
+            if (PageScroll == null)
+                return;
+            var maxScroll = Math.Max(0, PageScroll.ContentSize.Height - PageScroll.Height);
+            var target = Math.Clamp(heroScrollY, 0, Math.Max(maxScroll, HeroCollapseRange));
+            if (Math.Abs(PageScroll.ScrollY - target) > 1)
+                _ = SafeScrollToAsync(PageScroll, 0, target, false);
+            ApplyHeroState(target);
+        });
     }
 
 /// <summary>
@@ -3484,6 +3562,21 @@ private void HideVideoLoading()
         }
     }
 
+#if DEBUG
+    internal Task SelectTabForSmokeAsync(int tabIndex)
+    {
+        var direction = Vm != null && tabIndex >= Vm.DetailsPivotSelectedIndex ? 1 : -1;
+        return SelectTabAsync(tabIndex, direction);
+    }
+
+    internal bool IsTabVisibleForSmoke(int tabIndex) => IsTabVisible(tabIndex);
+
+    internal Task ScrollHeroForSmokeAsync(double y) =>
+        PageScroll != null ? SafeScrollToAsync(PageScroll, 0, y, false) : Task.CompletedTask;
+
+    internal double GetPageScrollYForSmoke() => PageScroll?.ScrollY ?? 0;
+#endif
+
     private void OnTabTapped(object sender, TappedEventArgs e)
     {
         if (e.Parameter is not string parameter || !int.TryParse(parameter, out var tabIndex))
@@ -4165,6 +4258,10 @@ private void HideVideoLoading()
     private void OnPageScrolled(object sender, ScrolledEventArgs e)
     {
         MALPlus.Services.UiWatchdog.Phase("scroll");
+        // Cache the last real scroll position. A status/score/favourite change re-lays-out the
+        // content and the ScrollView clamps ScrollY (often to 0) before the press handler runs,
+        // so the pre-press value has to come from here, not from PageScroll.ScrollY.
+        _lastHeroScrollY = e.ScrollY;
         Vm?.NotifyUserScrolled();
 #if WINDOWS
         var clamped = Math.Clamp(e.ScrollY, 0.0, Math.Max(0.0, HeroCollapseRange));
@@ -4214,6 +4311,7 @@ private void HideVideoLoading()
 
     private bool _progressiveAppendQueued;
     private double _lastHeroProgress = double.NaN;
+    private double _lastHeroScrollY;
 
     private void ResetHeaderLayoutState()
     {

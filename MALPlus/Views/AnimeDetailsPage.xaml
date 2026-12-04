@@ -1042,8 +1042,12 @@
                         <BoxView.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Color="#1A030B14" Offset="0.0" />
-                                <GradientStop Color="#88030B14" Offset="0.45" />
-                                <GradientStop Color="#F5030B14" Offset="1.0" />
+                                <GradientStop Color="#88030B14" Offset="0.5" />
+                                <!-- Fades to transparent at the bottom so the base gradient (which
+                                     ends on the content colour #0A1F2E) is what blends the hero into
+                                     the body. A dark bottom stop here painted a hard edge against
+                                     the content when the hero collapsed. -->
+                                <GradientStop Color="#00030B14" Offset="1.0" />
                             </LinearGradientBrush>
                         </BoxView.Background>
                     </BoxView>
@@ -1731,7 +1735,8 @@
                         <Grid x:Name="HeroPlayLeftC" WidthRequest="44" HeightRequest="44"
                               HorizontalOptions="Start" VerticalOptions="Start" Margin="8,-2,0,0" ZIndex="10">
                             <Image Source="icon_video.png" WidthRequest="22" HeightRequest="22"
-                                   HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                                   IsVisible="{Binding HasTrailer}" HorizontalOptions="Center" VerticalOptions="Center"
+                                   InputTransparent="True" />
                             <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
                                     Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
                                     SemanticProperties.Description="Watch trailer"
@@ -1853,15 +1858,15 @@
                                     </Button.Triggers>
                                 </Button>
 
-                                <Border Grid.Column="6" StrokeShape="RoundRectangle 10"
+                                <Border Grid.Column="6" StrokeShape="RoundRectangle 8"
                                         BackgroundColor="{DynamicResource EmSheet}"
                                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                        Padding="0" HeightRequest="40" VerticalOptions="Center">
+                                        Padding="0" HeightRequest="34" VerticalOptions="Center">
                                     <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="0" IsClippedToBounds="True">
                                         <Button Grid.Column="0" Text="−" Command="{Binding DecrementEpsCommand}"
-                                                IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="18"
+                                                IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="16"
                                                 BackgroundColor="Transparent" TextColor="{DynamicResource TabChipInactiveText}"
-                                                BorderWidth="0" CornerRadius="0" WidthRequest="34" VerticalOptions="Fill"
+                                                BorderWidth="0" CornerRadius="0" WidthRequest="32" VerticalOptions="Fill"
                                                 MinimumHeightRequest="0" Padding="0">
                                             <Button.Triggers>
                                                 <DataTrigger TargetType="Button" Binding="{Binding IsDecrementButtonEnabled}" Value="False">
@@ -1869,7 +1874,7 @@
                                                 </DataTrigger>
                                             </Button.Triggers>
                                         </Button>
-                                        <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="14"
+                                        <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="13"
                                                TextColor="White" VerticalOptions="Center" HorizontalOptions="Center"
                                                VerticalTextAlignment="Center" Padding="2,0,10,0">
                                             <Label.GestureRecognizers>
@@ -1879,12 +1884,12 @@
                                         <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
                                                 VerticalOptions="Fill">
                                             <Border.StrokeShape>
-                                                <RoundRectangle CornerRadius="0,9,9,0" />
+                                                <RoundRectangle CornerRadius="0,7,0,7" />
                                             </Border.StrokeShape>
                                             <Button Text="+" Command="{Binding IncrementEpsCommand}"
-                                                    IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="18"
+                                                    IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="17"
                                                     BackgroundColor="Transparent" TextColor="White" BorderWidth="0" CornerRadius="0"
-                                                    WidthRequest="40" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
+                                                    WidthRequest="38" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
                                                 <Button.Triggers>
                                                     <DataTrigger TargetType="Button" Binding="{Binding IsIncrementButtonEnabled}" Value="False">
                                                         <Setter Property="Opacity" Value="0.35" />
