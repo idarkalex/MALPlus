@@ -86,6 +86,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 if (chips != null)
                 {
                     // 12 top padding + 4 gap between the pinned chips row and the title row.
+                    // The more/play buttons share that row but only their dots/triangle show,
+                    // so the chips remain the height the title has to clear.
                     var chipsHeight = chips.Height > 0 && !double.IsNaN(chips.Height) ? chips.Height : 38;
                     var total = content.Height + chipsHeight + 4;
                     return Math.Min(HeroExpandedHeight, Math.Round(total));
@@ -4152,15 +4154,21 @@ private void HideVideoLoading()
     {
         if (HeroTopActionsA != null)
             HeroTopActionsA.TranslationY = offset;
-        // B and C keep the chips at the top of the header, so they stay visible in the
-        // collapsed hero exactly like A's chips do. Their action columns are not pinned:
-        // they scroll away with the hero, which keeps them from covering the title and the
-        // stepper once the header is collapsed. A's chips are already part of the bottom
-        // content stack and must not be translated twice.
+        // B and C pin the chip row to the top of the header, so it stays visible in the
+        // collapsed hero exactly like A's chips do. The more/play buttons sit on that same
+        // row, so they get the same translation and stay visible with the chips instead of
+        // scrolling away. A's chips and buttons are already part of the bottom content stack
+        // and must not be translated twice.
         if (HeroChipsB != null)
             HeroChipsB.TranslationY = offset;
         if (HeroChipsC != null)
             HeroChipsC.TranslationY = offset;
+        if (HeroMoreB != null)
+            HeroMoreB.TranslationY = offset;
+        if (HeroMoreC != null)
+            HeroMoreC.TranslationY = offset;
+        if (HeroPlayLeftC != null)
+            HeroPlayLeftC.TranslationY = offset;
     }
 
     private double GetCollapseProgress(double scrollY)
