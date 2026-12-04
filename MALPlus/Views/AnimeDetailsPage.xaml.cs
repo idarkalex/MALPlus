@@ -75,13 +75,13 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             View content = HeroLayout.Current switch
             {
                 HeroLayoutVariant.B or HeroLayoutVariant.D or HeroLayoutVariant.E or HeroLayoutVariant.F => HeroVariantBContent,
-                HeroLayoutVariant.C => HeroVariantCContent,
+                HeroLayoutVariant.C or HeroLayoutVariant.G => HeroVariantCContent,
                 _ => HeroVariantAContent
             };
             View chips = HeroLayout.Current switch
             {
                 HeroLayoutVariant.B or HeroLayoutVariant.D or HeroLayoutVariant.E or HeroLayoutVariant.F => HeroChipsB,
-                HeroLayoutVariant.C => HeroChipsC,
+                HeroLayoutVariant.C or HeroLayoutVariant.G => HeroChipsC,
                 _ => null
             };
             if (content != null && content.Height > 60 && !double.IsNaN(content.Height))
@@ -137,7 +137,15 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (HeroVariantB != null)
             HeroVariantB.IsVisible = sharedHero;
         if (HeroVariantC != null)
-            HeroVariantC.IsVisible = variant == HeroLayoutVariant.C;
+            HeroVariantC.IsVisible = variant is HeroLayoutVariant.C or HeroLayoutVariant.G;
+
+        // G is C's hero with a larger action row; C keeps the original 32 dp row.
+        if (HeroRowC != null)
+            HeroRowC.IsVisible = variant == HeroLayoutVariant.C;
+        if (HeroRowG != null)
+            HeroRowG.IsVisible = variant == HeroLayoutVariant.G;
+        if (HeroProgressHostC != null)
+            HeroProgressHostC.IsVisible = variant != HeroLayoutVariant.G;
 
         // D/E/F are the action-row trials and reuse B's hero wholesale.
         if (HeroRowB != null)
@@ -159,7 +167,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (HeroTrailerGlyphF != null)
             HeroTrailerGlyphF.IsVisible = variant == HeroLayoutVariant.F;
 
-        ApplyHeroInsets(sharedHero);
+        ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar);
     }
 
     /// <summary>
@@ -228,12 +236,23 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (PosterTapTarget != null)
             PosterTapTarget.Margin = new Thickness(0, 56 + inset, 0, 0);
 
+        var variant = HeroLayout.Current;
+        var bInset = variant is HeroLayoutVariant.B or HeroLayoutVariant.D
+            or HeroLayoutVariant.E or HeroLayoutVariant.F ? inset : 0;
+        var cInset = variant == HeroLayoutVariant.G ? inset : 0;
+
         if (HeroChipsB != null)
-            HeroChipsB.Padding = new Thickness(20, 12 + inset, 20, 0);
+            HeroChipsB.Padding = new Thickness(20, 12 + bInset, 20, 0);
         if (HeroMoreB != null)
-            HeroMoreB.Margin = new Thickness(0, -2 + inset, 8, 0);
+            HeroMoreB.Margin = new Thickness(0, -2 + bInset, 8, 0);
         if (HeroTrailerHostB != null)
-            HeroTrailerHostB.Margin = new Thickness(8, -2 + inset, 0, 0);
+            HeroTrailerHostB.Margin = new Thickness(8, -2 + bInset, 0, 0);
+        if (HeroChipsC != null)
+            HeroChipsC.Padding = new Thickness(20, 12 + cInset, 20, 0);
+        if (HeroMoreC != null)
+            HeroMoreC.Margin = new Thickness(0, -2 + cInset, 8, 0);
+        if (HeroPlayLeftC != null)
+            HeroPlayLeftC.Margin = new Thickness(8, -2 + cInset, 0, 0);
 
         Dispatcher.Dispatch(UpdateHeaderSpacer);
     }
@@ -1048,7 +1067,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             if (HeroLayout.Enabled &&
                 (variant == HeroLayoutVariant.B || variant == HeroLayoutVariant.C ||
                  variant == HeroLayoutVariant.D || variant == HeroLayoutVariant.E ||
-                 variant == HeroLayoutVariant.F))
+                 variant == HeroLayoutVariant.F || variant == HeroLayoutVariant.G))
             {
                 rows.Add(new MALPlus.Controls.OptionsSheetItem("Share", "icon_share",
                     submenu: sheet => OpenShareMenuSubmenu(sheet, vm)));

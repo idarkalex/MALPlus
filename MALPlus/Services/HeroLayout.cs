@@ -10,7 +10,8 @@ namespace MALPlus.Services;
 ///     differ only in where the status row and the progress line sit, so the poster hero itself is
 ///     the same in all of them. D, E and F are the action-row trials: they reuse B's hero whole and
 ///     only swap the status/score/favourite/progress row (segmented bar, separate pills, two rows)
-///     and the trailer glyph, so the three can be compared on the device without a rebuild.
+///     and the trailer glyph, so the three can be compared on the device without a rebuild. G is
+///     C's hero with the edge-to-edge treatment and a larger action row.
 /// </remarks>
 public enum HeroLayoutVariant
 {
@@ -20,7 +21,8 @@ public enum HeroLayoutVariant
     C = 3,
     D = 4,
     E = 5,
-    F = 6
+    F = 6,
+    G = 7
 }
 
 /// <summary>
@@ -37,7 +39,7 @@ public static class HeroLayout
         get
         {
             var value = Settings.HeroLayout;
-            return value >= (int)HeroLayoutVariant.A && value <= (int)HeroLayoutVariant.F
+            return value >= (int)HeroLayoutVariant.A && value <= (int)HeroLayoutVariant.G
                 ? (HeroLayoutVariant)value
                 : HeroLayoutVariant.Classic;
         }
@@ -47,10 +49,11 @@ public static class HeroLayout
 
     /// <summary>
     ///     B and its action-row trials share the same hero block, so they also share the
-    ///     edge-to-edge treatment that paints the poster behind the status bar. A, C and Classic
-    ///     keep the old inset.
+    ///     edge-to-edge treatment that paints the poster behind the status bar. G is C's hero with
+    ///     the same treatment. A, C and Classic keep the old inset.
     /// </summary>
     public static bool BleedsUnderStatusBar =>
         Current is HeroLayoutVariant.B or HeroLayoutVariant.D
-            or HeroLayoutVariant.E or HeroLayoutVariant.F;
+            or HeroLayoutVariant.E or HeroLayoutVariant.F
+            or HeroLayoutVariant.G;
 }

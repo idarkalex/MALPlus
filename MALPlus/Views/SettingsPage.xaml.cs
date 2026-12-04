@@ -25,14 +25,15 @@ public partial class SettingsPage : ContentPage
         ("A (status in hero)", null),
         ("B (actions right)", null),
         ("C (play left)", null),
-        ("Trials (D/E/F)", null)
+        ("Trials (D/E/F/G)", null)
     };
 
     private static readonly (string Title, string Desc)[] HeroTrialOptions = new (string Title, string Desc)[]
     {
-        ("D (segmented bar)", "White clapperboard"),
-        ("E (separate pills)", "Orange clapperboard"),
-        ("F (two rows)", "Film strip")
+        ("D (segmented bar)", null),
+        ("E (separate pills)", null),
+        ("F (two rows)", null),
+        ("G (C + big actions)", null)
     };
 
     private static int HeroLayoutIndexForTitle(string title)
@@ -577,7 +578,7 @@ public partial class SettingsPage : ContentPage
             ).ToList();
             var picked = await OptionsSheetHost.PickAsync("Hero layout",
                 "Anime & Manga details header", rows);
-            if (picked == "Trials (D/E/F)")
+            if (picked == "Trials (D/E/F/G)")
             {
                 var trialRows = HeroTrialOptions.Select((opt, idx) =>
                     new OptionsSheetItem(opt.Title, null, description: opt.Desc,
