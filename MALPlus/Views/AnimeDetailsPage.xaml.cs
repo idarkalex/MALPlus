@@ -886,11 +886,30 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 return;
 
             var onList = !vm.AddAnimeVisibility;
-            var rows = new List<MALPlus.Controls.OptionsSheetItem>
+            var rows = new List<MALPlus.Controls.OptionsSheetItem>();
+
+            // B and C dropped the share chip in favour of this menu, so the share entry lives
+            // here. Only B also dropped the trailer button; C still plays it from the hero, so
+            // offering it twice would just add noise.
+            if (HeroLayout.Enabled &&
+                (HeroLayout.Current == HeroLayoutVariant.B || HeroLayout.Current == HeroLayoutVariant.C))
             {
-                new("Forum board", "icon_forum",
-                    action: () => OpenForumBoard(vm))
-            };
+                rows.Add(new MALPlus.Controls.OptionsSheetItem("Share", "icon_share",
+                    submenu: sheet => OpenShareMenuSubmenu(sheet, vm)));
+
+                if (HeroLayout.Current == HeroLayoutVariant.B && vm.HasTrailer)
+                {
+                    rows.Add(new MALPlus.Controls.OptionsSheetItem("Watch trailer", "icon_video",
+                        action: () =>
+                        {
+                            DetailsSheet.Dismiss();
+                            ShowVideoOverlay(vm.TrailerUrl);
+                        }));
+                }
+            }
+
+            rows.Add(new MALPlus.Controls.OptionsSheetItem("Forum board", "icon_forum",
+                action: () => OpenForumBoard(vm)));
 
             if (vm.AnimeMode)
                 rows.Add(new MALPlus.Controls.OptionsSheetItem("Promotional videos", "icon_video",
@@ -990,89 +1009,116 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     {
         try
         {
-            var onList = !vm.AddAnimeVisibility;
-            var rows = new List<MALPlus.Controls.OptionsSheetItem>
-            {
-                new("Recommend to friends", "icon_share", action: async () =>
-                {
-                    var msg = ResourceLocator.ShareManager.GenerateRecommendMessage(
-                        vm.Title, vm.Id, vm.AnimeMode, vm.GlobalScore, vm.Type, vm.AllEpisodes);
-                    var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
-                    var model = new MALPlus.Models.Models.Anime.ShareCardModel
-                    {
-                        Id = vm.Id,
-                        Title = vm.Title,
-                        IsAnime = vm.AnimeMode,
-                        ImageUrl = vm.DetailImage,
-                        GlobalScore = vm.GlobalScore,
-                        Type = vm.Type,
-                        SeasonTag = !string.IsNullOrWhiteSpace(vm.GeneralSeason) ? vm.GeneralSeason : vm.StartYear,
-                        TotalEpisodes = vm.AllEpisodes,
-                        StatusText = "Recommended",
-                        ShareText = msg,
-                        Url = url
-                    };
-                    sheet.Dismiss();
-                    await OptionsSheetHost.ShowSharePreviewAsync(model);
-                })
-            };
-
-            if (onList)
-            {
-                rows.Add(new MALPlus.Controls.OptionsSheetItem("Share my progress", "icon_user", action: async () =>
-                {
-                    var isVolumes = !vm.AnimeMode && XShared.Utils.Settings.MangaFocusVolumes;
-                    var watched = isVolumes ? vm.MyVolumes : vm.MyEpisodes;
-                    var total = isVolumes ? vm.AllVolumes : vm.AllEpisodes;
-                    var statusText = vm.IsRewatching
-                        ? (vm.AnimeMode ? "Rewatching" : "Rereading")
-                        : vm.MyStatus.ToString();
-                    var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
-                        vm.Title, vm.Id, vm.AnimeMode, statusText, (int)vm.MyScore, watched, total);
-                    var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
-                    var model = new MALPlus.Models.Models.Anime.ShareCardModel
-                    {
-                        Id = vm.Id,
-                        Title = vm.Title,
-                        IsAnime = vm.AnimeMode,
-                        IsVolumes = isVolumes,
-                        ImageUrl = vm.DetailImage,
-                        Score = (int)vm.MyScore,
-                        GlobalScore = vm.GlobalScore,
-                        Type = vm.Type,
-                        SeasonTag = !string.IsNullOrWhiteSpace(vm.GeneralSeason) ? vm.GeneralSeason : vm.StartYear,
-                        WatchedEpisodes = watched,
-                        TotalEpisodes = total,
-                        RewatchCount = vm.RewatchCount,
-                        StatusText = statusText,
-                        ProgressText = total > 0 ? $"{watched}/{total}" : $"{watched} {(vm.AnimeMode ? "eps" : (isVolumes ? "vol" : "ch"))}",
-                        ShareText = msg,
-                        Url = url
-                    };
-                    sheet.Dismiss();
-                    await OptionsSheetHost.ShowSharePreviewAsync(model);
-                }));
-            }
-
-            rows.Add(new MALPlus.Controls.OptionsSheetItem("Share link only", "icon_list", action: () =>
-            {
-                var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
-                var shareUrl = XShared.BL.ShareManager.FormatShareUrls(url);
-                AppServices.Get<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
-            }));
-
-            rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy link to clipboard", "icon_copy",
-                vm.CopyToClipboardCommand));
-            rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy title to clipboard", "icon_copy",
-                vm.CopyTitleToClipboardCommand));
-
-            sheet.Open("Share", vm.Title, rows);
+            sheet.Open("Share", vm.Title, BuildShareRows(sheet, vm));
             MainActivity.ArmMenuBackCallback(() => sheet.Dismiss());
             return true;
         }
         catch (Exception ex)
         {
             Console.WriteLine("MALPLUS OpenShareSubmenu failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Rows behind the share entry. A opens them from its share chip and B/C from the More
+    ///     menu, so both entry points have to offer exactly the same list.
+    /// </summary>
+    private List<MALPlus.Controls.OptionsSheetItem> BuildShareRows(MALPlus.Controls.OptionsSheet sheet,
+        AnimeDetailsPageViewModel vm)
+    {
+        var onList = !vm.AddAnimeVisibility;
+        var rows = new List<MALPlus.Controls.OptionsSheetItem>
+        {
+            new("Recommend to friends", "icon_share", action: async () =>
+            {
+                var msg = ResourceLocator.ShareManager.GenerateRecommendMessage(
+                    vm.Title, vm.Id, vm.AnimeMode, vm.GlobalScore, vm.Type, vm.AllEpisodes);
+                var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
+                var model = new MALPlus.Models.Models.Anime.ShareCardModel
+                {
+                    Id = vm.Id,
+                    Title = vm.Title,
+                    IsAnime = vm.AnimeMode,
+                    ImageUrl = vm.DetailImage,
+                    GlobalScore = vm.GlobalScore,
+                    Type = vm.Type,
+                    SeasonTag = !string.IsNullOrWhiteSpace(vm.GeneralSeason) ? vm.GeneralSeason : vm.StartYear,
+                    TotalEpisodes = vm.AllEpisodes,
+                    StatusText = "Recommended",
+                    ShareText = msg,
+                    Url = url
+                };
+                sheet.Dismiss();
+                await OptionsSheetHost.ShowSharePreviewAsync(model);
+            })
+        };
+
+        if (onList)
+        {
+            rows.Add(new MALPlus.Controls.OptionsSheetItem("Share my progress", "icon_user", action: async () =>
+            {
+                var isVolumes = !vm.AnimeMode && XShared.Utils.Settings.MangaFocusVolumes;
+                var watched = isVolumes ? vm.MyVolumes : vm.MyEpisodes;
+                var total = isVolumes ? vm.AllVolumes : vm.AllEpisodes;
+                var statusText = vm.IsRewatching
+                    ? (vm.AnimeMode ? "Rewatching" : "Rereading")
+                    : vm.MyStatus.ToString();
+                var msg = ResourceLocator.ShareManager.GenerateMyEntryMessage(
+                    vm.Title, vm.Id, vm.AnimeMode, statusText, (int)vm.MyScore, watched, total);
+                var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
+                var model = new MALPlus.Models.Models.Anime.ShareCardModel
+                {
+                    Id = vm.Id,
+                    Title = vm.Title,
+                    IsAnime = vm.AnimeMode,
+                    IsVolumes = isVolumes,
+                    ImageUrl = vm.DetailImage,
+                    Score = (int)vm.MyScore,
+                    GlobalScore = vm.GlobalScore,
+                    Type = vm.Type,
+                    SeasonTag = !string.IsNullOrWhiteSpace(vm.GeneralSeason) ? vm.GeneralSeason : vm.StartYear,
+                    WatchedEpisodes = watched,
+                    TotalEpisodes = total,
+                    RewatchCount = vm.RewatchCount,
+                    StatusText = statusText,
+                    ProgressText = total > 0 ? $"{watched}/{total}" : $"{watched} {(vm.AnimeMode ? "eps" : (isVolumes ? "vol" : "ch"))}",
+                    ShareText = msg,
+                    Url = url
+                };
+                sheet.Dismiss();
+                await OptionsSheetHost.ShowSharePreviewAsync(model);
+            }));
+        }
+
+        rows.Add(new MALPlus.Controls.OptionsSheetItem("Share link only", "icon_list", action: () =>
+        {
+            var url = $"https://myanimelist.net/{(vm.AnimeMode ? "anime" : "manga")}/{vm.Id}";
+            var shareUrl = XShared.BL.ShareManager.FormatShareUrls(url);
+            AppServices.Get<MALPlus.Adapters.IShareProvider>()?.Share(shareUrl);
+        }));
+
+        rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy link to clipboard", "icon_copy",
+            vm.CopyToClipboardCommand));
+        rows.Add(new MALPlus.Controls.OptionsSheetItem("Copy title to clipboard", "icon_copy",
+            vm.CopyTitleToClipboardCommand));
+        return rows;
+    }
+
+    /// <summary>
+    ///     Share as a submenu of the More sheet, so the back arrow returns to More instead of
+    ///     dropping the whole sheet.
+    /// </summary>
+    private bool OpenShareMenuSubmenu(MALPlus.Controls.OptionsSheet sheet, AnimeDetailsPageViewModel vm)
+    {
+        try
+        {
+            sheet.OpenSubmenu("Share", BuildShareRows(sheet, vm), () => OnShowMoreRequested());
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPLUS OpenShareMenuSubmenu failed: " + ex.Message);
             return false;
         }
     }

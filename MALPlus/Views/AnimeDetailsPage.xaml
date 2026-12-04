@@ -1300,23 +1300,21 @@
                             </FlexLayout>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout x:Name="HeroTopActionsB" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0" ZIndex="10"
-                                               InputTransparent="True" CascadeInputTransparent="False">
-                            <Button Text="⋯" Command="{Binding ShowMoreCommand}" FontFamily="InterBold" FontSize="18"
-                                    BackgroundColor="#59000000" TextColor="White" BorderWidth="0" CornerRadius="20"
-                                    WidthRequest="40" HeightRequest="40" Padding="0" />
-                            <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20"
-                                    BackgroundColor="#59000000" Stroke="#33FFFFFF" StrokeThickness="1" Padding="0">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnShareButtonTapped" />
-                                </Border.GestureRecognizers>
-                                <Image Source="icon_share.svg" WidthRequest="18" HeightRequest="18"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <Button Text="▶" Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
-                                    FontFamily="InterBold" FontSize="14" BackgroundColor="#59000000" TextColor="White"
-                                    BorderWidth="0" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
-                        </VerticalStackLayout>
+                        <!-- Only the three dots: three drawn circles stay crisp and do not depend on
+                             the font glyph. The transparent button on top keeps the 44 dp touch
+                             target, because a transparent layout alone never receives the touch
+                             on Android. No chip behind them, unlike the buttons in A. -->
+                        <Grid x:Name="HeroMoreB" WidthRequest="44" HeightRequest="44"
+                              HorizontalOptions="End" VerticalOptions="Start" Margin="0,0,8,0" ZIndex="10">
+                            <HorizontalStackLayout Spacing="4" HorizontalOptions="Center" VerticalOptions="Center"
+                                                   InputTransparent="True">
+                                <BoxView WidthRequest="4" HeightRequest="4" CornerRadius="2" Color="White" />
+                                <BoxView WidthRequest="4" HeightRequest="4" CornerRadius="2" Color="White" />
+                                <BoxView WidthRequest="4" HeightRequest="4" CornerRadius="2" Color="White" />
+                            </HorizontalStackLayout>
+                            <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
+                                    Command="{Binding ShowMoreCommand}" />
+                        </Grid>
 
                         <VerticalStackLayout x:Name="HeroVariantBContent" VerticalOptions="End" Padding="20,10,20,12"
                                              ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
@@ -1428,27 +1426,28 @@
                             </FlexLayout>
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout x:Name="HeroPlayLeftC" HorizontalOptions="Start" VerticalOptions="Start" Spacing="8" Margin="12,12,0,0" ZIndex="10"
-                                               InputTransparent="True" CascadeInputTransparent="False">
-                            <Button Text="▶" Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
-                                    FontFamily="InterBold" FontSize="14" BackgroundColor="#59000000" TextColor="White"
-                                    BorderWidth="0" CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
-                        </VerticalStackLayout>
+                        <!-- Bare play opposite the dots: a drawn triangle, no chip, same 44 dp
+                             transparent touch target as the more button. -->
+                        <Grid x:Name="HeroPlayLeftC" WidthRequest="44" HeightRequest="44"
+                              HorizontalOptions="Start" VerticalOptions="Start" Margin="8,0,0,0" ZIndex="10">
+                            <Polygon Points="0,0 14,8 0,16" Fill="White" Margin="2,0,0,0"
+                                     HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                            <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
+                                    Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}" />
+                        </Grid>
 
-                        <VerticalStackLayout x:Name="HeroTopActionsC" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0" ZIndex="10"
-                                               InputTransparent="True" CascadeInputTransparent="False">
-                            <Button Text="⋯" Command="{Binding ShowMoreCommand}" FontFamily="InterBold" FontSize="18"
-                                    BackgroundColor="#59000000" TextColor="White" BorderWidth="0" CornerRadius="20"
-                                    WidthRequest="40" HeightRequest="40" Padding="0" />
-                            <Border WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20"
-                                    BackgroundColor="#59000000" Stroke="#33FFFFFF" StrokeThickness="1" Padding="0">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnShareButtonTapped" />
-                                </Border.GestureRecognizers>
-                                <Image Source="icon_share.svg" WidthRequest="18" HeightRequest="18"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                        </VerticalStackLayout>
+                        <!-- Same bare three dots as B; the share chip moves into this menu. -->
+                        <Grid x:Name="HeroMoreC" WidthRequest="44" HeightRequest="44"
+                              HorizontalOptions="End" VerticalOptions="Start" Margin="0,0,8,0" ZIndex="10">
+                            <HorizontalStackLayout Spacing="4" HorizontalOptions="Center" VerticalOptions="Center"
+                                                   InputTransparent="True">
+                                <BoxView WidthRequest="4" HeightRequest="4" CornerRadius="2" Color="White" />
+                                <BoxView WidthRequest="4" HeightRequest="4" CornerRadius="2" Color="White" />
+                                <BoxView WidthRequest="4" HeightRequest="4" CornerRadius="2" Color="White" />
+                            </HorizontalStackLayout>
+                            <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
+                                    Command="{Binding ShowMoreCommand}" />
+                        </Grid>
 
                         <VerticalStackLayout x:Name="HeroVariantCContent" VerticalOptions="End" Padding="20,10,20,12"
                                              ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
