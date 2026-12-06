@@ -101,6 +101,7 @@ namespace MALPlus.XShared.Comm
         {
             public JsonDocument Document;
             public bool HasNext;
+            public int LastVisiblePage;
             public DateTime FetchedAt;
             public long Stamp;
             public int SizeBytes;
@@ -225,7 +226,7 @@ namespace MALPlus.XShared.Comm
             }
         }
 
-        private static bool TryGetCachedPage(string endpoint, out List<JsonElement> items, out bool hasNext)
+        private static bool TryGetCachedPage(string endpoint, out List<JsonElement> items, out bool hasNext, out int lastVisiblePage)
         {
             lock (_cacheLock)
             {
@@ -236,6 +237,7 @@ namespace MALPlus.XShared.Comm
                         TouchPageLocked(endpoint, cached);
                         items = MaterializeItems(cached.Document);
                         hasNext = cached.HasNext;
+                        lastVisiblePage = cached.LastVisiblePage;
                         return true;
                     }
 
@@ -245,6 +247,7 @@ namespace MALPlus.XShared.Comm
 
             items = null;
             hasNext = false;
+            lastVisiblePage = 1;
             return false;
         }
 
@@ -261,7 +264,7 @@ namespace MALPlus.XShared.Comm
             }
         }
 
-        private static void StorePageLocked(string endpoint, JsonDocument document, bool hasNext, int sizeBytes)
+        private static void StorePageLocked(string endpoint, JsonDocument document, bool hasNext, int lastVisiblePage, int sizeBytes)
         {
             if (_paginatedCache.TryGetValue(endpoint, out var previous))
                 RemovePageLocked(endpoint, previous);
@@ -270,6 +273,7 @@ namespace MALPlus.XShared.Comm
             {
                 Document = document,
                 HasNext = hasNext,
+                LastVisiblePage = lastVisiblePage,
                 FetchedAt = DateTime.UtcNow,
                 Stamp = ++_paginatedCacheStamp,
                 SizeBytes = sizeBytes
@@ -699,8 +703,14 @@ namespace MALPlus.XShared.Comm
 
         public static async Task<(List<JsonElement> Items, bool HasNextPage)> GetPaginatedAsync(string endpoint, CancellationToken cancellationToken = default)
         {
-            if (TryGetCachedPage(endpoint, out var cachedItems, out var cachedHasNext))
-                return (cachedItems, cachedHasNext);
+            var (items, hasNext, _) = await GetPaginatedWithLastPageAsync(endpoint, cancellationToken);
+            return (items, hasNext);
+        }
+
+        public static async Task<(List<JsonElement> Items, bool HasNextPage, int LastVisiblePage)> GetPaginatedWithLastPageAsync(string endpoint, CancellationToken cancellationToken = default)
+        {
+            if (TryGetCachedPage(endpoint, out var cachedItems, out var cachedHasNext, out var cachedLastPage))
+                return (cachedItems, cachedHasNext, cachedLastPage);
 
             var (doc, size) = await GetDocumentWithMirrorsAsync(endpoint, cancellationToken);
             var root = doc.RootElement;
@@ -713,14 +723,20 @@ namespace MALPlus.XShared.Comm
             }
 
             var hasNext = false;
-            if (root.TryGetProperty("pagination", out var pagination) &&
-                pagination.TryGetProperty("has_next_page", out var hasNextValue) &&
-                hasNextValue.ValueKind == JsonValueKind.True)
-                hasNext = true;
+            var lastVisiblePage = 1;
+            if (root.TryGetProperty("pagination", out var pagination))
+            {
+                if (pagination.TryGetProperty("has_next_page", out var hasNextValue) &&
+                    hasNextValue.ValueKind == JsonValueKind.True)
+                    hasNext = true;
+                if (pagination.TryGetProperty("last_visible_page", out var lastPageValue) &&
+                    lastPageValue.ValueKind == JsonValueKind.Number)
+                    lastVisiblePage = Math.Max(1, lastPageValue.GetInt32());
+            }
 
             var items = MaterializeItems(doc);
-            lock (_cacheLock) StorePageLocked(endpoint, doc, hasNext, size);
-            return (items, hasNext);
+            lock (_cacheLock) StorePageLocked(endpoint, doc, hasNext, lastVisiblePage, size);
+            return (items, hasNext, lastVisiblePage);
         }
 
         public static async Task<List<JsonElement>> GetAllPagesAsync(Func<int, string> endpointForPage, int maxPages = 10)

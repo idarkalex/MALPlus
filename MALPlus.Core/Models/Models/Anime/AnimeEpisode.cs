@@ -20,6 +20,77 @@ namespace MALPlus.Models.Models.Anime
         [JsonProperty("video_url")] public string VideoUrl { get; set; }
         [JsonProperty("forum_url")] public string ForumUrl { get; set; }
         [JsonProperty("aired")] public DateTime? AiredDate { get; set; }
+        [JsonProperty("score")] public double? Score { get; set; }
+        [JsonProperty("replies")] public int? Replies { get; set; }
+        [JsonProperty("synopsis")] public string Synopsis { get; set; }
+
+        [JsonIgnore] private bool _isTopEpisode;
+        [JsonIgnore]
+        public bool IsTopEpisode
+        {
+            get => _isTopEpisode;
+            set
+            {
+                if (_isTopEpisode == value) return;
+                _isTopEpisode = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(ScoreLabel));
+                OnPropertyChanged(nameof(ScoreChipBackground));
+                OnPropertyChanged(nameof(ScoreChipStroke));
+                OnPropertyChanged(nameof(ScoreChipText));
+            }
+        }
+
+        [JsonIgnore]
+        public bool HasScore => Score.HasValue && Score.Value > 0;
+
+        [JsonIgnore]
+        public string ScoreLabel
+        {
+            get
+            {
+                if (!HasScore) return string.Empty;
+                var val = Score.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                return IsTopEpisode ? $"★ {val} · Top" : $"★ {val}";
+            }
+        }
+
+        [JsonIgnore]
+        public string ScoreTierHex => GetScoreTierHex(Score);
+
+        [JsonIgnore]
+        public string ScoreChipBackground => HasScore ? "#26" + ScoreTierHex.Substring(1) : "#200066FF";
+
+        [JsonIgnore]
+        public string ScoreChipStroke => IsTopEpisode
+            ? "#CCFBBF24"
+            : (HasScore ? "#80" + ScoreTierHex.Substring(1) : "#660066FF");
+
+        [JsonIgnore]
+        public string ScoreChipText => ScoreTierHex switch
+        {
+            "#FBBF24" => "#FDE68A",
+            "#2E9E5B" => "#6EE7B7",
+            "#3B82F6" => "#93C5FD",
+            "#F97316" => "#FDBA74",
+            "#EF4444" => "#FCA5A5",
+            _ => "#93C5FD"
+        };
+
+        /// <summary>
+        ///     Absolute MAL 1–5 episode score tiers so high-scoring shows (e.g. Frieren) are not
+        ///     penalized against their own high average.
+        /// </summary>
+        public static string GetScoreTierHex(double? score)
+        {
+            if (!score.HasValue || score.Value <= 0) return "#3B82F6";
+            var s = score.Value;
+            if (s >= 4.65) return "#FBBF24"; // Top
+            if (s >= 4.25) return "#2E9E5B"; // Great
+            if (s >= 3.85) return "#3B82F6"; // Good
+            if (s >= 3.45) return "#F97316"; // Mixed
+            return "#EF4444";                // Weak
+        }
 
         [JsonIgnore] private bool _isWatched;
         [JsonIgnore]

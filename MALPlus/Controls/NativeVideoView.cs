@@ -79,7 +79,12 @@ public class NativeVideoView : View
     /// <summary>Raised once the media is ready enough to play.</summary>
     public event EventHandler MediaReady;
 
+    /// <summary>Raised when the player's transport controls show or hide.</summary>
+    public event EventHandler<bool> ControllerVisibilityChanged;
+
     public void RaisePlayFailed(string reason) => PlayFailed?.Invoke(this, reason);
 
     public void RaiseMediaReady() => MediaReady?.Invoke(this, EventArgs.Empty);
+
+    public void RaiseControllerVisibilityChanged(bool visible) => ControllerVisibilityChanged?.Invoke(this, visible);
 }

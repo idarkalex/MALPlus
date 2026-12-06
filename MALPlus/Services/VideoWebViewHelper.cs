@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.RegularExpressions;
 #if ANDROID
 using Android.Webkit;
@@ -15,7 +16,11 @@ public static class VideoWebViewHelper
     private const string ChromeUserAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-    private static readonly HttpClient SearchClient = new HttpClient
+    private static readonly HttpClient SearchClient = new HttpClient(
+        new HttpClientHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
+        })
     {
         Timeout = TimeSpan.FromSeconds(12)
     };
@@ -138,6 +143,7 @@ public static class VideoWebViewHelper
             wv.Settings.MediaPlaybackRequiresUserGesture = false;
             wv.Settings.AllowFileAccessFromFileURLs = true;
             wv.Settings.AllowContentAccess = true;
+            WindowInsetsHelper.ExtendViewUnderBars(wv);
         }
         catch (Exception ex)
         {
@@ -566,6 +572,7 @@ public static class VideoWebViewHelper
     {
         ActivePlatformWebView = null;
 #if ANDROID
+        WindowInsetsHelper.RestoreViewUnderBars();
         if (webView?.Handler?.PlatformView is not global::Android.Webkit.WebView wv)
         {
             if (webView != null)
@@ -796,13 +803,16 @@ public static class VideoWebViewHelper
 
         if (IsSearchUrl(url))
         {
-            // A search page is not a player. Show the results so the user can pick one
-            // instead of handing the iframe a URL the YouTube player cannot boot.
+            // A search page is not a player and YouTube refuses to frame it (X-Frame-Options on
+            // m.youtube.com), so this must navigate the WebView itself rather than embed results in
+            // an iframe. Pages normally open this externally; this is only a safety net.
             var match = Regex.Match(url, @"search_query=([^&]+)");
             var results = match.Success
                 ? "https://www.youtube.com/results?search_query=" + match.Groups[1].Value
                 : url;
-            return BuildEmbedHtml(results);
+            return BuildPlayerShell(
+                "<p style='color:#d4e4f7;font-family:sans-serif;padding:24px'>Opening YouTube search results...</p>" +
+                "<script>window.location.replace('" + results.Replace("'", "%27") + "');</script>");
         }
 
         return BuildEmbedHtml(ToEmbedUrl(url, autoplay));
@@ -882,6 +892,20 @@ public static class VideoWebViewHelper
                "</style></head><body><div id='s'></div></body></html>";
     }
 
+    private static double StatusBarTopDp()
+    {
+#if ANDROID
+        try
+        {
+            var density = Math.Max(1, Microsoft.Maui.Devices.DeviceDisplay.MainDisplayInfo.Density);
+            return WindowInsetsHelper.Insets().Top / density;
+        }
+        catch { return 0; }
+#else
+        return 0;
+#endif
+    }
+
     private static string BuildPlayerShell(string body, string script = null, bool directMedia = false)
     {
         var videoStyle = directMedia
@@ -897,7 +921,7 @@ public static class VideoWebViewHelper
             ? "#stage{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#000}" +
               "#video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#000}" +
               "#splash{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;z-index:20;transition:opacity 0.3s;pointer-events:none}"
-            : "iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:none;background:#000}";
+            : "iframe{position:absolute;top:" + StatusBarTopDp().ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px;left:0;width:100%;height:calc(100% - " + StatusBarTopDp().ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "px);border:none;background:#000}";
 
         var wheelBridge =
             "<script>(function(){try{if(window.chrome&&window.chrome.webview){" +
@@ -918,28 +942,48 @@ public static class VideoWebViewHelper
     /// Scrapes the first video id out of a YouTube search results page. Used as the
     /// secondary source when AnimeThemes has no usable match.
     /// </summary>
+    /// <summary>Debug-only: forces the search scrape to miss so the external-search path can be tested.</summary>
+    public static bool ForceSearchFailure;
+
     public static async Task<string> SearchYouTubeVideoId(string query)
     {
+        if (ForceSearchFailure) return null;
         if (string.IsNullOrWhiteSpace(query)) return null;
-        try
+
+        var encoded = System.Net.WebUtility.UrlEncode(query);
+        var urls = new[]
         {
-            var request = new HttpRequestMessage(
-                HttpMethod.Get,
-                "https://www.youtube.com/results?search_query=" + System.Net.WebUtility.UrlEncode(query));
-            request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
-            using var response = await SearchClient.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-                return null;
-            var html = await response.Content.ReadAsStringAsync();
-            if (string.IsNullOrEmpty(html)) return null;
-            var match = Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_\\-]{11})\"");
-            return match.Success ? match.Groups[1].Value : null;
-        }
-        catch (Exception ex)
+            "https://www.youtube.com/results?search_query=" + encoded + "&hl=en&gl=US",
+            "https://m.youtube.com/results?search_query=" + encoded + "&hl=en&gl=US"
+        };
+
+        foreach (var url in urls)
         {
-            global::Android.Util.Log.Warn("MALPlus Video", "YouTube search failed: " + ex.GetType().Name);
-            return null;
+            try
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
+                request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
+                // EU consent wall: without this YouTube answers a consent page with no video ids.
+                request.Headers.TryAddWithoutValidation("Cookie", "CONSENT=YES+; SOCS=CAI");
+                using var response = await SearchClient.SendAsync(request);
+                if (!response.IsSuccessStatusCode)
+                    continue;
+                var html = await response.Content.ReadAsStringAsync();
+                if (string.IsNullOrEmpty(html)) continue;
+                var match = Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_\\-]{11})\"");
+                if (match.Success)
+                    return match.Groups[1].Value;
+                match = Regex.Match(html, "(?:/watch\\?v=|watch\\?v%3D|\\\\u0026v=)([A-Za-z0-9_\\-]{11})");
+                if (match.Success)
+                    return match.Groups[1].Value;
+            }
+            catch (Exception ex)
+            {
+                global::Android.Util.Log.Warn("MALPlus Video", "YouTube search failed: " + ex.GetType().Name);
+            }
         }
+        return null;
     }
 
 #if ANDROID
@@ -1106,18 +1150,13 @@ public static class VideoWebViewHelper
                     closeButton.SetImageResource(resId);
 
                 closeButton.SetPadding(paddingPx, paddingPx, paddingPx, paddingPx);
-
-                var bgDrawable = new global::Android.Graphics.Drawables.GradientDrawable();
-                bgDrawable.SetShape(global::Android.Graphics.Drawables.ShapeType.Oval);
-                bgDrawable.SetColor(global::Android.Graphics.Color.ParseColor("#B3051522"));
-                bgDrawable.SetStroke((int)(1 * density), global::Android.Graphics.Color.ParseColor("#4DFFFFFF"));
-                closeButton.Background = bgDrawable;
+                closeButton.Background = null;
 
                 var layoutParams = new global::Android.Widget.FrameLayout.LayoutParams(sizePx, sizePx)
                 {
-                    Gravity = global::Android.Views.GravityFlags.Top | global::Android.Views.GravityFlags.End,
-                    TopMargin = marginPx,
-                    RightMargin = marginPx
+                    Gravity = global::Android.Views.GravityFlags.Top | global::Android.Views.GravityFlags.Start,
+                    TopMargin = (int)(24 * density),
+                    LeftMargin = (int)(12 * density)
                 };
                 closeButton.LayoutParameters = layoutParams;
                 closeButton.Elevation = 300f;
@@ -1207,7 +1246,7 @@ public static class VideoWebViewHelper
 
                 // Landscape, bars hidden and the cutout released: the whole of what a video wants,
                 // and already handled for the three overlays that used to carry a button of our own.
-                FullscreenVideo.Enter();
+                FullscreenVideo.Enter(view);
             }
             catch (Exception ex)
             {

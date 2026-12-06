@@ -31,6 +31,20 @@ public class MauiApplicationDataService : IApplicationDataService
     private static readonly Dictionary<string, object> Cache = new();
     private static readonly Dictionary<string, bool> Missing = new();
 
+#if ANDROID
+    private static readonly HashSet<string> CredentialKeys = new HashSet<string>
+    {
+        "Auth", "UserId", "HummingbirdToken", "ApiToken", "ApiTokenExpires",
+        "RefreshToken", "SelectedApiType", "MALPlus_vault_key"
+    };
+
+    private static global::Android.Content.ISharedPreferences CredentialPreferences =>
+        global::Android.App.Application.Context.GetSharedPreferences(
+            "MALPlusCredentials", global::Android.Content.FileCreationMode.Private);
+
+    private static bool IsCredentialKey(string key) => CredentialKeys.Contains(key);
+#endif
+
     public object this[string key]
     {
         get
@@ -42,38 +56,44 @@ public class MauiApplicationDataService : IApplicationDataService
                 if (Missing.ContainsKey(key))
                     return null;
 
-                if (!Preferences.ContainsKey(key))
-                {
-                    Missing[key] = true;
-                    return null;
-                }
-
-                // ContainsKey says nothing about the stored TYPE. Preferences.Get(key, (string)null)
-                // marshals straight through to SharedPreferences.getString, so an entry written as an
-                // int or a bool makes the JNI layer throw ClassCastException, and because this indexer
-                // runs from a static constructor it takes the whole process down at first touch ("UserId"
-                // was stored as an int by an older build and every cold start died in Credentials..cctor).
-                //
-                // The typed overloads are NOT a safe way to probe for that. On Android they answer with
-                // the supplied default instead of throwing when the stored value is of another type, so
-                // trying them in turn silently turns a string key into 0/False. That is how "Auth" came
-                // back True and "UserId" came back 0 for a user who was never signed in: the app decided
-                // it had a session and skipped the login screen entirely.
-                //
-                // So the type has to come from the store itself rather than from a getter. The values are
-                // all written as strings by the setter below, and Android's SharedPreferences cannot be
-                // asked what a key holds, so the read that can only be correct is the string one; a value
-                // of another type is a foreign entry from a build with a different format and is dropped
-                // rather than guessed at.
                 string raw;
                 try
                 {
-                    raw = Preferences.Get(key, (string)null);
+#if ANDROID
+                    if (IsCredentialKey(key))
+                    {
+                        if (CredentialPreferences.Contains(key))
+                        {
+                            raw = CredentialPreferences.GetString(key, null);
+                        }
+                        else if (Preferences.ContainsKey(key))
+                        {
+                            raw = Preferences.Get(key, (string)null);
+                            if (raw != null)
+                            {
+                                CredentialPreferences.Edit().PutString(key, raw).Apply();
+                                Preferences.Remove(key);
+                            }
+                        }
+                        else
+                        {
+                            Missing[key] = true;
+                            return null;
+                        }
+                    }
+                    else
+#endif
+                    {
+                        if (!Preferences.ContainsKey(key))
+                        {
+                            Missing[key] = true;
+                            return null;
+                        }
+                        raw = Preferences.Get(key, (string)null);
+                    }
                 }
                 catch (Exception)
                 {
-                    // Not a string. Treated as absent instead of coerced into some other shape: this
-                    // indexer carries the credentials, and a wrong value here is a wrong identity.
                     Missing[key] = true;
                     return null;
                 }
@@ -97,10 +117,32 @@ public class MauiApplicationDataService : IApplicationDataService
                 Missing.Remove(key);
                 if (value == null)
                 {
+#if ANDROID
+                    if (IsCredentialKey(key))
+                    {
+                        CredentialPreferences.Edit().Remove(key).Apply();
+                        Preferences.Remove(key);
+                    }
+                    else
+                        Preferences.Remove(key);
+#else
                     Preferences.Remove(key);
+#endif
                     return;
                 }
-                Preferences.Set(key, (int)Type.GetTypeCode(value.GetType()) + ":" + value);
+
+                var rawValue = (int)Type.GetTypeCode(value.GetType()) + ":" + value;
+#if ANDROID
+                if (IsCredentialKey(key))
+                {
+                    CredentialPreferences.Edit().PutString(key, rawValue).Apply();
+                    Preferences.Remove(key);
+                }
+                else
+                    Preferences.Set(key, rawValue);
+#else
+                Preferences.Set(key, rawValue);
+#endif
             }
         }
     }

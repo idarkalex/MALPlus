@@ -13,6 +13,13 @@ namespace MALPlus.Models.Models.Anime
     ///     show. <see cref="Label" /> is the short text meant for a chip; Tenrai hands over names
     ///     like "@OnePieceAnime" or "Wikipedia (ja)" that mean nothing as a button.
     /// </summary>
+    public class AuthorInfo
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string Role { get; set; }
+    }
+
     public class AnimeExternalLink
     {
         public string Name { get; set; }
@@ -54,6 +61,7 @@ namespace MALPlus.Models.Models.Anime
         public List<string> Genres { get; set; } = new List<string>();
         public List<string> Themes { get; set; } = new List<string>();
         public List<string> Authors { get; set; } = new List<string>();
+        public List<AuthorInfo> AuthorDetails { get; set; } = new List<AuthorInfo>();
         public string Background { get; set; }
         public string Source { get; set; }
         public string Duration { get; set; }
@@ -61,6 +69,7 @@ namespace MALPlus.Models.Models.Anime
         public List<string> ExplicitGenres { get; set; } = new List<string>();
         public List<string> Demographics { get; set; } = new List<string>();
         public string MoreInfo { get; set; }
+        public List<int> PrequelIds { get; set; }
 
         public List<string> Producers { get; set; } = new List<string>();
         public List<string> Licensors { get; set; } = new List<string>();

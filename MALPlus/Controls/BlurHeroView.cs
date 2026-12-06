@@ -20,20 +20,78 @@ public class BlurHeroView : SKCanvasView
     }
 
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly object _cacheLock = new();
+    private static readonly Dictionary<string, SKImage> _bakedCache = new(StringComparer.Ordinal);
+    private static readonly LinkedList<string> _cacheOrder = new();
+    private const int MaxBakedCacheEntries = 16;
+
     private CancellationTokenSource _cts;
-    private SKBitmap _blurred;
+    private SKImage _blurred;
+
+    private static SKImage TryGetCached(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+        lock (_cacheLock)
+        {
+            if (_bakedCache.TryGetValue(url, out var img))
+            {
+                _cacheOrder.Remove(url);
+                _cacheOrder.AddLast(url);
+                return img;
+            }
+        }
+        return null;
+    }
+
+    private static void PutCached(string url, SKImage image)
+    {
+        if (string.IsNullOrWhiteSpace(url) || image == null)
+            return;
+        lock (_cacheLock)
+        {
+            if (_bakedCache.ContainsKey(url))
+            {
+                _cacheOrder.Remove(url);
+                _cacheOrder.AddLast(url);
+                _bakedCache[url] = image;
+                return;
+            }
+
+            _bakedCache[url] = image;
+            _cacheOrder.AddLast(url);
+
+            while (_cacheOrder.Count > MaxBakedCacheEntries && _cacheOrder.First != null)
+            {
+                var oldest = _cacheOrder.First.Value;
+                _cacheOrder.RemoveFirst();
+                _bakedCache.Remove(oldest);
+            }
+        }
+    }
 
     private async void OnUrlChanged(string url)
     {
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
-        var old = _blurred;
-        _blurred = null;
-        old?.Dispose();
-        InvalidateSurface();
         if (string.IsNullOrWhiteSpace(url))
+        {
+            _blurred = null;
+            InvalidateSurface();
             return;
+        }
+
+        var cached = TryGetCached(url);
+        if (cached != null)
+        {
+            _blurred = cached;
+            InvalidateSurface();
+            return;
+        }
+
+        _blurred = null;
+        InvalidateSurface();
         try
         {
             byte[] bytes = null;
@@ -56,25 +114,20 @@ public class BlurHeroView : SKCanvasView
             SKBitmap src = null;
             try
             {
-                src = SKBitmap.Decode(bytes);
+                src = DecodeScaled(bytes, 400);
                 if (src == null)
                     return;
                 var baked = BakeBlurred(src);
-                if (token.IsCancellationRequested)
-                {
-                    baked?.Dispose();
+                if (baked == null)
                     return;
-                }
+                PutCached(url, baked);
+                if (token.IsCancellationRequested)
+                    return;
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     if (token.IsCancellationRequested)
-                    {
-                        baked?.Dispose();
                         return;
-                    }
-                    var prev = _blurred;
                     _blurred = baked;
-                    prev?.Dispose();
                     InvalidateSurface();
                 });
             }
@@ -89,7 +142,34 @@ public class BlurHeroView : SKCanvasView
         }
     }
 
-    private static SKBitmap BakeBlurred(SKBitmap src)
+    private static SKBitmap DecodeScaled(byte[] bytes, int targetWidth)
+    {
+        if (bytes == null || bytes.Length == 0)
+            return null;
+        using var data = SKData.CreateCopy(bytes);
+        using var codec = SKCodec.Create(data);
+        if (codec == null)
+            return SKBitmap.Decode(bytes);
+
+        var info = codec.Info;
+        if (info.Width <= targetWidth || info.Width <= 0)
+            return SKBitmap.Decode(codec);
+
+        var scale = (float)targetWidth / info.Width;
+        var scaledInfo = new SKImageInfo(
+            Math.Max(1, targetWidth),
+            Math.Max(1, (int)(info.Height * scale)),
+            info.ColorType,
+            info.AlphaType);
+        var bmp = new SKBitmap(scaledInfo);
+        var result = codec.GetPixels(scaledInfo, bmp.GetPixels());
+        if (result == SKCodecResult.Success || result == SKCodecResult.IncompleteInput)
+            return bmp;
+        bmp.Dispose();
+        return SKBitmap.Decode(bytes);
+    }
+
+    private static SKImage BakeBlurred(SKBitmap src)
     {
         const int bakedWidth = 400;
         const int pad = 64;
@@ -110,29 +190,36 @@ public class BlurHeroView : SKCanvasView
             blurCanvas.DrawBitmap(padded, new SKRect(0, 0, padded.Width, padded.Height), paint);
         }
 
-        var dst = new SKBitmap(bakedWidth, bakedHeight);
-        using var dstCanvas = new SKCanvas(dst);
-        dstCanvas.DrawBitmap(
-            blurredPadded,
-            new SKRect(pad, pad, pad + bakedWidth, pad + bakedHeight),
-            new SKRect(0, 0, bakedWidth, bakedHeight));
-        return dst;
+        using var dst = new SKBitmap(bakedWidth, bakedHeight);
+        using (var dstCanvas = new SKCanvas(dst))
+        {
+            dstCanvas.DrawBitmap(
+                blurredPadded,
+                new SKRect(pad, pad, pad + bakedWidth, pad + bakedHeight),
+                new SKRect(0, 0, bakedWidth, bakedHeight));
+        }
+        return SKImage.FromBitmap(dst);
     }
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
     {
         var canvas = e.Surface.Canvas;
-        canvas.Clear(new SKColor(0x05, 0x15, 0x22));
-        var bmp = _blurred;
-        if (bmp == null)
+        var bg = MALPlus.Services.ThemeService.CurrentBackground;
+        canvas.Clear(new SKColor(
+            (byte)(bg.Red * 255),
+            (byte)(bg.Green * 255),
+            (byte)(bg.Blue * 255),
+            (byte)(bg.Alpha * 255)));
+        var img = _blurred;
+        if (img == null)
             return;
         var dst = e.Info.Rect;
         if (dst.Width <= 0 || dst.Height <= 0)
             return;
-        float scale = Math.Max((float)dst.Width / bmp.Width, (float)dst.Height / bmp.Height);
-        float w = bmp.Width * scale;
-        float h = bmp.Height * scale;
-        canvas.DrawBitmap(bmp, new SKRect((dst.Width - w) / 2f, (dst.Height - h) / 2f,
+        float scale = Math.Max((float)dst.Width / img.Width, (float)dst.Height / img.Height);
+        float w = img.Width * scale;
+        float h = img.Height * scale;
+        canvas.DrawImage(img, new SKRect((dst.Width - w) / 2f, (dst.Height - h) / 2f,
             (dst.Width + w) / 2f, (dst.Height + h) / 2f));
     }
 }

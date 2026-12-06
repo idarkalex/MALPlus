@@ -6,6 +6,10 @@ using System.Linq;
 
 using System.Text.Json;
 
+using System.Text.RegularExpressions;
+
+using System.Threading;
+
 using System.Threading.Tasks;
 
 using MALPlus.Models.Enums;
@@ -158,8 +162,11 @@ namespace MALPlus.XShared.Comm.Discovery
             result.ThemesFailed = themesFailed;
 
             if (themes.Count == 0)
-
+            {
+                foreach (var row in rows)
+                    AddFallbackThemes(row);
                 return result;
+            }
 
 
 
@@ -263,15 +270,19 @@ namespace MALPlus.XShared.Comm.Discovery
 
             }
 
-
+            foreach (var row in rows)
+            {
+                if (row.Themes == null || row.Themes.Count == 0)
+                    AddFallbackThemes(row);
+            }
 
             // Sort rows:
             // 1. Entries with available themes appear at the top of the season list.
             // 2. Within each group, sort deterministically by MAL popularity (most popular first).
             rows.Sort((a, b) =>
             {
-                var aHas = a.Themes != null && a.Themes.Count > 0 ? 1 : 0;
-                var bHas = b.Themes != null && b.Themes.Count > 0 ? 1 : 0;
+                var aHas = a.Themes != null && a.Themes.Any(theme => !string.IsNullOrEmpty(theme.VideoUrl)) ? 1 : 0;
+                var bHas = b.Themes != null && b.Themes.Any(theme => !string.IsNullOrEmpty(theme.VideoUrl)) ? 1 : 0;
                 var cmp = bHas.CompareTo(aHas);
                 if (cmp != 0)
                     return cmp;
@@ -515,6 +526,138 @@ namespace MALPlus.XShared.Comm.Discovery
                                   season + " " + year + ": " + ex.GetType().Name + " " + ex.Message);
                 return (output, output.Count == 0);
             }
+        }
+
+        public static async Task EnrichMissingThemeNamesAsync(
+            IEnumerable<SeasonThemeRow> rows,
+            Action<SeasonThemeRow> onRowUpdated = null)
+        {
+            if (rows == null)
+                return;
+
+            var targets = rows
+                .Where(row => row != null && row.Id > 0)
+                .Where(row => row.Themes == null || row.Themes.Count == 0 ||
+                              row.Themes.All(theme => string.IsNullOrEmpty(theme.VideoUrl) &&
+                                                      string.IsNullOrWhiteSpace(theme.SongTitle)))
+                .ToList();
+            if (targets.Count == 0)
+                return;
+
+            using var gate = new SemaphoreSlim(4);
+            await Task.WhenAll(targets.Select(async row =>
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    var themes = await FetchTenraiThemeRowsAsync(row);
+                    if (themes.Count > 0)
+                        row.Themes = themes;
+                    else if (row.Themes == null || row.Themes.Count == 0)
+                        AddFallbackThemes(row);
+                    onRowUpdated?.Invoke(row);
+                }
+                catch
+                {
+                    if (row.Themes == null || row.Themes.Count == 0)
+                        AddFallbackThemes(row);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+        }
+
+        private static async Task<List<AnimeThemeRow>> FetchTenraiThemeRowsAsync(SeasonThemeRow row)
+        {
+            var output = new List<AnimeThemeRow>();
+            try
+            {
+                var data = await TenraiClient.GetDataAsync(
+                    $"anime/{row.Id}/full", TimeSpan.FromSeconds(7));
+                if (!data.TryGetProperty("theme", out var themeObj) ||
+                    themeObj.ValueKind != JsonValueKind.Object)
+                    return output;
+
+                AddTenraiThemeLines(output, row, themeObj, "openings", true);
+                AddTenraiThemeLines(output, row, themeObj, "endings", false);
+            }
+            catch
+            {
+            }
+
+            return output
+                .OrderBy(theme => theme.IsOpening ? 0 : 1)
+                .ThenBy(theme => theme.Sequence)
+                .ToList();
+        }
+
+        private static void AddTenraiThemeLines(
+            List<AnimeThemeRow> output,
+            SeasonThemeRow row,
+            JsonElement themeObj,
+            string property,
+            bool isOpening)
+        {
+            if (!themeObj.TryGetProperty(property, out var lines) ||
+                lines.ValueKind != JsonValueKind.Array)
+                return;
+
+            foreach (var lineEl in lines.EnumerateArray())
+            {
+                var line = lineEl.ValueKind == JsonValueKind.String ? lineEl.GetString() : null;
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                var artistMatch = Regex.Match(
+                    line, @"by\s+(.+?)(?:\s*\(eps|\s*$)", RegexOptions.IgnoreCase);
+                var artist = artistMatch.Success ? artistMatch.Groups[1].Value.Trim() : "";
+                var epsMatch = Regex.Match(
+                    line, @"\(eps\s+([^)]+)\)", RegexOptions.IgnoreCase);
+
+                output.Add(new AnimeThemeRow
+                {
+                    AnimeName = row.Title ?? string.Empty,
+                    MalId = row.Id,
+                    IsOpening = isOpening,
+                    Sequence = AnimeThemesHelper.ParseSequence(line),
+                    SongTitle = AnimeThemesHelper.ExtractOpEdSong(line),
+                    Artists = string.IsNullOrWhiteSpace(artist)
+                        ? new List<string>()
+                        : new List<string> { artist },
+                    EpisodeRange = epsMatch.Success ? epsMatch.Groups[1].Value.Trim() : string.Empty,
+                    VideoUrl = null
+                });
+            }
+        }
+
+        private static void AddFallbackThemes(SeasonThemeRow row)
+        {
+            if (row == null || (row.Themes != null && row.Themes.Count > 0))
+                return;
+
+            row.Themes = new List<AnimeThemeRow>
+            {
+                new AnimeThemeRow
+                {
+                    AnimeName = row.Title ?? string.Empty,
+                    MalId = row.Id,
+                    IsOpening = true,
+                    Sequence = 1,
+                    SongTitle = string.Empty,
+                    VideoUrl = null
+                },
+                new AnimeThemeRow
+                {
+                    AnimeName = row.Title ?? string.Empty,
+                    MalId = row.Id,
+                    IsOpening = false,
+                    Sequence = 1,
+                    SongTitle = string.Empty,
+                    VideoUrl = null
+                }
+            };
         }
 
         private static Season ParseSeason(string season)

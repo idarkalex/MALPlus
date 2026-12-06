@@ -67,6 +67,64 @@ public partial class DiscoverHomeTestPage : ContentPage
     private CancellationTokenSource _loadCts;
     private bool _hasLoadedOnce;
     private bool _isLoading;
+    private double _heroInsetDp;
+    private int _heroInsetRetry;
+    private bool _heroAdjustmentsActive;
+    private bool _heroLayoutApplied;
+    private const double HeroBaseHeight = 245;
+
+#if DEBUG
+    private System.Diagnostics.Stopwatch _smokeSw;
+    private readonly List<string> _smokeEvents = new();
+
+    private void RecordSmokeEvent(string tag)
+    {
+        var ms = _smokeSw?.ElapsedMilliseconds ?? 0;
+        lock (_smokeEvents)
+        {
+            _smokeEvents.Add($"{tag}@{ms}ms");
+        }
+    }
+
+    internal (bool IsLoading, bool Draining, int Pending, int RailCount, int TotalCards, bool HasPick, bool HasGem, string Summary, string Timeline) GetSmokeState()
+    {
+        var total = 0;
+        var parts = new List<string>();
+        foreach (var kv in _railViews)
+        {
+            var count = kv.Value?.Rail?.Items?.Count ?? 0;
+            total += count;
+            parts.Add($"{kv.Key}:{count}");
+        }
+        string timeline;
+        lock (_smokeEvents)
+        {
+            timeline = string.Join(" -> ", _smokeEvents);
+        }
+        return (_isLoading, _drainingRailQueue, _pendingRailQueue.Count, _railViews.Count, total, _dailyPickItem != null, _dailyGemItem != null, string.Join(",", parts), timeline);
+    }
+
+    internal string GetDiscoveryComponentsReport()
+    {
+        var s = GetSmokeState();
+        var titleOk = !string.IsNullOrWhiteSpace(HeroTitleLabel?.Text);
+        var bannerOk = HeroBannerImage?.Source != null && HeroBannerImage.Opacity > 0.5;
+        var blurOk = !string.IsNullOrWhiteSpace(HeroBlurView?.ImageUrl);
+        var calText = BentoAiringCount?.Text ?? "?";
+        var fanVis = (BentoCalPosterFrame1?.IsVisible == true ? 1 : 0)
+                   + (BentoCalPosterFrame2?.IsVisible == true ? 1 : 0)
+                   + (BentoCalPosterFrame3?.IsVisible == true ? 1 : 0);
+        var continueCount = _railViews.TryGetValue("continue", out var cont) ? (cont?.Rail?.Items?.Count ?? 0) : 0;
+        var elapsed = _smokeSw?.ElapsedMilliseconds ?? 0;
+        return $"elapsedMs={elapsed} loading={s.IsLoading} draining={s.Draining} pending={s.Pending} " +
+               $"hero(title={titleOk},banner={bannerOk},blur={blurOk}) " +
+               $"calendar(count={calText},fan={fanVis}) " +
+               $"continue(hostChildren={ContinueHost?.Children?.Count ?? 0},items={continueCount}) " +
+               $"rails={s.RailCount} cards={s.TotalCards} [{s.Summary}] timeline=[{s.Timeline}]";
+    }
+
+    internal Task TriggerSmokeRefreshAsync() => LoadFeedAsync(forceRefresh: true);
+#endif
     private bool _toolBusy;
 
     private long _suppressCardTapUntilTick;
@@ -92,11 +150,16 @@ public partial class DiscoverHomeTestPage : ContentPage
             WinBentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
         if (WinBentoRouletteAnimePoster != null)
             WinBentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
+#if ANDROID
+        if (HomeRefreshView != null)
+            HomeRefreshView.HandlerChanged += OnHomeRefreshHandlerChanged;
+#endif
 #if WINDOWS
         // The Explore rail scrolls sideways exactly like a poster shelf, so it needs the same
         // wheel/drag handling (and the same "a drag is not a tap" guard).
         AttachDesktopCarouselHandlers(ExploreScroll);
 #endif
+        ApplyHeroInsets();
     }
 
     private static Color ThemeColor(string key, string fallbackHex) =>
@@ -108,12 +171,26 @@ public partial class DiscoverHomeTestPage : ContentPage
 
     internal void HandleHostAppearing() => OnAppearing();
 
+    internal void PreloadFromHost()
+    {
+        if (!_hasLoadedOnce && !_isLoading)
+            _ = LoadFeedAsync(forceRefresh: false);
+    }
+
     internal void HandleHostDisappearing() => OnDisappearing();
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        _heroAdjustmentsActive = true;
+        Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
+        Services.WindowInsetsHelper.TopInsetChanged += OnTopInsetChanged;
+        ApplyHeroInsets();
         RefreshRailCardHeights();
+#if DEBUG
+        if (System.IO.File.Exists(System.IO.Path.Combine(FileSystem.AppDataDirectory, "smoke_todaypicks")))
+            Services.DebugSmokeRunner.Execute("todaypicks", "30", "file");
+#endif
         if (!_hasLoadedOnce && !_isLoading)
         {
             MainThread.BeginInvokeOnMainThread(() =>
@@ -122,6 +199,102 @@ public partial class DiscoverHomeTestPage : ContentPage
                     _ = LoadFeedAsync(forceRefresh: false);
             });
         }
+    }
+
+    protected override void OnDisappearing()
+    {
+        _heroAdjustmentsActive = false;
+        Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
+        _heroInsetRetry = 0;
+        base.OnDisappearing();
+    }
+
+    private void OnTopInsetChanged()
+    {
+        if (!_heroAdjustmentsActive)
+            return;
+        MainThread.BeginInvokeOnMainThread(ApplyHeroInsets);
+    }
+
+#if ANDROID
+    private void OnHomeRefreshHandlerChanged(object sender, EventArgs e)
+    {
+        try
+        {
+            if (HomeRefreshView?.Handler?.PlatformView is global::AndroidX.SwipeRefreshLayout.Widget.SwipeRefreshLayout srl)
+            {
+                var topPx = Services.WindowInsetsHelper.Insets().Top;
+                var density = GetDisplayDensity();
+                var startOffset = topPx + (int)(8 * density);
+                var endOffset = topPx + (int)(64 * density);
+                srl.SetProgressViewOffset(false, startOffset, endOffset);
+            }
+        }
+        catch { }
+    }
+#endif
+
+    /// <summary>
+    ///     Lets the Today's Pick hero extend seamlessly under the status bar using MAUI 11
+    ///     SafeAreaEdges="None" on the page and hero containers. The hero grows by the top inset
+    ///     and top controls shift down by the inset so the clock never overlaps them.
+    /// </summary>
+    private void ApplyHeroInsets()
+    {
+        var inset = GetTopInsetDp();
+        if (inset <= 0 && _heroInsetRetry++ < 8)
+        {
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), ApplyHeroInsets);
+            return;
+        }
+
+        _heroInsetRetry = 0;
+        if (_heroLayoutApplied && Math.Abs(_heroInsetDp - inset) <= 0.1)
+            return;
+
+        _heroInsetDp = inset;
+        _heroLayoutApplied = true;
+
+        if (HeroGrid != null)
+        {
+            HeroGrid.HeightRequest = HeroBaseHeight + inset;
+            HeroGrid.Margin = new Thickness(0);
+            HeroGrid.TranslationY = 0;
+        }
+        if (HeroPickLabel != null)
+        {
+            HeroPickLabel.Margin = new Thickness(16, 14, 0, 0);
+            HeroPickLabel.Padding = new Thickness(0, inset + 16, 0, 0);
+            HeroPickLabel.TranslationY = 0;
+        }
+        if (HeroSearchButton != null)
+        {
+            HeroSearchButton.Margin = new Thickness(0, inset + 4, 14, 0);
+            HeroSearchButton.TranslationY = 0;
+        }
+        if (HeroTopGradient != null)
+            HeroTopGradient.HeightRequest = 72 + inset;
+    }
+
+    private static double GetTopInsetDp()
+    {
+        try
+        {
+            return Services.WindowInsetsHelper.Insets().Top / GetDisplayDensity();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static double GetDisplayDensity()
+    {
+#if ANDROID
+        return global::Android.Content.Res.Resources.System.DisplayMetrics.Density;
+#else
+        return 1;
+#endif
     }
 
     private void RefreshRailCardHeights()
@@ -180,6 +353,11 @@ public partial class DiscoverHomeTestPage : ContentPage
         }
 
         _isLoading = true;
+#if DEBUG
+        _smokeSw = System.Diagnostics.Stopwatch.StartNew();
+        lock (_smokeEvents) { _smokeEvents.Clear(); }
+        RecordSmokeEvent($"start(lib={ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions?.Count ?? 0})");
+#endif
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = new CancellationTokenSource();
@@ -211,31 +389,27 @@ public partial class DiscoverHomeTestPage : ContentPage
             {
                 TryLoadBentoAiringCount(animeLib);
             }
-
-            await HomeDiscoveryService.LoadHomeFeedAsync(
-                animeLib,
-                mangaLib,
-                forceRefresh,
-                rail => MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail)),
-                pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
-                gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
-                ct);
-
-            if ((animeLib == null || animeLib.Count == 0) && !ct.IsCancellationRequested)
+            else if (!ct.IsCancellationRequested)
             {
-                // Hydrate the Anime library only after the primary Discover view is ready so
-                // Continue Watching & personalized refresh land cleanly with zero startup contention.
+                // Start hydrating the Anime library immediately in parallel with LoadHomeFeedAsync
+                // so Calendar & Continue Watching land ASAP instead of waiting for feedDone.
                 _ = Task.Run(async () =>
                 {
-                    await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
-                    await Task.Delay(200).ConfigureAwait(false);
                     if (ct.IsCancellationRequested)
                         return;
 
                     var loadedLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
+#if DEBUG
+                    RecordSmokeEvent($"hydrateLib({loadedLib?.Count ?? 0})");
+#endif
                     if (ct.IsCancellationRequested || loadedLib == null || loadedLib.Count == 0)
                         return;
                     TryLoadBentoAiringCount(loadedLib);
+                    var cachedAiring = await HomeDiscoveryService.TryGetCachedLibraryAiringInfoAsync(loadedLib).ConfigureAwait(false);
+                    var immediateContinue = HomeDiscoveryService.BuildContinueWatchingRail(loadedLib, cachedAiring.Count > 0 ? cachedAiring : null);
+                    if (immediateContinue.Items.Count > 0 && !ct.IsCancellationRequested)
+                        MainThread.BeginInvokeOnMainThread(() => EnqueueRail(immediateContinue));
+
                     var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(loadedLib, CancellationToken.None).ConfigureAwait(false);
                     var continueRail = HomeDiscoveryService.BuildContinueWatchingRail(loadedLib, airing.Count > 0 ? airing : null);
                     if (continueRail.Items.Count > 0 && !ct.IsCancellationRequested)
@@ -257,6 +431,18 @@ public partial class DiscoverHomeTestPage : ContentPage
                     }
                 }, ct);
             }
+
+            await HomeDiscoveryService.LoadHomeFeedAsync(
+                animeLib,
+                mangaLib,
+                forceRefresh,
+                rail => MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail)),
+                pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
+                gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
+                ct);
+#if DEBUG
+            RecordSmokeEvent("feedDone");
+#endif
 
             _hasLoadedOnce = true;
         }
@@ -291,10 +477,26 @@ public partial class DiscoverHomeTestPage : ContentPage
         {
             try
             {
+                // Paint Calendar immediately from cached airing info, then refresh from network if needed.
+                var cachedAiring = await HomeDiscoveryService.TryGetCachedLibraryAiringInfoAsync(lib).ConfigureAwait(false);
+                if (cachedAiring.Count > 0)
+                    ApplyBentoAiringDisplay(lib, cachedAiring);
+
                 // Real next-episode dates only: today's weekly broadcast slot is not a release.
                 var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(lib, CancellationToken.None).ConfigureAwait(false);
                 if (airing.Count == 0)
                     return;
+
+                ApplyBentoAiringDisplay(lib, airing);
+            }
+            catch { }
+        });
+    }
+
+    private void ApplyBentoAiringDisplay(
+        IReadOnlyList<AnimeItemAbstraction> lib,
+        Dictionary<int, HomeDiscoveryService.LibraryAiringInfo> airing)
+    {
 
                 var today = CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date;
                 var watching = lib.Where(IsWatchingEntry).ToList();
@@ -331,10 +533,10 @@ public partial class DiscoverHomeTestPage : ContentPage
                         WinBentoAiringCount.Text = display;
 
                     ApplyCalendarFan(fanUrls);
+#if DEBUG
+                    RecordSmokeEvent($"bentoCal({display},fan={fanUrls.Count})");
+#endif
                 });
-            }
-            catch { }
-        });
     }
 
     private static bool IsWatchingEntry(AnimeItemAbstraction abst)
@@ -445,38 +647,63 @@ public partial class DiscoverHomeTestPage : ContentPage
             return;
 
         _dailyPickItem = item;
+#if DEBUG
+        RecordSmokeEvent($"pick:{item.ReasonBadge ?? "?"}");
+#endif
 
-        // Resolve horizontal banner ASAP (disk cache -> direct AniList -> Kitsu)
-        var malId = item.Id;
-        var isManga = item.IsManga;
-        var ct = _loadCts?.Token ?? CancellationToken.None;
-        _ = Task.Run(async () =>
+        var immediateBanner = BuildRemoteImageSource(item.BannerUrl);
+        if (immediateBanner != null)
         {
-            var bannerUrl = await AniListAiringQuery.GetBannerImageUrlAsync(malId, isManga, ct).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(bannerUrl) || ct.IsCancellationRequested)
-                return;
+            HeroBannerImage.Source = immediateBanner;
+            HeroBannerImage.IsVisible = true;
+            HeroBannerImage.Opacity = 1;
+#if DEBUG
+            RecordSmokeEvent("banner");
+#endif
+        }
+        else
+        {
+            // BlurHeroView acts as backdrop until the horizontal banner fades in over it
+            var posterUrl = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
+            HeroBlurView.ImageUrl = posterUrl;
+            HeroBlurView.IsVisible = true;
+            HeroBannerImage.Opacity = 0;
+            HeroBannerImage.IsVisible = true;
 
-            MainThread.BeginInvokeOnMainThread(() =>
+            // Resolve horizontal banner ASAP (disk cache -> direct AniList -> Kitsu)
+            var malId = item.Id;
+            var isManga = item.IsManga;
+            var ct = _loadCts?.Token ?? CancellationToken.None;
+            _ = Task.Run(async () =>
             {
-                if (_dailyPickItem == null || _dailyPickItem.Id != malId)
+                var bannerUrl = await AniListAiringQuery.GetBannerImageUrlAsync(malId, isManga, ct).ConfigureAwait(false);
+                if (string.IsNullOrWhiteSpace(bannerUrl) || ct.IsCancellationRequested)
+                {
+#if DEBUG
+                    RecordSmokeEvent("bannerMiss");
+#endif
                     return;
+                }
 
-                var bannerSrc = BuildRemoteImageSource(bannerUrl);
-                if (bannerSrc == null)
-                    return;
+                item.BannerUrl = bannerUrl;
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (_dailyPickItem == null || _dailyPickItem.Id != malId)
+                        return;
 
-                HeroBannerImage.Source = bannerSrc;
-                HeroBannerImage.IsVisible = true;
-                HeroBannerImage.Opacity = 1;
-            });
-        }, ct);
+                    var bannerSrc = BuildRemoteImageSource(bannerUrl);
+                    if (bannerSrc == null)
+                        return;
 
-        // BlurHeroView acts as backdrop until the horizontal banner fades in over it
-        var posterUrl = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
-        HeroBlurView.ImageUrl = posterUrl;
-        HeroBlurView.IsVisible = true;
-        HeroBannerImage.Opacity = 0;
-        HeroBannerImage.IsVisible = true;
+                    HeroBannerImage.Source = bannerSrc;
+                    HeroBannerImage.IsVisible = true;
+                    HeroBannerImage.Opacity = 1;
+#if DEBUG
+                    RecordSmokeEvent("banner");
+#endif
+                });
+            }, ct);
+        }
 
         // 1. Title
         HeroTitleLabel.Text = item.Title ?? string.Empty;
@@ -564,6 +791,9 @@ public partial class DiscoverHomeTestPage : ContentPage
         if (item == null)
             return;
         _dailyGemItem = item;
+#if DEBUG
+        RecordSmokeEvent("gem");
+#endif
         // Gem is used only for the Rising rail fold-in on mobile; no separate card in new layout.
         SyncGemPresentation();
     }
@@ -636,8 +866,8 @@ public partial class DiscoverHomeTestPage : ContentPage
             return;
         }
 
-        // Batch 2 below-the-fold rails per UI turn so initial scroll population finishes in 1-2 frames.
-        for (int i = 0; i < 2 && _pendingRailQueue.Count > 0; i++)
+        // Batch 1 below-the-fold rail per UI turn so each frame stays responsive.
+        if (_pendingRailQueue.Count > 0)
             ApplyRail(_pendingRailQueue.Dequeue());
 
         if (_pendingRailQueue.Count > 0)
@@ -663,6 +893,9 @@ public partial class DiscoverHomeTestPage : ContentPage
             {
                 return;
             }
+#if DEBUG
+            RecordSmokeEvent($"railUpdate:{rail.Id}({rail.Items.Count})");
+#endif
 
             var oldItems = existing.Rail?.Items;
             existing.Rail = rail;
@@ -699,6 +932,9 @@ public partial class DiscoverHomeTestPage : ContentPage
             EnsureRailFillsViewport(existing);
             return;
         }
+#if DEBUG
+        RecordSmokeEvent($"railPaint:{rail.Id}({rail.Items.Count})");
+#endif
 
         var accent = ThemeColor("EmAccent", "#0066FF");
 

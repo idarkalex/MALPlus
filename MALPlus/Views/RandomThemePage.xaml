@@ -15,7 +15,7 @@
 
     <Grid RowDefinitions="Auto,*">
 
-        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmSheet}" Padding="14,0"
+        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmBackground}" Padding="14,0"
                 HeightRequest="52">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <Label Grid.Column="0" Text="Random theme" FontFamily="InterBold" FontSize="16"
@@ -125,6 +125,12 @@
                     <WebView x:Name="ThemeVideo" HorizontalOptions="Fill" VerticalOptions="Fill"
                              BackgroundColor="Black" IsVisible="False" />
                 </Grid>
+
+                <Label x:Name="FallbackNotice" IsVisible="False"
+                       Text="AnimeThemes is unavailable. Using YouTube instead."
+                       FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
+                       BackgroundColor="#CC000000" Padding="8,4"
+                       HorizontalOptions="Center" />
 
                 <VerticalStackLayout Padding="14" Spacing="10">
                     <Label Text="THEME" FontFamily="InterBold" FontSize="11" TextColor="#A0FFFFFF" />

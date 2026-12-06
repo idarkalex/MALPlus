@@ -14,6 +14,12 @@ public partial class App : Application
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.UiDispatcher = action => MainThread.BeginInvokeOnMainThread(action);
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.ImagePrewarmer = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync;
         ThemeService.ApplyTheme();
+        const string heroMigrationKey = "HeroLayoutMigratedV083";
+        if (!Preferences.Default.Get(heroMigrationKey, false))
+        {
+            Preferences.Default.Set(heroMigrationKey, true);
+            Settings.HeroLayout = 6; // Immersive (TopBanner)
+        }
         MauiCrashDiagnostics.Install();
     }
 
@@ -341,6 +347,7 @@ base.OnStart();
                 await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500);
                 await Task.Delay(2000);
                 await AppUpdateService.CheckStartupUpdateAsync();
+                await Services.GitHubStarService.MaybePromptOnStartupAsync();
             });
         });
     }

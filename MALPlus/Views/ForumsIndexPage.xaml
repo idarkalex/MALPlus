@@ -40,7 +40,7 @@
     </ContentPage.Resources>
 
     <Grid>
-        <Grid IsVisible="{Binding LoadingSideContentVisibility, FallbackValue=false}" BackgroundColor="#80000000" ZIndex="99">
+        <Grid IsVisible="{Binding LoadingSideContentVisibility, FallbackValue=false}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>

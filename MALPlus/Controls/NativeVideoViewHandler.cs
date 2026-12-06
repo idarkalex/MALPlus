@@ -137,6 +137,7 @@ protected override FrameLayout CreatePlatformView()
             _player.SetMediaItem(mediaItem);
         }
         _player.Prepare();
+        WindowInsetsHelper.ExtendViewUnderBars(PlatformView);
         // Prepare is asynchronous, so play straight away and let ExoPlayer start the moment it is
         // ready. Waiting for a ready callback first would add a round trip before any sound.
         _player.Play();
@@ -252,6 +253,7 @@ protected override FrameLayout CreatePlatformView()
 
         // Wire fullscreen button: Media3's PlayerView only displays exo_fullscreen if a listener/event is attached.
         _playerView.FullscreenButtonClick += OnFullscreenClicked;
+        _playerView.ControllerVisibility += OnControllerVisibilityChanged;
         _playerView.SetBackgroundColor(global::Android.Graphics.Color.Black);
         _playerView.SetShutterBackgroundColor(global::Android.Graphics.Color.Black);
         _playerView.Player = _player;
@@ -263,12 +265,18 @@ protected override FrameLayout CreatePlatformView()
         PlatformView.RequestLayout();
     }
 
+    private void OnControllerVisibilityChanged(object sender, PlayerView.ControllerVisibilityEventArgs e)
+    {
+        var visible = e.P0 == (int)ViewStates.Visible;
+        MainThread.BeginInvokeOnMainThread(() => VirtualView?.RaiseControllerVisibilityChanged(visible));
+    }
+
     private void OnFullscreenClicked(object sender, PlayerView.FullscreenButtonClickEventArgs e)
     {
         if (FullscreenVideo.IsActive)
             FullscreenVideo.Exit();
         else
-            FullscreenVideo.Enter();
+            FullscreenVideo.Enter(PlatformView);
     }
 
     /// <summary>
@@ -278,6 +286,7 @@ protected override FrameLayout CreatePlatformView()
     /// </summary>
     private void Release()
     {
+        WindowInsetsHelper.RestoreViewUnderBars();
         _watchCts?.Cancel();
         _watchCts = null;
 
@@ -289,6 +298,7 @@ protected override FrameLayout CreatePlatformView()
             if (_playerView != null)
             {
                 _playerView.FullscreenButtonClick -= OnFullscreenClicked;
+                _playerView.ControllerVisibility -= OnControllerVisibilityChanged;
                 _playerView.Player = null;
             }
             _player.Release();

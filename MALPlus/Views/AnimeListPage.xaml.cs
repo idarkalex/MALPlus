@@ -308,12 +308,18 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         AnimeGrid.RemoveBinding(AnimePosterGrid.ItemsSourceProperty);
         AnimeGrid.SetBinding(AnimePosterGrid.ItemsSourceProperty,
             nameof(AnimeListViewModel.DisplayedItems));
+#if DEBUG
+        RecordSmokeEvent($"bindLive({Vm.DisplayedItems?.Count ?? 0})");
+#endif
     }
 
     private void ApplyPreview(bool manga)
     {
         _liveBound = false;
         var preview = Vm?.GetLibraryPreview(manga);
+#if DEBUG
+        RecordSmokeEvent($"preview({preview?.Count ?? 0})");
+#endif
         _previewList = preview;
         _previewManga = manga;
         _previewVersion = Vm?.LibraryVersion ?? -1;
@@ -438,6 +444,9 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
             StartupTrace.Mark("first-items-visible");
             StartupTrace.LogSummary();
             InitializationRoutines.MarkPrimaryTabReady();
+#if DEBUG
+            RecordSmokeEvent($"firstItems({Vm.AnimeItems?.Count ?? 0})");
+#endif
         };
     }
 
@@ -645,18 +654,51 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
             _rootResetSuppressedFor = RootRoute;
             _rootResetSuppressedAt = DateTime.UtcNow;
         }
-        if (_applied && (Vm?.AnimeItems?.Count ?? 0) > 0 && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
+        if (_applied && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
             return;
         _lastShellRoute = route;
         ApplyRoute(route);
     }
 
     private string _lastShellRoute;
+#if DEBUG
+    private System.Diagnostics.Stopwatch _smokeSw;
+    private readonly List<string> _smokeEvents = new();
+
+    private void RecordSmokeEvent(string tag)
+    {
+        if (_smokeSw == null)
+            _smokeSw = System.Diagnostics.Stopwatch.StartNew();
+        var ms = _smokeSw.ElapsedMilliseconds;
+        lock (_smokeEvents)
+        {
+            _smokeEvents.Add($"{tag}@{ms}ms");
+        }
+    }
+
+    internal string GetListComponentsReport()
+    {
+        string timeline;
+        lock (_smokeEvents)
+        {
+            timeline = string.Join(" -> ", _smokeEvents);
+        }
+        return $"route={RootRoute} mode={_lastMode} status={_lastStatus} range={_rangeIndex} " +
+               $"liveBound={_liveBound} loading={Vm?.Loading ?? false} " +
+               $"displayed={Vm?.DisplayedItems?.Count ?? 0} total={Vm?.AnimeItems?.Count ?? 0} " +
+               $"preview={_previewList?.Count ?? 0} timeline=[{timeline}]";
+    }
+#endif
 
     private void ApplyRoute(string route)
     {
         try
         {
+#if DEBUG
+            if (_smokeSw == null)
+                _smokeSw = System.Diagnostics.Stopwatch.StartNew();
+            RecordSmokeEvent($"applyRoute({route})");
+#endif
             var query = ParseQuery(route);
             var mode = ResolveMode(query, out var modeFromQuery);
             // Consumed here, AFTER the resolve above rather than before it. Clearing it first meant
@@ -1562,6 +1604,10 @@ Season? routeSeason = null, int? routeYear = null)
         // be at that height in a list that had just been replaced underneath them.
         ScrollGridToFirstRow();
     }
+
+#if DEBUG
+    internal void SelectRangeForSmoke(int index) => OnRangeRowTapped(index);
+#endif
 
     /// <summary>
     ///     Subcategory dropdown for the Top and Adapted panels.

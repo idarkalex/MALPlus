@@ -15,4 +15,35 @@ public static class VideoOverlayInsets
     {
         WindowInsetsHelper.ApplyTop(leftButton, rightButton);
     }
+
+    public static void ExtendUnderBars(Microsoft.Maui.Controls.View overlay)
+    {
+#if ANDROID
+        try
+        {
+            if (overlay == null)
+                return;
+            var density = Math.Max(1, Microsoft.Maui.Devices.DeviceDisplay.MainDisplayInfo.Density);
+            var (top, bottom, left, right) = WindowInsetsHelper.Insets();
+            overlay.Margin = new Thickness(
+                -left / density,
+                -top / density,
+                -right / density,
+                -bottom / density);
+        }
+        catch { }
+#endif
+    }
+
+    public static void RestoreUnderBars(Microsoft.Maui.Controls.View overlay)
+    {
+#if ANDROID
+        try
+        {
+            if (overlay != null)
+                overlay.Margin = new Thickness(0);
+        }
+        catch { }
+#endif
+    }
 }

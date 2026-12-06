@@ -36,8 +36,12 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     private bool _loading;
+    private bool _enrichingFallbacks;
     private WebView _videoWebView;
     private ICommand _themeRowCommand;
+    private ThemeRequest _currentThemeRequest;
+    private bool _themeFallbackAttempted;
+    private CancellationTokenSource _fallbackNoticeCts;
 
     public static SeasonThemesPage Instance { get; private set; }
 
@@ -77,6 +81,8 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         OrientationPolicy.SetVideoActive(false);
         VideoWebViewHelper.ActivePlatformWebView = null;
         StopDirectMedia();
+        HideFallbackNotice();
+        VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
     }
 
     /// <summary>
@@ -176,6 +182,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
 
             ShowRetry = result.ThemesFailed;
             Raise(nameof(ShowRetry));
+            _ = EnrichFallbackNamesAsync();
         }
         catch (Exception ex)
         {
@@ -202,6 +209,39 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         _loading = false;
     }
 
+    private async Task EnrichFallbackNamesAsync()
+    {
+        if (_enrichingFallbacks)
+            return;
+        _enrichingFallbacks = true;
+        try
+        {
+            var targets = Rows.ToList();
+            await SeasonThemesQuery.EnrichMissingThemeNamesAsync(
+                targets,
+                row => MainThread.BeginInvokeOnMainThread(() => RefreshSeasonRow(row)));
+        }
+        catch (Exception ex)
+        {
+            MALPlus.Services.AppLog.Warn("Themes", "season enrich: " + ex.GetType().Name);
+        }
+        finally
+        {
+            _enrichingFallbacks = false;
+        }
+    }
+
+    private void RefreshSeasonRow(SeasonThemeRow row)
+    {
+        if (row == null)
+            return;
+        var index = Rows.IndexOf(row);
+        if (index < 0)
+            return;
+        Rows.RemoveAt(index);
+        Rows.Insert(index, row);
+    }
+
     public ICommand ThemeRowCommand => _themeRowCommand ?? (_themeRowCommand =
         new Command<AnimeThemeRow>(async theme => await PlayThemeAsync(theme)));
 
@@ -220,45 +260,65 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             return;
         try
         {
-            // The video usually came with the row, and then nothing is spent looking it up.
             global::Android.Util.Log.Info("MALPlus SeasonThemes",
                 $"play mal={theme.MalId} slot={theme.Slot} url={(string.IsNullOrEmpty(theme.VideoUrl) ? "-" : "si")} text={theme.Text}");
 
-            if (!string.IsNullOrEmpty(theme.VideoUrl))
+            if (string.IsNullOrEmpty(theme.VideoUrl) && string.IsNullOrWhiteSpace(theme.SongTitle))
+            {
+                var parent = Rows.FirstOrDefault(row => row.Themes != null && row.Themes.Contains(theme));
+                if (parent != null)
+                {
+                    await SeasonThemesQuery.EnrichMissingThemeNamesAsync(new[] { parent });
+                    RefreshSeasonRow(parent);
+                    var updated = parent.Themes?.FirstOrDefault(t =>
+                        t.IsOpening == theme.IsOpening && t.Sequence == theme.Sequence);
+                    if (updated != null)
+                        theme = updated;
+                }
+            }
+
+            var title = !string.IsNullOrWhiteSpace(theme.AnimeName) ? theme.AnimeName : theme.Text;
+            var query = AnimeThemesHelper.BuildOpEdSearchQuery(theme.Text);
+            if (string.IsNullOrWhiteSpace(query))
+                query = $"{title} {theme.Slot}".Trim();
+            else if (!string.IsNullOrWhiteSpace(title) && !query.Contains(title))
+                query = $"{query} {title} {theme.Slot}".Trim();
+
+            var request = new ThemeRequest(
+                theme.MalId,
+                theme.IsOpening,
+                theme.Sequence,
+                query,
+                AnimeThemesHelper.ExtractOpEdSong(theme.Text),
+                theme.Text);
+            _currentThemeRequest = request;
+            _themeFallbackAttempted = false;
+            HideFallbackNotice();
+
+            if (!string.IsNullOrEmpty(theme.VideoUrl) && !ThemeVideoResolver.ForceYouTubeFallback)
             {
                 ShowVideo(theme.VideoUrl);
                 return;
             }
 
-            var url = await Task.Run(async () =>
+            var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
+            if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
             {
-                // By the entry's own MAL id. The row already carries it, so there is no name to compare
-                // and nothing that can drift between the two sources.
-                var themes = await AnimeThemesHelper.GetThemesAsync(theme.MalId);
-                var match = AnimeThemesHelper.FindMatch(themes, theme.IsOpening, theme.Sequence,
-                    AnimeThemesHelper.BuildOpEdSearchQuery(theme.Text),
-                    AnimeThemesHelper.ExtractOpEdSong(theme.Text), theme.Text);
-                global::Android.Util.Log.Info("MALPlus SeasonThemes",
-                    $"lookup mal={theme.MalId} themes={themes?.Count ?? 0} match={(string.IsNullOrEmpty(match?.Url) ? "no" : "si")}");
+                MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={theme.MalId} reason={resolution.Reason}");
+                await Launcher.Default.OpenAsync(new Uri(resolution.Url));
+                return;
+            }
 
-                if (!string.IsNullOrEmpty(match?.Url))
-                    return match.Url;
-
-                var videoId = await VideoWebViewHelper.SearchYouTubeVideoId(theme.Text);
-                if (!string.IsNullOrEmpty(videoId))
-                    return $"https://www.youtube.com/watch?v={videoId}";
-
-                return null;
-            });
-
-            if (!string.IsNullOrEmpty(url))
+            if (!string.IsNullOrEmpty(resolution.Url))
             {
-                ShowVideo(url);
+                if (resolution.IsFallback)
+                    ShowFallbackNotice(resolution.Source);
+                ShowVideo(resolution.Url);
                 return;
             }
 
             await Launcher.Default.OpenAsync(new Uri("https://www.youtube.com/results?search_query=" +
-                                                     System.Net.WebUtility.UrlEncode(theme.Text)));
+                                                     System.Net.WebUtility.UrlEncode(query)));
         }
         catch (Exception ex)
         {
@@ -272,9 +332,8 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             return;
 
         VideoOverlay.IsVisible = true;
-        // Only the close button is placed now. Full screen lives on the player's own control bar,
-        // which the shared WebChromeClient answers for every video surface in the app.
-        VideoOverlayInsets.Apply(null, OverlayControls);
+        VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
+        VideoOverlayInsets.Apply(OverlayControls, null);
         VideoWebViewHelper.BackHandler = OnVideoBackPressed;
         MainActivity.ArmVideoBackCallback();
         OrientationPolicy.SetVideoActive(true);
@@ -318,6 +377,79 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         }
     }
 
+    private void ShowFallbackNotice(ThemeSource source)
+    {
+        if (FallbackNotice == null)
+            return;
+        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
+        _fallbackNoticeCts = new CancellationTokenSource();
+        var token = _fallbackNoticeCts.Token;
+        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
+            ? "AnimeThemes is unavailable. Showing YouTube search results."
+            : "AnimeThemes is unavailable. Using YouTube instead.";
+        FallbackNotice.IsVisible = true;
+        _ = HideFallbackNoticeAfterDelayAsync(token);
+    }
+
+    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(5000, token);
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (!token.IsCancellationRequested && FallbackNotice != null)
+                    FallbackNotice.IsVisible = false;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void HideFallbackNotice()
+    {
+        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
+        _fallbackNoticeCts = null;
+        if (FallbackNotice != null)
+            FallbackNotice.IsVisible = false;
+    }
+
+    private async Task FallbackToYouTubeAsync(string reason)
+    {
+        if (_themeFallbackAttempted || _currentThemeRequest == null)
+            return;
+        _themeFallbackAttempted = true;
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
+
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        if (!string.IsNullOrEmpty(alternative.Url))
+        {
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
+            ShowVideo(alternative.Url);
+            return;
+        }
+
+        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
+        {
+            OnCloseVideoTapped(this, EventArgs.Empty);
+            await Launcher.Default.OpenAsync(new Uri(resolution.Url));
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(resolution.Url))
+        {
+            if (resolution.IsFallback)
+                ShowFallbackNotice(resolution.Source);
+            ShowVideo(resolution.Url);
+            return;
+        }
+
+        await Launcher.Default.OpenAsync(new Uri("https://www.youtube.com/results?search_query=" +
+                                                 System.Net.WebUtility.UrlEncode(_currentThemeRequest.Query)));
+    }
+
     /// <summary>
     ///     A theme was refused. Asked for again after a wait instead of being left dead on screen.
     /// </summary>
@@ -334,8 +466,13 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
             var delay = _videoRetry.DelayFor(url);
             if (!delay.HasValue)
             {
+                if (VideoWebViewHelper.IsDirectMedia(url))
+                {
+                    _ = FallbackToYouTubeAsync($"webview:{url}");
+                    return;
+                }
+
                 global::Android.Util.Log.Warn("MALPlus SeasonThemes", "giving up on " + url);
-                // Nothing is coming, so the spinner has to go rather than sit there claiming otherwise.
                 OnCloseVideoTapped(this, EventArgs.Empty);
                 return;
             }
@@ -465,6 +602,11 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         // what left the overlay showing again after the reader had already dismissed it.
         CancelPendingRetries();
         _currentVideoUrl = null;
+        if (OverlayControls != null)
+        {
+            OverlayControls.InputTransparent = false;
+            OverlayControls.Opacity = 1;
+        }
         try
         {
             if (DirectVideoPlayer != null)
@@ -494,18 +636,13 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(url))
             return;
 
-        // Only a refusal by the source is worth another attempt. A codec failure is the device's
-        // answer, and asking it twice more will produce the same answer three times.
-        //
-        // Nothing falls back to the WebView player for a direct file. That fallback only ever fired on
-        // refusals, which is what the retry below is for, and letting it through meant the old WebView
-        // player and its white flash replacing playback the moment the source blinked.
+        MALPlus.Services.AppLog.Warn("Themes", $"direct playback failed malId={(_currentThemeRequest?.MalId ?? 0)} reason={reason}");
+
         if (reason.IndexOf("BAD_HTTP_STATUS", StringComparison.Ordinal) >= 0 && RetryDirectMedia(url))
             return;
 
-        global::Android.Util.Log.Warn("MALPlus SeasonThemes", "direct media failed: " + reason);
         _directMediaUrl = null;
-        StopDirectMedia();
+        _ = FallbackToYouTubeAsync($"direct:{reason}");
     }
 
     private readonly Dictionary<string, int> _directMediaRetries = new();
@@ -545,6 +682,14 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     }
 
 
+    private void OnDirectControllerVisibilityChanged(object sender, bool visible)
+    {
+        if (OverlayControls == null)
+            return;
+        OverlayControls.InputTransparent = !visible;
+        OverlayControls.Opacity = visible ? 1 : 0;
+    }
+
     private void OnCloseVideoTapped(object sender, EventArgs e)
     {
         if (FullscreenVideo.IsActive)
@@ -568,6 +713,8 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         VideoOverlay.IsVisible = false;
         VideoWebViewHelper.BackHandler = null;
         MainActivity.DisarmVideoBackCallback();
+        HideFallbackNotice();
+        VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
     }
 
 

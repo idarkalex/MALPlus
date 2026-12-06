@@ -57,9 +57,16 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     ///     list never ends in a dead end.
     /// </summary>
     private const int RelatedShowCap = 100;
-    private const double HeroExpandedHeight = 460;
+    private const double DefaultHeroExpandedHeight = 460;
+    private const double CompactHeroExpandedHeight = 218;
+    private double HeroExpandedHeight => HeroLayout.Current == HeroLayoutVariant.Compact
+        ? CompactHeroExpandedHeight
+        : DefaultHeroExpandedHeight;
     private double _heroInsetDp;
-    private double _rootPaddingTop = -1;
+    // Poster width/height ratio, decoded from the cached cover. F (top-anchored) and G (zoom to the
+    // sides) need it to size the poster exactly; defaults to 2:3 until the cover is available.
+    private double _posterAspect = 2d / 3d;
+    private string _posterAspectUrl;
     private double HeroVisualHeight => HeroExpandedHeight + _heroInsetDp;
     private double HeroCollapsedHeight => GetHeroCollapsedHeight();
     private double HeroCollapseRange => HeroVisualHeight - HeroCollapsedHeight;
@@ -68,31 +75,27 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     {
         if (HeroLayout.Enabled)
         {
+            if (HeroLayout.Current == HeroLayoutVariant.Compact)
+            {
+                return HeroVisualHeight;
+            }
+
             // The redesign keeps the same expanded hero; what collapses is its bottom content.
             // A keeps the chips inside that content stack; B and C pin the chips to the top of
             // the header, so their pinned row has to be added to the collapsed height to leave
             // room for it above the title row.
-            View content = HeroLayout.Current switch
-            {
-                HeroLayoutVariant.B or HeroLayoutVariant.D or HeroLayoutVariant.E or HeroLayoutVariant.F => HeroVariantBContent,
-                HeroLayoutVariant.C or HeroLayoutVariant.G => HeroVariantCContent,
-                _ => HeroVariantAContent
-            };
-            View chips = HeroLayout.Current switch
-            {
-                HeroLayoutVariant.B or HeroLayoutVariant.D or HeroLayoutVariant.E or HeroLayoutVariant.F => HeroChipsB,
-                HeroLayoutVariant.C or HeroLayoutVariant.G => HeroChipsC,
-                _ => null
-            };
+            // Every redesign variant (A–E) reuses C's content and pinned chips; only the poster
+            // size differs, so the collapsed height is the same for all of them.
+            View content = HeroVariantCContent;
+            View chips = HeroChipsC;
             if (content != null && content.Height > 60 && !double.IsNaN(content.Height))
             {
                 if (chips != null)
                 {
-                    // 12 top padding + 4 gap between the pinned chips row and the title row.
                     // The more/play buttons share that row but only their dots/triangle show,
                     // so the chips remain the height the title has to clear.
                     var chipsHeight = chips.Height > 0 && !double.IsNaN(chips.Height) ? chips.Height : 38;
-                    var total = content.Height + chipsHeight + 4;
+                    var total = content.Height + chipsHeight;
                     return Math.Min(HeroVisualHeight, Math.Round(total));
                 }
                 return Math.Round(content.Height);
@@ -124,51 +127,195 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
         if (!enabled)
         {
+            if (PosterContainer != null)
+                PosterContainer.IsVisible = true;
+            if (PosterTapTarget != null)
+                PosterTapTarget.IsVisible = true;
             ApplyHeroInsets(false);
             return;
         }
 
         var variant = HeroLayout.Current;
-        var sharedHero = variant is HeroLayoutVariant.B or HeroLayoutVariant.D
-            or HeroLayoutVariant.E or HeroLayoutVariant.F;
+        var isCompact = variant == HeroLayoutVariant.Compact;
 
+        if (PosterContainer != null)
+            PosterContainer.IsVisible = !isCompact;
+        if (PosterTapTarget != null)
+            PosterTapTarget.IsVisible = !isCompact;
+
+        // FramedPoster and TopBanner reuse C's hero (chips on top, big action row, progress line);
+        // Compact uses its own split layout.
         if (HeroVariantA != null)
-            HeroVariantA.IsVisible = variant == HeroLayoutVariant.A;
+            HeroVariantA.IsVisible = false;
         if (HeroVariantB != null)
-            HeroVariantB.IsVisible = sharedHero;
+            HeroVariantB.IsVisible = false;
         if (HeroVariantC != null)
-            HeroVariantC.IsVisible = variant is HeroLayoutVariant.C or HeroLayoutVariant.G;
+            HeroVariantC.IsVisible = !isCompact;
+        if (HeroVariantCompact != null)
+            HeroVariantCompact.IsVisible = isCompact;
 
-        // G is C's hero with a larger action row; C keeps the original 32 dp row.
         if (HeroRowC != null)
-            HeroRowC.IsVisible = variant == HeroLayoutVariant.C;
+            HeroRowC.IsVisible = false;
         if (HeroRowG != null)
-            HeroRowG.IsVisible = variant == HeroLayoutVariant.G;
+            HeroRowG.IsVisible = true;
         if (HeroProgressHostC != null)
-            HeroProgressHostC.IsVisible = variant != HeroLayoutVariant.G;
+            HeroProgressHostC.IsVisible = true;
 
-        // D/E/F are the action-row trials and reuse B's hero wholesale.
         if (HeroRowB != null)
-            HeroRowB.IsVisible = variant == HeroLayoutVariant.B;
+            HeroRowB.IsVisible = false;
         if (HeroRowD != null)
-            HeroRowD.IsVisible = variant == HeroLayoutVariant.D;
+            HeroRowD.IsVisible = false;
         if (HeroRowE != null)
-            HeroRowE.IsVisible = variant == HeroLayoutVariant.E;
+            HeroRowE.IsVisible = false;
         if (HeroRowF != null)
-            HeroRowF.IsVisible = variant == HeroLayoutVariant.F;
+            HeroRowF.IsVisible = false;
 
         if (HeroTrailerHostB != null)
-            HeroTrailerHostB.IsVisible = variant is HeroLayoutVariant.D
-                or HeroLayoutVariant.E or HeroLayoutVariant.F;
+            HeroTrailerHostB.IsVisible = false;
         if (HeroTrailerGlyphD != null)
-            HeroTrailerGlyphD.IsVisible = variant == HeroLayoutVariant.D;
+            HeroTrailerGlyphD.IsVisible = false;
         if (HeroTrailerGlyphE != null)
-            HeroTrailerGlyphE.IsVisible = variant == HeroLayoutVariant.E;
+            HeroTrailerGlyphE.IsVisible = false;
         if (HeroTrailerGlyphF != null)
-            HeroTrailerGlyphF.IsVisible = variant == HeroLayoutVariant.F;
+            HeroTrailerGlyphF.IsVisible = false;
 
+        ApplyHeroPosterSize(variant);
         ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar);
     }
+
+    /// <summary>
+    ///     Sets the poster size and aspect for the chosen variant. A keeps the original 340x380;
+    ///     B fills the whole hero (cropped); C is medium; D is small and E is a mini poster. F is a
+    ///     big poster anchored to the top (the hero crops the bottom) and G fits the whole poster at
+    ///     hero height so the collapse zoom grows it until it fills the width. The hero stays 460 dp.
+    /// </summary>
+    private void ApplyHeroPosterSize(HeroLayoutVariant variant)
+    {
+        if (PosterContainer == null)
+            return;
+
+        var heroWidth = PageScroll?.Width > 0
+            ? PageScroll.Width
+            : Microsoft.Maui.Devices.DeviceDisplay.MainDisplayInfo.Width /
+              Math.Max(1, Microsoft.Maui.Devices.DeviceDisplay.MainDisplayInfo.Density);
+        var aspect = _posterAspect > 0 ? _posterAspect : 2d / 3d;
+
+        double width;
+        double height;
+        Aspect imageAspect;
+
+        switch (variant)
+        {
+            case HeroLayoutVariant.TopBanner:
+                // The container is the poster's natural height at full width and is pinned to the
+                // top, so the hero (460) shows the top of the poster and crops the bottom.
+                width = heroWidth;
+                height = heroWidth / aspect;
+                imageAspect = Aspect.AspectFill;
+                break;
+            case HeroLayoutVariant.Compact:
+                if (HeroCompactPosterContainer != null)
+                {
+                    var targetH = Math.Max(180, CompactHeroExpandedHeight - 22);
+                    var compactW = Math.Clamp(targetH * aspect, 118, 145);
+                    HeroCompactPosterContainer.WidthRequest = compactW;
+                    HeroCompactPosterContainer.HeightRequest = -1;
+                }
+                return;
+            default: // FramedPoster
+                // Fit the entire poster inside the frame so tall covers are never cropped at the bottom.
+                height = 380;
+                width = Math.Min(340, height * aspect);
+                imageAspect = Aspect.AspectFit;
+                break;
+        }
+
+        PosterContainer.WidthRequest = width;
+        PosterContainer.HeightRequest = height;
+
+        // TopBanner is top-anchored; FramedPoster is centered.
+        PosterContainer.VerticalOptions = variant == HeroLayoutVariant.TopBanner
+            ? LayoutOptions.Start
+            : LayoutOptions.Center;
+
+        if (PosterContainer.Content is Image posterImage)
+        {
+            posterImage.Aspect = imageAspect;
+            posterImage.HeightRequest = double.NaN;
+            posterImage.VerticalOptions = variant == HeroLayoutVariant.TopBanner
+                ? LayoutOptions.Start
+                : LayoutOptions.Center;
+        }
+    }
+
+    /// <summary>
+    ///     Decodes the cached cover to learn its aspect ratio and re-sizes the poster when it changes.
+    ///     The cover may not be cached yet on first open, so this also runs from ImageDownloaded.
+    /// </summary>
+    private void RefreshPosterAspect()
+    {
+        var url = CleanPosterUrl((BindingContext as AnimeDetailsPageViewModel)?.DetailImage);
+        if (string.IsNullOrEmpty(url))
+            return;
+        if (url != _posterAspectUrl)
+        {
+            _posterAspectUrl = url;
+            _posterAspect = 2d / 3d;
+        }
+        TryApplyPosterAspect(url);
+    }
+
+    private void OnPosterImageDownloaded(string url)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var cleaned = CleanPosterUrl(url);
+            var current = CleanPosterUrl((BindingContext as AnimeDetailsPageViewModel)?.DetailImage);
+            if (!string.IsNullOrEmpty(current) && cleaned == current)
+            {
+                _posterAspectUrl = current;
+                TryApplyPosterAspect(current);
+            }
+        });
+    }
+
+    private static string CleanPosterUrl(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return url;
+        var idx = url.IndexOf("#_r=", StringComparison.Ordinal);
+        return idx >= 0 ? url.Substring(0, idx) : url;
+    }
+
+    private void TryApplyPosterAspect(string url)
+    {
+        var cached = MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(url);
+        if (string.IsNullOrEmpty(cached))
+            return;
+        try
+        {
+            using var bmp = SkiaSharp.SKBitmap.Decode(cached);
+            if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0)
+                return;
+            var aspect = (double)bmp.Width / bmp.Height;
+            if (Math.Abs(aspect - _posterAspect) <= 0.01)
+            {
+                // Width may have been unknown at first layout; sizing again is cheap and fixes F.
+                ApplyHeroPosterSize(HeroLayout.Current);
+                return;
+            }
+            _posterAspect = aspect;
+            ApplyHeroPosterSize(HeroLayout.Current);
+            _lastHeroProgress = double.NaN;
+            ApplyHeroState(PageScroll?.ScrollY ?? 0);
+        }
+        catch
+        {
+            // Keep the previous aspect.
+        }
+    }
+
+    private double PosterTopInset() => 0;
 
     /// <summary>
     ///     The B-family hero is drawn behind the status bar. The page keeps its safe area, so the
@@ -195,29 +342,6 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         _heroInsetDp = inset;
         var heroHeight = HeroExpandedHeight + inset;
 
-        // The 39 dp at the top of the page is the root grid's safe-area padding. Leaving it in
-        // place clips the hero even when the header is pulled up, so the bleed variants remove it
-        // and put the same padding back on the pinned chips and the poster instead.
-        if (PageRoot != null)
-        {
-            // Remember the original inset once: restoring a value we just zeroed would lose it.
-            if (_rootPaddingTop < 0)
-                _rootPaddingTop = PageRoot.Padding.Top;
-            var pad = PageRoot.Padding;
-            PageRoot.Padding = new Thickness(pad.Left, bleed ? 0 : _rootPaddingTop, pad.Right, pad.Bottom);
-        }
-
-#if ANDROID
-        // The platform applies the status-bar inset as padding on one of the ancestor
-        // ViewGroups, and a ViewGroup clips its children to that padding box by default. The
-        // header is translated up into the status bar, so the clip has to go or the top 39 dp
-        // stay empty. Walking the chain is deliberate: which view owns the padding is a platform
-        // detail, and the header's own handler is not always the one. The handler is not
-        // guaranteed to be attached while the page is still appearing, so this retries.
-        _clipFixRetry = 0;
-        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(60), ApplyNativeClipFix);
-#endif
-
         if (HeroContainer != null)
             HeroContainer.HeightRequest = heroHeight;
         if (HeroVisual != null)
@@ -227,24 +351,25 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (HeaderFlow != null)
         {
             HeaderFlow.Margin = new Thickness(0, 0, 0, 0);
-            HeaderFlow.TranslationY = -inset;
+            HeaderFlow.TranslationY = 0;
             // Invalidate the cached progress so ApplyHeroState re-applies the current scroll
-            // offset instead of leaving HeaderFlow at -inset while Poster/Chips stay collapsed.
+            // offset instead of leaving HeaderFlow stale while Poster/Chips stay collapsed.
             _lastHeroProgress = double.NaN;
             ApplyHeroState(PageScroll?.ScrollY ?? 0);
         }
         // The poster is vertically centred, so the extra space would move it down half an inset.
         // A bottom margin gives that space back and leaves the poster where it was.
         if (PosterContainer != null)
-            PosterContainer.Margin = new Thickness(0, 0, 0, inset);
+            PosterContainer.Margin = new Thickness(0, PosterTopInset(), 0, inset);
         if (PosterTapTarget != null)
             PosterTapTarget.Margin = new Thickness(0, 56 + inset, 0, 0);
 
-        var variant = HeroLayout.Current;
-        var bInset = variant is HeroLayoutVariant.B or HeroLayoutVariant.D
-            or HeroLayoutVariant.E or HeroLayoutVariant.F ? inset : 0;
-        var cInset = variant == HeroLayoutVariant.G ? inset : 0;
+        var bInset = 0d;
+        // A and B bleed, so their pinned chips carry the status-bar inset; C/D/E keep the old inset.
+        var cInset = HeroLayout.BleedsUnderStatusBar ? inset : 0;
 
+        if (HeroTopActionsA != null)
+            HeroTopActionsA.Margin = new Thickness(0, 12 + cInset, 12, 0);
         if (HeroChipsB != null)
             HeroChipsB.Padding = new Thickness(20, 12 + bInset, 20, 0);
         if (HeroMoreB != null)
@@ -257,6 +382,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             HeroMoreC.Margin = new Thickness(0, -2 + cInset, 8, 0);
         if (HeroPlayLeftC != null)
             HeroPlayLeftC.Margin = new Thickness(8, -2 + cInset, 0, 0);
+        if (HeroCompactContent != null)
+            HeroCompactContent.Padding = new Thickness(16, 10 + cInset, 16, 12);
 
         Dispatcher.Dispatch(UpdateHeaderSpacer);
     }
@@ -272,31 +399,6 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             return 0;
         }
     }
-
-#if ANDROID
-    /// <summary>
-    ///     Disables the padding clip on every ancestor of the fixed header. The platform insets
-    ///     the page as ViewGroup padding and clips to it, which would cut the hero at the status
-    ///     bar even though the header is translated up into it.
-    /// </summary>
-    private void ApplyNativeClipFix()
-    {
-        var chain = new System.Text.StringBuilder();
-        var parent = (HeaderFlow?.Handler?.PlatformView as global::Android.Views.View)?.Parent;
-        while (parent is global::Android.Views.ViewGroup vg)
-        {
-            vg.SetClipToPadding(false);
-            chain.Append(vg.GetType().Name).Append(' ');
-            parent = vg.Parent;
-        }
-
-        if (chain.Length == 0 && _clipFixRetry++ < 12)
-        {
-            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), ApplyNativeClipFix);
-            return;
-        }
-    }
-#endif
 
     private const uint TabTransitionLength = 110;
     private const uint SwipeSettleLength = 120;
@@ -334,7 +436,6 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     private AnimeDetailsPageViewModel _subscribedVm;
     private int _headerSpacerRetry;
     private int _heroInsetRetry;
-    private int _clipFixRetry;
     private double _headerPanLastY;
     private bool _headerPanActive;
     private double _lastViewportWidth = -1;
@@ -390,6 +491,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     public string EpisodesErrorText => EmptyStateText(_episodesError, "Unable to load episodes.");
     public bool EpisodesErrorVisible => !string.IsNullOrWhiteSpace(_episodesError);
+    public bool EpisodesLoadingVisible => Vm != null && Vm.LoadingEpisodes && !EpisodesErrorVisible && Vm.Episodes.Count == 0;
     public bool EpisodesEmptyVisible => Vm != null && !Vm.LoadingEpisodes && !EpisodesErrorVisible && Vm.Episodes.Count == 0;
     public bool EpisodesContentVisible => Vm != null && !EpisodesErrorVisible && Vm.Episodes.Count > 0;
     public bool HasFillerEpisodes => Vm?.Episodes?.Any(e => e.Filler) == true;
@@ -459,10 +561,12 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         get
         {
             var source = GetActiveEpisodesSource();
-            var total = source?.Count ?? 0;
+            var total = Math.Max(source?.Count ?? 0, Math.Max(Vm?.AllEpisodes ?? 0, Vm?.EstimatedTotalEpisodes ?? 0));
             if (total == 0) return string.Empty;
             if (!HasEpisodeRanges || SelectedRange == null)
                 return $"{total} episodes";
+            if (DisplayedEpisodes.Count == 0 && (source?.Count ?? 0) < total)
+                return $"Loading {SelectedRange.DisplayText}...";
             return $"Episodes {SelectedRange.DisplayText} of {total}";
         }
     }
@@ -491,7 +595,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         var range = e.Parameter as EpisodeRangeItem ?? (sender as VisualElement)?.BindingContext as EpisodeRangeItem;
         if (range != null)
         {
-            SelectRange(range, true);
+            SelectRange(range, false);
         }
     }
 
@@ -555,12 +659,45 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             items = source;
         }
 
+        MarkTopEpisodes(source);
+
         var descending = _episodeSortDescending ?? IsNaturalDescending();
         var ordered = descending
             ? items.OrderByDescending(ep => ep.EpisodeId)
             : items.OrderBy(ep => ep.EpisodeId);
 
         DisplayedEpisodes.ReplaceRange(ordered);
+        UpdateEpisodeScoreChart();
+    }
+
+    private static void MarkTopEpisodes(IList<AnimeEpisode> episodes)
+    {
+        if (episodes == null || episodes.Count == 0)
+            return;
+
+        var scored = episodes.Where(e => e != null && e.HasScore).ToList();
+        if (scored.Count < 3)
+        {
+            foreach (var ep in episodes)
+                if (ep != null) ep.IsTopEpisode = false;
+            return;
+        }
+
+        // Highlight up to top 3 highest-rated episodes (minimum threshold 4.20, or the #1 peak if >= 3.80)
+        var maxSlots = Math.Min(3, Math.Max(1, scored.Count / 6));
+        var topIds = scored
+            .OrderByDescending(e => e.Score!.Value)
+            .ThenByDescending(e => e.Replies ?? 0)
+            .Where((e, idx) => idx == 0 ? e.Score!.Value >= 3.80 : e.Score!.Value >= 4.20)
+            .Take(maxSlots)
+            .Select(e => e.EpisodeId)
+            .ToHashSet();
+
+        foreach (var ep in episodes)
+        {
+            if (ep != null)
+                ep.IsTopEpisode = topIds.Contains(ep.EpisodeId);
+        }
     }
 
     private void RebuildEpisodeRanges()
@@ -571,15 +708,6 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             EpisodeRanges.Clear();
             SelectedRange = null;
             DisplayedEpisodes.Clear();
-            NotifyRangeProperties();
-            return;
-        }
-
-        if (source.Count <= EpisodeRangeSize)
-        {
-            EpisodeRanges.Clear();
-            SelectedRange = null;
-            PopulateRangeEpisodes(null);
             NotifyRangeProperties();
             return;
         }
@@ -600,17 +728,33 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (minId == int.MaxValue) minId = 1;
         if (maxId == int.MinValue) maxId = source.Count;
 
+        var knownTotal = Math.Max(Vm?.AllEpisodes ?? 0, Vm?.EstimatedTotalEpisodes ?? 0);
+        maxId = Math.Max(maxId, knownTotal);
+
+        if (maxId <= EpisodeRangeSize)
+        {
+            EpisodeRanges.Clear();
+            SelectedRange = null;
+            PopulateRangeEpisodes(null);
+            NotifyRangeProperties();
+            return;
+        }
+
+        var isBackfilling = source.Count < maxId;
         var newRanges = new List<EpisodeRangeItem>();
         for (var start = 1; start <= maxId; start += EpisodeRangeSize)
         {
             var end = Math.Min(start + EpisodeRangeSize - 1, maxId);
-            bool hasAny = false;
-            for (var checkId = start; checkId <= end; checkId++)
+            bool hasAny = isBackfilling;
+            if (!hasAny)
             {
-                if (episodeIdSet.Contains(checkId))
+                for (var checkId = start; checkId <= end; checkId++)
                 {
-                    hasAny = true;
-                    break;
+                    if (episodeIdSet.Contains(checkId))
+                    {
+                        hasAny = true;
+                        break;
+                    }
                 }
             }
             if (hasAny)
@@ -682,6 +826,65 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         OnPropertyChanged(nameof(NextRangeButtonText));
         OnPropertyChanged(nameof(EpisodesRangeSummary));
         OnPropertyChanged(nameof(EpisodeSortButtonText));
+        OnPropertyChanged(nameof(HasEpisodeScores));
+        OnPropertyChanged(nameof(ShowEpisodeScoreChart));
+        OnPropertyChanged(nameof(EpisodeStatsToggleBg));
+        OnPropertyChanged(nameof(EpisodeStatsToggleStroke));
+        OnPropertyChanged(nameof(EpisodeChartSummary));
+    }
+
+    public EpisodeScoreChartDrawable EpisodeChartDrawable { get; } = new();
+    private bool _showEpisodeScoreChart;
+    private readonly MALPlus.XShared.Comm.Anime.AnimeEpisodesQuery _episodeHistoryQuery = new();
+    private CancellationTokenSource _episodeHistoryCts;
+    private AnimeEpisode _analyticsEpisode;
+
+    public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
+    public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
+    public Color EpisodeStatsToggleBg => ShowEpisodeScoreChart ? Color.FromArgb("#330066FF") : Color.FromArgb("#1AFFFFFF");
+    public Color EpisodeStatsToggleStroke => ShowEpisodeScoreChart ? Color.FromArgb("#0066FF") : Color.FromArgb("#33FFFFFF");
+
+    public string EpisodeChartSummary
+    {
+        get
+        {
+            var scored = DisplayedEpisodes.Where(e => e != null && e.HasScore).ToList();
+            if (scored.Count == 0)
+                return string.Empty;
+            var avg = scored.Average(e => e.Score!.Value);
+            var peak = scored.OrderByDescending(e => e.Score!.Value).First();
+            return string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Avg ★ {avg:0.00} · Peak Ep {peak.EpisodeId} ({peak.Score.Value:0.00})");
+        }
+    }
+
+    private void OnToggleEpisodeStatsTapped(object sender, TappedEventArgs e)
+    {
+        _showEpisodeScoreChart = !_showEpisodeScoreChart;
+        OnPropertyChanged(nameof(ShowEpisodeScoreChart));
+        OnPropertyChanged(nameof(EpisodeStatsToggleBg));
+        OnPropertyChanged(nameof(EpisodeStatsToggleStroke));
+        UpdateEpisodeScoreChart();
+    }
+
+    private void UpdateEpisodeScoreChart()
+    {
+        EpisodeChartDrawable.SetEpisodes(DisplayedEpisodes);
+        OnPropertyChanged(nameof(EpisodeChartSummary));
+        EpisodeScoreChart?.Invalidate();
+    }
+
+    private async void OnEpisodeChartTapped(object sender, TappedEventArgs e)
+    {
+        if (EpisodeScoreChart == null)
+            return;
+        var pos = e.GetPosition(EpisodeScoreChart);
+        if (!pos.HasValue)
+            return;
+        var ep = EpisodeChartDrawable.HitTest((float)pos.Value.X, (float)pos.Value.Y);
+        if (ep != null)
+            await OpenEpisodeAnalyticsAsync(ep);
     }
 
     public string ReviewsErrorText => EmptyStateText(_reviewsError, "Unable to load reviews.");
@@ -1036,7 +1239,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 return;
             window.SetStatusBarColor(video
                 ? global::Android.Graphics.Color.Black
-                : global::Android.Graphics.Color.ParseColor("#051522"));
+                : global::Android.Graphics.Color.Transparent);
             window.SetNavigationBarColor(global::Android.Graphics.Color.Black);
         }
         catch { }
@@ -1064,27 +1267,13 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             var onList = !vm.AddAnimeVisibility;
             var rows = new List<MALPlus.Controls.OptionsSheetItem>();
 
-            // B and its action-row trials (D/E/F) dropped the share chip in favour of this menu,
-            // so the share entry lives here. Only B also dropped the hero trailer button; C, D,
-            // E and F all play it from the hero, so offering it twice would just add noise.
-            var variant = HeroLayout.Current;
-            if (HeroLayout.Enabled &&
-                (variant == HeroLayoutVariant.B || variant == HeroLayoutVariant.C ||
-                 variant == HeroLayoutVariant.D || variant == HeroLayoutVariant.E ||
-                 variant == HeroLayoutVariant.F || variant == HeroLayoutVariant.G))
+            // Every redesign variant reuses C's hero, which already has the trailer button and the
+            // share chip in the top-right menu, so the share entry lives here and the trailer is not
+            // offered twice.
+            if (HeroLayout.Enabled)
             {
                 rows.Add(new MALPlus.Controls.OptionsSheetItem("Share", "icon_share",
                     submenu: sheet => OpenShareMenuSubmenu(sheet, vm)));
-
-                if (variant == HeroLayoutVariant.B && vm.HasTrailer)
-                {
-                    rows.Add(new MALPlus.Controls.OptionsSheetItem("Watch trailer", "icon_video",
-                        action: () =>
-                        {
-                            DetailsSheet.Dismiss();
-                            ShowVideoOverlay(vm.TrailerUrl);
-                        }));
-                }
             }
 
             rows.Add(new MALPlus.Controls.OptionsSheetItem("Forum board", "icon_forum",
@@ -1622,6 +1811,30 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         EnsureInitialized();
     }
 
+    /// <summary>
+    ///     Re-points the hero's fades at the current theme's sheet colour. Several stops were
+    ///     hardcoded to #0A1F2E (the Dark theme sheet), so on Charcoal (#0D0D0D) and RealDark
+    ///     (#000000) the hero faded to navy and the strip under the tabs painted a blue band.
+    ///     The base fade melts into the body (last two stops = sheet), and the header fade is
+    ///     opaque sheet at the top and transparent at the bottom.
+    /// </summary>
+    private void UpdateHeroGradientTheme()
+    {
+        var sheet = MALPlus.Services.ThemeService.CurrentSheet;
+
+        if (HeroBaseGradient?.Background is LinearGradientBrush baseBrush && baseBrush.GradientStops.Count >= 2)
+        {
+            baseBrush.GradientStops[^2].Color = sheet;
+            baseBrush.GradientStops[^1].Color = sheet;
+        }
+
+        if (HeaderFade?.Background is LinearGradientBrush fadeBrush && fadeBrush.GradientStops.Count >= 2)
+        {
+            fadeBrush.GradientStops[0].Color = sheet;
+            fadeBrush.GradientStops[^1].Color = sheet.WithAlpha(0f);
+        }
+    }
+
     protected override void OnAppearing()
     {
         base.OnAppearing();
@@ -1639,11 +1852,29 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnPosterGridSpacingChanged;
+        // The hero's bottom fade is painted from the theme's sheet colour; re-point it on every
+        // theme change (Dark/Charcoal/RealDark) so it never fades to the wrong colour.
+        MALPlus.Services.ThemeService.ThemeChanged -= UpdateHeroGradientTheme;
+        MALPlus.Services.ThemeService.ThemeChanged += UpdateHeroGradientTheme;
+        // The poster aspect (F/G) is decoded from the cached cover; retry when a download lands.
+        MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded -= OnPosterImageDownloaded;
+        MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded += OnPosterImageDownloaded;
         if (PageScroll?.Width > 0)
             UpdateRelatedCardDimensions(PageScroll.Width);
         ApplyHeroLayout();
+        UpdateHeroGradientTheme();
+        RefreshPosterAspect();
         AttachSubscriptions();
         EnsureInitialized();
+        Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
+        Services.WindowInsetsHelper.TopInsetChanged += OnTopInsetChanged;
+    }
+
+    private void OnTopInsetChanged()
+    {
+        if (!_isAppearing)
+            return;
+        MainThread.BeginInvokeOnMainThread(() => ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar));
     }
 
     private void EnsureInitialized()
@@ -1700,7 +1931,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             ResetTabLoadedFlags();
             ResetPageStateForEntry();
             _loadingTabs.Clear();
-            ApplyTabStripVisibilityFromParams(args.AnimeMode);
+            ApplyTabStripVisibilityFromParams(!args.AnimeMode);
             Dispatcher.Dispatch(async () =>
             {
                 if (Vm != null)
@@ -1844,7 +2075,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         TabRecs.IsVisible = true;
         TabRelated.IsVisible = true;
         TabCharacters.IsVisible = true;
-        TabStaff.IsVisible = !isManga;
+        TabStaff.IsVisible = true;
+        TabStaff.Text = isManga ? (Vm?.StaffTabTitle ?? "Author") : "Staff";
         ApplyTabActiveState();
     }
 
@@ -1862,21 +2094,22 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             return;
         if (!Vm.AnimeMode)
         {
-            // Episodes is anime-only (manga has chapters and volumes, not episodes) and OP/ED are
-            // anime-only. Reviews, Recs and Related are NOT: their queries carry the animeMode flag
-            // and serve manga as well, so they stay on the strip.
+            // Episodes and OP/ED are anime-only. Reviews, Recs and Related serve manga as well.
+            // TabStaff serves as Author/Authors in manga when author metadata is present.
             TabEpisodes.IsVisible = false;
             TabOpEd.IsVisible = false;
-            TabStaff.IsVisible = false;
+            TabStaff.IsVisible = true;
         }
         else if (Vm.Type?.Equals("Movie", StringComparison.OrdinalIgnoreCase) == true)
         {
             TabEpisodes.IsVisible = false;
         }
 
-        // OP/ED only earns its place once the entry actually has themes, which arrives with the
-        // details payload and can be after the strip was first laid out.
-        TabOpEd.IsVisible = Vm.OpEdVisible;
+        TabStaff.Text = Vm.StaffTabTitle;
+
+        // Keep OP/ED visible from frame 0 for anime so the tab strip does not shift once
+        // details arrive; only hide it after DetailsLoaded confirms there are no themes.
+        TabOpEd.IsVisible = Vm.AnimeMode && (!Vm.DetailsLoaded || Vm.OpEdVisible);
         ApplyTabActiveState();
     }
 
@@ -1884,6 +2117,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     {
         base.OnDisappearing();
         _isAppearing = false;
+        Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
         // The "More" sheet arms the menu back callback when it opens and this page never released it on
         // the way out. A callback left registered outlives the page that armed it and goes on answering
         // for it: the dispatcher runs the most recently added callback first, so back on whatever the
@@ -1894,6 +2128,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         VideoWebViewHelper.PlaybackStarted -= OnVideoPlaybackStarted;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
+        MALPlus.Services.ThemeService.ThemeChanged -= UpdateHeroGradientTheme;
+        MALPlus.Converters.StringToImageSourceConverter.ImageDownloaded -= OnPosterImageDownloaded;
         DetachSubscriptions();
     }
 
@@ -1912,6 +2148,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             MainThread.BeginInvokeOnMainThread(() => OnVmPropertyChanged(sender, e));
             return;
         }
+        if (e.PropertyName == nameof(AnimeDetailsPageViewModel.DetailImage))
+            RefreshPosterAspect();
         if (e.PropertyName == nameof(AnimeDetailsPageViewModel.LastAired) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.Status) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.GlobalScoreBind) ||
@@ -1921,9 +2159,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             // A status/score/favourite press must not move the hero. The mutation re-lays-out the
             // content and the ScrollView clamps ScrollY (often to 0), which would re-expand a
             // collapsed hero. Remember where the hero was and put it back after the refresh.
-            var heroScrollY = PageScroll != null
-                ? Math.Clamp(PageScroll.ScrollY, 0, Math.Max(0, HeroCollapseRange))
-                : 0;
+            var savedScrollY = PageScroll?.ScrollY ?? 0;
+            var heroScrollY = Math.Clamp(savedScrollY, 0, Math.Max(0, HeroCollapseRange));
 
             UpdateHeroMetaLayout();
             // The refresh can also put the safe-area padding back on the root grid, leaving a black
@@ -1932,9 +2169,10 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
             if (PageScroll != null)
             {
-                // If the content shrank and clamped the scroll, restore the hero's position.
-                if (Math.Abs(PageScroll.ScrollY - heroScrollY) > 1)
-                    _ = SafeScrollToAsync(PageScroll, 0, heroScrollY, false);
+                // Only restore scroll if the layout pass shrank content and clamped ScrollY upward;
+                // never clamp a user who is scrolled down past HeroCollapseRange back to the hero.
+                if (PageScroll.ScrollY < savedScrollY - 1)
+                    _ = SafeScrollToAsync(PageScroll, 0, savedScrollY, false);
                 ApplyHeroState(heroScrollY);
             }
         }
@@ -1953,7 +2191,9 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             ApplyTabStripVisibility();
             ApplyCharacterStaffBindings();
         }
-        if (e.PropertyName == nameof(AnimeDetailsPageViewModel.OpEdVisible))
+        if (e.PropertyName == nameof(AnimeDetailsPageViewModel.OpEdVisible) ||
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.HasMangaAuthors) ||
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.StaffTabTitle))
         {
             ApplyTabStripVisibility();
             if (!IsTabVisible(Vm.DetailsPivotSelectedIndex))
@@ -2207,8 +2447,22 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                     }
                     break;
                 case 6:
-                case 7:
                     if (!_charactersLoaded)
+                    {
+                        await Vm.LoadCharacters(false);
+                        if (entryId == _initializedId && entryAnimeMode == _initializedAnimeMode)
+                        {
+                            _charactersLoaded = Vm.CharactersLoaded;
+                            ApplyCharacterStaffBindings();
+                        }
+                    }
+                    break;
+                case 7:
+                    if (!entryAnimeMode)
+                    {
+                        await Vm.LoadMangaAuthorsAsync(false);
+                    }
+                    else if (!_charactersLoaded)
                     {
                         await Vm.LoadCharacters(false);
                         if (entryId == _initializedId && entryAnimeMode == _initializedAnimeMode)
@@ -2360,9 +2614,16 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     private async void OnEpisodeTapped(object sender, TappedEventArgs e)
     {
+        if (e.Parameter is not AnimeEpisode episode)
+            return;
+        await OpenEpisodeForumAsync(episode);
+    }
+
+    private static async Task OpenEpisodeForumAsync(AnimeEpisode episode)
+    {
         try
         {
-            if (e.Parameter is not AnimeEpisode episode || string.IsNullOrWhiteSpace(episode.ForumUrl))
+            if (episode == null || string.IsNullOrWhiteSpace(episode.ForumUrl))
                 return;
             var match = System.Text.RegularExpressions.Regex.Match(
                 episode.ForumUrl,
@@ -2374,8 +2635,246 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnEpisodeTapped failed: " + ex.GetType().Name);
+            Console.WriteLine("MALPLUS OpenEpisodeForumAsync failed: " + ex.GetType().Name);
         }
+    }
+
+    private async void OnEpisodeStatsTapped(object sender, TappedEventArgs e)
+    {
+        if (e.Parameter is not AnimeEpisode episode)
+            return;
+        await OpenEpisodeAnalyticsAsync(episode);
+    }
+
+    private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e)
+    {
+        _episodeHistoryCts?.Cancel();
+        EpisodeAnalyticsOverlay.IsVisible = false;
+    }
+
+    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e)
+    {
+        var ep = _analyticsEpisode;
+        EpisodeAnalyticsOverlay.IsVisible = false;
+        await OpenEpisodeForumAsync(ep);
+    }
+
+    private async Task OpenEpisodeAnalyticsAsync(AnimeEpisode episode)
+    {
+        if (episode == null || Vm == null)
+            return;
+
+        _analyticsEpisode = episode;
+        _episodeHistoryCts?.Cancel();
+        _episodeHistoryCts?.Dispose();
+        _episodeHistoryCts = new CancellationTokenSource();
+        var token = _episodeHistoryCts.Token;
+
+        EpStatsHeaderLabel.Text = $"Ep {episode.EpisodeId} · {episode.Title}";
+        EpStatsSubheaderLabel.Text = episode.HasAiredLabel ? $"Aired {episode.AiredLabel}" : "Episode analytics";
+        EpStatsScorePill.Text = episode.HasScore
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"★ {episode.Score.Value:0.00} / 5")
+            : "No score";
+
+        if (episode.Replies.HasValue && episode.Replies.Value > 0)
+        {
+            EpStatsRepliesPill.Text = $"{episode.Replies.Value:N0} replies";
+            EpStatsRepliesBorder.IsVisible = true;
+        }
+        else
+        {
+            EpStatsRepliesBorder.IsVisible = false;
+        }
+
+        EpStatsVotesBorder.IsVisible = false;
+        EpStatsVoteBars.Children.Clear();
+        EpStatsHistoryRows.Children.Clear();
+        EpStatsVotesSection.IsVisible = false;
+        EpStatsHistorySection.IsVisible = false;
+        EpStatsEmptyLabel.IsVisible = false;
+
+        if (!string.IsNullOrWhiteSpace(episode.Synopsis))
+        {
+            EpStatsSynopsisLabel.Text = episode.Synopsis;
+            EpStatsSynopsisLabel.IsVisible = true;
+        }
+        else
+        {
+            EpStatsSynopsisLabel.IsVisible = false;
+        }
+
+        EpStatsForumButton.IsVisible = !string.IsNullOrWhiteSpace(episode.ForumUrl);
+        EpStatsLoadingRow.IsVisible = true;
+        EpisodeAnalyticsOverlay.IsVisible = true;
+
+        try
+        {
+            var history = await _episodeHistoryQuery.GetEpisodeHistoryAsync(Vm.Id, episode.EpisodeId, token);
+            if (token.IsCancellationRequested)
+                return;
+
+            EpStatsLoadingRow.IsVisible = false;
+
+            if (history == null || history.Count == 0)
+            {
+                EpStatsEmptyLabel.IsVisible = true;
+                return;
+            }
+
+            // Vote distribution from the most recent snapshot that includes votes
+            var latestVotes = history.FirstOrDefault(h => h.Votes != null && h.Votes.Scores.Count > 0)?.Votes;
+            if (latestVotes != null)
+            {
+                EpStatsVotesPill.Text = $"{latestVotes.Total:N0} votes";
+                EpStatsVotesBorder.IsVisible = true;
+                EpStatsVotesTitle.Text = $"Vote distribution ({latestVotes.Total:N0} votes)";
+                EpStatsVotesSection.IsVisible = true;
+
+                foreach (var bucket in latestVotes.Scores.OrderByDescending(b => b.Score))
+                {
+                    EpStatsVoteBars.Children.Add(BuildVoteBarRow(bucket.Score, bucket.Votes, bucket.Percentage));
+                }
+            }
+
+            // Recent timeline snapshots
+            var timeline = history.Take(8).ToList();
+            if (timeline.Count > 0)
+            {
+                EpStatsHistorySection.IsVisible = true;
+                foreach (var entry in timeline)
+                {
+                    EpStatsHistoryRows.Children.Add(BuildHistoryRow(entry));
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch
+        {
+            EpStatsLoadingRow.IsVisible = false;
+            EpStatsEmptyLabel.IsVisible = true;
+        }
+    }
+
+    internal static View BuildVoteBarRow(int stars, int votes, double percentage)
+    {
+        var barColor = stars switch
+        {
+            5 => Color.FromArgb("#2E9E5B"),
+            4 => Color.FromArgb("#3B82F6"),
+            3 => Color.FromArgb("#60A5FA"),
+            2 => Color.FromArgb("#FFB84D"),
+            _ => Color.FromArgb("#FF6666")
+        };
+
+        var pct = Math.Clamp(percentage, 0, 100);
+        var track = new Grid
+        {
+            HeightRequest = 10,
+            VerticalOptions = LayoutOptions.Center
+        };
+        track.Children.Add(new BoxView
+        {
+            Color = Color.FromArgb("#1AFFFFFF"),
+            CornerRadius = 5
+        });
+
+        var fillGrid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(Math.Max(0.5, pct), GridUnitType.Star) },
+                new ColumnDefinition { Width = new GridLength(Math.Max(0.01, 100 - pct), GridUnitType.Star) }
+            }
+        };
+        fillGrid.Add(new BoxView
+        {
+            Color = barColor,
+            CornerRadius = 5
+        }, 0, 0);
+        track.Children.Add(fillGrid);
+
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(30) },
+                new ColumnDefinition { Width = GridLength.Star },
+                new ColumnDefinition { Width = new GridLength(96) }
+            },
+            ColumnSpacing = 8
+        };
+
+        row.Add(new Label
+        {
+            Text = $"{stars}★",
+            FontFamily = "InterSemiBold",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#D0FFFFFF"),
+            VerticalOptions = LayoutOptions.Center
+        }, 0, 0);
+
+        row.Add(track, 1, 0);
+
+        row.Add(new Label
+        {
+            Text = string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{pct:0.0}% ({votes:N0})"),
+            FontFamily = "Inter",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#90FFFFFF"),
+            HorizontalTextAlignment = TextAlignment.End,
+            VerticalOptions = LayoutOptions.Center
+        }, 2, 0);
+
+        return row;
+    }
+
+    internal static View BuildHistoryRow(AnimeEpisodeHistoryEntry entry)
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Star },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto }
+            },
+            ColumnSpacing = 10
+        };
+
+        row.Add(new Label
+        {
+            Text = entry.Date ?? "—",
+            FontFamily = "Inter",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#A0FFFFFF"),
+            VerticalOptions = LayoutOptions.Center
+        }, 0, 0);
+
+        row.Add(new Label
+        {
+            Text = entry.Score.HasValue
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"★ {entry.Score.Value:0.00}")
+                : "—",
+            FontFamily = "InterSemiBold",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#93C5FD"),
+            VerticalOptions = LayoutOptions.Center
+        }, 1, 0);
+
+        row.Add(new Label
+        {
+            Text = entry.Replies.HasValue ? $"{entry.Replies.Value:N0} replies" : "—",
+            FontFamily = "Inter",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#80FFFFFF"),
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalTextAlignment = TextAlignment.End,
+            MinimumWidthRequest = 72
+        }, 2, 0);
+
+        return row;
     }
 
     /// <summary>
@@ -2799,46 +3298,35 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             return;
         try
         {
-            // The OP and ED lists share one handler, so recover which list the row came from.
             var isOp = Vm.OPs.Contains(text);
             var sequence = AnimeThemesHelper.ParseSequence(text);
             var song = AnimeThemesHelper.ExtractOpEdSong(text);
             var query = AnimeThemesHelper.BuildOpEdSearchQuery(text);
             var entryId = Vm.Id;
-            var entryTitle = Vm.Title;
-            var animeMode = Vm.AnimeMode;
 
+            var request = new ThemeRequest(entryId, isOp, sequence, query, song, text, Vm.OpEdThemes);
+            _currentThemeRequest = request;
+            _themeFallbackAttempted = false;
+            HideFallbackNotice();
             ShowVideoLoading();
 
-            var url = await Task.Run(async () =>
+            var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
+            if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
             {
-                // 1) AnimeThemes: direct WebM, exact match, plays in the overlay. Resolved by the
-                // entry's own MAL id, which is what makes it work for a title the two sources spell
-                // differently.
-                var themes = Vm.OpEdThemes;
-                if (themes == null || themes.Count == 0)
-                    themes = await AnimeThemesHelper.GetThemesAsync(entryId);
-                var match = AnimeThemesHelper.FindMatch(themes, isOp, sequence, query, song, text);
-                global::Android.Util.Log.Info("MALPlus Themes",
-                    $"id={entryId} isOp={isOp} seq={sequence} themes={themes?.Count ?? 0} match={(string.IsNullOrEmpty(match?.Url) ? "no" : "si")} text={text}");
-                if (!string.IsNullOrEmpty(match?.Url))
-                    return match.Url;
-
-                // 2) YouTube search scrape.
-                var videoId = await VideoWebViewHelper.SearchYouTubeVideoId(query);
-                if (!string.IsNullOrEmpty(videoId))
-                    return $"https://www.youtube.com/watch?v={videoId}";
-
-                return null;
-            });
-
-            if (!string.IsNullOrEmpty(url))
-            {
-                ShowVideoOverlay(url);
+                MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={entryId} reason={resolution.Reason}");
+                HideVideoLoading();
+                await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
                 return;
             }
 
-            // 3) Nothing resolved: hand the search to the YouTube app.
+            if (!string.IsNullOrEmpty(resolution.Url))
+            {
+                if (resolution.IsFallback)
+                    ShowFallbackNotice(resolution.Source);
+                ShowVideoOverlay(resolution.Url);
+                return;
+            }
+
             HideVideoLoading();
             await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(
                 new Uri("https://www.youtube.com/results?search_query=" +
@@ -2847,7 +3335,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         catch (Exception ex)
         {
             HideVideoLoading();
-            global::Android.Util.Log.Warn("MALPlus Video", "ResolveOpEdAsync: " + ex.GetType().Name);
+            MALPlus.Services.AppLog.Warn("Themes", "ResolveOpEdAsync: " + ex.GetType().Name);
         }
     }
 
@@ -2991,6 +3479,30 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
     }
 
+    private void OnMangaAuthorTapped(object sender, TappedEventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is AnimeDetailsPageViewModel.MangaAuthorProfile author && author.Id > 0)
+            _ = NavigateToStaff(author.Id);
+    }
+
+    private async void OnMangaAuthorWorkTapped(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            if ((sender as BindableObject)?.BindingContext is not AnimeLightEntry work || work.Id <= 0)
+                return;
+            var args = new AnimeDetailsPageNavigationArgs(work.Id, work.Title, null, null, null)
+            {
+                AnimeMode = work.IsAnime
+            };
+            await Shell.Current.GoToAsync("details", new Dictionary<string, object> { ["Args"] = args });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("MALPlus author work nav failed: " + ex.Message);
+        }
+    }
+
     private static bool TryGetNavigationId(object value, out int id)
     {
         if (value is int numericId)
@@ -3072,6 +3584,8 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             MainActivity.ArmVideoBackCallback();
             OrientationPolicy.SetVideoActive(true);
             VideoOverlay.IsVisible = true;
+            VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
+            VideoOverlayInsets.Apply(OverlayControls, null);
             SetSystemBars(true);
 
             StopDirectMedia();
@@ -3134,7 +3648,86 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
     /// </summary>
     private readonly VideoRetryPolicy _videoRetry = new();
 
+    private ThemeRequest _currentThemeRequest;
+    private bool _themeFallbackAttempted;
+    private CancellationTokenSource _fallbackNoticeCts;
+
     private string _currentVideoUrl;
+
+    private void ShowFallbackNotice(ThemeSource source)
+    {
+        if (FallbackNotice == null)
+            return;
+        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
+        _fallbackNoticeCts = new CancellationTokenSource();
+        var token = _fallbackNoticeCts.Token;
+        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
+            ? "AnimeThemes is unavailable. Showing YouTube search results."
+            : "AnimeThemes is unavailable. Using YouTube instead.";
+        FallbackNotice.IsVisible = true;
+        _ = HideFallbackNoticeAfterDelayAsync(token);
+    }
+
+    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(5000, token);
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (!token.IsCancellationRequested && FallbackNotice != null)
+                    FallbackNotice.IsVisible = false;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void HideFallbackNotice()
+    {
+        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
+        _fallbackNoticeCts = null;
+        if (FallbackNotice != null)
+            FallbackNotice.IsVisible = false;
+    }
+
+    private async Task FallbackToYouTubeAsync(string reason)
+    {
+        if (_themeFallbackAttempted || _currentThemeRequest == null)
+            return;
+        _themeFallbackAttempted = true;
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
+
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        if (!string.IsNullOrEmpty(alternative.Url))
+        {
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
+            ShowVideoOverlay(alternative.Url);
+            return;
+        }
+
+        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
+        {
+            HideVideoLoading();
+            await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(resolution.Url))
+        {
+            if (resolution.IsFallback)
+                ShowFallbackNotice(resolution.Source);
+            ShowVideoOverlay(resolution.Url);
+            return;
+        }
+
+        HideVideoLoading();
+        await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(
+            new Uri("https://www.youtube.com/results?search_query=" +
+                    System.Net.WebUtility.UrlEncode(_currentThemeRequest.Query)));
+    }
 
     /// <summary>
     ///     A theme was refused. Asked for again after a wait, up to a point, and then left alone: the
@@ -3154,9 +3747,13 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
             var delay = _videoRetry.DelayFor(url);
             if (!delay.HasValue)
             {
-                global::Android.Util.Log.Warn("MALPlus Video", "giving up on " + url);
-                // Nothing is coming, so the spinner must go: left up it reads as a player still trying
-                // long after it stopped, and it is the one thing still on screen.
+                if (VideoWebViewHelper.IsDirectMedia(url))
+                {
+                    _ = FallbackToYouTubeAsync($"webview:{url}");
+                    return;
+                }
+
+                MALPlus.Services.AppLog.Warn("Themes", "giving up on " + url);
                 HideVideoLoading();
                 return;
             }
@@ -3297,14 +3894,13 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         if (string.IsNullOrWhiteSpace(url))
             return;
 
-        // Only a refusal by the source is worth another attempt. A codec failure is the device's
-        // answer, and asking it twice more will produce the same answer three times.
+        MALPlus.Services.AppLog.Warn("Themes", $"direct playback failed malId={(_currentThemeRequest?.MalId ?? 0)} reason={reason}");
+
         if (reason.IndexOf("BAD_HTTP_STATUS", StringComparison.Ordinal) >= 0 && RetryDirectMedia(url))
             return;
 
-        global::Android.Util.Log.Warn("MALPlus Video", "direct media failed: " + reason);
         _directMediaUrl = null;
-        StopDirectMedia();
+        _ = FallbackToYouTubeAsync($"direct:{reason}");
     }
 
     /// <summary>
@@ -3349,6 +3945,14 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         return true;
     }
 
+    private void OnDirectControllerVisibilityChanged(object sender, bool visible)
+    {
+        if (OverlayControls == null)
+            return;
+        OverlayControls.InputTransparent = !visible;
+        OverlayControls.Opacity = visible ? 1 : 0;
+    }
+
     private void StopDirectMedia()
     {
         // Closing is also the end of any retry that has not fired yet, and of the record of what was
@@ -3356,6 +3960,11 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         // few seconds later and puts a spinner over a video the reader already dismissed.
         CancelPendingRetries();
         _currentVideoUrl = null;
+        if (OverlayControls != null)
+        {
+            OverlayControls.InputTransparent = false;
+            OverlayControls.Opacity = 1;
+        }
         var player = DirectVideoPlayer;
         _directMediaUrl = null;
         if (player == null)
@@ -3381,6 +3990,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
                 return;
         var webView = EnsureVideoWebView();
         VideoOverlay.IsVisible = true;
+        VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
         VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
         VideoWebViewHelper.LoadLoadingHtml(webView);
         SetSystemBars(true);
@@ -3400,6 +4010,8 @@ private void HideVideoLoading()
     {
         try
         {
+            HideFallbackNotice();
+            VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
             // Leaving full screen is part of closing, not something to remember: an overlay that went
             // away while the activity was still landscape left the whole app sideways.
             FullscreenVideo.Exit();
@@ -4035,7 +4647,7 @@ private void HideVideoLoading()
             // and Staff (7) are anime-only. This has to agree with
             // ApplyTabStripVisibility*, or a tab answers as visible while its label is gone.
             if (!Vm.AnimeMode)
-                return index is not (1 or 2 or 7);
+                return index is not (1 or 2);
             if (index == 2)
                 return Vm.OpEdVisible;
             if (Vm.Type?.Equals("Movie", StringComparison.OrdinalIgnoreCase) == true)
@@ -4159,6 +4771,7 @@ private void HideVideoLoading()
         _lastViewportWidth = width;
         _lastViewportHeight = height;
         UpdateRelatedCardDimensions(width);
+        ApplyHeroPosterSize(HeroLayout.Current);
         ApplyHeroState(PageScroll.ScrollY);
         UpdateTabListHeight();
         Dispatcher.Dispatch(UpdateHeaderSpacer);
@@ -4267,7 +4880,7 @@ private void HideVideoLoading()
         var clamped = Math.Clamp(e.ScrollY, 0.0, Math.Max(0.0, HeroCollapseRange));
         if (HeaderFlow != null)
         {
-            HeaderFlow.TranslationY = -_heroInsetDp - clamped;
+            HeaderFlow.TranslationY = -clamped;
         }
         UpdateHeroTopActionsTranslation(clamped);
         if (HeroScrim != null)
@@ -4321,7 +4934,7 @@ private void HideVideoLoading()
         if (TabStripScroll != null)
             _ = SafeScrollToAsync(TabStripScroll, 0, 0, false);
         if (HeaderFlow != null)
-            HeaderFlow.TranslationY = -_heroInsetDp;
+            HeaderFlow.TranslationY = 0;
         if (TabContentHost != null)
             TabContentHost.TranslationX = 0;
         if (TabContentHost != null)
@@ -4343,7 +4956,7 @@ private void HideVideoLoading()
             return;
         }
         _headerSpacerRetry = 0;
-        var height = HeroExpandedHeight + bar;
+        var height = HeroVisualHeight + bar;
         if (Math.Abs(HeaderSpacer.HeightRequest - height) > 0.5)
             HeaderSpacer.HeightRequest = height;
 
@@ -4397,7 +5010,7 @@ private void HideVideoLoading()
         _lastHeroProgress = clamped;
 
         if (HeaderFlow != null)
-            HeaderFlow.TranslationY = -_heroInsetDp - clamped;
+            HeaderFlow.TranslationY = -clamped;
         UpdateHeroTopActionsTranslation(clamped);
         if (HeroScrim != null)
             HeroScrim.Opacity = Math.Clamp(clamped / Math.Max(1.0, HeroCollapseRange), 0.0, 1.0);
@@ -4406,13 +5019,22 @@ private void HideVideoLoading()
 #else
         if (HeaderFlow == null || HeroContainer == null || PosterContainer == null || HeroScrim == null)
             return;
+        if (HeroLayout.Current == HeroLayoutVariant.Compact)
+        {
+            _lastHeroProgress = 0;
+            HeaderFlow.TranslationY = 0;
+            HeroScrim.Opacity = 0;
+            if (HeaderFade != null)
+                HeaderFade.Opacity = 0;
+            return;
+        }
         var progress = GetCollapseProgress(scrollY);
         if (!double.IsNaN(_lastHeroProgress) && Math.Abs(progress - _lastHeroProgress) < 0.001)
             return;
         _lastHeroProgress = progress;
 
         var offset = HeroCollapseRange * progress;
-        HeaderFlow.TranslationY = -_heroInsetDp - offset;
+        HeaderFlow.TranslationY = -offset;
         UpdateHeroTopActionsTranslation(offset);
         var targetScale = GetPosterTargetScale();
         var scale = 1 + (targetScale - 1) * progress;
@@ -4627,6 +5249,7 @@ private void HideVideoLoading()
         OnPropertyChanged(nameof(DetailsContentVisible));
         OnPropertyChanged(nameof(EpisodesErrorText));
         OnPropertyChanged(nameof(EpisodesErrorVisible));
+        OnPropertyChanged(nameof(EpisodesLoadingVisible));
         OnPropertyChanged(nameof(EpisodesEmptyVisible));
         OnPropertyChanged(nameof(EpisodesContentVisible));
         OnPropertyChanged(nameof(HasFillerEpisodes));

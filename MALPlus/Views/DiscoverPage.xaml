@@ -61,7 +61,7 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <Grid>
+    <Grid SafeAreaEdges="Container,Container,Container,None">
         <ScrollView>
             <!-- Top padding 14 clears status bar cleanly; bottom padding 20 keeps content snug above shared BottomNavBar -->
             <VerticalStackLayout Padding="14,14,14,20" Spacing="14">

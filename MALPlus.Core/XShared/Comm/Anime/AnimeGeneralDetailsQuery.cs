@@ -125,7 +125,8 @@ namespace MALPlus.XShared.Comm.Anime
                 Studios = GetNameList(data, "serializations"),
                 Genres = GetNameList(data, "genres"),
                 Themes = GetNameList(data, "themes"),
-                Authors = GetJikanAuthors(data),
+                Authors = GetJikanAuthors(data, out var jikanAuthorDetails),
+                AuthorDetails = jikanAuthorDetails,
                 Synopsis = WebUtility.HtmlDecode(GetString(data, "synopsis")),
                 Title = WebUtility.HtmlDecode(GetString(data, "title")),
                 Synonyms = GetStringList(data, "title_synonyms"),
@@ -346,11 +347,27 @@ namespace MALPlus.XShared.Comm.Anime
             {
                 foreach (var author in GetNameArray(data, "authors"))
                 {
-                    var first = GetString(author, "first_name");
-                    var last = GetString(author, "last_name");
+                    var first = GetNestedString(author, "node", "first_name");
+                    if (string.IsNullOrEmpty(first))
+                        first = GetString(author, "first_name");
+                    var last = GetNestedString(author, "node", "last_name");
+                    if (string.IsNullOrEmpty(last))
+                        last = GetString(author, "last_name");
                     var name = $"{last} {first}".Trim();
                     if (!string.IsNullOrEmpty(name))
+                    {
                         output.Authors.Add(name);
+                        var authorId = GetNestedInt(author, "node", "id");
+                        if (authorId <= 0)
+                            authorId = GetInt(author, "id");
+                        var role = GetString(author, "role");
+                        output.AuthorDetails.Add(new AuthorInfo
+                        {
+                            Id = authorId,
+                            Name = name,
+                            Role = role
+                        });
+                    }
                 }
             }
 
@@ -391,17 +408,32 @@ namespace MALPlus.XShared.Comm.Anime
             return !string.IsNullOrEmpty(embed) ? embed : GetString(trailer, "url");
         }
 
-        private static List<string> GetJikanAuthors(JsonElement data)
+        private static List<string> GetJikanAuthors(JsonElement data, out List<AuthorInfo> details)
         {
             var list = new List<string>();
+            details = new List<AuthorInfo>();
             if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("authors", out var arr) || arr.ValueKind != JsonValueKind.Array)
                 return list;
             foreach (var item in arr.EnumerateArray())
+            {
+                var name = GetNestedString(item, "author", "name");
+                if (string.IsNullOrEmpty(name))
+                    name = GetString(item, "name");
+                var id = GetNestedInt(item, "author", "mal_id");
+                if (id <= 0)
+                    id = GetInt(item, "mal_id");
+                var role = GetString(item, "role");
+                if (!string.IsNullOrEmpty(name))
                 {
-                    var name = GetNestedString(item, "author", "name");
-                    if (!string.IsNullOrEmpty(name))
-                        list.Add(name);
+                    list.Add(name);
+                    details.Add(new AuthorInfo
+                    {
+                        Id = id,
+                        Name = name,
+                        Role = role
+                    });
                 }
+            }
             return list;
         }
 

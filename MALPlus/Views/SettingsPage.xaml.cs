@@ -17,48 +17,31 @@ public partial class SettingsPage : ContentPage
         ("Unfiltered", "Shows all content, including explicit (18+)")
     };
 
-    // Five rows is what the sheet can show on a phone without the last one falling outside the
-    // panel's touch area, so the three trials live behind one row and open their own short sheet.
-    private static readonly (string Title, string Desc)[] HeroLayoutOptions = new (string Title, string Desc)[]
+    // Active hero variants mapped to their enum values.
+    private static readonly (HeroLayoutVariant Variant, string Title, string Desc)[] HeroLayoutOptions = new (HeroLayoutVariant Variant, string Title, string Desc)[]
     {
-        ("Classic", null),
-        ("A (status in hero)", null),
-        ("B (actions right)", null),
-        ("C (play left)", null),
-        ("Trials (D/E/F/G)", null)
+        (HeroLayoutVariant.FramedPoster, "Poster", "Centered cover over a blurred backdrop"),
+        (HeroLayoutVariant.TopBanner, "Immersive", "Full width artwork with smooth fade"),
+        (HeroLayoutVariant.Compact, "Compact", "Cover on the left with details beside it")
     };
 
-    private static readonly (string Title, string Desc)[] HeroTrialOptions = new (string Title, string Desc)[]
+    private static int HeroLayoutValueForTitle(string title)
     {
-        ("D (segmented bar)", null),
-        ("E (separate pills)", null),
-        ("F (two rows)", null),
-        ("G (C + big actions)", null)
-    };
-
-    private static int HeroLayoutIndexForTitle(string title)
-    {
-        // The last main row is the "Trials" placeholder, not a variant, so it is excluded here.
-        for (var i = 0; i < HeroLayoutOptions.Length - 1; i++)
+        for (var i = 0; i < HeroLayoutOptions.Length; i++)
         {
             if (HeroLayoutOptions[i].Title == title)
-                return i;
-        }
-        for (var i = 0; i < HeroTrialOptions.Length; i++)
-        {
-            if (HeroTrialOptions[i].Title == title)
-                return HeroLayoutOptions.Length - 1 + i;
+                return (int)HeroLayoutOptions[i].Variant;
         }
         return -1;
     }
 
     private static string HeroLayoutTitleForIndex(int index)
     {
-        if (index >= 0 && index < HeroLayoutOptions.Length - 1)
-            return HeroLayoutOptions[index].Title;
-        var trial = index - (HeroLayoutOptions.Length - 1);
-        if (trial >= 0 && trial < HeroTrialOptions.Length)
-            return HeroTrialOptions[trial].Title;
+        for (var i = 0; i < HeroLayoutOptions.Length; i++)
+        {
+            if ((int)HeroLayoutOptions[i].Variant == index)
+                return HeroLayoutOptions[i].Title;
+        }
         return HeroLayoutOptions[0].Title;
     }
 
@@ -100,6 +83,12 @@ public partial class SettingsPage : ContentPage
         FixCalendarMaxItemsEntry();
         UpdateCacheCount();
         UpdateDiagnosticsAndVersion();
+#if WINDOWS
+        if (HeroLayoutDivider != null)
+            HeroLayoutDivider.IsVisible = false;
+        if (HeroLayoutRow != null)
+            HeroLayoutRow.IsVisible = false;
+#endif
         if (_initialized) return;
         _initialized = true;
     }
@@ -572,24 +561,15 @@ public partial class SettingsPage : ContentPage
         {
             var vm = Vm;
             if (vm == null) return;
-            var current = vm.HeroLayoutIndex;
-            var rows = HeroLayoutOptions.Select((opt, idx) =>
-                new OptionsSheetItem(opt.Title, null, description: opt.Desc, value: idx == current ? "✓" : null)
+            var current = (int)HeroLayout.Current;
+            var rows = HeroLayoutOptions.Select(opt =>
+                new OptionsSheetItem(opt.Title, null, description: opt.Desc, value: (int)opt.Variant == current ? "✓" : null)
             ).ToList();
             var picked = await OptionsSheetHost.PickAsync("Hero layout",
                 "Anime & Manga details header", rows);
-            if (picked == "Trials (D/E/F/G)")
-            {
-                var trialRows = HeroTrialOptions.Select((opt, idx) =>
-                    new OptionsSheetItem(opt.Title, null, description: opt.Desc,
-                        value: current == HeroLayoutOptions.Length - 1 + idx ? "✓" : null)
-                ).ToList();
-                picked = await OptionsSheetHost.PickAsync("Hero layout",
-                    "Action-row and trailer trials", trialRows);
-            }
             if (string.IsNullOrEmpty(picked)) return;
-            var newIndex = HeroLayoutIndexForTitle(picked);
-            if (newIndex >= 0 && newIndex != current)
+            var newIndex = HeroLayoutValueForTitle(picked);
+            if (newIndex >= 0 && newIndex != vm.HeroLayoutIndex)
             {
                 vm.HeroLayoutIndex = newIndex;
                 UpdateSelectorLabels();
@@ -736,7 +716,7 @@ public partial class SettingsPage : ContentPage
                     if (LogSizeLabel != null)
                         LogSizeLabel.Text = summary;
                     if (VersionLabel != null)
-                        VersionLabel.Text = version;
+                        VersionLabel.Text = $"v{AppInfo.VersionString}";
                     if (DetailVersionLabel != null)
                         DetailVersionLabel.Text = version;
                 });
@@ -877,14 +857,12 @@ public partial class SettingsPage : ContentPage
 
     private async void OnGitHubIssuesClicked(object sender, EventArgs e)
     {
-        try
-        {
-            await Launcher.OpenAsync(new Uri("https://github.com/idarkalex/MALPlus/issues"));
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine("MALPLUS open github issues failed: " + ex.Message);
-        }
+        await MALPlus.Services.GitHubStarService.OpenGitHubIssuesAsync();
+    }
+
+    private async void OnSendFeedbackClicked(object sender, EventArgs e)
+    {
+        await MALPlus.Services.GitHubStarService.SendFeedbackEmailAsync();
     }
 
     #region Category Navigation (Option 1 Subcategories)
@@ -928,13 +906,13 @@ public partial class SettingsPage : ContentPage
         {
             case SettingsCategory.Appearance:
                 DetailTitleLabel.Text = "Appearance & Display";
-                DetailDescLabel.Text = DeviceInfo.Platform == DevicePlatform.WinUI
-                    ? "Theme, start page, language"
-                    : "Theme, grid columns, start page, language";
+                DetailDescLabel.Text = "Theme, details hero, start page, content filter";
                 break;
             case SettingsCategory.Posters:
-                DetailTitleLabel.Text = "Poster Cards & Badges";
-                DetailDescLabel.Text = "Score chip, media format, season, badges";
+                DetailTitleLabel.Text = "Library View & Posters";
+                DetailDescLabel.Text = DeviceInfo.Platform == DevicePlatform.WinUI
+                    ? "List layout, spacing, score chip & badges"
+                    : "List layout, columns, spacing, score chip & badges";
                 break;
             case SettingsCategory.Library:
                 DetailTitleLabel.Text = "Library & Tracking";

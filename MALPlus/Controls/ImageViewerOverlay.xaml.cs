@@ -81,7 +81,6 @@ public partial class ImageViewerOverlay : ContentView
             CacheValidity = TimeSpan.FromDays(3)
         };
 
-        TitleLabel.Text = title ?? string.Empty;
         HideStatus();
         SetSaveLabel(false);
         SaveButton.Opacity = 1;
@@ -90,29 +89,8 @@ public partial class ImageViewerOverlay : ContentView
         IsVisible = true;
         Root.IsVisible = true;
 
-        Dispatcher.Dispatch(ApplyTopInset);
-
         var generation = ++_loadGeneration;
         _ = LoadSourceAspectAsync(best, generation);
-    }
-
-    private void ApplyTopInset()
-    {
-#if ANDROID
-        try
-        {
-            var density = DeviceDisplay.MainDisplayInfo.Density;
-            var topPx = WindowInsetsHelper.Insets().Top;
-
-            var location = new int[2];
-            if (Root.Handler?.PlatformView is Android.Views.View native)
-                native.GetLocationOnScreen(location);
-
-            var extraPx = Math.Max(0, topPx - location[1]);
-            TopBar.Padding = new Thickness(16, (extraPx / density) + 8, 16, 10);
-        }
-        catch { }
-#endif
     }
 
     private async Task LoadSourceAspectAsync(string url, int generation)

@@ -82,6 +82,9 @@ public partial class DesktopSidebar : ContentView
             AttachToShell(Shell.Current);
             DisableSidebarKeyboardFocus();
             RefreshSelection();
+#if WINDOWS
+            SuppressShellFrameTransitions(Shell.Current);
+#endif
             LoadProfileHeader();
 #endif
         };
@@ -117,8 +120,50 @@ public partial class DesktopSidebar : ContentView
         ThemeService.ThemeChanged += OnThemeChanged;
         RefreshSelection();
         LoadProfileHeader();
+        SuppressShellFrameTransitions(shell);
 #endif
     }
+
+#if WINDOWS
+    private static void SuppressShellFrameTransitions(Shell shell)
+    {
+        try
+        {
+            if (shell?.Handler?.PlatformView is not Microsoft.UI.Xaml.DependencyObject root)
+                return;
+
+            var bg = ThemeService.CurrentBackground;
+            var winBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                Windows.UI.Color.FromArgb(
+                    (byte)(bg.Alpha * 255),
+                    (byte)(bg.Red * 255),
+                    (byte)(bg.Green * 255),
+                    (byte)(bg.Blue * 255)));
+
+            var stack = new Stack<Microsoft.UI.Xaml.DependencyObject>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var current = stack.Pop();
+                if (current is Microsoft.UI.Xaml.Controls.Frame frame)
+                {
+                    if (frame.ContentTransitions != null && frame.ContentTransitions.Count > 0)
+                        frame.ContentTransitions.Clear();
+                    frame.Background = winBg;
+                }
+
+                var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(current);
+                for (int i = 0; i < count; i++)
+                {
+                    var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(current, i);
+                    if (child != null)
+                        stack.Push(child);
+                }
+            }
+        }
+        catch { }
+    }
+#endif
 
     protected override void OnParentSet()
     {
@@ -143,7 +188,13 @@ public partial class DesktopSidebar : ContentView
         ThemeService.ThemeChanged -= OnThemeChanged;
     }
 
-    private void OnThemeChanged() => MainThread.BeginInvokeOnMainThread(RefreshSelection);
+    private void OnThemeChanged() => MainThread.BeginInvokeOnMainThread(() =>
+    {
+        RefreshSelection();
+#if WINDOWS
+        SuppressShellFrameTransitions(Shell.Current);
+#endif
+    });
 
     private static string _calendarContextKey = "cal_global";
     private string _activeSubKey;
@@ -164,6 +215,9 @@ public partial class DesktopSidebar : ContentView
                 _activeSubKey = null;
             }
             RefreshSelection();
+#if WINDOWS
+            SuppressShellFrameTransitions(Shell.Current);
+#endif
             if (string.IsNullOrEmpty(_cachedUserName) || ProfileUsernameLabel.Text == "Log in")
                 LoadProfileHeader();
         });
@@ -194,8 +248,13 @@ public partial class DesktopSidebar : ContentView
                 ["discover"] = (NavDiscover, LabelDiscover, IconDiscover),
                 ["recommendations"] = (NavRecommendations, LabelRecommendations, IconRecommendations),
                 ["articles"] = (NavArticles, LabelArticles, IconArticles),
+                ["videos"] = (NavVideos, LabelVideos, IconVideos),
                 ["forums"] = (NavForums, LabelForums, IconForums),
+                ["clubs"] = (NavClubs, LabelClubs, IconClubs),
+                ["notifications"] = (NavNotifications, LabelNotifications, IconNotifications),
+                ["friends"] = (NavFriends, LabelFriends, IconFriends),
                 ["feeds"] = (NavFeeds, LabelFeeds, IconFeeds),
+                ["history"] = (NavHistory, LabelHistory, IconHistory),
                 ["messaging"] = (NavMessages, LabelMessages, IconMessages),
                 ["settings"] = (NavSettings, LabelSettings, IconSettings),
             };
@@ -267,10 +326,20 @@ public partial class DesktopSidebar : ContentView
             return "recommendations";
         if (lower.Contains("articles"))
             return "articles";
+        if (lower.Contains("videos"))
+            return "videos";
         if (lower.Contains("forum"))
             return "forums";
+        if (lower.Contains("club"))
+            return "clubs";
+        if (lower.Contains("notification"))
+            return "notifications";
+        if (lower.Contains("friends"))
+            return "friends";
         if (lower.Contains("feeds"))
             return "feeds";
+        if (lower.Contains("history"))
+            return "history";
         if (lower.Contains("messag"))
             return "messaging";
 
@@ -571,6 +640,9 @@ public partial class DesktopSidebar : ContentView
                 _activeSubKey = subKey;
                 NavigateViaLocator(PageIndex.PageTopAnime, AnimeListPageNavigationArgs.TopAnime(picked), fromMore: true);
                 RefreshSelection();
+#if WINDOWS
+            SuppressShellFrameTransitions(Shell.Current);
+#endif
             });
         }
     }
@@ -605,6 +677,9 @@ public partial class DesktopSidebar : ContentView
                 _activeSubKey = subKey;
                 NavigateViaLocator(PageIndex.PageTopManga, AnimeListPageNavigationArgs.TopMangaCategory(picked), fromMore: true);
                 RefreshSelection();
+#if WINDOWS
+            SuppressShellFrameTransitions(Shell.Current);
+#endif
             });
         }
     }
@@ -624,6 +699,9 @@ public partial class DesktopSidebar : ContentView
                 _activeSubKey = subKey;
                 NavigateViaLocator(PageIndex.PageMangaAdapted, AnimeListPageNavigationArgs.MangaAdapted(picked), fromMore: true);
                 RefreshSelection();
+#if WINDOWS
+            SuppressShellFrameTransitions(Shell.Current);
+#endif
             });
         }
     }
@@ -659,12 +737,32 @@ public partial class DesktopSidebar : ContentView
     private void OnDiscoverTapped(object sender, TappedEventArgs e) => _ = NavigateToRootAsync("///discover", "discover");
     private void OnRecommendationsTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageRecomendations);
     private void OnArticlesTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageArticles, new MalArticlesPageNavigationArgs { WorkMode = ArticlePageWorkMode.Articles, Source = PageIndex.PageMore });
+    private void OnVideosTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PagePopularVideos);
     private void OnForumsTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageForumIndex);
+    private void OnClubsTapped(object sender, TappedEventArgs e) => NavigateViaLocator(PageIndex.PageClubIndex);
+
+    private void OnNotificationsTapped(object sender, TappedEventArgs e)
+    {
+        if (!Credentials.Authenticated) { NavigateShellRelative("login"); return; }
+        NavigateViaLocator(PageIndex.PageNotificationHub);
+    }
+
+    private void OnFriendsTapped(object sender, TappedEventArgs e)
+    {
+        if (!Credentials.Authenticated) { NavigateShellRelative("login"); return; }
+        NavigateViaLocator(PageIndex.PageFriends);
+    }
 
     private void OnFeedsTapped(object sender, TappedEventArgs e)
     {
         if (!Credentials.Authenticated) { NavigateShellRelative("login"); return; }
         NavigateViaLocator(PageIndex.PageFeeds);
+    }
+
+    private void OnHistoryTapped(object sender, TappedEventArgs e)
+    {
+        if (!Credentials.Authenticated) { NavigateShellRelative("login"); return; }
+        NavigateViaLocator(PageIndex.PageHistory);
     }
 
     private void OnMessagingTapped(object sender, TappedEventArgs e)

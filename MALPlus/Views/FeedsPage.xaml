@@ -35,27 +35,26 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
         <RefreshView Grid.Row="2" IsRefreshing="{Binding Loading}" Refreshing="OnRefreshing">
             <CollectionView ItemsSource="{Binding FilteredFeeds}" SelectionMode="None">
                 <CollectionView.EmptyView>
-                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="24">
                         <Label Text="No activity yet" FontFamily="InterBold" FontSize="16"
                                TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
                         <Label Text="Follow some friends to see their updates"
-                               FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
-                               HorizontalOptions="Center" />
+                               FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}"
+                               HorizontalOptions="Center" HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
                 </CollectionView.EmptyView>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="mmalspecific:UserFeedEntryModel">
-                        <Border Margin="16,5" BackgroundColor="{DynamicResource EmSheet}"
-                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                StrokeShape="RoundRectangle 12" Padding="12">
+                        <Border Margin="16,4" Style="{StaticResource PanelStyle}" Padding="10">
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnEntryTapped" CommandParameter="{Binding .}" />
                             </Border.GestureRecognizers>
-                            <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="10">
+                            <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
                                 <!-- Friend avatar (tap to open friend's profile) -->
-                                <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
-                                        StrokeShape="RoundRectangle 19"
+                                <Border Grid.Column="0" WidthRequest="40" HeightRequest="40"
+                                        StrokeShape="RoundRectangle 20"
                                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                         VerticalOptions="Start">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnUserTapped" CommandParameter="{Binding .}" />
@@ -65,49 +64,54 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                 </Border>
 
                                 <!-- Main entry details -->
-                                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
-                                            <Label Text="{Binding UserName}" FontFamily="InterBold" FontSize="12"
+                                <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="3" VerticalOptions="Center">
+                                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <Grid Grid.Column="0" ColumnDefinitions="Auto,Auto" ColumnSpacing="6" VerticalOptions="Center">
+                                            <Label Grid.Column="0" Text="{Binding UserName}" FontFamily="InterBold" FontSize="13"
                                                    TextColor="{StaticResource BrushText}"
-                                                   LineBreakMode="TailTruncation" MaxLines="1">
+                                                   LineBreakMode="TailTruncation" MaxLines="1"
+                                                   VerticalOptions="Center">
                                                 <Label.GestureRecognizers>
                                                     <TapGestureRecognizer Tapped="OnUserTapped" CommandParameter="{Binding .}" />
                                                 </Label.GestureRecognizers>
                                             </Label>
-                                            <Border BackgroundColor="#22FFFFFF" StrokeThickness="0"
-                                                    Padding="6,2" StrokeShape="RoundRectangle 4"
+                                            <Border Grid.Column="1"
+                                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                                    Padding="6,2" StrokeShape="RoundRectangle 6"
                                                     VerticalOptions="Center">
-                                                <Label Text="{Binding MediaBadge}" FontFamily="InterSemiBold" FontSize="9"
-                                                       TextColor="#CCFFFFFF" />
+                                                <Label Text="{Binding MediaBadge}" FontFamily="InterBold" FontSize="9"
+                                                       TextColor="{DynamicResource TabChipInactiveText}" />
                                             </Border>
-                                        </HorizontalStackLayout>
+                                        </Grid>
                                         <Label Grid.Column="1" Text="{Binding DateLabel}"
-                                               FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
+                                               FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}"
                                                VerticalOptions="Center" MaxLines="1" />
                                     </Grid>
 
-                                    <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="14"
+                                    <Label Grid.Row="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="14"
                                            TextColor="{StaticResource EmAccent}" MaxLines="2"
                                            LineBreakMode="TailTruncation" />
 
-                                    <Label Text="{Binding Description}" FontFamily="Inter" FontSize="12"
-                                           TextColor="#D0FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label Grid.Row="2" Text="{Binding Description}" FontFamily="Inter" FontSize="12"
+                                           TextColor="{StaticResource BrushText}" Opacity="0.85"
+                                           MaxLines="2" LineBreakMode="TailTruncation" />
 
-                                    <Label Text="{Binding MetaLine}" FontFamily="Inter" FontSize="11"
-                                           TextColor="#80FFFFFF" MaxLines="1" LineBreakMode="TailTruncation">
+                                    <Label Grid.Row="3" Text="{Binding MetaLine}" FontFamily="Inter" FontSize="11"
+                                           TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation">
                                         <Label.Triggers>
                                             <DataTrigger TargetType="Label" Binding="{Binding MetaLine}" Value="">
                                                 <Setter Property="IsVisible" Value="False" />
                                             </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
-                                </VerticalStackLayout>
+                                </Grid>
 
                                 <!-- Anime/Manga cover thumbnail from Tenrai batch enrichment -->
-                                <Border Grid.Column="2" WidthRequest="48" HeightRequest="68"
-                                        StrokeShape="RoundRectangle 6" StrokeThickness="0"
-                                        BackgroundColor="#18FFFFFF"
+                                <Border Grid.Column="2" WidthRequest="62" HeightRequest="88"
+                                        StrokeShape="RoundRectangle 8"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                         IsVisible="{Binding HasEntryImg}"
                                         VerticalOptions="Center">
                                     <Image Source="{Binding EntryImgUrl, Converter={StaticResource ImageConverter}}"

@@ -31,7 +31,7 @@
 
             <!-- Loading overlay -->
             <Grid Grid.Row="0" Grid.RowSpan="3"
-                  IsVisible="{Binding Loading}" BackgroundColor="#80000000" ZIndex="99">
+                  IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
                 <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                    WidthRequest="36" HeightRequest="36" />
             </Grid>

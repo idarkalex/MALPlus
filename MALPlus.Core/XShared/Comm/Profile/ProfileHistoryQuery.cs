@@ -86,7 +86,11 @@ namespace MALPlus.XShared.Comm.Profile
 
                             var dateCell = historyRow.Descendants("td").LastOrDefault();
                             if (dateCell != null)
-                                current.Date = dateCell.InnerText.Replace("Edit", "").Replace("&nbsp;", "").Trim();
+                            {
+                                var rawDate = System.Net.WebUtility.HtmlDecode(dateCell.InnerText ?? string.Empty)
+                                    .Replace("Edit", "");
+                                current.Date = System.Text.RegularExpressions.Regex.Replace(rawDate, @"\s+", " ").Trim();
+                            }
 
                             if (output.Count == 0)
                                 output["Recent"] = new List<MalProfileHistoryEntry>();

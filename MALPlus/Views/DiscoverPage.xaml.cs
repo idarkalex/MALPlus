@@ -94,6 +94,13 @@ public partial class DiscoverPage : ContentPage
         {
             // Native Tenrai weekly momentum: airing anime sorted by net members gained over the past 7 days.
             var items = await DiscoveryTrendingQuery.GetAsync(TrendingResultCount);
+            if (items.Count > 0)
+            {
+                var library = await EnsureAnimeLibraryAsync();
+                var sequelGate = DiscoverySequelGate.FromLibrary(library);
+                await sequelGate.PrepareAsync(items, System.Threading.CancellationToken.None);
+                sequelGate.Filter(items);
+            }
             if (items.Count == 0)
             {
                 global::Android.Util.Log.Warn("MALPlus Discover",
@@ -223,7 +230,8 @@ public partial class DiscoverPage : ContentPage
                 return;
             }
 
-            var result = await BecauseYouLikedQuery.GetAsync(anchors, inLibrary);
+            var sequelGate = DiscoverySequelGate.FromLibrary(library);
+            var result = await BecauseYouLikedQuery.GetAsync(anchors, inLibrary, sequelGate);
             Console.WriteLine($"MALPLUS foryou: anclas={anchors.Count} biblioteca={inLibrary.Count} resultado={result.Count}");
             if (result.Count == 0)
                 await Alert("No recommendations found for your list.");
@@ -271,9 +279,11 @@ public partial class DiscoverPage : ContentPage
             // Same wrong collection as Because you liked: reading the auth list left the "not already
             // on your list" filter matching nothing, so the gem was free to be something the reader
             // already had.
+            var library = await EnsureAnimeLibraryAsync();
             var inLibrary = MyAnimeLibraryIds();
+            var sequelGate = DiscoverySequelGate.FromLibrary(library);
 
-            var gem = await DiscoveryGemQuery.GetAsync(inLibrary);
+            var gem = await DiscoveryGemQuery.GetAsync(inLibrary, sequelGate);
             if (gem == null)
             {
                 await Alert("No gems matched those filters today.");

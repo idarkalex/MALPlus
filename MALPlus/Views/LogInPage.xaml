@@ -6,99 +6,111 @@
              Shell.FlyoutBehavior="Disabled"
              BackgroundColor="{DynamicResource EmBackground}">
     <Grid>
-    <ScrollView x:Name="LoginForm">
-        <VerticalStackLayout Padding="24" Spacing="14" VerticalOptions="Center"
-                             MaximumWidthRequest="420" HorizontalOptions="Center">
-            <Image Source="splash_darkmode.png" WidthRequest="240" HeightRequest="120"
-                   Aspect="AspectFit" HorizontalOptions="Center" />
-            <Label Text="Your anime and manga list, with you"
-                   FontFamily="Inter" FontSize="14"
-                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
-            <Border Stroke="#80FFFFFF" StrokeThickness="1.2" StrokeShape="RoundRectangle 10"
-                    BackgroundColor="{DynamicResource EmSheet}" HeightRequest="48" Padding="14,0">
-                <Entry x:Name="UserEntry" Placeholder="MyAnimeList username" Text="{Binding UserNameInput}"
-                       PlaceholderColor="#80FFFFFF" TextColor="{StaticResource BrushText}"
-                       FontFamily="Inter" FontSize="14" BackgroundColor="Transparent"
-                       VerticalOptions="Center" ReturnType="Next" Completed="OnUserEntryCompleted"
-                       HandlerChanged="OnEntryHandlerChanged" />
-            </Border>
-            <Border Stroke="#80FFFFFF" StrokeThickness="1.2" StrokeShape="RoundRectangle 10"
-                    BackgroundColor="{DynamicResource EmSheet}" HeightRequest="48" Padding="14,0">
-                <Entry x:Name="PassEntry" Placeholder="Password" Text="{Binding PasswordInput}" IsPassword="True"
-                       PlaceholderColor="#80FFFFFF" TextColor="{StaticResource BrushText}"
-                       FontFamily="Inter" FontSize="14" BackgroundColor="Transparent"
-                       VerticalOptions="Center" ReturnType="Go" Completed="OnPassEntryCompleted"
-                       HandlerChanged="OnEntryHandlerChanged" />
-            </Border>
-<!-- One way in. The username and password are typed here, our form fills MyAnimeList's own
-                         login page behind the scenes, and the privacy notice, the OAuth consent and
-                         the token exchange are all accepted without the user ever seeing MAL's
-                         pages. There is deliberately no second "quick" button: asking MAL over plain
-                         HTTP only ever answered 400, so it was a path that could never work. -->
-                     <Button x:Name="SignInButton" Text="Sign in" Clicked="OnAutoSignInClicked"
-                             FontFamily="InterSemiBold" FontSize="14" />
-            <ActivityIndicator x:Name="BusySpinner" IsRunning="False" IsVisible="False"
-                               Color="{StaticResource EmAccent}" HorizontalOptions="Center" />
-            <Label x:Name="StatusLabel" IsVisible="False" FontFamily="Inter" FontSize="13"
-                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center"
-                   HorizontalTextAlignment="Center" />
-            <Button Text="Log out" Command="{Binding LogOutCommand}"
-                    IsVisible="{Binding LogOutButtonVisibility}"
-                    FontFamily="InterSemiBold" FontSize="14" />
-<!-- Always available, never conditional. This is the way past a captcha: it hands MAL's own
-                         login form to the user instead of filling it. It used to appear only after
-                         the automatic sign-in had already failed, which meant the one route that
-                         always works could not be reached until something was already broken. -->
-                     <Button x:Name="ManualLoginButton" Text="Use the MyAnimeList site instead"
-                             Clicked="OnManualLoginClicked"
-                             FontFamily="Inter" FontSize="12" BackgroundColor="Transparent"
-                             TextColor="{StaticResource EmAccent}" />
-            <Button x:Name="ResetSessionButton" Text="Having trouble? Reset web session"
-                    Clicked="OnResetSessionClicked"
-                    FontFamily="Inter" FontSize="11" BackgroundColor="Transparent"
-                    TextColor="#80FFFFFF" Margin="0,-6,0,0" />
-            <Button Text="Create account on myanimelist.net" Command="{Binding NavigateRegister}"
-                    FontFamily="Inter" FontSize="12" BackgroundColor="Transparent"
-                    TextColor="{StaticResource EmAccent}" />
-        </VerticalStackLayout>
-    </ScrollView>
-    <Grid x:Name="WebOverlay" IsVisible="False" BackgroundColor="{DynamicResource EmBackground}"
-          VerticalOptions="Fill" HorizontalOptions="Fill">
-        <Grid RowDefinitions="Auto,Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="12,8,12,4">
-                <Button Text="Clear Session" Clicked="OnWebClearSessionClicked"
-                        FontFamily="InterSemiBold" FontSize="12" BackgroundColor="Transparent"
-                        TextColor="{StaticResource EmAccent}" />
-                <Button Grid.Column="2" Text="Close" Clicked="OnWebCloseClicked"
-                        FontFamily="InterSemiBold" FontSize="13" BackgroundColor="{DynamicResource EmSheet}"
-                        TextColor="{StaticResource BrushText}" CornerRadius="8" Padding="14,6" />
-            </Grid>
-            <Label x:Name="OverlayHint" Grid.Row="1" IsVisible="False"
-                   Text="Review and tap Allow to connect MAL+ to your account"
-                   FontFamily="Inter" FontSize="13"
-                   TextColor="{StaticResource BrushText}" HorizontalOptions="Center"
-                   Margin="16,4" HorizontalTextAlignment="Center" />
-            <WebView x:Name="AuthWebView" Grid.Row="2"
-                     Navigating="OnAuthNavigating" Navigated="OnAuthNavigated" />
-            <!-- A WebView that is handed a user agent too late, or that failed to reach the page,
-                 renders nothing at all: a blank white rectangle with no error. This says what
-                 happened instead, because the manual sign-in is the last way into the app and a
-                 blank box there is indistinguishable from a broken build. -->
-            <VerticalStackLayout Grid.Row="2" x:Name="WebEmptyState" IsVisible="False"
-                                 BackgroundColor="{DynamicResource EmBackground}" Spacing="10"
-                                 HorizontalOptions="Center" VerticalOptions="Center" Margin="28">
-                <Label Text="The MyAnimeList page did not load" FontFamily="InterSemiBold" FontSize="15"
-                       TextColor="{StaticResource BrushText}" HorizontalTextAlignment="Center" />
-                <Label Text="Check your connection and try again. Nothing has been sent to MyAnimeList."
-                       FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
-                       HorizontalTextAlignment="Center" />
-                <Button Text="Retry" Clicked="OnWebRetryClicked"
-                        FontFamily="InterSemiBold" FontSize="13"
+        <ScrollView x:Name="LoginForm">
+            <VerticalStackLayout Padding="28,32" Spacing="14" VerticalOptions="Center"
+                                 MaximumWidthRequest="420" HorizontalOptions="Fill">
+                <Image Source="splash_darkmode.png" WidthRequest="220" HeightRequest="110"
+                       Aspect="AspectFit" HorizontalOptions="Center" />
+                <Label Text="Your anime and manga list, with you"
+                       FontFamily="Inter" FontSize="14"
+                       TextColor="{StaticResource BrushTextSecondary}"
+                       HorizontalOptions="Center" HorizontalTextAlignment="Center"
+                       Margin="0,0,0,6" />
+                <Border Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.2" StrokeShape="RoundRectangle 10"
+                        BackgroundColor="{DynamicResource EmSheet}" HeightRequest="48" Padding="14,0">
+                    <Entry x:Name="UserEntry" Placeholder="MyAnimeList username" Text="{Binding UserNameInput}"
+                           PlaceholderColor="#80FFFFFF" TextColor="{StaticResource BrushText}"
+                           FontFamily="Inter" FontSize="14" BackgroundColor="Transparent"
+                           VerticalOptions="Center" ReturnType="Next" Completed="OnUserEntryCompleted"
+                           HandlerChanged="OnEntryHandlerChanged" />
+                </Border>
+                <Border Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.2" StrokeShape="RoundRectangle 10"
+                        BackgroundColor="{DynamicResource EmSheet}" HeightRequest="48" Padding="14,0,6,0">
+                    <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                        <Entry x:Name="PassEntry" Grid.Column="0" Placeholder="Password" Text="{Binding PasswordInput}"
+                               IsPassword="True" PlaceholderColor="#80FFFFFF" TextColor="{StaticResource BrushText}"
+                               FontFamily="Inter" FontSize="14" BackgroundColor="Transparent"
+                               VerticalOptions="Center" ReturnType="Go" Completed="OnPassEntryCompleted"
+                               HandlerChanged="OnEntryHandlerChanged" />
+                        <Grid Grid.Column="1" WidthRequest="38" HeightRequest="38" VerticalOptions="Center">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnTogglePasswordClicked" />
+                            </Grid.GestureRecognizers>
+                            <Label x:Name="PassToggleLabel" Text="&#xf06e;" FontFamily="FontAwesome" FontSize="15"
+                                   TextColor="#99FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Button x:Name="SignInButton" Text="Sign in" Clicked="OnAutoSignInClicked"
+                        BackgroundColor="{StaticResource EmAccent}" TextColor="{StaticResource BrushText}"
+                        FontFamily="InterSemiBold" FontSize="15" CornerRadius="10" HeightRequest="48"
+                        Margin="0,2,0,0" />
+                <ActivityIndicator x:Name="BusySpinner" IsRunning="False" IsVisible="False"
+                                   Color="{StaticResource EmAccent}" HorizontalOptions="Center" />
+                <Border x:Name="StatusBanner" IsVisible="False" StrokeShape="RoundRectangle 10"
+                        StrokeThickness="1" Padding="12,10">
+                    <Label x:Name="StatusLabel" IsVisible="False" FontFamily="Inter" FontSize="13"
+                           TextColor="{StaticResource BrushText}" HorizontalOptions="Center"
+                           HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
+                </Border>
+                <Button Text="Log out" Command="{Binding LogOutCommand}"
+                        IsVisible="{Binding LogOutButtonVisibility}"
                         BackgroundColor="{DynamicResource EmSheet}" TextColor="{StaticResource BrushText}"
                         BorderColor="{DynamicResource EmBorder}" BorderWidth="1"
-                        CornerRadius="10" Padding="16,8" HorizontalOptions="Center" />
+                        FontFamily="InterSemiBold" FontSize="14" CornerRadius="10" HeightRequest="46" />
+                <VerticalStackLayout Spacing="2" Margin="0,4,0,0">
+                    <Button x:Name="ManualLoginButton" Text="Use the MyAnimeList site instead"
+                            Clicked="OnManualLoginClicked" IsVisible="False"
+                            FontFamily="InterMedium" FontSize="13" BackgroundColor="Transparent"
+                            TextColor="{StaticResource EmAccent}" HeightRequest="36" Padding="8,0" />
+                    <Button x:Name="ResetSessionButton" Text="Having trouble? Reset web session"
+                            Clicked="OnResetSessionClicked" IsVisible="False"
+                            FontFamily="Inter" FontSize="12" BackgroundColor="Transparent"
+                            TextColor="#80FFFFFF" HeightRequest="32" Padding="8,0" />
+                    <Button Text="Create account on myanimelist.net" Command="{Binding NavigateRegister}"
+                            FontFamily="Inter" FontSize="12" BackgroundColor="Transparent"
+                            TextColor="{StaticResource EmAccent}" HeightRequest="32" Padding="8,0" />
+                </VerticalStackLayout>
             </VerticalStackLayout>
+        </ScrollView>
+        <Grid x:Name="WebOverlay" IsVisible="False" BackgroundColor="{DynamicResource EmBackground}"
+              VerticalOptions="Fill" HorizontalOptions="Fill">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="12,10,12,6"
+                      BackgroundColor="{DynamicResource EmSheet}">
+                    <Button Text="Clear Session" Clicked="OnWebClearSessionClicked"
+                            FontFamily="InterSemiBold" FontSize="12" BackgroundColor="Transparent"
+                            TextColor="{StaticResource EmAccent}" Padding="8,4" />
+                    <ActivityIndicator x:Name="WebLoadingSpinner" Grid.Column="1" IsRunning="False" IsVisible="False"
+                                       Color="{StaticResource EmAccent}" HorizontalOptions="Center" VerticalOptions="Center"
+                                       HeightRequest="20" WidthRequest="20" />
+                    <Button Grid.Column="2" Text="Close" Clicked="OnWebCloseClicked"
+                            FontFamily="InterSemiBold" FontSize="13" BackgroundColor="{DynamicResource EmBackground}"
+                            BorderColor="{DynamicResource EmBorder}" BorderWidth="1"
+                            TextColor="{StaticResource BrushText}" CornerRadius="8" Padding="14,6" />
+                </Grid>
+                <Label x:Name="OverlayHint" Grid.Row="1" IsVisible="False"
+                       Text="Review and tap Allow to connect MAL+ to your account"
+                       FontFamily="Inter" FontSize="13"
+                       TextColor="{StaticResource BrushTextSecondary}" HorizontalOptions="Center"
+                       Margin="16,8" HorizontalTextAlignment="Center" />
+                <WebView x:Name="AuthWebView" Grid.Row="2"
+                         Navigating="OnAuthNavigating" Navigated="OnAuthNavigated" />
+                <VerticalStackLayout Grid.Row="2" x:Name="WebEmptyState" IsVisible="False"
+                                     BackgroundColor="{DynamicResource EmBackground}" Spacing="10"
+                                     HorizontalOptions="Center" VerticalOptions="Center" Margin="28">
+                    <Label Text="The MyAnimeList page did not load" FontFamily="InterSemiBold" FontSize="15"
+                           TextColor="{StaticResource BrushText}" HorizontalTextAlignment="Center" />
+                    <Label Text="Check your connection and try again. Nothing has been sent to MyAnimeList."
+                           FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
+                           HorizontalTextAlignment="Center" />
+                    <Button Text="Retry" Clicked="OnWebRetryClicked"
+                            FontFamily="InterSemiBold" FontSize="13"
+                            BackgroundColor="{DynamicResource EmSheet}" TextColor="{StaticResource BrushText}"
+                            BorderColor="{DynamicResource EmBorder}" BorderWidth="1"
+                            CornerRadius="10" Padding="18,8" HorizontalOptions="Center" />
+                </VerticalStackLayout>
+            </Grid>
         </Grid>
-    </Grid>
     </Grid>
 </ContentPage>

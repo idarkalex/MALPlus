@@ -408,6 +408,19 @@ protected ICommand _requestNavigationCommand;
             }
         }
 
+        public bool ShowPosterProgressBar
+        {
+            get => Settings.ShowPosterProgressBar;
+            set
+            {
+                if (Settings.ShowPosterProgressBar == value)
+                    return;
+                Settings.ShowPosterProgressBar = value;
+                RaisePropertyChanged(() => ShowPosterProgressBar);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
         public int GridColumnsIndex
         {
             get => Settings.GridColumns switch
@@ -1155,18 +1168,19 @@ protected ICommand _requestNavigationCommand;
         }
 
         /// <summary>
-        ///     Which anime/manga details header to show. 0 is the classic hero; 1..3 are the
-        ///     redesign variants, 4..6 the action-row trials and 7 is C with a larger action row.
-        ///     Kept as an index because the settings picker binds to a number.
+        ///     Which anime/manga details header to show (1=FramedPoster, 6=TopBanner, 8=Compact).
         /// </summary>
         public int HeroLayoutIndex
         {
-            get => Settings.HeroLayout;
+            get
+            {
+                var v = Settings.HeroLayout;
+                return (v == 1 || v == 6 || v == 8) ? v : 1;
+            }
             set
             {
-                // 7 is the last trial (G); the enum lives in the app layer, so the bound is inline.
-                if (value < 0 || value > 7)
-                    value = 0;
+                if (value != 1 && value != 6 && value != 8)
+                    value = 1;
                 if (Settings.HeroLayout != value)
                 {
                     Settings.HeroLayout = value;

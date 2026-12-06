@@ -318,6 +318,7 @@ namespace MALPlus.XShared.ViewModels.Details
                     $"{authoritative.Number} · {authoritative.AiringJstDate.ToString("d MMM", CultureInfo.InvariantCulture)}";
                 RaisePropertyChanged(() => LastAired);
                 RaisePropertyChanged(() => LastAiredValue);
+                UpdateLastAiredInDetailsRows();
                 return;
             }
 
@@ -355,6 +356,7 @@ namespace MALPlus.XShared.ViewModels.Details
                 LastAired = LastAiredValue = $"{chosenEp} · {chosenDate.ToString("d MMM", CultureInfo.InvariantCulture)}";
                 RaisePropertyChanged(() => LastAired);
                 RaisePropertyChanged(() => LastAiredValue);
+                UpdateLastAiredInDetailsRows();
                 return;
             }
             var last = Episodes
@@ -383,6 +385,8 @@ namespace MALPlus.XShared.ViewModels.Details
                 LastAired = "";
             }
             RaisePropertyChanged(() => LastAired);
+            RaisePropertyChanged(() => LastAiredValue);
+            UpdateLastAiredInDetailsRows();
         }
 
         //Dates when show starts or ends airing
@@ -525,6 +529,55 @@ namespace MALPlus.XShared.ViewModels.Details
 
         public bool StudiosVisible => StudioChips.Count > 0;
 
+        public string StudiosSectionTitle => AnimeMode ? "STUDIOS" : "AUTHORS";
+
+        private List<AuthorInfo> _authorDetails = new List<AuthorInfo>();
+        private bool _loadingMangaAuthors;
+        private bool _mangaAuthorsLoaded;
+
+        public ObservableCollection<MangaAuthorProfile> MangaAuthors { get; } =
+            new ObservableCollection<MangaAuthorProfile>();
+
+        public bool HasMangaAuthors => !AnimeMode && (_authorDetails.Count > 0 || MangaAuthors.Count > 0);
+
+        public string StaffTabTitle =>
+            AnimeMode ? "Staff" : (_authorDetails.Count == 1 ? "Author" : "Authors");
+
+        public bool LoadingMangaAuthors
+        {
+            get => _loadingMangaAuthors;
+            private set
+            {
+                if (_loadingMangaAuthors == value) return;
+                _loadingMangaAuthors = value;
+                RaisePropertyChanged(() => LoadingMangaAuthors);
+                RaisePropertyChanged(() => MangaAuthorsEmptyVisible);
+                RaisePropertyChanged(() => MangaAuthorsContentVisible);
+            }
+        }
+
+        public bool MangaAuthorsLoaded => _mangaAuthorsLoaded;
+        public bool MangaAuthorsEmptyVisible => !AnimeMode && !LoadingMangaAuthors && MangaAuthors.Count == 0;
+        public bool MangaAuthorsContentVisible => !AnimeMode && !LoadingMangaAuthors && MangaAuthors.Count > 0;
+
+        public class MangaAuthorProfile
+        {
+            public int Id { get; set; }
+            public string Name { get; set; }
+            public string Role { get; set; }
+            public bool HasRole => !string.IsNullOrWhiteSpace(Role);
+            public string ImgUrl { get; set; }
+            public string Bio { get; set; }
+            public bool HasBio => !string.IsNullOrWhiteSpace(Bio);
+            public List<AnimeLightEntry> Works { get; set; } = new List<AnimeLightEntry>();
+            public bool HasWorks => Works.Count > 0;
+        }
+
+        public ObservableCollection<Tuple<string, string>> UserDateRows { get; } =
+            new ObservableCollection<Tuple<string, string>>();
+
+        public bool UserDatesVisible => !AddAnimeVisibility && UserDateRows.Count > 0;
+
         public ObservableCollection<AnimeExternalLink> LinkChips { get; } =
             new ObservableCollection<AnimeExternalLink>();
 
@@ -599,6 +652,8 @@ namespace MALPlus.XShared.ViewModels.Details
         ///     than showing an empty tab. Both properties are raised whenever the lists are refilled.
         /// </summary>
         public bool OpEdVisible => AnimeMode && (OPs.Count > 0 || EDs.Count > 0);
+        public bool OpsVisible => AnimeMode && OPs.Count > 0;
+        public bool EdsVisible => AnimeMode && EDs.Count > 0;
         public bool OpEdEmptyVisible => AnimeMode && OPs.Count == 0 && EDs.Count == 0;
 
         /// <summary>
@@ -645,7 +700,9 @@ private static string FormatCompact(int value)
         /// </summary>
         private static readonly HashSet<string> HeroOwnedFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Type", "Episodes", "Chapters", "Volumes", "Status", "Studios", "Serialization",
+            "Type", "Episodes", "Chapters", "Volumes", "Status", "Studios", "Studio",
+            "Genre", "Genres", "Themes", "Theme", "Demographic", "Demographics", "Explicit Genres",
+            "Alt. Titles", "Alternative", "Alternative Titles", "Synonyms", "Japanese", "English",
             "Score", "Rank", "Popularity", "Members", "Favorites", "Favourites",
             // Lives in the MAL section instead, next to the numbers it qualifies.
             "Scored by"
@@ -681,8 +738,8 @@ private static string FormatCompact(int value)
         /// </summary>
         private static readonly string[] DetailsRowOrder =
         {
-            "Premiered", "Aired", "Duration", "Rating", "Broadcast", "Source",
-            "Demographic", "Demographics", "Genre", "Themes", "Serialization", "Alternative"
+            "Premiered", "Aired", "Published", "Duration", "Rating", "Broadcast", "Source",
+            "Serialization", "Producers"
         };
 
         private void BuildDetailsRows(IEnumerable<Tuple<string, string>> information,
@@ -717,16 +774,19 @@ private static string FormatCompact(int value)
                 rows.Insert(0, new Tuple<string, string>("Premiered", seasonFallback.Trim()));
             }
 
-            // Studio and producers go here like everything else, and the Add helper drops them whenever
-            // there is nothing to say. Streaming and licensors are parsed but never shown: both
-            // lists come from AniDB and are not resolved per region, so they answer "what was
-            // this licensed to" and not "what can I play", which is not a useful thing to print
-            // to someone reading a MAL client.
-            Add("Studio", GeneralStudios);
+            // Producers go here like everything else, and the Add helper drops them whenever
+            // there is nothing to say. Studios/Authors already have their own chip section above,
+            // and streaming/licensors are parsed but never shown.
             Add("Producers", ProducersText);
 
             foreach (var row in merged)
+            {
+                if (!AnimeMode && StudioChips.Count > 0 &&
+                    (row.Item1.Equals("Author", StringComparison.OrdinalIgnoreCase) ||
+                     row.Item1.Equals("Authors", StringComparison.OrdinalIgnoreCase)))
+                    continue;
                 Add(row.Item1, row.Item2);
+            }
 
             bool hasAired = rows.Any(r => r.Item1.Equals("Aired", StringComparison.OrdinalIgnoreCase) ||
                                           r.Item1.Equals("Published", StringComparison.OrdinalIgnoreCase));
@@ -738,15 +798,12 @@ private static string FormatCompact(int value)
                 rows.Add(new Tuple<string, string>(AnimeMode ? "Aired" : "Published", airedText));
             }
 
-            if (!AddAnimeVisibility)
-            {
-                rows.Add(new Tuple<string, string>(AnimeMode ? "Watched from" : "Read from", MyStartDate));
-                rows.Add(new Tuple<string, string>(AnimeMode ? "Watched until" : "Read until", MyEndDate));
-            }
-
             DetailsRows.Clear();
             foreach (var row in rows)
                 DetailsRows.Add(row);
+
+            UpdateLastAiredInDetailsRows();
+            UpdateUserDatesInDetailsRows();
 
             MalStatRows.Clear();
             if (_rankNumber > 0) MalStatRows.Add(new Tuple<string, string>("Rank", $"#{_rankNumber}"));
@@ -784,21 +841,37 @@ private static string FormatCompact(int value)
             return value;
         }
 
+        private void UpdateLastAiredInDetailsRows()
+        {
+            var existing = DetailsRows.FirstOrDefault(r =>
+                r.Item1.Equals("Last aired", StringComparison.OrdinalIgnoreCase) ||
+                r.Item1.Equals("Last chapter", StringComparison.OrdinalIgnoreCase));
+            if (existing != null)
+                DetailsRows.Remove(existing);
+
+            var isOngoing = !string.IsNullOrWhiteSpace(Status) &&
+                (Status.IndexOf("Airing", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 Status.IndexOf("Publishing", StringComparison.OrdinalIgnoreCase) >= 0);
+
+            if (isOngoing && !string.IsNullOrWhiteSpace(LastAiredValue))
+            {
+                var label = AnimeMode ? "Last aired" : "Last chapter";
+                var value = AnimeMode ? $"EP {LastAiredValue}" : $"Ch. {LastAiredValue}";
+                DetailsRows.Insert(0, new Tuple<string, string>(label, value));
+            }
+        }
+
         public void UpdateUserDatesInDetailsRows()
         {
-            var labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                "Watched from", "Watched until", "Read from", "Read until"
-            };
-            var toRemove = DetailsRows.Where(r => labels.Contains(r.Item1)).ToList();
-            foreach (var r in toRemove)
-                DetailsRows.Remove(r);
-
+            UserDateRows.Clear();
             if (!AddAnimeVisibility)
             {
-                DetailsRows.Add(new Tuple<string, string>(AnimeMode ? "Watched from" : "Read from", MyStartDate));
-                DetailsRows.Add(new Tuple<string, string>(AnimeMode ? "Watched until" : "Read until", MyEndDate));
+                if (!string.IsNullOrWhiteSpace(MyStartDate) && MyStartDate != "Not set")
+                    UserDateRows.Add(new Tuple<string, string>(AnimeMode ? "Watched from" : "Read from", MyStartDate));
+                if (!string.IsNullOrWhiteSpace(MyEndDate) && MyEndDate != "Not set")
+                    UserDateRows.Add(new Tuple<string, string>(AnimeMode ? "Watched until" : "Read until", MyEndDate));
             }
+            RaisePropertyChanged(() => UserDatesVisible);
         }
 
         private static string CleanMoreInfo(string moreInfo)
@@ -838,13 +911,28 @@ private static string FormatCompact(int value)
         {
             StudioChips.Clear();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var raw in data.Studios ?? Enumerable.Empty<string>())
+            if (AnimeMode)
             {
-                var value = Utils.Utilities.FirstCharToUpper(raw?.Trim() ?? "");
-                if (string.IsNullOrWhiteSpace(value) || !seen.Add(value))
-                    continue;
-                StudioChips.Add(new DetailChipViewModel(value, studio: ResolveStudio(value)));
+                foreach (var raw in data.Studios ?? Enumerable.Empty<string>())
+                {
+                    var value = Utils.Utilities.FirstCharToUpper(raw?.Trim() ?? "");
+                    if (string.IsNullOrWhiteSpace(value) || !seen.Add(value))
+                        continue;
+                    StudioChips.Add(new DetailChipViewModel(value, studio: ResolveStudio(value)));
+                }
             }
+            else
+            {
+                foreach (var raw in data.Authors ?? Enumerable.Empty<string>())
+                {
+                    var value = raw?.Trim() ?? "";
+                    if (string.IsNullOrWhiteSpace(value) || !seen.Add(value))
+                        continue;
+                    StudioChips.Add(new DetailChipViewModel(value));
+                }
+            }
+            RaisePropertyChanged(() => StudiosSectionTitle);
+            RaisePropertyChanged(() => StudiosVisible);
         }
 
         /// <summary>
@@ -920,16 +1008,26 @@ private static string FormatCompact(int value)
         private void FillAltTitles(AnimeGeneralDetailsData data)
         {
             AltTitleRows.Clear();
-            if (!string.IsNullOrWhiteSpace(data.TitleJapanese) &&
-                !data.TitleJapanese.Equals(data.Title, StringComparison.OrdinalIgnoreCase))
-                AltTitleRows.Add(new Tuple<string, string>("Japanese", data.TitleJapanese));
-            if (!string.IsNullOrWhiteSpace(data.TitleEnglish) &&
-                !data.TitleEnglish.Equals(data.Title, StringComparison.OrdinalIgnoreCase))
-                AltTitleRows.Add(new Tuple<string, string>("English", data.TitleEnglish));
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(data.Title))
+                seen.Add(data.Title.Trim());
+
+            if (!string.IsNullOrWhiteSpace(data.TitleJapanese))
+            {
+                var jp = data.TitleJapanese.Trim();
+                if (seen.Add(jp))
+                    AltTitleRows.Add(new Tuple<string, string>("Japanese", jp));
+            }
+            if (!string.IsNullOrWhiteSpace(data.TitleEnglish))
+            {
+                var en = data.TitleEnglish.Trim();
+                if (seen.Add(en))
+                    AltTitleRows.Add(new Tuple<string, string>("English", en));
+            }
             foreach (var synonym in data.Synonyms ?? new List<string>())
             {
                 var cleaned = Regex.Replace(synonym, @" ?\(.*?\)", string.Empty).Trim();
-                if (string.IsNullOrWhiteSpace(cleaned) || cleaned.Length <= 2)
+                if (string.IsNullOrWhiteSpace(cleaned) || cleaned.Length <= 2 || !seen.Add(cleaned))
                     continue;
                 AltTitleRows.Add(new Tuple<string, string>("Also", cleaned));
             }
@@ -1029,7 +1127,19 @@ private static string FormatCompact(int value)
                 LinkChips.Clear();
                 AltTitleRows.Clear();
                 DetailsRows.Clear();
+                UserDateRows.Clear();
                 MalStatRows.Clear();
+                _authorDetails = new List<AuthorInfo>();
+                _mangaAuthorsLoaded = false;
+                _loadingMangaAuthors = false;
+                MangaAuthors.Clear();
+                RaisePropertyChanged(() => HasMangaAuthors);
+                RaisePropertyChanged(() => StaffTabTitle);
+                RaisePropertyChanged(() => LoadingMangaAuthors);
+                RaisePropertyChanged(() => MangaAuthorsEmptyVisible);
+                RaisePropertyChanged(() => MangaAuthorsContentVisible);
+                RaisePropertyChanged(() => UserDatesVisible);
+                RaisePropertyChanged(() => StudiosSectionTitle);
                 _imgUrl = "";
                 _detailImage = "";
                 _alternateImgUrl = null;
@@ -2508,6 +2618,14 @@ RaisePropertyChanged(() => GeneralSeason);
             // NOTE panel visible but blank.
             RaisePropertyChanged(() => MoreInfoText);
             RaisePropertyChanged(() => MoreInfoFullText);
+            _authorDetails = data.AuthorDetails != null && data.AuthorDetails.Count > 0
+                ? data.AuthorDetails
+                : (data.Authors ?? new List<string>())
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Select(n => new AuthorInfo { Id = 0, Name = n.Trim() })
+                    .ToList();
+            RaisePropertyChanged(() => HasMangaAuthors);
+            RaisePropertyChanged(() => StaffTabTitle);
             FillGenreChips(data);
             FillLinkChips(data);
             FillAltTitles(data);
@@ -3100,6 +3218,8 @@ var isAiring = !IsFinishedStatus(Status);
             foreach (var ending in endings)
                 EDs.Add(ending);
             RaisePropertyChanged(() => OpEdVisible);
+            RaisePropertyChanged(() => OpsVisible);
+            RaisePropertyChanged(() => EdsVisible);
 RaisePropertyChanged(() => OpEdEmptyVisible);
                 // These three are answered off GeneralStudios and the two new production strings, and
                 // all three can still be filled by the scrape backfills that run AFTER the block which
@@ -3201,6 +3321,21 @@ RaisePropertyChanged(() => ProducersVisible);
             // showing anything. This callback is the newest page, which is exactly what the
             // hero needs, so the countdown now appears with the first batch.
             UpdateLastAired();
+            if (AnimeMode && !string.IsNullOrWhiteSpace(Status) &&
+                Status.IndexOf("Airing", StringComparison.OrdinalIgnoreCase) >= 0)
+                _ = UpdateLastAiredFromScheduleAsync();
+        }
+
+        private int _estimatedTotalEpisodes;
+        public int EstimatedTotalEpisodes
+        {
+            get => _estimatedTotalEpisodes;
+            private set
+            {
+                if (_estimatedTotalEpisodes == value) return;
+                _estimatedTotalEpisodes = value;
+                RaisePropertyChanged(() => EstimatedTotalEpisodes);
+            }
         }
 
         public Task LoadEpisodes(bool force = false)
@@ -3210,6 +3345,7 @@ RaisePropertyChanged(() => ProducersVisible);
             var currentAnimeId = MalId;
             return RunTabLoadOnce(nameof(LoadEpisodes), async () =>
             {
+                EstimatedTotalEpisodes = 0;
                 LoadingEpisodes = true;
                 try
                 {
@@ -3217,20 +3353,13 @@ RaisePropertyChanged(() => ProducersVisible);
                     var cached = force ? null : await DataCache.RetrieveAnimeEpisodes(currentAnimeId, isAiring);
                     List<AnimeEpisode> episodes = null;
 
-                    // A long-runner has a dozen pages of episodes, so waiting for all of them left the
-                    // tab blank for seconds. Pull the newest page first (two requests instead of
-                    // twelve) and publish it, then let the full list land behind it.
-                    if (!force && isAiring && (AllEpisodes > 60 || currentAnimeId == 21))
+                    if (cached != null && cached.Count > 0)
                     {
-                        var head = await new AnimeEpisodesQuery().GetLastEpisodesWithScheduleAsync(currentAnimeId);
-                        if (head != null && head.Count > 0)
-                        {
-                            if (MalId != currentAnimeId)
-                                return;
-                            foreach (var ep in head)
-                                ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
-                            PublishEpisodes(head);
-                        }
+                        EstimatedTotalEpisodes = (int)cached.Max(e => e.EpisodeId);
+                        foreach (var ep in cached)
+                            ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                        PublishEpisodes(cached);
+                        LoadingEpisodes = false;
                     }
 
                     // The forum thread index is an enrichment for airing series where newest episodes
@@ -3247,32 +3376,33 @@ RaisePropertyChanged(() => ProducersVisible);
                         }
                     }) : null;
 
-                    if (isAiring)
+                    if (!isAiring && cached != null && cached.Count > 0)
                     {
-                        episodes = await new AnimeEpisodesQuery().GetEpisodesWithScheduleAsync(currentAnimeId, force,
-                            onTenraiBatch: batch =>
-                            {
-                                if (MalId == currentAnimeId)
-                                    PublishEpisodes(batch);
-                            });
-                        if ((episodes == null || episodes.Count == 0) && cached != null && cached.Count > 0)
-                            episodes = cached;
+                        episodes = cached;
                     }
                     else
                     {
-                        if (cached != null && cached.Count > 0)
-                        {
+                        var query = new AnimeEpisodesQuery();
+                        episodes = await query.GetEpisodesPrioritizedAsync(
+                            currentAnimeId,
+                            MyEpisodes,
+                            isAiring,
+                            force,
+                            onFirstPageReady: (firstPage, estimatedTotal) =>
+                            {
+                                if (MalId != currentAnimeId || firstPage == null || firstPage.Count == 0)
+                                    return;
+                                EstimatedTotalEpisodes = estimatedTotal;
+                                foreach (var ep in firstPage)
+                                    ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                                PublishEpisodes(firstPage);
+                                LoadingEpisodes = false;
+                            });
+
+                        if ((episodes == null || episodes.Count == 0) && isAiring)
+                            episodes = await query.GetEpisodesWithScheduleAsync(currentAnimeId, force);
+                        if ((episodes == null || episodes.Count == 0) && cached != null && cached.Count > 0)
                             episodes = cached;
-                        }
-                        else
-                        {
-                            // For finished anime, Tenrai is complete and carries full titles, dates,
-                            // and forum topic URLs. Direct Tenrai fetch takes ~200ms without queueing
-                            // behind AniList rate limiters.
-                            episodes = await new AnimeEpisodesQuery().GetEpisodes(currentAnimeId, force);
-                            if (episodes == null || episodes.Count == 0)
-                                episodes = await new AnimeEpisodesQuery().GetEpisodesWithScheduleAsync(currentAnimeId, force);
-                        }
                     }
                     var fromStale = false;
 
@@ -3712,6 +3842,95 @@ RaisePropertyChanged(() => ProducersVisible);
             });
         }
 
+
+        public async Task LoadMangaAuthorsAsync(bool force = false)
+        {
+            if (AnimeMode || (_mangaAuthorsLoaded && !force))
+                return;
+
+            var entryId = Id;
+            var authors = _authorDetails.Where(a => a.Id > 0).ToList();
+            if (authors.Count == 0)
+            {
+                try
+                {
+                    var fresh = await new AnimeGeneralDetailsQuery().GetAnimeDetails(true, entryId.ToString(), Title, false);
+                    if (Id != entryId)
+                        return;
+                    if (fresh?.AuthorDetails != null && fresh.AuthorDetails.Count > 0)
+                    {
+                        _authorDetails = fresh.AuthorDetails;
+                        RaisePropertyChanged(() => StaffTabTitle);
+                        RaisePropertyChanged(() => HasMangaAuthors);
+                        authors = _authorDetails.Where(a => a.Id > 0).ToList();
+                    }
+                }
+                catch { }
+            }
+            if (authors.Count == 0)
+            {
+                _mangaAuthorsLoaded = true;
+                RaisePropertyChanged(() => MangaAuthorsEmptyVisible);
+                RaisePropertyChanged(() => MangaAuthorsContentVisible);
+                return;
+            }
+
+            LoadingMangaAuthors = true;
+            try
+            {
+                var results = new List<MangaAuthorProfile>();
+                foreach (var author in authors)
+                {
+                    MALPlus.Models.Models.ScrappedDetails.StaffDetailsData staffData = null;
+                    try
+                    {
+                        staffData = await new MALPlus.XShared.Comm.Details.StaffDetailsQuery(author.Id)
+                            .GetStaffDetails(force);
+                    }
+                    catch { }
+
+                    if (Id != entryId)
+                        return;
+
+                    var bio = staffData?.Details != null && staffData.Details.Count > 0
+                        ? string.Join("\n\n", staffData.Details.Where(d => !string.IsNullOrWhiteSpace(d)))
+                        : "";
+                    if (!string.IsNullOrWhiteSpace(bio))
+                        bio = Regex.Replace(bio, @"\s+\n", "\n").Trim();
+
+                    var works = (staffData?.StaffPositions ?? new List<AnimeLightEntry>())
+                        .Where(w => w != null && w.Id > 0)
+                        .GroupBy(w => (w.Id, w.IsAnime))
+                        .Select(g => g.First())
+                        .Take(12)
+                        .ToList();
+
+                    results.Add(new MangaAuthorProfile
+                    {
+                        Id = author.Id,
+                        Name = !string.IsNullOrWhiteSpace(staffData?.Name) ? staffData.Name : author.Name,
+                        Role = author.Role,
+                        ImgUrl = staffData?.ImgUrl ?? "",
+                        Bio = bio,
+                        Works = works
+                    });
+                }
+
+                if (Id != entryId)
+                    return;
+
+                MangaAuthors.Clear();
+                foreach (var item in results)
+                    MangaAuthors.Add(item);
+                _mangaAuthorsLoaded = true;
+            }
+            finally
+            {
+                LoadingMangaAuthors = false;
+                RaisePropertyChanged(() => MangaAuthorsEmptyVisible);
+                RaisePropertyChanged(() => MangaAuthorsContentVisible);
+            }
+        }
 
         public async Task LoadCharacters(bool force = false)
         {

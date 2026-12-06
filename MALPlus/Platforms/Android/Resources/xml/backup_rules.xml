@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Credentials are restored by Auto Backup on reinstall, which is what made the app
+         auto-login after an uninstall. The dedicated preferences file and the encrypted
+         vault mirrors stay on the device. -->
+    <exclude domain="sharedpref" path="MALPlusCredentials.xml" />
+    <exclude domain="file" path="vault_MALPlus.dat" />
+    <exclude domain="file" path="vault_MALPlusHum.dat" />
+    <exclude domain="file" path="vault_MALPlusWebSession.dat" />
+</full-backup-content>

@@ -42,7 +42,7 @@
 
     <Grid>
         <!-- Loading overlay -->
-        <Grid IsVisible="{Binding LoadingVisibility}" BackgroundColor="#80000000"
+        <Grid IsVisible="{Binding LoadingVisibility}" BackgroundColor="{DynamicResource EmBackground}"
               VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                 <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
@@ -303,18 +303,24 @@
                                             <DataTemplate x:DataType="tviewmodels:AnimeItemViewModel">
                                                 <Border BackgroundColor="{DynamicResource EmBackground}"
                                                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                                        StrokeShape="RoundRectangle 8" Padding="10,6">
+                                                        StrokeShape="RoundRectangle 12" Padding="10,8">
                                                     <Border.GestureRecognizers>
                                                         <TapGestureRecognizer Tapped="OnRecentAnimeItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
-                                                    <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                               WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
+                                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="12">
+                                                        <Border Grid.Column="0" WidthRequest="48" HeightRequest="68"
+                                                                StrokeShape="RoundRectangle 8"
+                                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                                                VerticalOptions="Center">
+                                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                                   Aspect="AspectFill" />
+                                                        </Border>
                                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                                                                MaxLines="2" LineBreakMode="TailTruncation" />
                                                         <Image Grid.Column="2" Source="icon_go" WidthRequest="12" HeightRequest="12"
-                                                               Opacity="0.4" VerticalOptions="Center" />
+                                                               Opacity="0.5" VerticalOptions="Center" />
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -333,18 +339,24 @@
                                             <DataTemplate x:DataType="tviewmodels:AnimeItemViewModel">
                                                 <Border BackgroundColor="{DynamicResource EmBackground}"
                                                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                                        StrokeShape="RoundRectangle 8" Padding="10,6">
+                                                        StrokeShape="RoundRectangle 12" Padding="10,8">
                                                     <Border.GestureRecognizers>
                                                         <TapGestureRecognizer Tapped="OnRecentMangaItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
-                                                    <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                               WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
+                                                    <Grid ColumnDefinitions="48,*,Auto" ColumnSpacing="12">
+                                                        <Border Grid.Column="0" WidthRequest="48" HeightRequest="68"
+                                                                StrokeShape="RoundRectangle 8"
+                                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                                                VerticalOptions="Center">
+                                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                                   Aspect="AspectFill" />
+                                                        </Border>
                                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                                                                MaxLines="2" LineBreakMode="TailTruncation" />
                                                         <Image Grid.Column="2" Source="icon_go" WidthRequest="12" HeightRequest="12"
-                                                               Opacity="0.4" VerticalOptions="Center" />
+                                                               Opacity="0.5" VerticalOptions="Center" />
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>

@@ -1,0 +1,5 @@
+v0.8.3:
+• New Discover Home: Today's Pick, Calendar & Schedule shortcuts, Random Roulette, Season OP/ED shuffle, and Because You Liked recommendations.
+• Details Redesign: Immersive header set as default (Immersive / Poster / Compact in Settings), Episode Score Chart, and smoother OP/ED playback.
+• Android Polish: Theme-matched startup splash (Midnight Blue & Dark AMOLED), seamless edge-to-edge headers, and faster More tab loading.
+• GitHub Star & Feedback prompt updated and powered by .NET 11 MAUI.

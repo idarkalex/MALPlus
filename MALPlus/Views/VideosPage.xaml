@@ -14,7 +14,7 @@
     </ContentPage.Resources>
 
     <Grid>
-        <Grid IsVisible="{Binding Loading}" BackgroundColor="#80000000" ZIndex="99">
+        <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
@@ -70,17 +70,16 @@
                 <TapGestureRecognizer />
             </Grid.GestureRecognizers>
             <WebView x:Name="VideoWebView" BackgroundColor="#000000" ZIndex="1" />
-            <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="End" VerticalOptions="Start"
-                                   Margin="0,12,12,0" Spacing="8" ZIndex="50">
-                <Border x:Name="VideoCloseButton" WidthRequest="40" HeightRequest="40"
-                        BackgroundColor="#B3051522" Stroke="#4DFFFFFF" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 20">
-                    <Border.GestureRecognizers>
+            <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="Start" VerticalOptions="Start"
+                                   Margin="12,24,0,0" Spacing="8" ZIndex="50">
+                <Grid x:Name="VideoCloseButton" WidthRequest="40" HeightRequest="40"
+                      BackgroundColor="Transparent">
+                    <Grid.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnCloseVideo" />
-                    </Border.GestureRecognizers>
+                    </Grid.GestureRecognizers>
                     <Image Source="icon_close.png" WidthRequest="20" HeightRequest="20"
                            HorizontalOptions="Center" VerticalOptions="Center" />
-                </Border>
+                </Grid>
             </HorizontalStackLayout>
         </Grid>
     </Grid>

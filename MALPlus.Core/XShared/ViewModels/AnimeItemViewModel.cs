@@ -549,14 +549,14 @@ namespace MALPlus.XShared.ViewModels
         ///     season or episode count, and the enum names are spelled the way MAL
         ///     writes them.
         /// </summary>
-        public string TypeTag => !Settings.ShowFormatTag ? "" : FormatTypeLabel();
+        public string TypeTag => !Settings.ShowFormatTag ? "" : FormatTypeLabel(poster: true);
 
         /// <summary>
         ///     Format label for Detailed List rows regardless of Grid chip visibility settings.
         /// </summary>
         public string DetailedFormatTag => FormatTypeLabel();
 
-        private string FormatTypeLabel()
+        private string FormatTypeLabel(bool poster = false)
         {
             if (ParentAbstraction.Type == 0)
                 return "";
@@ -578,7 +578,7 @@ namespace MALPlus.XShared.ViewModels
             {
                 MangaType.Manga => "Manga",
                 MangaType.Novel => "Novel",
-                MangaType.LightNovel => "Light Novel",
+                MangaType.LightNovel => poster ? "LN" : "Light Novel",
                 MangaType.OneShot => "One-Shot",
                 MangaType.Manhwa => "Manhwa",
                 MangaType.Manhua => "Manhua",

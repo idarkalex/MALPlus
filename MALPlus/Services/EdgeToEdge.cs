@@ -1,4 +1,5 @@
 #if ANDROID
+using System.Collections.Generic;
 using Android.App;
 using Android.OS;
 using Android.Views;
@@ -29,6 +30,31 @@ namespace MALPlus.Services;
 public static class WindowInsetsHelper
 {
     private const int Api35 = 35;
+    private static int _cachedTopInsetPx;
+
+    public static event Action TopInsetChanged;
+
+    public static void UpdateCachedTopInset(int topPx)
+    {
+        if (topPx > 0 && topPx != _cachedTopInsetPx)
+        {
+            _cachedTopInsetPx = topPx;
+            TopInsetChanged?.Invoke();
+        }
+    }
+
+    private static int GetResourceStatusBarHeightPx()
+    {
+        try
+        {
+            var res = global::Android.Content.Res.Resources.System;
+            var resId = res?.GetIdentifier("status_bar_height", "dimen", "android") ?? 0;
+            if (resId > 0)
+                return res.GetDimensionPixelSize(resId);
+        }
+        catch { }
+        return 0;
+    }
 
     /// <summary>
     ///     Lets the window extend behind the bars and into the cutout. Safe to call repeatedly.
@@ -68,17 +94,21 @@ public static class WindowInsetsHelper
         {
             var activity = Platform.CurrentActivity;
             var view = activity?.Window?.DecorView;
-            if (view == null)
-                return (0, 0, 0, 0);
-
-            var insets = view.RootWindowInsets;
+            var insets = view?.RootWindowInsets;
             if (insets == null)
-                return (0, 0, 0, 0);
+            {
+                var fallbackTop = _cachedTopInsetPx > 0 ? _cachedTopInsetPx : GetResourceStatusBarHeightPx();
+                return (fallbackTop, 0, 0, 0);
+            }
 
             var bars = insets.GetInsets(global::Android.Views.WindowInsets.Type.SystemBars());
             var cutout = insets.DisplayCutout;
 
             var top = Math.Max(bars.Top, cutout?.SafeInsetTop ?? 0);
+            if (top > 0)
+                _cachedTopInsetPx = top;
+            else
+                top = _cachedTopInsetPx > 0 ? _cachedTopInsetPx : GetResourceStatusBarHeightPx();
             var bottom = Math.Max(bars.Bottom, cutout?.SafeInsetBottom ?? 0);
             var left = Math.Max(bars.Left, cutout?.SafeInsetLeft ?? 0);
             var right = Math.Max(bars.Right, cutout?.SafeInsetRight ?? 0);
@@ -86,7 +116,8 @@ public static class WindowInsetsHelper
         }
         catch (Exception)
         {
-            return (0, 0, 0, 0);
+            var fallbackTop = _cachedTopInsetPx > 0 ? _cachedTopInsetPx : GetResourceStatusBarHeightPx();
+            return (fallbackTop, 0, 0, 0);
         }
     }
 
@@ -101,22 +132,80 @@ public static class WindowInsetsHelper
             return;
         try
         {
-            var density = DeviceDisplay.MainDisplayInfo.Density;
-            var marginBase = (int)Math.Round((baseMarginPx > 0 ? baseMarginPx : 10) * density);
+            var density = Math.Max(1d, DeviceDisplay.MainDisplayInfo.Density);
+            var marginTopDp = baseMarginPx > 0 ? baseMarginPx : 24d;
+            var marginSideDp = 12d;
             var (top, _, leftInset, rightInset) = Insets();
+            var topDp = (top / density) + marginTopDp;
+            var leftDp = (leftInset / density) + marginSideDp;
+            var rightDp = (rightInset / density) + marginSideDp;
 
-            // Get native Android views from MAUI handlers
-            var nativeLeft = left?.Handler?.PlatformView as global::Android.Views.View;
-            var nativeRight = right?.Handler?.PlatformView as global::Android.Views.View;
-
-            if (nativeLeft != null)
-                nativeLeft.LayoutParameters = UpdateMargin(nativeLeft.LayoutParameters, leftInset + marginBase, top + marginBase);
-            if (nativeRight != null)
-                nativeRight.LayoutParameters = UpdateMargin(nativeRight.LayoutParameters, rightInset + marginBase, top + marginBase, isRight: true);
+            if (left != null)
+                left.Margin = new Thickness(leftDp, topDp, left.Margin.Right, left.Margin.Bottom);
+            if (right != null)
+                right.Margin = new Thickness(right.Margin.Left, topDp, rightDp, right.Margin.Bottom);
         }
         catch (Exception ex)
         {
             global::Android.Util.Log.Warn("MALPlus Video", "edge insets failed: " + ex.GetType().Name);
+        }
+    }
+
+    private static readonly List<
+        (global::Android.Views.ViewGroup View, int Left, int Top, int Right, int Bottom, bool ClipToPadding)>
+        _savedOverlayInsets = new List<
+            (global::Android.Views.ViewGroup, int, int, int, int, bool)>();
+
+    public static void ExtendViewUnderBars(global::Android.Views.View anchor)
+    {
+        if (anchor == null || _savedOverlayInsets.Count > 0)
+            return;
+        try
+        {
+            var parent = anchor.Parent;
+            while (parent is global::Android.Views.ViewGroup group)
+            {
+                _savedOverlayInsets.Add((
+                    group,
+                    group.PaddingLeft,
+                    group.PaddingTop,
+                    group.PaddingRight,
+                    group.PaddingBottom,
+                    group.ClipToPadding));
+                group.SetClipToPadding(false);
+                if (group.PaddingLeft != 0 || group.PaddingTop != 0 ||
+                    group.PaddingRight != 0 || group.PaddingBottom != 0)
+                {
+                    group.SetPadding(0, 0, 0, 0);
+                }
+                parent = group.Parent;
+            }
+        }
+        catch (Exception ex)
+        {
+            global::Android.Util.Log.Warn("MALPlus Video", "overlay insets extend failed: " + ex.GetType().Name);
+        }
+    }
+
+    public static void RestoreViewUnderBars()
+    {
+        try
+        {
+            for (var i = _savedOverlayInsets.Count - 1; i >= 0; i--)
+            {
+                var saved = _savedOverlayInsets[i];
+                saved.View.SetPadding(saved.Left, saved.Top, saved.Right, saved.Bottom);
+                saved.View.SetClipToPadding(saved.ClipToPadding);
+                saved.View.RequestLayout();
+            }
+        }
+        catch (Exception ex)
+        {
+            global::Android.Util.Log.Warn("MALPlus Video", "overlay insets restore failed: " + ex.GetType().Name);
+        }
+        finally
+        {
+            _savedOverlayInsets.Clear();
         }
     }
 
@@ -141,8 +230,11 @@ namespace MALPlus.Services;
 
 public static class WindowInsetsHelper
 {
+    public static event Action TopInsetChanged { add { } remove { } }
     public static void Enable(object activity) { }
     public static (int Top, int Bottom, int Left, int Right) Insets() => (0, 0, 0, 0);
     public static void ApplyTop(Microsoft.Maui.Controls.View left, Microsoft.Maui.Controls.View right, int baseMarginPx = 0) { }
+    public static void ExtendViewUnderBars(object anchor) { }
+    public static void RestoreViewUnderBars() { }
 }
 #endif

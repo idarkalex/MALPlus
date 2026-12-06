@@ -61,6 +61,27 @@ namespace MALPlus.XShared.Comm.Anime
         ///     Queries AniList directly without waiting behind background poster airing batches,
         ///     falling back to Kitsu coverImage when AniList has none.
         /// </summary>
+        public static async Task<string> TryGetCachedBannerImageUrlAsync(int malId, bool isManga = false)
+        {
+            if (malId <= 0)
+                return null;
+            var key = (malId, isManga);
+            if (BannerCache.TryGetValue(key, out var cached))
+                return string.IsNullOrEmpty(cached) ? null : cached;
+            var diskKey = $"hero_banner_{malId}_{(isManga ? "m" : "a")}";
+            try
+            {
+                var disk = await DataCache.RetrieveData<CachedHeroBanner>(diskKey, "HomeFeed", 7).ConfigureAwait(false);
+                if (disk != null)
+                {
+                    BannerCache[key] = disk.Url ?? string.Empty;
+                    return string.IsNullOrEmpty(disk.Url) ? null : disk.Url;
+                }
+            }
+            catch { }
+            return null;
+        }
+
         public static async Task<string> GetBannerImageUrlAsync(int malId, bool isManga = false, CancellationToken ct = default)
         {
             if (malId <= 0)

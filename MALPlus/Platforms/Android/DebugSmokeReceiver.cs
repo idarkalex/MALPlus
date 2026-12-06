@@ -4,7 +4,7 @@ using MALPlus.Services;
 
 namespace MALPlus.Platforms.Android;
 
-[BroadcastReceiver(Enabled = true, Exported = true, Name = "com.idarkalex.malplus.DebugSmokeReceiver")]
+[BroadcastReceiver(Enabled = true, Exported = true, Name = "com.idarkalex.malplus.Platforms.Android.DebugSmokeReceiver")]
 [global::Android.App.IntentFilter(new[] { "com.idarkalex.malplus.SMOKE_CMD" })]
 public sealed class DebugSmokeReceiver : BroadcastReceiver
 {
@@ -16,6 +16,7 @@ public sealed class DebugSmokeReceiver : BroadcastReceiver
         var cmd = intent.GetStringExtra("cmd");
         var arg = intent.GetStringExtra("arg") ?? string.Empty;
         var seq = intent.GetStringExtra("seq") ?? "0";
+        Console.WriteLine($"MALPLUS smoke receiver cmd={cmd} arg={arg} seq={seq}");
         if (string.IsNullOrWhiteSpace(cmd))
             return;
 

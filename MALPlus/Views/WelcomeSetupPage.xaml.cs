@@ -92,9 +92,30 @@ public partial class WelcomeSetupPage : ContentPage
         _nextFromSettings = false;
         InitializeComponent();
         BindingContext = ViewModelLocator.Settings;
+#if WINDOWS
+        if (HeroSectionHeader != null)
+            HeroSectionHeader.IsVisible = false;
+        if (HeroCardsGrid != null)
+            HeroCardsGrid.IsVisible = false;
+#else
+        LoadHeroPreviewArt();
+#endif
         BuildPreviewCards();
         UpdateHeaderCopy();
         RefreshAllVisualState();
+    }
+
+    private void LoadHeroPreviewArt()
+    {
+        try
+        {
+            var src = ImageSource.FromResource("MALPlus.Resources.Raw.welcome_poster_0.jpg", typeof(WelcomeSetupPage).Assembly);
+            if (HeroPreviewImg0Bg != null) HeroPreviewImg0Bg.Source = src;
+            if (HeroPreviewImg0 != null) HeroPreviewImg0.Source = src;
+            if (HeroPreviewImg1 != null) HeroPreviewImg1.Source = src;
+            if (HeroPreviewImg2 != null) HeroPreviewImg2.Source = src;
+        }
+        catch { }
     }
 
     /// <summary>
@@ -371,7 +392,7 @@ public partial class WelcomeSetupPage : ContentPage
         {
             var scoreStack = new HorizontalStackLayout { Spacing = 3, VerticalOptions = LayoutOptions.Center };
             if (!string.IsNullOrEmpty(s.CommunityScore))
-                scoreStack.Children.Add(new Label { Text = $"★ {s.CommunityScore}", FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
+                scoreStack.Children.Add(new Label { Text = s.CommunityScore, FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
             if (!string.IsNullOrEmpty(s.CommunityScore) && !string.IsNullOrEmpty(s.PersonalScore))
                 scoreStack.Children.Add(new BoxView { WidthRequest = 1, HeightRequest = 8, Color = Color.FromArgb("#59FFFFFF"), VerticalOptions = LayoutOptions.Center });
             if (!string.IsNullOrEmpty(s.PersonalScore))
@@ -542,9 +563,10 @@ public partial class WelcomeSetupPage : ContentPage
             card.BadgeAccentColor = s.StatusColor;
             card.BadgeMain = s.Progress;
             card.BadgeExtra = string.Empty;
-            card.IndicatorsVisible = true;
+            card.IndicatorsVisible = Settings.ShowPosterTags || Settings.ShowPosterNotes;
             card.TagsPresent = i == 0 || i == 3;
             card.NotePresent = i == 0 || i == 1;
+            card.PreviewProgressFraction = ResolveSampleProgressFraction(s);
 
             // Mirror AnimeItemViewModel.BottomAirTag: bottom-right red pill combining
             // aired episode count and/or broadcast countdown according to settings.
@@ -559,6 +581,23 @@ public partial class WelcomeSetupPage : ContentPage
             else
                 card.BottomAirTag = string.Empty;
         }
+    }
+
+    private static double ResolveSampleProgressFraction(PreviewAnimeSample s)
+    {
+        if (s.StatusShort != "W" || string.IsNullOrEmpty(s.Progress))
+            return 0d;
+
+        var parts = s.Progress.Split('/');
+        if (parts.Length == 2 &&
+            int.TryParse(parts[0], out int watched) &&
+            int.TryParse(parts[1], out int total) &&
+            total > 0 && watched > 0 && watched < total)
+        {
+            return Math.Min(1.0, (double)watched / total);
+        }
+
+        return 0d;
     }
 
     private void RefreshAllVisualState()
@@ -608,6 +647,21 @@ public partial class WelcomeSetupPage : ContentPage
             presetCards[i].Stroke = new SolidColorBrush(selected ? accent : normalBorder);
             presetCards[i].StrokeThickness = selected ? 2.0 : 1.0;
         }
+
+        var currentHero = HeroLayout.Current;
+        var heroCards = new[]
+        {
+            (Card: HeroCard0, Variant: HeroLayoutVariant.FramedPoster),
+            (Card: HeroCard1, Variant: HeroLayoutVariant.TopBanner),
+            (Card: HeroCard2, Variant: HeroLayoutVariant.Compact)
+        };
+        foreach (var (card, variant) in heroCards)
+        {
+            if (card == null) continue;
+            bool selected = variant == currentHero;
+            card.Stroke = new SolidColorBrush(selected ? accent : normalBorder);
+            card.StrokeThickness = selected ? 2.0 : 1.0;
+        }
     }
 
     private void UpdateOptionChips()
@@ -615,16 +669,19 @@ public partial class WelcomeSetupPage : ContentPage
         var vm = Vm;
         if (vm == null) return;
 
-        var listLayoutChips = new[] { ListLayoutChip0, ListLayoutChip1 };
-        for (int i = 0; i < listLayoutChips.Length; i++)
-            ApplyChipVisual(listLayoutChips[i], i == vm.PosterListLayoutModeIndex);
-
         bool isGrid = vm.PosterListLayoutModeIndex == 0;
-        ApplyGridRestriction(GridColumnsRow, isGrid);
-        ApplyGridRestriction(GridSpacingRow, isGrid);
-        ApplyGridRestriction(TitleBelowRow, isGrid);
-        ApplyGridRestriction(ScoreChipRow, isGrid);
-        ApplyGridRestriction(QuickStepRow, isGrid);
+        if (GridFineTuneCard != null)
+            GridFineTuneCard.IsVisible = isGrid;
+        if (DetailedListInfoCard != null)
+            DetailedListInfoCard.IsVisible = !isGrid;
+        if (ScoreChipRow != null)
+            ScoreChipRow.IsVisible = isGrid;
+        if (ScoreChipDivider != null)
+            ScoreChipDivider.IsVisible = isGrid;
+        if (QuickStepRow != null)
+            QuickStepRow.IsVisible = isGrid;
+        if (QuickStepDivider != null)
+            QuickStepDivider.IsVisible = isGrid;
 
         var colChips = new[] { ColChip0, ColChip1, ColChip2, ColChip3, ColChip4 };
         for (int i = 0; i < colChips.Length; i++)
@@ -673,7 +730,7 @@ public partial class WelcomeSetupPage : ContentPage
                     Vm.RoundedPosters = true;
                     Vm.PosterTitleBelow = true;
                     Vm.PosterGridSpacingIndex = 3; // 8 dp
-                    Vm.PosterQuickStepModeIndex = 0; // Off
+                    Vm.PosterQuickStepModeIndex = 1; // + large
                     break;
                 case 1: // Compact View
                     Vm.PosterListLayoutModeIndex = 0;
@@ -702,18 +759,11 @@ public partial class WelcomeSetupPage : ContentPage
         }
     }
 
-    private static void ApplyGridRestriction(VisualElement row, bool isGrid)
+    private void OnHeroCardTapped(object sender, TappedEventArgs e)
     {
-        if (row == null) return;
-        row.IsEnabled = isGrid;
-        row.Opacity = isGrid ? 1.0 : 0.42;
-    }
-
-    private void OnListLayoutChipClicked(object sender, EventArgs e)
-    {
-        if (sender is Button b && b.CommandParameter is string s && int.TryParse(s, out int idx) && Vm != null)
+        if (e.Parameter is string s && int.TryParse(s, out int variantInt) && Vm != null)
         {
-            Vm.PosterListLayoutModeIndex = idx;
+            Vm.HeroLayoutIndex = variantInt;
             RefreshAllVisualState();
         }
     }
@@ -774,19 +824,21 @@ public partial class WelcomeSetupPage : ContentPage
         if (vm == null) return;
 
         vm.AppThemeIndex = 0; // Midnight Blue
+        vm.HeroLayoutIndex = (int)HeroLayoutVariant.TopBanner; // Edge-to-edge
         vm.PosterListLayoutModeIndex = 0; // Grid
         vm.GridColumnsIndex = 0; // Auto
         vm.PosterGridSpacingIndex = 3; // 8 dp (Modern View default)
         vm.RoundedPosters = true;
         vm.PosterTitleBelow = true;
-        vm.PosterScoreDisplayIndex = 2; // Hidden
-        vm.PosterQuickStepModeIndex = 0; // Off
-        vm.ShowFormatTag = false;
+        vm.PosterScoreDisplayIndex = 0; // Community
+        vm.PosterQuickStepModeIndex = 1; // + large
+        vm.ShowFormatTag = true;
         vm.DisplaySeasonWithType = false;
         vm.ShowAiredEpisodes = false;
-        vm.ShowAiringCountdown = false;
-        vm.ShowPosterTags = true;
-        vm.ShowPosterNotes = true;
+        vm.ShowAiringCountdown = true;
+        vm.ShowPosterTags = false;
+        vm.ShowPosterNotes = false;
+        vm.ShowPosterProgressBar = true;
         vm.PreferEnglishTitles = false;
         vm.StartPageOption = "Discover";
 
@@ -794,10 +846,16 @@ public partial class WelcomeSetupPage : ContentPage
             RoundedPostersSwitch.IsToggled = true;
         if (TitleBelowSwitch != null)
             TitleBelowSwitch.IsToggled = true;
-        if (ShowPosterTagsSwitch != null)
-            ShowPosterTagsSwitch.IsToggled = true;
-        if (ShowPosterNotesSwitch != null)
-            ShowPosterNotesSwitch.IsToggled = true;
+        if (FormatTagSwitch != null)
+            FormatTagSwitch.IsToggled = true;
+        if (AiredEpisodesSwitch != null)
+            AiredEpisodesSwitch.IsToggled = false;
+        if (AiringCountdownSwitch != null)
+            AiringCountdownSwitch.IsToggled = true;
+        if (PosterProgressBarSwitch != null)
+            PosterProgressBarSwitch.IsToggled = true;
+        if (PreferEnglishSwitch != null)
+            PreferEnglishSwitch.IsToggled = false;
         RefreshAllVisualState();
     }
 

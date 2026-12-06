@@ -135,6 +135,8 @@ public static class OptionsSheetHost
                     if (answered.TrySetResult(Services.GitHubStarChoice.Star))
                         _ = PopAsync(page);
                 },
+                onIssue: () => _ = Services.GitHubStarService.OpenGitHubIssuesAsync(),
+                onFeedback: () => _ = Services.GitHubStarService.SendFeedbackEmailAsync(),
                 onLater: () =>
                 {
                     if (answered.TrySetResult(Services.GitHubStarChoice.Later))
@@ -147,7 +149,6 @@ public static class OptionsSheetHost
                 });
 
             await PushAsync(page);
-            return await answered.Task;
         }
         catch (Exception ex)
         {
@@ -159,6 +160,8 @@ public static class OptionsSheetHost
         {
             Gate.Release();
         }
+
+        return await answered.Task;
     }
 
     private static OptionsSheet ResolveCurrentPageSheet()

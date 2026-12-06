@@ -14,6 +14,11 @@ public static class FullscreenVideo
     /// <summary>True while the app is in full screen. Read by the overlays to pick their icon.</summary>
     public static bool IsActive { get; private set; }
 
+    private static readonly System.Collections.Generic.List<
+        (global::Android.Views.ViewGroup View, int Left, int Top, int Right, int Bottom, bool ClipToPadding)>
+        _savedVideoInsets = new System.Collections.Generic.List<
+            (global::Android.Views.ViewGroup, int, int, int, int, bool)>();
+
     /// <summary>
     ///     Go landscape and hide the bars.
     /// </summary>
@@ -25,7 +30,7 @@ public static class FullscreenVideo
     ///     one: it inherited Unspecified from the manifest, so "restore what we found" restored
     ///     nothing and the app stayed landscape after the overlay closed.
     /// </remarks>
-    public static void Enter()
+    public static void Enter(global::Android.Views.View anchor = null)
     {
         try
         {
@@ -89,6 +94,8 @@ public static class FullscreenVideo
                     AndroidX.Core.View.WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
             }
 
+            ReleaseVideoInsets(anchor ?? VideoWebViewHelper.ActivePlatformWebView as global::Android.Views.View);
+
             IsActive = true;
         }
         catch (Exception ex)
@@ -116,6 +123,7 @@ public static class FullscreenVideo
         // locks sideways again for the rest of the session.
         var wasSuspended = OrientationPolicy.Suspended;
         OrientationPolicy.Suspended = false;
+        RestoreVideoInsets();
 
         if (!IsActive)
         {
@@ -141,23 +149,11 @@ public static class FullscreenVideo
                 compat.Show(AndroidX.Core.View.WindowInsetsCompat.Type.SystemBars());
             }
 
-            // Both of these are undone here rather than left set. The whole app lays out inside the
-            // bars the moment this goes back to true, and the cutout goes back to being reserved, so
-            // every page after a video looks like the one before it again.
-            if (window != null)
-            {
-                AndroidX.Core.View.WindowCompat.SetDecorFitsSystemWindows(window, true);
-                if (global::Android.OS.Build.VERSION.SdkInt >= global::Android.OS.BuildVersionCodes.P)
-                {
-                    var attributes = window.Attributes;
-                    if (attributes != null)
-                    {
-                        attributes.LayoutInDisplayCutoutMode =
-                            global::Android.Views.LayoutInDisplayCutoutMode.Default;
-                        window.Attributes = attributes;
-                    }
-                }
-            }
+            // The app is edge-to-edge globally (see WindowInsetsHelper.Enable in MainActivity), so
+            // leaving fullscreen re-asserts that instead of switching decor-fits back on and losing
+            // the hero/Discover bleed for the rest of the session.
+            if (activity != null)
+                WindowInsetsHelper.Enable(activity);
 
             IsActive = false;
 
@@ -169,6 +165,62 @@ public static class FullscreenVideo
         catch (Exception ex)
         {
             global::Android.Util.Log.Warn("MALPlus Video", "Fullscreen exit failed: " + ex.GetType().Name);
+        }
+    }
+
+    private static void ReleaseVideoInsets(global::Android.Views.View anchor)
+    {
+        try
+        {
+            var parent = anchor?.Parent;
+            while (parent is global::Android.Views.ViewGroup group)
+            {
+                if (!_savedVideoInsets.Any(saved => saved.View == group))
+                {
+                    _savedVideoInsets.Add((
+                        group,
+                        group.PaddingLeft,
+                        group.PaddingTop,
+                        group.PaddingRight,
+                        group.PaddingBottom,
+                        group.ClipToPadding));
+                }
+
+                group.SetClipToPadding(false);
+                if (group.PaddingLeft != 0 || group.PaddingTop != 0 ||
+                    group.PaddingRight != 0 || group.PaddingBottom != 0)
+                {
+                    group.SetPadding(0, 0, 0, 0);
+                }
+
+                parent = group.Parent;
+            }
+        }
+        catch (Exception ex)
+        {
+            global::Android.Util.Log.Warn("MALPlus Video", "fullscreen insets release failed: " + ex.GetType().Name);
+        }
+    }
+
+    private static void RestoreVideoInsets()
+    {
+        try
+        {
+            for (var i = _savedVideoInsets.Count - 1; i >= 0; i--)
+            {
+                var saved = _savedVideoInsets[i];
+                saved.View.SetPadding(saved.Left, saved.Top, saved.Right, saved.Bottom);
+                saved.View.SetClipToPadding(saved.ClipToPadding);
+                saved.View.RequestLayout();
+            }
+        }
+        catch (Exception ex)
+        {
+            global::Android.Util.Log.Warn("MALPlus Video", "fullscreen insets restore failed: " + ex.GetType().Name);
+        }
+        finally
+        {
+            _savedVideoInsets.Clear();
         }
     }
 

@@ -13,7 +13,7 @@ xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
     </ContentPage.Resources>
 
     <Grid>
-        <Grid IsVisible="{Binding Loading}" BackgroundColor="#80000000" ZIndex="99">
+        <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>

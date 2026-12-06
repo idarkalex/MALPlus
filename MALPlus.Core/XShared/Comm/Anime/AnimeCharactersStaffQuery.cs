@@ -293,14 +293,14 @@ namespace MALPlus.XShared.Comm.Anime
 
             var cached = force
                 ? null
-                : await DataCache.RetrieveData<AnimeStaffData>($"staff_v5_{_animeId}", "MangaDetails", 7);
+                : await DataCache.RetrieveData<AnimeStaffData>($"staff_v5_{_animeId}", "MangaDetails", 7).ConfigureAwait(false);
             if (cached != null && (cached.AnimeCharacterPairs?.Count ?? 0) > 0)
                 return cached;
 
             var output = new AnimeStaffData();
             try
             {
-                var charsData = await TenraiClient.GetDataArrayAsync($"manga/{_animeId}/characters");
+                var charsData = await TenraiClient.GetDataArrayAsync($"manga/{_animeId}/characters").ConfigureAwait(false);
                 if (charsData.ValueKind != JsonValueKind.Array)
                     return output;
                 var allMangaPairs = new List<AnimeCharacterStaffModel>();
@@ -344,7 +344,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
 
             if (output.AnimeCharacterPairs.Count > 0)
-                await DataCache.SaveData(output, $"staff_v5_{_animeId}", "MangaDetails");
+                await DataCache.SaveData(output, $"staff_v5_{_animeId}", "MangaDetails").ConfigureAwait(false);
             return output;
         }
 

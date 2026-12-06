@@ -3,6 +3,8 @@ using System.Collections;
 using System.Diagnostics;
 using System.Reflection;
 using MALPlus.Views;
+using MALPlus.XShared.Comm.Discovery;
+using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Details;
 using MALPlus.XShared.ViewModels.Main;
@@ -20,6 +22,7 @@ public static class DebugSmokeRunner
 
     public static void Execute(string cmd, string arg, string seq)
     {
+        Console.WriteLine($"MALPLUS smoke execute cmd={cmd} arg={arg} seq={seq}");
         MainThread.BeginInvokeOnMainThread(async () =>
         {
             var sw = Stopwatch.StartNew();
@@ -43,6 +46,32 @@ public static class DebugSmokeRunner
         {
             case "ping":
                 return $"page={GetActivePage()?.GetType().Name ?? "null"}";
+
+            case "themeforce":
+            {
+                var mode = (arg ?? string.Empty).Trim().ToLowerInvariant();
+                ThemeVideoResolver.ForceYouTubeFallback = mode != "off";
+                VideoWebViewHelper.ForceSearchFailure = mode == "searchfail";
+                return $"themeforce={mode} youtube={ThemeVideoResolver.ForceYouTubeFallback} searchfail={VideoWebViewHelper.ForceSearchFailure}";
+            }
+
+            case "todaypicks":
+            {
+                var candidates = new List<DiscoveryItem>();
+                candidates.AddRange(await DiscoveryTrendingQuery.GetAsync(25));
+                candidates.AddRange(await DiscoveryRandomQuery.GetAsync(false, null, 0, 0, 25));
+
+                var distinct = candidates
+                    .Where(c => c != null && c.Id > 0)
+                    .GroupBy(c => c.Id)
+                    .Select(g => g.First())
+                    .ToList();
+
+                var count = int.TryParse(arg, out var parsed) ? parsed : 30;
+                var picks = TodayPickCache.Simulate(distinct, count);
+                var unique = picks.Select(p => p.Id).Distinct().Count();
+                return $"picks={picks.Count} unique={unique} candidates={distinct.Count} ids=[{string.Join(",", picks.Select(p => p.Id))}]";
+            }
 
             case "wait_ready":
             {

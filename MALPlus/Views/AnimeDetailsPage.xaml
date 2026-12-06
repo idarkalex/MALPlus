@@ -51,6 +51,24 @@
             <Setter Property="Margin" Value="2,16,2,6" />
         </Style>
 
+        <Style x:Key="SectionHeaderStyle" TargetType="HorizontalStackLayout">
+            <Setter Property="Spacing" Value="8" />
+            <Setter Property="Margin" Value="2,18,2,8" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
+        <Style x:Key="SectionAccentStyle" TargetType="BoxView">
+            <Setter Property="WidthRequest" Value="3" />
+            <Setter Property="HeightRequest" Value="14" />
+            <Setter Property="Color" Value="{StaticResource EmAccent}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
+        <Style x:Key="SectionInlineLabelStyle" TargetType="Label" BasedOn="{StaticResource SectionLabelStyle}">
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
         <Style x:Key="StateTextStyle" TargetType="Label">
             <Setter Property="FontFamily" Value="Inter" />
             <Setter Property="FontSize" Value="13" />
@@ -61,7 +79,7 @@
         </Style>
 
         <DataTemplate x:Key="EpisodeTemplate">
-            <Border HeightRequest="60" Margin="12,4" Style="{StaticResource PanelStyle}" Padding="14,8">
+            <Border MinimumHeightRequest="60" Margin="12,4" Style="{StaticResource PanelStyle}" Padding="14,8">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnEpisodeTapped" CommandParameter="{Binding .}" />
                 </Border.GestureRecognizers>
@@ -74,17 +92,30 @@
                            VerticalOptions="Center" />
                     <Label Grid.Column="2" Text="✓" FontFamily="InterBold" FontSize="13" TextColor="#2E9E5B"
                            MaxLines="1" VerticalOptions="Center" IsVisible="{Binding IsWatched}" />
-                    <VerticalStackLayout Grid.Column="3" VerticalOptions="Center" HorizontalOptions="End" Spacing="2">
+                    <VerticalStackLayout Grid.Column="3" VerticalOptions="Center" HorizontalOptions="End" Spacing="3">
                         <Label Text="{Binding AiredLabel}" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
                                HorizontalTextAlignment="End" MaxLines="1" />
-                        <Border IsVisible="{Binding Filler}" BackgroundColor="#26FF4444" Stroke="#80FF4444" StrokeThickness="1"
-                                StrokeShape="RoundRectangle 3" Padding="4,1" HorizontalOptions="End">
-                            <Label Text="Filler" FontFamily="InterBold" FontSize="9" TextColor="#FF6666" HorizontalTextAlignment="Center" />
-                        </Border>
-                        <Border IsVisible="{Binding Recap}" BackgroundColor="#26FFAA00" Stroke="#80FFAA00" StrokeThickness="1"
-                                StrokeShape="RoundRectangle 3" Padding="4,1" HorizontalOptions="End">
-                            <Label Text="Recap" FontFamily="InterBold" FontSize="9" TextColor="#FFB84D" HorizontalTextAlignment="Center" />
-                        </Border>
+                        <HorizontalStackLayout Spacing="4" HorizontalOptions="End">
+                            <Border IsVisible="{Binding Filler}" BackgroundColor="#26FF4444" Stroke="#80FF4444" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 3" Padding="4,1" VerticalOptions="Center">
+                                <Label Text="Filler" FontFamily="InterBold" FontSize="9" TextColor="#FF6666" HorizontalTextAlignment="Center" />
+                            </Border>
+                            <Border IsVisible="{Binding Recap}" BackgroundColor="#26FFAA00" Stroke="#80FFAA00" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 3" Padding="4,1" VerticalOptions="Center">
+                                <Label Text="Recap" FontFamily="InterBold" FontSize="9" TextColor="#FFB84D" HorizontalTextAlignment="Center" />
+                            </Border>
+                            <Border IsVisible="{Binding HasScore}"
+                                    BackgroundColor="{Binding ScoreChipBackground}"
+                                    Stroke="{Binding ScoreChipStroke}"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 4" Padding="6,2" VerticalOptions="Center" InputTransparent="False">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnEpisodeStatsTapped" CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Label Text="{Binding ScoreLabel}" FontFamily="InterSemiBold" FontSize="10"
+                                       TextColor="{Binding ScoreChipText}" HorizontalTextAlignment="Center" InputTransparent="True" />
+                            </Border>
+                        </HorizontalStackLayout>
                     </VerticalStackLayout>
                 </Grid>
             </Border>
@@ -113,7 +144,7 @@
                     </Label>
                     <Button Text="{Binding ReviewToggleText}" Clicked="OnReviewMoreClicked"
                             CommandParameter="{Binding .}" BackgroundColor="Transparent" BorderWidth="0"
-                            Padding="0" HeightRequest="28" HorizontalOptions="Start"
+                            Padding="0" HeightRequest="28" HorizontalOptions="End"
                             FontFamily="InterSemiBold" FontSize="11" TextColor="#60A5FA"
                             IsVisible="{Binding ReviewToggleVisible}" />
                 </VerticalStackLayout>
@@ -431,11 +462,11 @@
         </DataTemplate>
     </ContentPage.Resources>
 
-    <Grid x:Name="PageRoot" BackgroundColor="{DynamicResource EmSheet}">
-        <ScrollView x:Name="PageScroll" Scrolled="OnPageScrolled"
+    <Grid x:Name="PageRoot" BackgroundColor="{DynamicResource EmSheet}" SafeAreaEdges="Container,None,Container,Container">
+        <ScrollView x:Name="PageScroll" SafeAreaEdges="None" Scrolled="OnPageScrolled"
                         SizeChanged="OnPageViewportSizeChanged"
                         VerticalScrollBarVisibility="Never" HorizontalScrollBarVisibility="Never">
-            <VerticalStackLayout Spacing="0">
+            <VerticalStackLayout Spacing="0" SafeAreaEdges="None">
                 <Grid x:Name="HeaderSpacer" HeightRequest="600" BackgroundColor="Transparent" />
 
                 <Grid x:Name="TabContentHost" BackgroundColor="{DynamicResource EmSheet}">
@@ -462,8 +493,11 @@
                                    Style="{StaticResource StateTextStyle}" />
                         </Border>
 
-                        <Label Text="SYNOPSIS" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding Source={x:Reference DetailsPage}, Path=GeneralContentVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding Source={x:Reference DetailsPage}, Path=GeneralContentVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="SYNOPSIS" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="14"
                                 IsVisible="{Binding Source={x:Reference DetailsPage}, Path=GeneralContentVisible}">
                             <VerticalStackLayout Spacing="7">
@@ -475,7 +509,7 @@
                                     </Label.GestureRecognizers>
                                 </Label>
                                 <Label Text="{Binding SynopsisToggleText}" FontFamily="InterSemiBold" FontSize="11"
-                                       TextColor="#60A5FA" MaxLines="1" Padding="0,2"
+                                       TextColor="#60A5FA" MaxLines="1" Padding="0,2" HorizontalOptions="End"
                                        IsVisible="{Binding SynopsisToggleVisible}">
                                     <Label.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnSynopsisTapped" />
@@ -485,6 +519,28 @@
                                        IsVisible="{Binding Source={x:Reference DetailsPage}, Path=GeneralSynopsisEmptyVisible}"
                                        FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" />
                             </VerticalStackLayout>
+                        </Border>
+
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding MalStatsVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="ON MAL" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
+                        <Border Style="{StaticResource PanelStyle}" Padding="8,10"
+                                IsVisible="{Binding MalStatsVisible}">
+                            <FlexLayout BindableLayout.ItemsSource="{Binding MalStatRows}"
+                                        Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Start">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate>
+                                        <VerticalStackLayout FlexLayout.Basis="33.3%" Padding="6,6" Spacing="2">
+                                            <Label Text="{Binding Item2}" FontFamily="InterBold" FontSize="15"
+                                                   TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="10"
+                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
                         </Border>
 
                         <!-- GENRES / STUDIOS / LINKS share one chip geometry, and the numbers are not free.
@@ -507,8 +563,11 @@
                                  edge gets split, sending its last character to a second line that
                                  MaxLines then throws away. That is how the Wikipedia chip rendered as
                                  "Wikipedi". -->
-                        <Label Text="GENRES" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding GenresVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding GenresVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="GENRES" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="12,10,6,14"
                                 IsVisible="{Binding GenresVisible}">
                             <FlexLayout BindableLayout.ItemsSource="{Binding GenreChips}"
@@ -536,8 +595,11 @@
                             </FlexLayout>
                         </Border>
 
-                        <Label Text="STUDIOS" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding StudiosVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding StudiosVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="{Binding StudiosSectionTitle}" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="12,10,6,14"
                                 IsVisible="{Binding StudiosVisible}">
                             <FlexLayout BindableLayout.ItemsSource="{Binding StudioChips}"
@@ -561,34 +623,19 @@
                             </FlexLayout>
                         </Border>
 
-                        <Label Text="ALTERNATIVE TITLES" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding AltTitlesVisible}" />
-                        <Border Style="{StaticResource PanelStyle}" Padding="12"
-                                IsVisible="{Binding AltTitlesVisible}">
-                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding AltTitleRows}" Spacing="0">
-                                <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid ColumnDefinitions="96,*" Padding="0,4" ColumnSpacing="10">
-                                            <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
-                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" />
-                                            <Label Grid.Column="1" Text="{Binding Item2}" FontFamily="Inter" FontSize="12"
-                                                   TextColor="{StaticResource BrushText}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </BindableLayout.ItemTemplate>
-                            </VerticalStackLayout>
-                        </Border>
-
-                        <Label Text="DETAILS" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding Source={x:Reference DetailsPage}, Path=DetailsContentVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding Source={x:Reference DetailsPage}, Path=DetailsContentVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="DETAILS" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="12"
                                 IsVisible="{Binding Source={x:Reference DetailsPage}, Path=DetailsContentVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding DetailsRows}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid ColumnDefinitions="96,*" Padding="0,4" ColumnSpacing="10">
+                                        <Grid ColumnDefinitions="108,*" Padding="0,4" ColumnSpacing="10">
                                             <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
-                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" />
+                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
                                             <Label Grid.Column="1" Text="{Binding Item2}" FontFamily="Inter" FontSize="12"
                                                    TextColor="{StaticResource BrushText}" />
                                         </Grid>
@@ -600,20 +647,23 @@
                         <!-- Tenrai's moreinfo is AniDB's note field. On a long show it is pages of
                              crossover trivia, so it only gets a panel when it is short enough to be
                              useful and otherwise has to be expanded on purpose. -->
-                        <Label Text="NOTE" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding MoreInfoVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding MoreInfoVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="NOTE" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="12"
                                 IsVisible="{Binding MoreInfoVisible}">
                             <VerticalStackLayout Spacing="5">
                                 <Label Text="{Binding MoreInfoText}" FontFamily="Inter" FontSize="12"
-                                       TextColor="#B7CBDD" LineHeight="1.4"
+                                       TextColor="{StaticResource BrushText}" Opacity="0.88" LineHeight="1.4"
                                        MaxLines="{Binding MoreInfoMaxLines}" LineBreakMode="TailTruncation">
                                     <Label.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnMoreInfoTapped" />
                                     </Label.GestureRecognizers>
                                 </Label>
                                 <Label Text="{Binding MoreInfoToggleText}" FontFamily="InterSemiBold" FontSize="11"
-                                       TextColor="#60A5FA" MaxLines="1" Padding="0,2"
+                                       TextColor="#60A5FA" MaxLines="1" Padding="0,2" HorizontalOptions="End"
                                        IsVisible="{Binding MoreInfoToggleVisible}">
                                     <Label.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnMoreInfoTapped" />
@@ -622,16 +672,19 @@
                             </VerticalStackLayout>
                         </Border>
 
-                        <Label Text="ON MAL" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding MalStatsVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding UserDatesVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="MY LIST DATES" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="12"
-                                IsVisible="{Binding MalStatsVisible}">
-                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding MalStatRows}" Spacing="0">
+                                IsVisible="{Binding UserDatesVisible}">
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding UserDateRows}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid ColumnDefinitions="96,*" Padding="0,4" ColumnSpacing="10">
+                                        <Grid ColumnDefinitions="108,*" Padding="0,4" ColumnSpacing="10">
                                             <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
-                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" />
+                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
                                             <Label Grid.Column="1" Text="{Binding Item2}" FontFamily="Inter" FontSize="12"
                                                    TextColor="{StaticResource BrushText}" />
                                         </Grid>
@@ -640,8 +693,32 @@
                             </VerticalStackLayout>
                         </Border>
 
-                        <Label Text="LINKS" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding LinksVisible}" />
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding AltTitlesVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="ALTERNATIVE TITLES" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
+                        <Border Style="{StaticResource PanelStyle}" Padding="12"
+                                IsVisible="{Binding AltTitlesVisible}">
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding AltTitleRows}" Spacing="0">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="108,*" Padding="0,4" ColumnSpacing="10">
+                                            <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
+                                                   TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                            <Label Grid.Column="1" Text="{Binding Item2}" FontFamily="Inter" FontSize="12"
+                                                   TextColor="{StaticResource BrushText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <HorizontalStackLayout Style="{StaticResource SectionHeaderStyle}"
+                                               IsVisible="{Binding LinksVisible}">
+                            <BoxView Style="{StaticResource SectionAccentStyle}" />
+                            <Label Text="LINKS" Style="{StaticResource SectionInlineLabelStyle}" />
+                        </HorizontalStackLayout>
                         <Border Style="{StaticResource PanelStyle}" Padding="12,10,6,14"
                                 IsVisible="{Binding LinksVisible}">
                             <FlexLayout BindableLayout.ItemsSource="{Binding LinkChips}"
@@ -656,8 +733,12 @@
                                                 <TapGestureRecognizer Tapped="OnExternalLinkTapped"
                                                                       CommandParameter="{Binding Url}" />
                                             </Border.GestureRecognizers>
-                                            <Label Text="{Binding Label}" FontFamily="Inter" FontSize="12"
-                                                   TextColor="#60A5FA" MaxLines="1" LineBreakMode="NoWrap" />
+                                            <HorizontalStackLayout Spacing="4" InputTransparent="True">
+                                                <Label Text="{Binding Label}" FontFamily="Inter" FontSize="12"
+                                                       TextColor="#60A5FA" MaxLines="1" LineBreakMode="NoWrap" />
+                                                <Label Text="↗" FontFamily="Inter" FontSize="11"
+                                                       TextColor="#60A5FA" Opacity="0.7" MaxLines="1" VerticalOptions="Center" />
+                                            </HorizontalStackLayout>
                                         </Border>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
@@ -675,9 +756,9 @@
                                          IsVisible="{Binding DetailsPivotSelectedIndex, Converter={StaticResource IntEq}, ConverterParameter=2}"
                                          Padding="12,4,12,32" Spacing="0">
                         <Label Text="OPENING" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding OpEdVisible}" />
+                               IsVisible="{Binding OpsVisible}" />
                         <Border Style="{StaticResource PanelStyle}" Padding="12"
-                                IsVisible="{Binding OpEdVisible}">
+                                IsVisible="{Binding OpsVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding OPs}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate>
@@ -691,9 +772,9 @@
                         </Border>
 
                         <Label Text="ENDING" Style="{StaticResource SectionLabelStyle}"
-                               IsVisible="{Binding OpEdVisible}" />
+                               IsVisible="{Binding EdsVisible}" />
                         <Border Style="{StaticResource PanelStyle}" Padding="12"
-                                IsVisible="{Binding OpEdVisible}">
+                                IsVisible="{Binding EdsVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding EDs}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate>
@@ -725,11 +806,12 @@
                           IsVisible="{Binding DetailsPivotSelectedIndex, Converter={StaticResource IntEq}, ConverterParameter=1}"
                           RowDefinitions="Auto,*,Auto"
                           Padding="0,8,0,32">
-                        <!-- Top header row: summary, sort toggle, and filler filter -->
-                        <Grid Grid.Row="0" Margin="14,0,14,8" RowDefinitions="Auto,Auto" RowSpacing="8">
-                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                        <!-- Top header row: summary, sort toggle, filler filter, and stats chart toggle -->
+                        <Grid Grid.Row="0" Margin="14,0,14,8" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" VerticalOptions="Center">
                                 <Label Grid.Column="0" Text="{Binding Source={x:Reference DetailsPage}, Path=EpisodesRangeSummary}"
-                                       FontFamily="InterMedium" FontSize="12" TextColor="#A0A0A0" VerticalOptions="Center" />
+                                       FontFamily="InterMedium" FontSize="12" TextColor="#A0A0A0" VerticalOptions="Center"
+                                       MaxLines="1" LineBreakMode="TailTruncation" />
 
                                 <Border Grid.Column="1" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" StrokeShape="RoundRectangle 6"
                                         BackgroundColor="#1AFFFFFF" Padding="8,4" InputTransparent="False">
@@ -749,6 +831,20 @@
                                     </Border.GestureRecognizers>
                                     <Label Text="{Binding Source={x:Reference DetailsPage}, Path=FilterFillerButtonText}"
                                            FontFamily="InterMedium" FontSize="11" TextColor="{StaticResource BrushText}"
+                                           InputTransparent="True" />
+                                </Border>
+
+                                <Border Grid.Column="3"
+                                        Stroke="{Binding Source={x:Reference DetailsPage}, Path=EpisodeStatsToggleStroke}"
+                                        BackgroundColor="{Binding Source={x:Reference DetailsPage}, Path=EpisodeStatsToggleBg}"
+                                        StrokeThickness="1" StrokeShape="RoundRectangle 6"
+                                        Padding="8,4" InputTransparent="False"
+                                        IsVisible="{Binding Source={x:Reference DetailsPage}, Path=HasEpisodeScores}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnToggleEpisodeStatsTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="Stats"
+                                           FontFamily="InterSemiBold" FontSize="11" TextColor="{StaticResource BrushText}"
                                            InputTransparent="True" />
                                 </Border>
                             </Grid>
@@ -772,6 +868,52 @@
                                     </BindableLayout.ItemTemplate>
                                 </HorizontalStackLayout>
                             </ScrollView>
+
+                            <!-- Collapsible Episode Score Curve (animestats-style) -->
+                            <Border Grid.Row="2"
+                                    IsVisible="{Binding Source={x:Reference DetailsPage}, Path=ShowEpisodeScoreChart}"
+                                    Style="{StaticResource PanelStyle}"
+                                    Padding="12,10">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <Label Text="Episode Score Curve" FontFamily="InterSemiBold" FontSize="12"
+                                               TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1"
+                                               Text="{Binding Source={x:Reference DetailsPage}, Path=EpisodeChartSummary}"
+                                               FontFamily="InterMedium" FontSize="11" TextColor="#93C5FD"
+                                               VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                    </Grid>
+                                    <GraphicsView x:Name="EpisodeScoreChart"
+                                                  HeightRequest="136"
+                                                  Drawable="{Binding Source={x:Reference DetailsPage}, Path=EpisodeChartDrawable}">
+                                        <GraphicsView.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnEpisodeChartTapped" />
+                                        </GraphicsView.GestureRecognizers>
+                                    </GraphicsView>
+                                    <HorizontalStackLayout Spacing="10" HorizontalOptions="Start">
+                                        <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                            <BoxView WidthRequest="7" HeightRequest="7" CornerRadius="3.5" Color="#FBBF24" VerticalOptions="Center" />
+                                            <Label Text="Top" FontFamily="Inter" FontSize="10" TextColor="#90FFFFFF" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                        <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                            <BoxView WidthRequest="7" HeightRequest="7" CornerRadius="3.5" Color="#2E9E5B" VerticalOptions="Center" />
+                                            <Label Text="Great" FontFamily="Inter" FontSize="10" TextColor="#90FFFFFF" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                        <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                            <BoxView WidthRequest="7" HeightRequest="7" CornerRadius="3.5" Color="#3B82F6" VerticalOptions="Center" />
+                                            <Label Text="Good" FontFamily="Inter" FontSize="10" TextColor="#90FFFFFF" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                        <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                            <BoxView WidthRequest="7" HeightRequest="7" CornerRadius="3.5" Color="#F97316" VerticalOptions="Center" />
+                                            <Label Text="Mixed" FontFamily="Inter" FontSize="10" TextColor="#90FFFFFF" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                        <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                                            <BoxView WidthRequest="7" HeightRequest="7" CornerRadius="3.5" Color="#EF4444" VerticalOptions="Center" />
+                                            <Label Text="Weak" FontFamily="Inter" FontSize="10" TextColor="#90FFFFFF" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </HorizontalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
                         </Grid>
                         <VerticalStackLayout x:Name="EpisodesList"
                                              Grid.Row="1"
@@ -779,7 +921,10 @@
                                              BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=DisplayedEpisodes}"
                                              BindableLayout.ItemTemplate="{StaticResource EpisodeTemplate}"
                                              Spacing="6" />
-                        <Border Grid.Row="1" IsVisible="{Binding LoadingEpisodes}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
+                        <Border Grid.Row="1"
+                                IsVisible="{Binding Source={x:Reference DetailsPage}, Path=EpisodesLoadingVisible}"
+                                VerticalOptions="Start"
+                                Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
                                 <ActivityIndicator IsRunning="{Binding LoadingEpisodes}" Color="#0066FF"
                                                    WidthRequest="22" HeightRequest="22" />
@@ -951,45 +1096,129 @@
                     <VerticalStackLayout x:Name="StaffPanel"
                                          IsVisible="{Binding DetailsPivotSelectedIndex, Converter={StaticResource IntEq}, ConverterParameter=7}"
                                          Padding="0,8,0,32" Spacing="6">
-                        <Border IsVisible="{Binding LoadingCharactersVisibility}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
-                            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" Color="#0066FF"
-                                                   WidthRequest="22" HeightRequest="22" />
-                                <Label Text="Loading staff..." Style="{StaticResource StateTextStyle}" />
-                            </HorizontalStackLayout>
-                        </Border>
-                        <Border IsVisible="{Binding Source={x:Reference DetailsPage}, Path=StaffErrorVisible}"
-                                Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
-                            <Label Text="{Binding Source={x:Reference DetailsPage}, Path=StaffErrorText}"
-                                   Style="{StaticResource StateTextStyle}" />
-                        </Border>
-                        <Border IsVisible="{Binding Source={x:Reference DetailsPage}, Path=StaffEmptyVisible}"
-                                Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
-                            <Label Text="No staff available." Style="{StaticResource StateTextStyle}" />
-                        </Border>
-                        <!-- FlexLayout 3-col replaces CollectionView+GridItemsLayout: avoids
-                             WinUI 3 ItemsRepeater crash with dynamic HeightRequest in ScrollView.
-                             Wrap=Wrap + WidthRequest 33% gives the same three-across layout. -->
-                        <FlexLayout x:Name="StaffFlexLayout"
-                                    IsVisible="{Binding Source={x:Reference DetailsPage}, Path=StaffContentVisible}"
-                                    BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=DisplayedStaff}"
-                                    BindableLayout.ItemTemplate="{StaticResource StaffTemplate}"
-                                    Wrap="Wrap"
-                                    Direction="Row"
-                                    JustifyContent="Start"
-                                    AlignItems="Start"
-                                    AlignContent="Start" />
+                        <!-- Anime mode: Staff 3-col grid -->
+                        <VerticalStackLayout IsVisible="{Binding AnimeMode}" Spacing="6">
+                            <Border IsVisible="{Binding LoadingCharactersVisibility}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
+                                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                                    <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" Color="#0066FF"
+                                                       WidthRequest="22" HeightRequest="22" />
+                                    <Label Text="Loading staff..." Style="{StaticResource StateTextStyle}" />
+                                </HorizontalStackLayout>
+                            </Border>
+                            <Border IsVisible="{Binding Source={x:Reference DetailsPage}, Path=StaffErrorVisible}"
+                                    Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
+                                <Label Text="{Binding Source={x:Reference DetailsPage}, Path=StaffErrorText}"
+                                       Style="{StaticResource StateTextStyle}" />
+                            </Border>
+                            <Border IsVisible="{Binding Source={x:Reference DetailsPage}, Path=StaffEmptyVisible}"
+                                    Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
+                                <Label Text="No staff available." Style="{StaticResource StateTextStyle}" />
+                            </Border>
+                            <!-- FlexLayout 3-col replaces CollectionView+GridItemsLayout: avoids
+                                 WinUI 3 ItemsRepeater crash with dynamic HeightRequest in ScrollView.
+                                 Wrap=Wrap + WidthRequest 33% gives the same three-across layout. -->
+                            <FlexLayout x:Name="StaffFlexLayout"
+                                        IsVisible="{Binding Source={x:Reference DetailsPage}, Path=StaffContentVisible}"
+                                        BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=DisplayedStaff}"
+                                        BindableLayout.ItemTemplate="{StaticResource StaffTemplate}"
+                                        Wrap="Wrap"
+                                        Direction="Row"
+                                        JustifyContent="Start"
+                                        AlignItems="Start"
+                                        AlignContent="Start" />
+                        </VerticalStackLayout>
+
+                        <!-- Manga mode: Rich Author / Authors cards -->
+                        <VerticalStackLayout IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
+                                             Padding="12,0" Spacing="10">
+                            <Border IsVisible="{Binding LoadingMangaAuthors}" Margin="0,8" Style="{StaticResource PanelStyle}" Padding="18">
+                                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                                    <ActivityIndicator IsRunning="{Binding LoadingMangaAuthors}" Color="#0066FF"
+                                                       WidthRequest="22" HeightRequest="22" />
+                                    <Label Text="Loading author details..." Style="{StaticResource StateTextStyle}" />
+                                </HorizontalStackLayout>
+                            </Border>
+                            <Border IsVisible="{Binding MangaAuthorsEmptyVisible}" Margin="0,8" Style="{StaticResource PanelStyle}" Padding="18">
+                                <Label Text="No author details available." Style="{StaticResource StateTextStyle}" />
+                            </Border>
+                            <VerticalStackLayout IsVisible="{Binding MangaAuthorsContentVisible}"
+                                                 BindableLayout.ItemsSource="{Binding MangaAuthors}" Spacing="12">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource PanelStyle}" Padding="14">
+                                            <VerticalStackLayout Spacing="12">
+                                                <Grid ColumnDefinitions="86,*" ColumnSpacing="14">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer Tapped="OnMangaAuthorTapped" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Border WidthRequest="86" HeightRequest="120" StrokeShape="RoundRectangle 10"
+                                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" VerticalOptions="Start">
+                                                        <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                               Aspect="AspectFill" />
+                                                    </Border>
+                                                    <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
+                                                        <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="17"
+                                                               TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
+                                                        <Border Padding="8,3" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                                                                StrokeThickness="0" HorizontalOptions="Start"
+                                                                IsVisible="{Binding HasRole}">
+                                                            <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10"
+                                                                   TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                                                        </Border>
+                                                        <Label Text="View full profile ›" FontFamily="InterSemiBold" FontSize="11"
+                                                               TextColor="#60A5FA" Margin="0,2,0,0" />
+                                                    </VerticalStackLayout>
+                                                </Grid>
+
+                                                <Label Text="{Binding Bio}" FontFamily="Inter" FontSize="12"
+                                                       TextColor="{StaticResource BrushText}" Opacity="0.86" LineHeight="1.4"
+                                                       MaxLines="4" LineBreakMode="TailTruncation"
+                                                       IsVisible="{Binding HasBio}" />
+
+                                                <VerticalStackLayout Spacing="6" IsVisible="{Binding HasWorks}">
+                                                    <Label Text="WORKS" FontFamily="InterBold" FontSize="10" CharacterSpacing="1.2"
+                                                           TextColor="{DynamicResource TabChipInactiveText}" />
+                                                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                                        <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Works}" Spacing="10">
+                                                            <BindableLayout.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <VerticalStackLayout WidthRequest="88" Spacing="4">
+                                                                        <VerticalStackLayout.GestureRecognizers>
+                                                                            <TapGestureRecognizer Tapped="OnMangaAuthorWorkTapped" />
+                                                                        </VerticalStackLayout.GestureRecognizers>
+                                                                        <Border WidthRequest="88" HeightRequest="124" StrokeShape="RoundRectangle 8"
+                                                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                                                   Aspect="AspectFill" />
+                                                                        </Border>
+                                                                        <Label Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="11"
+                                                                               TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
+                                                                    </VerticalStackLayout>
+                                                                </DataTemplate>
+                                                            </BindableLayout.ItemTemplate>
+                                                        </HorizontalStackLayout>
+                                                    </ScrollView>
+                                                </VerticalStackLayout>
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Grid>
             </VerticalStackLayout>
         </ScrollView>
 
         <VerticalStackLayout x:Name="HeaderFlow" Spacing="0" ZIndex="20" VerticalOptions="Start" HorizontalOptions="Fill"
+                             SafeAreaEdges="None"
                              BackgroundColor="Transparent"
                              InputTransparent="True" CascadeInputTransparent="False">
             <Grid x:Name="HeroContainer" HeightRequest="460" HorizontalOptions="Fill" BackgroundColor="Transparent" IsClippedToBounds="True"
+                  SafeAreaEdges="None"
                   InputTransparent="True" CascadeInputTransparent="False">
                 <Grid x:Name="HeroVisual" HeightRequest="460" IsClippedToBounds="True" VerticalOptions="Start" HorizontalOptions="Fill"
+                      SafeAreaEdges="None"
                       InputTransparent="True" CascadeInputTransparent="False">
                     <controls:BlurHeroView ImageUrl="{Binding DetailImage}" InputTransparent="True" />
                     <Border x:Name="PosterContainer"
@@ -1012,7 +1241,7 @@
                             <PanGestureRecognizer PanUpdated="OnHeaderPanUpdated" />
                         </Border.GestureRecognizers>
                     </Border>
-                    <BoxView InputTransparent="True">
+                    <BoxView x:Name="HeroBaseGradient" InputTransparent="True">
                         <BoxView.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Color="#00030B14" Offset="0.0" />
@@ -1158,12 +1387,12 @@
                     </Grid>
                 <!-- Redesign overlays. The classic TitleSection above is left untouched and is
                      hidden when the Hero layout setting is not Classic. -->
-                <Grid x:Name="HeroRedesign" HeightRequest="460" IsVisible="False"
+                <Grid x:Name="HeroRedesign" HeightRequest="460" IsVisible="False" SafeAreaEdges="None"
                       InputTransparent="True" CascadeInputTransparent="False">
 
                     <!-- Variant A: status row inside the hero, over the gradient -->
-                    <Grid x:Name="HeroVariantA" IsVisible="False" InputTransparent="True" CascadeInputTransparent="False">
-                        <HorizontalStackLayout x:Name="HeroTopActionsA" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0"
+                    <Grid x:Name="HeroVariantA" IsVisible="False" SafeAreaEdges="None" InputTransparent="True" CascadeInputTransparent="False">
+                        <HorizontalStackLayout x:Name="HeroTopActionsA" SafeAreaEdges="None" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" Margin="0,12,12,0"
                                                ZIndex="10" InputTransparent="True" CascadeInputTransparent="False">
                             <Button Text="▶" Clicked="OnTrailerClicked" IsVisible="{Binding HasTrailer}"
                                     FontFamily="InterBold" FontSize="14" BackgroundColor="#59000000" TextColor="White"
@@ -1286,8 +1515,8 @@
                     </Grid>
 
                     <!-- Variant B: exact copy of A; chips on top, more/share/trailer vertical top-right -->
-                    <Grid x:Name="HeroVariantB" IsVisible="False" InputTransparent="True" CascadeInputTransparent="False">
-                        <VerticalStackLayout x:Name="HeroChipsB" VerticalOptions="Start" HorizontalOptions="Fill"
+                    <Grid x:Name="HeroVariantB" IsVisible="False" SafeAreaEdges="None" InputTransparent="True" CascadeInputTransparent="False">
+                        <VerticalStackLayout x:Name="HeroChipsB" SafeAreaEdges="None" VerticalOptions="Start" HorizontalOptions="Fill"
                                              Padding="20,12,20,0" ZIndex="10"
                                              InputTransparent="True" CascadeInputTransparent="False">
                             <!-- FlexLayout counts the trailing gutter of the last chip inside the
@@ -1326,7 +1555,7 @@
                              the font glyph. The transparent button on top keeps the 44 dp touch
                              target, because a transparent layout alone never receives the touch
                              on Android. No chip behind them, unlike the buttons in A. -->
-                        <Grid x:Name="HeroMoreB" WidthRequest="44" HeightRequest="44"
+                        <Grid x:Name="HeroMoreB" SafeAreaEdges="None" WidthRequest="44" HeightRequest="44"
                               HorizontalOptions="End" VerticalOptions="Start" Margin="0,-2,8,0" ZIndex="10">
                             <HorizontalStackLayout Spacing="5" HorizontalOptions="Center" VerticalOptions="Center"
                                                    InputTransparent="True">
@@ -1341,7 +1570,7 @@
                         <!-- Trailer, top left, exactly where C has it. B keeps its menu entry instead
                              (it is the control); D, E and F show it here with one glyph each so the
                              three candidates can be compared without rebuilding. -->
-                        <Grid x:Name="HeroTrailerHostB" WidthRequest="44" HeightRequest="44" IsVisible="False"
+                        <Grid x:Name="HeroTrailerHostB" SafeAreaEdges="None" WidthRequest="44" HeightRequest="44" IsVisible="False"
                               HorizontalOptions="Start" VerticalOptions="Start" Margin="8,-2,0,0" ZIndex="10">
                             <Grid WidthRequest="44" HeightRequest="44" IsVisible="{Binding HasTrailer}">
                                 <Image x:Name="HeroTrailerGlyphD" Source="icon_clapperboard.png" WidthRequest="22" HeightRequest="22"
@@ -1697,8 +1926,8 @@
                     </Grid>
 
                     <!-- Variant C: exact copy of A; chips on top, trailer top-left, more/share top-right -->
-                    <Grid x:Name="HeroVariantC" IsVisible="False" InputTransparent="True" CascadeInputTransparent="False">
-                        <VerticalStackLayout x:Name="HeroChipsC" VerticalOptions="Start" HorizontalOptions="Fill"
+                    <Grid x:Name="HeroVariantC" IsVisible="False" SafeAreaEdges="None" InputTransparent="True" CascadeInputTransparent="False">
+                        <VerticalStackLayout x:Name="HeroChipsC" SafeAreaEdges="None" VerticalOptions="Start" HorizontalOptions="Fill"
                                              Padding="20,12,20,0" ZIndex="10"
                                              InputTransparent="True" CascadeInputTransparent="False">
                             <!-- Same gutter compensation as B, so the chips stay screen centred. -->
@@ -1732,7 +1961,7 @@
 
                         <!-- Bare play opposite the dots: a drawn triangle, no chip, same 44 dp
                              transparent touch target as the more button. -->
-                        <Grid x:Name="HeroPlayLeftC" WidthRequest="44" HeightRequest="44"
+                        <Grid x:Name="HeroPlayLeftC" SafeAreaEdges="None" WidthRequest="44" HeightRequest="44"
                               HorizontalOptions="Start" VerticalOptions="Start" Margin="8,-2,0,0" ZIndex="10">
                             <Image Source="icon_video.png" WidthRequest="22" HeightRequest="22"
                                    IsVisible="{Binding HasTrailer}" HorizontalOptions="Center" VerticalOptions="Center"
@@ -1744,7 +1973,7 @@
                         </Grid>
 
                         <!-- Same bare three dots as B; the share chip moves into this menu. -->
-                        <Grid x:Name="HeroMoreC" WidthRequest="44" HeightRequest="44"
+                        <Grid x:Name="HeroMoreC" SafeAreaEdges="None" WidthRequest="44" HeightRequest="44"
                               HorizontalOptions="End" VerticalOptions="Start" Margin="0,-2,8,0" ZIndex="10">
                             <HorizontalStackLayout Spacing="4" HorizontalOptions="Center" VerticalOptions="Center"
                                                    InputTransparent="True">
@@ -1756,7 +1985,7 @@
                                     Command="{Binding ShowMoreCommand}" />
                         </Grid>
 
-                        <VerticalStackLayout x:Name="HeroVariantCContent" VerticalOptions="End" Padding="20,10,20,12"
+                        <VerticalStackLayout x:Name="HeroVariantCContent" VerticalOptions="End" Padding="20,0,20,12"
                                              ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
                             <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="26" TextColor="White"
                                    HorizontalTextAlignment="Center" HorizontalOptions="Center"
@@ -1908,6 +2137,197 @@
                                      IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
                         </Grid>
                     </Grid>
+
+                    <!-- Compact split hero: full rounded poster on the left; aligned title, chips, and 2x2 action grid on the right; stays pinned on scroll -->
+                    <Grid x:Name="HeroVariantCompact" IsVisible="False" SafeAreaEdges="None" InputTransparent="True" CascadeInputTransparent="False">
+                        <Grid x:Name="HeroCompactContent" SafeAreaEdges="None" ColumnDefinitions="Auto,*" ColumnSpacing="14"
+                              VerticalOptions="Fill" Padding="16,10,16,12" ZIndex="5"
+                              InputTransparent="True" CascadeInputTransparent="False">
+                            <Border x:Name="HeroCompactPosterContainer" Grid.Column="0"
+                                    WidthRequest="130"
+                                    VerticalOptions="Fill" HorizontalOptions="Start"
+                                    StrokeShape="RoundRectangle 10" Stroke="#33FFFFFF" StrokeThickness="1"
+                                    BackgroundColor="#1A000000" Padding="0">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPosterTapped" />
+                                    <PanGestureRecognizer PanUpdated="OnHeaderPanUpdated" />
+                                </Border.GestureRecognizers>
+                                <Image Source="{Binding DetailImage, Converter={StaticResource ImageConverter}}"
+                                       Aspect="AspectFill" InputTransparent="True" />
+                            </Border>
+
+                            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="4"
+                                  VerticalOptions="Fill"
+                                  InputTransparent="True" CascadeInputTransparent="False">
+                                <Label Grid.Row="0" Text="{Binding Title}" FontFamily="InterBold" FontSize="18"
+                                       LineHeight="1.12" TextColor="White" MaxLines="2" LineBreakMode="TailTruncation"
+                                       InputTransparent="True">
+                                    <Label.Shadow>
+                                        <Shadow Brush="#CC000000" Offset="0,2" Radius="6" Opacity="0.9" />
+                                    </Label.Shadow>
+                                </Label>
+
+                                <FlexLayout Grid.Row="1" Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Center"
+                                            Margin="0,2,0,0" InputTransparent="True">
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5">
+                                        <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                            IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                        <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                            IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                        <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                            IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
+                                        <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,5,5">
+                                        <Border.IsVisible>
+                                            <MultiBinding Converter="{StaticResource MultiAnd}">
+                                                <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
+                                                <Binding Path="TimeTillNextAir" Converter="{StaticResource BoolVis}" ConverterParameter="nonempty" />
+                                            </MultiBinding>
+                                        </Border.IsVisible>
+                                        <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                            IsVisible="{Binding ShowHeroEpisodesChip}">
+                                        <Label Text="{Binding HeroEpisodesChipBind}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                            IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+                                        <Label Text="{Binding AllEpisodesBind, StringFormat='{0} CHS'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
+                                    </Border>
+                                </FlexLayout>
+
+                                <VerticalStackLayout Grid.Row="3" Spacing="6" VerticalOptions="End">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" HeightRequest="34">
+                                        <Border Grid.Column="0" HorizontalOptions="Fill" BackgroundColor="#660A1F2E"
+                                                Stroke="#33FFFFFF" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="0"
+                                                HeightRequest="34">
+                                            <Grid Padding="10,0">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalOptions="Center" InputTransparent="True">
+                                                    <Label Grid.Column="0" Text="{Binding MyStatusBind}" FontFamily="InterBold" FontSize="12" TextColor="White"
+                                                           MaxLines="1" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                                    <Image Grid.Column="1" Source="icon_arrow_down.png" WidthRequest="11" HeightRequest="11" VerticalOptions="Center" />
+                                                </Grid>
+                                                <Button Clicked="OnStatusClicked" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                                        CornerRadius="0" VerticalOptions="Fill" MinimumHeightRequest="0"
+                                                        SemanticProperties.Description="{Binding MyStatusBind, StringFormat='List status: {0}'}" />
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Grid.Column="1" BackgroundColor="#660A1F2E" Stroke="#33FFFFFF" StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 10" Padding="0" HeightRequest="34">
+                                            <Grid Padding="10,0">
+                                                <Label Text="{Binding MyScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="12"
+                                                       TextColor="White" VerticalTextAlignment="Center" VerticalOptions="Center" InputTransparent="True" />
+                                                <Button Clicked="OnScoreClicked" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                                        CornerRadius="0" VerticalOptions="Fill" MinimumHeightRequest="0"
+                                                        SemanticProperties.Description="Your score" />
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Grid.Column="2" WidthRequest="34" HeightRequest="34" BackgroundColor="#660A1F2E"
+                                                Stroke="#33FFFFFF" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="0">
+                                            <Grid>
+                                                <HorizontalStackLayout Spacing="3" HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
+                                                    <BoxView WidthRequest="3.5" HeightRequest="3.5" CornerRadius="2" Color="White" />
+                                                    <BoxView WidthRequest="3.5" HeightRequest="3.5" CornerRadius="2" Color="White" />
+                                                    <BoxView WidthRequest="3.5" HeightRequest="3.5" CornerRadius="2" Color="White" />
+                                                </HorizontalStackLayout>
+                                                <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
+                                                        Command="{Binding ShowMoreCommand}" VerticalOptions="Fill" MinimumHeightRequest="0"
+                                                        SemanticProperties.Description="More options" />
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" HeightRequest="34">
+                                        <Border Grid.Column="0" WidthRequest="36" HeightRequest="34" BackgroundColor="#660A1F2E"
+                                                Stroke="#33FFFFFF" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="0">
+                                            <Button Text="♥" Command="{Binding ToggleFavouriteCommand}"
+                                                    IsEnabled="{Binding IsFavouriteButtonEnabled}" FontFamily="InterBold" FontSize="16"
+                                                    BackgroundColor="Transparent" TextColor="#B3FFFFFF" BorderWidth="0" Padding="0"
+                                                    MinimumWidthRequest="0" VerticalOptions="Fill" MinimumHeightRequest="0"
+                                                    SemanticProperties.Description="Favorite"
+                                                    SemanticProperties.Hint="Adds or removes this title from your favorites">
+                                                <Button.Triggers>
+                                                    <DataTrigger TargetType="Button" Binding="{Binding IsFavourite}" Value="True">
+                                                        <Setter Property="TextColor" Value="#FF4D6D" />
+                                                    </DataTrigger>
+                                                </Button.Triggers>
+                                            </Button>
+                                        </Border>
+
+                                        <Border Grid.Column="1" WidthRequest="36" HeightRequest="34" BackgroundColor="#660A1F2E"
+                                                Stroke="#33FFFFFF" StrokeThickness="1" StrokeShape="RoundRectangle 10" Padding="0"
+                                                IsVisible="{Binding HasTrailer}">
+                                            <Grid>
+                                                <Image Source="icon_video.png" WidthRequest="17" HeightRequest="17"
+                                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                                                <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
+                                                        Clicked="OnTrailerClicked" VerticalOptions="Fill" MinimumHeightRequest="0"
+                                                        SemanticProperties.Description="Watch trailer"
+                                                        SemanticProperties.Hint="Plays the trailer" />
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Grid.Column="2" HeightRequest="34" BackgroundColor="{DynamicResource EmSheet}"
+                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 10" Padding="0" HorizontalOptions="Fill"
+                                                IsVisible="{Binding IsEpisodeStepperVisible}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0" IsClippedToBounds="True">
+                                                <Button Grid.Column="0" Text="−" Command="{Binding DecrementEpsCommand}"
+                                                        IsEnabled="{Binding IsDecrementButtonEnabled}" FontFamily="InterBold" FontSize="15"
+                                                        BackgroundColor="Transparent" TextColor="{DynamicResource TabChipInactiveText}"
+                                                        BorderWidth="0" CornerRadius="0" WidthRequest="32" VerticalOptions="Fill"
+                                                        MinimumHeightRequest="0" Padding="0">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button" Binding="{Binding IsDecrementButtonEnabled}" Value="False">
+                                                            <Setter Property="Opacity" Value="0.35" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
+                                                <Label Grid.Column="1" Text="{Binding MyEpisodesStepperBind}" FontFamily="InterBold" FontSize="12"
+                                                       TextColor="White" VerticalOptions="Center" HorizontalOptions="Center"
+                                                       VerticalTextAlignment="Center" Padding="4,0">
+                                                    <Label.GestureRecognizers>
+                                                        <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
+                                                    </Label.GestureRecognizers>
+                                                </Label>
+                                                <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                                        VerticalOptions="Fill">
+                                                    <Border.StrokeShape>
+                                                        <RoundRectangle CornerRadius="0,9,0,9" />
+                                                    </Border.StrokeShape>
+                                                    <Button Text="+" Command="{Binding IncrementEpsCommand}"
+                                                            IsEnabled="{Binding IsIncrementButtonEnabled}" FontFamily="InterBold" FontSize="16"
+                                                            BackgroundColor="Transparent" TextColor="White" BorderWidth="0" CornerRadius="0"
+                                                            WidthRequest="36" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0">
+                                                        <Button.Triggers>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding IsIncrementButtonEnabled}" Value="False">
+                                                                <Setter Property="Opacity" Value="0.35" />
+                                                            </DataTrigger>
+                                                        </Button.Triggers>
+                                                    </Button>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Grid>
+
+                        <Grid x:Name="HeroProgressHostCompact" InputTransparent="True">
+                            <BoxView HeightRequest="3" HorizontalOptions="Fill" VerticalOptions="End"
+                                     BackgroundColor="#0066FF" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
+                                     IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
+                        </Grid>
+                    </Grid>
                 </Grid>
                 </Grid>
             </Grid>
@@ -1965,7 +2385,7 @@
                     <Button x:Name="TabRecs" Text="Recommendations" Style="{StaticResource TabChipButtonStyle}" Clicked="OnTabButtonClicked" CommandParameter="4" />
                     <Button x:Name="TabRelated" Text="Related" Style="{StaticResource TabChipButtonStyle}" Clicked="OnTabButtonClicked" CommandParameter="5" />
                     <Button x:Name="TabCharacters" Text="Characters" Style="{StaticResource TabChipButtonStyle}" Clicked="OnTabButtonClicked" CommandParameter="6" />
-                    <Button x:Name="TabStaff" Text="Staff" Style="{StaticResource TabChipButtonStyle}" Clicked="OnTabButtonClicked" CommandParameter="7" />
+                    <Button x:Name="TabStaff" Text="{Binding StaffTabTitle}" Style="{StaticResource TabChipButtonStyle}" Clicked="OnTabButtonClicked" CommandParameter="7" />
                 </HorizontalStackLayout>
             </ScrollView>
 
@@ -1984,7 +2404,7 @@
             </BoxView>
         </VerticalStackLayout>
 
-        <Grid IsVisible="{Binding LoadingGlobal}" BackgroundColor="#CC000510" ZIndex="100">
+        <Grid IsVisible="{Binding LoadingGlobal}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="100">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                 <ActivityIndicator IsRunning="True" Color="#0066FF" WidthRequest="40" HeightRequest="40" />
                 <Label Text="Loading..." FontFamily="Inter" FontSize="12" TextColor="White" MaxLines="1" />
@@ -2000,24 +2420,28 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <!-- Only close on the right. Full screen is the player's own control now: Chromium draws
-                 the button and the shared WebChromeClient answers the request for every video
-                 surface in the app. -->
-            <HorizontalStackLayout x:Name="OverlayControls" Grid.Row="0" HorizontalOptions="End" VerticalOptions="Center"
-                                   Margin="0,10,10,0" Spacing="8" ZIndex="50">
-                <Border x:Name="VideoCloseButton" WidthRequest="40" HeightRequest="40"
-                        BackgroundColor="#B3051522" Stroke="#4DFFFFFF" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 20">
-                    <Border.GestureRecognizers>
+            <!-- Simple close on the left so it stays clear of YouTube's top-right controls. -->
+            <HorizontalStackLayout x:Name="OverlayControls" Grid.Row="0" HorizontalOptions="Start" VerticalOptions="Center"
+                                   Margin="12,24,0,0" Spacing="8" ZIndex="50">
+                <Grid x:Name="VideoCloseButton" WidthRequest="40" HeightRequest="40"
+                      BackgroundColor="Transparent">
+                    <Grid.GestureRecognizers>
                         <TapGestureRecognizer Tapped="CloseVideoOverlay" />
-                    </Border.GestureRecognizers>
-                    <Image Source="icon_close.png" WidthRequest="18" HeightRequest="18"
+                    </Grid.GestureRecognizers>
+                    <Image Source="icon_close.png" WidthRequest="20" HeightRequest="20"
                            HorizontalOptions="Center" VerticalOptions="Center" />
-                </Border>
+                </Grid>
             </HorizontalStackLayout>
+            <Label x:Name="FallbackNotice" Grid.Row="1" IsVisible="False"
+                   Text="AnimeThemes is unavailable. Using YouTube instead."
+                   FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
+                   BackgroundColor="#CC000000" Padding="8,4"
+                   HorizontalOptions="Center" VerticalOptions="End"
+                   Margin="0,0,0,12" ZIndex="60" />
                 <controls:NativeVideoView x:Name="DirectVideoPlayer" Grid.Row="0" Grid.RowSpan="2" IsVisible="False"
                                            VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="1"
-                                           PlayFailed="OnDirectVideoFailed" />
+                                           PlayFailed="OnDirectVideoFailed"
+                                           ControllerVisibilityChanged="OnDirectControllerVisibilityChanged" />
 
             </Grid>
 
@@ -2074,6 +2498,104 @@
                     </HorizontalStackLayout>
                 </Border>
             </HorizontalStackLayout>
+
+            <!-- Episode Analytics / History Sheet Overlay -->
+            <Grid x:Name="EpisodeAnalyticsOverlay" ZIndex="310" IsVisible="False" BackgroundColor="#99000000"
+                  Padding="16,28">
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseEpisodeAnalyticsTapped" />
+                </Grid.GestureRecognizers>
+                <Border Background="{DynamicResource EmSheetBrush}"
+                        Stroke="{DynamicResource EmBorderBrush}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 14"
+                        MaximumWidthRequest="480"
+                        VerticalOptions="Center"
+                        HorizontalOptions="Fill"
+                        Padding="16">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer />
+                    </Border.GestureRecognizers>
+                    <Grid RowDefinitions="Auto">
+                        <ScrollView VerticalOptions="Start" MaximumHeightRequest="560">
+                            <VerticalStackLayout Spacing="12" VerticalOptions="Start">
+                            <!-- Header -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label x:Name="EpStatsHeaderLabel" FontFamily="InterBold" FontSize="15"
+                                           TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="EpStatsSubheaderLabel" FontFamily="Inter" FontSize="12"
+                                           TextColor="#90FFFFFF" MaxLines="1" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" WidthRequest="30" HeightRequest="30" StrokeShape="RoundRectangle 15"
+                                        BackgroundColor="#1AFFFFFF" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        VerticalOptions="Start">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnCloseEpisodeAnalyticsTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="✕" FontFamily="InterBold" FontSize="12" TextColor="{StaticResource BrushText}"
+                                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                                </Border>
+                            </Grid>
+
+                            <!-- Summary pills -->
+                            <HorizontalStackLayout Spacing="8">
+                                <Border BackgroundColor="#200066FF" Stroke="#660066FF" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6" Padding="10,5">
+                                    <Label x:Name="EpStatsScorePill" FontFamily="InterSemiBold" FontSize="12" TextColor="#93C5FD" />
+                                </Border>
+                                <Border x:Name="EpStatsRepliesBorder" BackgroundColor="#1AFFFFFF" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6" Padding="10,5" IsVisible="False">
+                                    <Label x:Name="EpStatsRepliesPill" FontFamily="InterMedium" FontSize="12" TextColor="#D0FFFFFF" />
+                                </Border>
+                                <Border x:Name="EpStatsVotesBorder" BackgroundColor="#1AFFFFFF" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6" Padding="10,5" IsVisible="False">
+                                    <Label x:Name="EpStatsVotesPill" FontFamily="InterMedium" FontSize="12" TextColor="#D0FFFFFF" />
+                                </Border>
+                            </HorizontalStackLayout>
+
+                            <!-- Loading -->
+                            <HorizontalStackLayout x:Name="EpStatsLoadingRow" Spacing="8" IsVisible="False">
+                                <ActivityIndicator IsRunning="True" Color="#0066FF" WidthRequest="18" HeightRequest="18" />
+                                <Label Text="Loading episode history..." FontFamily="Inter" FontSize="12" TextColor="#90FFFFFF"
+                                       VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+
+                            <!-- 1-5 Star Vote Distribution -->
+                            <VerticalStackLayout x:Name="EpStatsVotesSection" Spacing="6" IsVisible="False">
+                                <Label x:Name="EpStatsVotesTitle" Text="Vote distribution" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" />
+                                <VerticalStackLayout x:Name="EpStatsVoteBars" Spacing="5" />
+                            </VerticalStackLayout>
+
+                            <!-- Recent History Snapshots -->
+                            <VerticalStackLayout x:Name="EpStatsHistorySection" Spacing="5" IsVisible="False">
+                                <Label Text="Recent history" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" />
+                                <VerticalStackLayout x:Name="EpStatsHistoryRows" Spacing="4" />
+                            </VerticalStackLayout>
+
+                            <Label x:Name="EpStatsEmptyLabel" Text="No historical data recorded for this episode yet."
+                                   FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF" IsVisible="False" />
+
+                            <!-- Synopsis -->
+                            <Label x:Name="EpStatsSynopsisLabel" FontFamily="Inter" FontSize="12" TextColor="#B0FFFFFF"
+                                   MaxLines="4" LineBreakMode="TailTruncation" IsVisible="False" />
+
+                            <!-- Direct Forum Link -->
+                            <Border x:Name="EpStatsForumButton" BackgroundColor="#E60066FF" Stroke="#4DFFFFFF" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8" Padding="12,10" IsVisible="False">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnEpStatsOpenForumTapped" />
+                                </Border.GestureRecognizers>
+                                <Label Text="Open forum discussion →" FontFamily="InterSemiBold" FontSize="13"
+                                       TextColor="White" HorizontalOptions="Center" InputTransparent="True" />
+                            </Border>
+                            </VerticalStackLayout>
+                        </ScrollView>
+                    </Grid>
+                </Border>
+            </Grid>
 
             <controls:OptionsSheet x:Name="DetailsSheet" ZIndex="300" />
             <controls:ImageViewerOverlay x:Name="ImageViewer" ZIndex="400" />

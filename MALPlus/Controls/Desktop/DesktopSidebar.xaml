@@ -215,6 +215,14 @@
                         </Grid>
                     </Border>
 
+                    <Border x:Name="NavVideos" Style="{StaticResource SidebarRowBorder}">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnVideosTapped" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                            <Image x:Name="IconVideos" Source="icon_video.png" Style="{StaticResource SidebarRowIcon}" />
+                            <Label x:Name="LabelVideos" Grid.Column="1" Text="Popular Videos" Style="{StaticResource SidebarRowText}" />
+                        </Grid>
+                    </Border>
+
                     <Border x:Name="NavForums" Style="{StaticResource SidebarRowBorder}">
                         <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnForumsTapped" /></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
@@ -223,11 +231,43 @@
                         </Grid>
                     </Border>
 
+                    <Border x:Name="NavClubs" Style="{StaticResource SidebarRowBorder}">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClubsTapped" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                            <Image x:Name="IconClubs" Source="icon_club.png" Style="{StaticResource SidebarRowIcon}" />
+                            <Label x:Name="LabelClubs" Grid.Column="1" Text="Clubs" Style="{StaticResource SidebarRowText}" />
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="NavNotifications" Style="{StaticResource SidebarRowBorder}">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnNotificationsTapped" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                            <Image x:Name="IconNotifications" Source="icon_bell.png" Style="{StaticResource SidebarRowIcon}" />
+                            <Label x:Name="LabelNotifications" Grid.Column="1" Text="Notifications" Style="{StaticResource SidebarRowText}" />
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="NavFriends" Style="{StaticResource SidebarRowBorder}">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFriendsTapped" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                            <Image x:Name="IconFriends" Source="icon_users.png" Style="{StaticResource SidebarRowIcon}" />
+                            <Label x:Name="LabelFriends" Grid.Column="1" Text="Friends" Style="{StaticResource SidebarRowText}" />
+                        </Grid>
+                    </Border>
+
                     <Border x:Name="NavFeeds" Style="{StaticResource SidebarRowBorder}">
                         <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnFeedsTapped" /></Border.GestureRecognizers>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
                             <Image x:Name="IconFeeds" Source="icon_users.png" Style="{StaticResource SidebarRowIcon}" />
                             <Label x:Name="LabelFeeds" Grid.Column="1" Text="Friends Activity" Style="{StaticResource SidebarRowText}" />
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="NavHistory" Style="{StaticResource SidebarRowBorder}">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnHistoryTapped" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalOptions="Center">
+                            <Image x:Name="IconHistory" Source="icon_history.png" Style="{StaticResource SidebarRowIcon}" />
+                            <Label x:Name="LabelHistory" Grid.Column="1" Text="History" Style="{StaticResource SidebarRowText}" />
                         </Grid>
                     </Border>
 

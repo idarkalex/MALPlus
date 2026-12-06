@@ -39,7 +39,7 @@
                     IsVisible="{Binding HasAnyScoreTag}">
                 <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
                     <Label x:Name="ScoreGlobalLabel"
-                           Text="{Binding ScoreTag, StringFormat='★ {0}'}"
+                           Text="{Binding ScoreTag}"
                            FontFamily="InterBold" FontSize="9"
                            TextColor="White" VerticalOptions="Center"
                            MaxLines="1" LineBreakMode="NoWrap"
@@ -226,6 +226,16 @@
                VerticalTextAlignment="End"
                Margin="6,0,6,4" InputTransparent="True"
                IsVisible="{Binding ShowOverlayTitle}" />
+
+        <BoxView x:Name="PosterProgressBar"
+                 HeightRequest="3"
+                 HorizontalOptions="Fill"
+                 VerticalOptions="End"
+                 BackgroundColor="#0066FF"
+                 AnchorX="0"
+                 ZIndex="4"
+                 InputTransparent="True"
+                 IsVisible="False" />
             </Grid>
         </Border>
 

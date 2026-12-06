@@ -21,7 +21,7 @@
 
         <!-- The bar the list pages use, and the same control for both halves: which season, which
              year. The selection is what fills the rows below, and it opens on whatever is airing. -->
-        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmSheet}" Padding="14,0"
+        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmBackground}" Padding="14,0"
                 HeightRequest="52">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <HorizontalStackLayout Grid.Column="0" Spacing="12" VerticalOptions="Center">
@@ -148,19 +148,25 @@
             <controls:NativeVideoView x:Name="DirectVideoPlayer"
                                       VerticalOptions="Fill" HorizontalOptions="Fill"
                                       IsVisible="False" PlayFailed="OnDirectVideoFailed"
+                                      ControllerVisibilityChanged="OnDirectControllerVisibilityChanged"
                                       ZIndex="1" />
-            <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="End" VerticalOptions="Start" Margin="12"
+            <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="Start" VerticalOptions="Start" Margin="12,24,0,0"
                                    Spacing="8" ZIndex="50">
-                <Border x:Name="CloseButton" WidthRequest="40" HeightRequest="40"
-                        StrokeShape="RoundRectangle 20" BackgroundColor="#B3051522"
-                        Stroke="#4DFFFFFF" StrokeThickness="1">
+                <Grid x:Name="CloseButton" WidthRequest="40" HeightRequest="40"
+                      BackgroundColor="Transparent">
                     <Image Source="icon_close.png" WidthRequest="20" HeightRequest="20"
                            HorizontalOptions="Center" VerticalOptions="Center" />
-                    <Border.GestureRecognizers>
+                    <Grid.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnCloseVideoTapped" />
-                    </Border.GestureRecognizers>
-                </Border>
+                    </Grid.GestureRecognizers>
+                </Grid>
             </HorizontalStackLayout>
+            <Label x:Name="FallbackNotice" IsVisible="False"
+                   Text="AnimeThemes is unavailable. Using YouTube instead."
+                   FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
+                   BackgroundColor="#CC000000" Padding="8,4"
+                   HorizontalOptions="Center" VerticalOptions="End"
+                   Margin="0,0,0,12" ZIndex="60" />
         </Grid>
     </Grid>
 </ContentPage>

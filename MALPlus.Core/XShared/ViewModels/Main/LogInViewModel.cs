@@ -275,6 +275,7 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 ViewModelLocator.GeneralMain.HideOffContentCommand.Execute(null);
                 await DataCache.ClearApiRelatedCache();
+                SettingsViewModelBase.InvalidateSettings(resetData: true);
                 NavigateToStartPage();
             }
             catch (Exception)
@@ -284,7 +285,13 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         }
 
-        public async void SignIn(string cookies, string apiCode)
+        /// <summary>
+        ///     Exchanges the OAuth authorization code for tokens, fetches the user's profile,
+        ///     and persists the session. Returns <c>(true, null)</c> on success or
+        ///     <c>(false, userFriendlyError)</c> on failure so the page can clear its busy state
+        ///     and show the exact error.
+        /// </summary>
+        public async Task<(bool Success, string ErrorMessage)> SignInAsync(string cookies, string apiCode)
         {
             Authenticating = true;
             // Do not gate on the is_logged_in cookie. Reaching the OAuth callback at all
@@ -296,100 +303,164 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 Credentials.SetAuthStatus(false);
                 Credentials.Update(string.Empty, string.Empty, ApiType.Mal);
-                ResourceLocator.MessageDialogProvider.ShowMessageDialog("Unable to authorize with provided credentials. If problem persists please try to sign-in on website.", "Authorization failed.");
                 Authenticating = false;
-                return;
+                return (false, "MyAnimeList did not return an authorization code. Please try again.");
             }
+
+            try
             {
                 Credentials.SetAuthStatus(true);
                 Credentials.Update("", cookies ?? string.Empty, ApiType.Mal);
                 _httpContextProvider.SetCookies(cookies ?? string.Empty);
 
-                try
+                TokenResponse tokens = null;
+                string rawBody = null;
+                System.Net.HttpStatusCode statusCode;
+
+                using (var tokenClient = new HttpClient { Timeout = TimeSpan.FromSeconds(25) })
+                using (var content = new FormUrlEncodedContent(new List<KeyValuePair<string, string>>
                 {
-                    using var tokenClient = new HttpClient();
-                    using var content = new FormUrlEncodedContent(new List<KeyValuePair<string, string>>
-                    {
-                        new("client_id", MalOAuthSettings.ClientId),
-                        new("grant_type", "authorization_code"),
-                        new("code", apiCode),
-                        new("code_verifier", PkceChallenge),
-                    });
+                    new("client_id", MalOAuthSettings.ClientId),
+                    new("grant_type", "authorization_code"),
+                    new("code", apiCode),
+                    new("code_verifier", PkceChallenge),
+                }))
+                {
                     var response = await tokenClient.PostAsync("https://myanimelist.net/v1/oauth2/token", content);
+                    statusCode = response.StatusCode;
+                    rawBody = await response.Content.ReadAsStringAsync();
+                }
 
-                    var json = await response.Content.ReadAsStringAsync();
-                    var tokens = JsonConvert.DeserializeObject<TokenResponse>(json);
-                    // A refused exchange answers with an error object and no tokens at all.
-                    // Reading through it used to throw a NullReferenceException instead of
-                    // telling the user what happened, which is how a rejected sign-in looked
-                    // like a crash.
-                    if (tokens == null || string.IsNullOrEmpty(tokens.access_token))
-                    {
-                        Credentials.SetAuthStatus(false);
-                        Credentials.Update(string.Empty, string.Empty, ApiType.Mal);
-                        ResourceLocator.MessageDialogProvider.ShowMessageDialog(
-                            "MyAnimeList did not accept the sign-in. Please try again.",
-                            "Authorization failed.");
-                        Authenticating = false;
-                        return;
-                    }
-                    Settings.ApiToken = tokens.access_token;
-                    Settings.RefreshToken = tokens.refresh_token;
-                    // MyAnimeList documents a one hour access token, so the safety margin cannot
-                    // be a fixed hour: on a short lived token that subtracted the whole lifetime
-                    // and the token was born already expired, which turned every call into a 401.
-                    var lifetimeSeconds = tokens.expires_in > 0 ? tokens.expires_in : 3600;
-                    var marginSeconds = Math.Max(60, lifetimeSeconds / 10);
-                    Settings.ApiTokenExpires = DateTimeOffset.UtcNow
-                        .AddSeconds(lifetimeSeconds - marginSeconds)
-                        .ToUnixTimeSeconds();
-
-                    var client = await ResourceLocator.MalHttpContextProvider.GetApiHttpContextAsync();
-                    var profileData = JsonConvert.DeserializeObject<AccountResponse>(await client.GetStringAsync("https://api.myanimelist.net/v2/users/@me"));
-
-                    Credentials.SetId(profileData.id);
-                    Credentials.UserName = profileData.name;
-
-                    Credentials.Update(Credentials.UserName, cookies, ApiType.Mal);
-                    ViewModelLocator.AnimeList.ListSource = Credentials.UserName;
-                    Settings.SelectedApiType = ApiType.Mal;
-                    Credentials.SetAuthStatus(true);
-                    ResourceLocator.LocalDiagnostics.TrackEvent(DiagnosticsEvent.LoggedInMyAnimeList);
-
+                if (!string.IsNullOrWhiteSpace(rawBody))
+                {
                     try
                     {
-                        await ViewModelLocator.GeneralHamburger.UpdateProfileImg();
+                        tokens = JsonConvert.DeserializeObject<TokenResponse>(rawBody);
                     }
-                    catch (Exception)
+                    catch (JsonException)
                     {
-                        //
+                        tokens = null;
                     }
-
-                    ResourceLocator.AnimeLibraryDataStorage.Reset();
-                    ResourceLocator.DataCacheService.ClearAnimeListData();
-                    ViewModelLocator.AnimeList.ResetData();
-                    ViewModelLocator.AnimeList.ListSource = Credentials.UserName;
-                    ViewModelLocator.GeneralMain.HideOffContentCommand.Execute(null);
-                    await DataCache.ClearApiRelatedCache();
-                    NavigateToStartPage();
-
-                    Authenticating = false;
                 }
-                catch (Exception e)
+
+                // A refused exchange answers with an error object and no tokens at all.
+                // Reading through it used to throw a NullReferenceException instead of
+                // telling the user what happened, which is how a rejected sign-in looked
+                // like a crash.
+                if (tokens == null || string.IsNullOrEmpty(tokens.access_token))
                 {
-                    Credentials.SetAuthStatus(false);
-                    Credentials.Update(string.Empty, string.Empty, ApiType.Mal);
-                    ResourceLocator.MessageDialogProvider.ShowMessageDialog($"Unable to authorize, try again later. {e}", "Authorization failed.");
-                    Authenticating = false;
-                    return;
+                    ResetFailedSignInState();
+                    var apiError = !string.IsNullOrWhiteSpace(tokens?.message)
+                        ? tokens.message
+                        : tokens?.error_description;
+                    if (!string.IsNullOrWhiteSpace(apiError))
+                        return (false, $"MyAnimeList rejected the sign-in: {apiError}");
+                    if ((int)statusCode == 429)
+                        return (false, "MyAnimeList is rate limiting requests. Wait a moment and try again.");
+                    if ((int)statusCode >= 500)
+                        return (false, $"MyAnimeList servers returned an error ({(int)statusCode}). Try again shortly.");
+                    return (false, "MyAnimeList did not accept the sign-in. Please try again.");
                 }
+
+                Settings.ApiToken = tokens.access_token;
+                Settings.RefreshToken = tokens.refresh_token;
+                // MyAnimeList documents a one hour access token, so the safety margin cannot
+                // be a fixed hour: on a short lived token that subtracted the whole lifetime
+                // and the token was born already expired, which turned every call into a 401.
+                var lifetimeSeconds = tokens.expires_in > 0 ? tokens.expires_in : 3600;
+                var marginSeconds = Math.Max(60, lifetimeSeconds / 10);
+                Settings.ApiTokenExpires = DateTimeOffset.UtcNow
+                    .AddSeconds(lifetimeSeconds - marginSeconds)
+                    .ToUnixTimeSeconds();
+
+                var client = await ResourceLocator.MalHttpContextProvider.GetApiHttpContextAsync();
+                if (client == null)
+                {
+                    ResetFailedSignInState();
+                    return (false, "Could not initialize the MyAnimeList API client. Please try again.");
+                }
+
+                var profileJson = await client.GetStringAsync("https://api.myanimelist.net/v2/users/@me");
+                var profileData = JsonConvert.DeserializeObject<AccountResponse>(profileJson);
+                if (profileData == null || string.IsNullOrWhiteSpace(profileData.name))
+                {
+                    ResetFailedSignInState();
+                    return (false, "Could not load your MyAnimeList profile. Please try again.");
+                }
+
+                Credentials.SetId(profileData.id);
+                Credentials.UserName = profileData.name;
+
+                Credentials.Update(Credentials.UserName, cookies ?? string.Empty, ApiType.Mal);
+                ViewModelLocator.AnimeList.ListSource = Credentials.UserName;
+                Settings.SelectedApiType = ApiType.Mal;
+                Credentials.SetAuthStatus(true);
+                ResourceLocator.LocalDiagnostics.TrackEvent(DiagnosticsEvent.LoggedInMyAnimeList);
+
+                try
+                {
+                    await ViewModelLocator.GeneralHamburger.UpdateProfileImg();
+                }
+                catch (Exception)
+                {
+                    // Non-fatal: profile avatar can load later.
+                }
+
+                ResourceLocator.AnimeLibraryDataStorage.Reset();
+                ResourceLocator.DataCacheService.ClearAnimeListData();
+                ViewModelLocator.AnimeList.ResetData();
+                ViewModelLocator.AnimeList.ListSource = Credentials.UserName;
+                ViewModelLocator.GeneralMain.HideOffContentCommand.Execute(null);
+                await DataCache.ClearApiRelatedCache();
+                SettingsViewModelBase.InvalidateSettings(resetData: true);
+                NavigateToStartPage();
+
+                return (true, null);
+            }
+            catch (TaskCanceledException)
+            {
+                ResetFailedSignInState();
+                return (false, "Connection to MyAnimeList timed out. Check your internet and try again.");
+            }
+            catch (HttpRequestException ex)
+            {
+                ResetFailedSignInState();
+                return (false, $"Network error while connecting to MyAnimeList ({ex.Message}).");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MALPLUS SignInAsync error: " + ex);
+                ResetFailedSignInState();
+                return (false, "Unable to complete sign-in with MyAnimeList. Please try again.");
+            }
+            finally
+            {
+                Authenticating = false;
             }
         }
 
-        public void FailedSignIn()
+        private static void ResetFailedSignInState()
+        {
+            Settings.ApiToken = null;
+            Settings.RefreshToken = null;
+            Settings.ApiTokenExpires = 0;
+            Credentials.SetAuthStatus(false);
+            Credentials.Update(string.Empty, string.Empty, ApiType.Mal);
+        }
+
+        public async void SignIn(string cookies, string apiCode)
+        {
+            var (success, error) = await SignInAsync(cookies, apiCode);
+            if (!success && !string.IsNullOrWhiteSpace(error))
+                ResourceLocator.MessageDialogProvider.ShowMessageDialog(error, "Authorization failed.");
+        }
+
+        public void FailedSignIn(string message = null)
         {
             Authenticating = false;
-            ResourceLocator.MessageDialogProvider.ShowMessageDialog("Unable to authorize, try again.", "Authorization failed.");
+            ResourceLocator.MessageDialogProvider.ShowMessageDialog(
+                string.IsNullOrWhiteSpace(message) ? "Unable to authorize, try again." : message,
+                "Authorization failed.");
         }
 
         private void NavigateToStartPage()
@@ -431,5 +502,8 @@ namespace MALPlus.XShared.ViewModels.Main
         public int expires_in { get; set; }
         public string access_token { get; set; }
         public string refresh_token { get; set; }
+        public string error { get; set; }
+        public string error_description { get; set; }
+        public string message { get; set; }
     }
 }

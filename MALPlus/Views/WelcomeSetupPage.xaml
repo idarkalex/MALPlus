@@ -95,69 +95,13 @@
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="14,0,14,18" Spacing="0">
 
-                <!-- VIEW PRESETS -->
-                <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
-                    <BoxView Style="{StaticResource SetupSectionAccent}" />
-                    <Label Text="VIEW STYLE PRESET" Style="{StaticResource SetupSectionLabel}" />
-                </HorizontalStackLayout>
-
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,8">
-                    <!-- Modern View (Default) -->
-                    <Border x:Name="PresetCard0" Grid.Column="0"
-                            BackgroundColor="{DynamicResource EmSheet}"
-                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 12" Padding="10,10">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="0" />
-                        </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="3" InputTransparent="True">
-                            <Label Text="Modern" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                            <Label Text="Rounded · Spaced" FontFamily="Inter" FontSize="10"
-                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!-- Compact View -->
-                    <Border x:Name="PresetCard1" Grid.Column="1"
-                            BackgroundColor="{DynamicResource EmSheet}"
-                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 12" Padding="10,10">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="1" />
-                        </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="3" InputTransparent="True">
-                            <Label Text="Compact" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                            <Label Text="Flush · Sharp" FontFamily="Inter" FontSize="10"
-                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!-- List View -->
-                    <Border x:Name="PresetCard2" Grid.Column="2"
-                            BackgroundColor="{DynamicResource EmSheet}"
-                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 12" Padding="10,10">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="2" />
-                        </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="3" InputTransparent="True">
-                            <Label Text="List View" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                            <Label Text="Detailed rows" FontFamily="Inter" FontSize="10"
-                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
-                        </VerticalStackLayout>
-                    </Border>
-                </Grid>
-
                 <!-- THEME -->
                 <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
                     <BoxView Style="{StaticResource SetupSectionAccent}" />
                     <Label Text="THEME &amp; OLED BLACK" Style="{StaticResource SetupSectionLabel}" />
                 </HorizontalStackLayout>
 
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,8">
                     <!-- Midnight Blue -->
                     <Border x:Name="ThemeCard0" Grid.Column="0"
                             BackgroundColor="{DynamicResource EmSheet}"
@@ -225,26 +169,176 @@
                     </Border>
                 </Grid>
 
-                <!-- GRID LAYOUT -->
-                <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}">
+                <!-- DETAILS HERO LAYOUT (3 PREVIEWS) -->
+                <HorizontalStackLayout x:Name="HeroSectionHeader" Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
                     <BoxView Style="{StaticResource SetupSectionAccent}" />
-                    <Label Text="POSTER GRID LAYOUT" Style="{StaticResource SetupSectionLabel}" />
+                    <Label Text="DETAILS HERO LAYOUT" Style="{StaticResource SetupSectionLabel}" />
                 </HorizontalStackLayout>
 
-                <Border Style="{StaticResource SetupCard}">
-                    <VerticalStackLayout Spacing="0">
-                        <VerticalStackLayout Spacing="10" Padding="16,12,16,8">
-                            <Label Text="Library list layout" Style="{StaticResource SetupTitle}" />
-                            <Label Text="Applies to Anime &amp; Manga lists (Detailed List always shows equal + / - buttons)" Style="{StaticResource SetupDesc}" />
-                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
-                                <Button x:Name="ListLayoutChip0" Text="Grid" Clicked="OnListLayoutChipClicked" CommandParameter="0"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
-                                <Button x:Name="ListLayoutChip1" Text="Detailed List" Clicked="OnListLayoutChipClicked" CommandParameter="1"
-                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
-                            </FlexLayout>
+                <Grid x:Name="HeroCardsGrid" ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,8">
+                    <!-- 1. Edge-to-edge (TopBanner) -->
+                    <Border x:Name="HeroCard1" Grid.Column="0"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="8">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnHeroCardTapped" CommandParameter="6" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6" InputTransparent="True">
+                            <Border HeightRequest="64" StrokeShape="RoundRectangle 8"
+                                    BackgroundColor="{DynamicResource EmBackground}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" Padding="0">
+                                <Grid>
+                                    <Image x:Name="HeroPreviewImg1" Aspect="AspectFill" VerticalOptions="Fill" />
+                                    <BoxView VerticalOptions="End" HeightRequest="30">
+                                        <BoxView.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#00000000" Offset="0" />
+                                                <GradientStop Color="#E6051522" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </BoxView.Background>
+                                    </BoxView>
+                                    <VerticalStackLayout VerticalOptions="End" Padding="6,0,6,5" Spacing="3">
+                                        <BoxView HeightRequest="3.5" WidthRequest="46" HorizontalOptions="Start" Color="#CCFFFFFF" CornerRadius="2" />
+                                        <BoxView HeightRequest="3" WidthRequest="28" HorizontalOptions="Start" Color="#CC0066FF" CornerRadius="1.5" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                            <VerticalStackLayout Spacing="1">
+                                <Label Text="Immersive" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                                <Label Text="Full width artwork" FontFamily="Inter" FontSize="10"
+                                       TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
                         </VerticalStackLayout>
-                        <BoxView Style="{StaticResource SetupDivider}" />
+                    </Border>
 
+                    <!-- 2. Framed Poster -->
+                    <Border x:Name="HeroCard0" Grid.Column="1"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="8">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnHeroCardTapped" CommandParameter="1" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6" InputTransparent="True">
+                            <Border HeightRequest="64" StrokeShape="RoundRectangle 8"
+                                    BackgroundColor="{DynamicResource EmBackground}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" Padding="0">
+                                <Grid>
+                                    <Image x:Name="HeroPreviewImg0Bg" Aspect="AspectFill" Opacity="0.22" />
+                                    <Border WidthRequest="24" HeightRequest="34" HorizontalOptions="Center" VerticalOptions="Start"
+                                            Margin="0,6,0,0" StrokeShape="RoundRectangle 4" StrokeThickness="1" Stroke="#4DFFFFFF" Padding="0">
+                                        <Image x:Name="HeroPreviewImg0" Aspect="AspectFill" />
+                                    </Border>
+                                    <VerticalStackLayout VerticalOptions="End" Padding="6,0,6,5" Spacing="3">
+                                        <BoxView HeightRequest="3.5" WidthRequest="44" HorizontalOptions="Start" Color="#CCFFFFFF" CornerRadius="2" />
+                                        <BoxView HeightRequest="3" WidthRequest="28" HorizontalOptions="Start" Color="#660066FF" CornerRadius="1.5" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                            <VerticalStackLayout Spacing="1">
+                                <Label Text="Poster" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                                <Label Text="Centered poster" FontFamily="Inter" FontSize="10"
+                                       TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- 3. Compact -->
+                    <Border x:Name="HeroCard2" Grid.Column="2"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="8">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnHeroCardTapped" CommandParameter="8" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6" InputTransparent="True">
+                            <Border HeightRequest="64" StrokeShape="RoundRectangle 8"
+                                    BackgroundColor="{DynamicResource EmBackground}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" Padding="6">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalOptions="Center">
+                                    <Border Grid.Column="0" WidthRequest="22" HeightRequest="34" StrokeShape="RoundRectangle 4"
+                                            StrokeThickness="1" Stroke="#40FFFFFF" Padding="0" VerticalOptions="Center">
+                                        <Image x:Name="HeroPreviewImg2" Aspect="AspectFill" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="4">
+                                        <BoxView HeightRequest="4" WidthRequest="42" HorizontalOptions="Start" Color="#CCFFFFFF" CornerRadius="2" />
+                                        <BoxView HeightRequest="3" WidthRequest="30" HorizontalOptions="Start" Color="#66FFFFFF" CornerRadius="1.5" />
+                                        <BoxView HeightRequest="6" WidthRequest="36" HorizontalOptions="Start" Color="#CC0066FF" CornerRadius="3" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                            <VerticalStackLayout Spacing="1">
+                                <Label Text="Compact" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                                <Label Text="Side-by-side" FontFamily="Inter" FontSize="10"
+                                       TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <!-- LIBRARY STYLE PRESETS -->
+                <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
+                    <BoxView Style="{StaticResource SetupSectionAccent}" />
+                    <Label Text="LIBRARY STYLE" Style="{StaticResource SetupSectionLabel}" />
+                </HorizontalStackLayout>
+
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,8">
+                    <!-- Modern View (Default) -->
+                    <Border x:Name="PresetCard0" Grid.Column="0"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="0" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="3" InputTransparent="True">
+                            <Label Text="Modern Grid" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                            <Label Text="Rounded · Spaced" FontFamily="Inter" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Compact View -->
+                    <Border x:Name="PresetCard1" Grid.Column="1"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="1" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="3" InputTransparent="True">
+                            <Label Text="Compact Grid" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                            <Label Text="Flush · Sharp" FontFamily="Inter" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- List View -->
+                    <Border x:Name="PresetCard2" Grid.Column="2"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPresetCardTapped" CommandParameter="2" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="3" InputTransparent="True">
+                            <Label Text="Detailed List" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                            <Label Text="Detailed rows" FontFamily="Inter" FontSize="10"
+                                   TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <!-- GRID FINE-TUNING (Collapses when Detailed List is selected) -->
+                <Border x:Name="GridFineTuneCard" Style="{StaticResource SetupCard}">
+                    <VerticalStackLayout Spacing="0">
                         <VerticalStackLayout x:Name="GridColumnsRow" Spacing="10" Padding="16,12,16,8"
                                              IsVisible="{OnPlatform WinUI=False, Default=True}">
                             <Label Text="Grid columns" Style="{StaticResource SetupTitle}" />
@@ -261,7 +355,7 @@
                                         Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
-                        <BoxView Style="{StaticResource SetupDivider}"
+                        <BoxView x:Name="GridColumnsDivider" Style="{StaticResource SetupDivider}"
                                  IsVisible="{OnPlatform WinUI=False, Default=True}" />
 
                         <VerticalStackLayout x:Name="GridSpacingRow" Spacing="10" Padding="16,12,16,8">
@@ -302,6 +396,11 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <Border x:Name="DetailedListInfoCard" Style="{StaticResource SetupCard}" IsVisible="False" Padding="16,12">
+                    <Label Text="Detailed List uses full-width rows with both scores and equal + / - buttons."
+                           Style="{StaticResource SetupDesc}" />
+                </Border>
+
                 <!-- POSTER CHIPS & BADGES -->
                 <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}">
                     <BoxView Style="{StaticResource SetupSectionAccent}" />
@@ -323,26 +422,7 @@
                                         Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
-                        <BoxView Style="{StaticResource SetupDivider}" />
-
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
-                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Media format chip" Style="{StaticResource SetupTitle}" />
-                                <Label Text="Show TV, Movie, OVA, ONA tag on posters" Style="{StaticResource SetupDesc}" />
-                            </VerticalStackLayout>
-                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowFormatTag}" Toggled="OnOptionToggled" />
-                        </Grid>
-                        <BoxView Style="{StaticResource SetupDivider}" IsVisible="False" />
-
-                        <!-- Release season chip (disabled for now, kept intact) -->
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12" IsVisible="False" IsEnabled="False">
-                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Release season chip" Style="{StaticResource SetupTitle}" />
-                                <Label Text="Show season under score (e.g. Fall 24)" Style="{StaticResource SetupDesc}" />
-                            </VerticalStackLayout>
-                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding DisplaySeasonWithType}" Toggled="OnOptionToggled" />
-                        </Grid>
-                        <BoxView Style="{StaticResource SetupDivider}" />
+                        <BoxView x:Name="ScoreChipDivider" Style="{StaticResource SetupDivider}" />
 
                         <!-- Quick +/- buttons on posters -->
                         <VerticalStackLayout x:Name="QuickStepRow" Spacing="10" Padding="16,12,16,8">
@@ -358,6 +438,15 @@
                                         Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
                             </FlexLayout>
                         </VerticalStackLayout>
+                        <BoxView x:Name="QuickStepDivider" Style="{StaticResource SetupDivider}" />
+
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Media format chip" Style="{StaticResource SetupTitle}" />
+                                <Label Text="Show TV, Movie, OVA, ONA tag on posters" Style="{StaticResource SetupDesc}" />
+                            </VerticalStackLayout>
+                            <Switch x:Name="FormatTagSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowFormatTag}" Toggled="OnOptionToggled" />
+                        </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
@@ -365,7 +454,7 @@
                                 <Label Text="Aired episodes badge" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show aired episode count (e.g. EP 10/12)" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowAiredEpisodes}" Toggled="OnOptionToggled" />
+                            <Switch x:Name="AiredEpisodesSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowAiredEpisodes}" Toggled="OnOptionToggled" />
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
@@ -374,25 +463,16 @@
                                 <Label Text="Airing countdown badge" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Show days remaining and Airing indicator" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowAiringCountdown}" Toggled="OnOptionToggled" />
+                            <Switch x:Name="AiringCountdownSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowAiringCountdown}" Toggled="OnOptionToggled" />
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                             <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Poster tag icon" Style="{StaticResource SetupTitle}" />
-                                <Label Text="Show tag icon when entry has tags" Style="{StaticResource SetupDesc}" />
+                                <Label Text="Poster progress bar" Style="{StaticResource SetupTitle}" />
+                                <Label Text="Show blue progress line at the bottom of in-progress posters" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch x:Name="ShowPosterTagsSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowPosterTags}" Toggled="OnOptionToggled" />
-                        </Grid>
-                        <BoxView Style="{StaticResource SetupDivider}" />
-
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
-                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Poster note icon" Style="{StaticResource SetupTitle}" />
-                                <Label Text="Show note icon when entry has notes" Style="{StaticResource SetupDesc}" />
-                            </VerticalStackLayout>
-                            <Switch x:Name="ShowPosterNotesSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowPosterNotes}" Toggled="OnOptionToggled" />
+                            <Switch x:Name="PosterProgressBarSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding ShowPosterProgressBar}" Toggled="OnOptionToggled" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -410,7 +490,7 @@
                                 <Label Text="Prefer English titles" Style="{StaticResource SetupTitle}" />
                                 <Label Text="Use localized English titles instead of Japanese Romaji" Style="{StaticResource SetupDesc}" />
                             </VerticalStackLayout>
-                            <Switch Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding PreferEnglishTitles}" Toggled="OnOptionToggled" />
+                            <Switch x:Name="PreferEnglishSwitch" Grid.Column="1" VerticalOptions="Center" IsToggled="{Binding PreferEnglishTitles}" Toggled="OnOptionToggled" />
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 

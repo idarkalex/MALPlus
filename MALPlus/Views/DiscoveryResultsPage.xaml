@@ -179,17 +179,16 @@
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer />
             </Grid.GestureRecognizers>
-            <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="End" VerticalOptions="Start"
-                                   Margin="0,10,10,0" Spacing="8" ZIndex="20">
-                <Border x:Name="VideoCloseButton" WidthRequest="40" HeightRequest="40"
-                        BackgroundColor="#B3051522" Stroke="#4DFFFFFF" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 20">
-                    <Border.GestureRecognizers>
+            <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="Start" VerticalOptions="Start"
+                                   Margin="12,24,0,0" Spacing="8" ZIndex="20">
+                <Grid x:Name="VideoCloseButton" WidthRequest="40" HeightRequest="40"
+                      BackgroundColor="Transparent">
+                    <Grid.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnCloseVideo" />
-                    </Border.GestureRecognizers>
-                    <Label Text="✕" FontFamily="InterBold" FontSize="18" TextColor="White"
+                    </Grid.GestureRecognizers>
+                    <Image Source="icon_close.png" WidthRequest="20" HeightRequest="20"
                            HorizontalOptions="Center" VerticalOptions="Center" />
-                </Border>
+                </Grid>
             </HorizontalStackLayout>
         </Grid>
     </Grid>

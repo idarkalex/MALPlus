@@ -85,7 +85,14 @@ namespace MALPlus.XShared.Comm.Discovery
     public static class HomeDiscoveryService
     {
         private const string CacheFolder = "DiscoverHomeTest";
-        private const string CacheVersion = "v5";
+        // v8 stores DiscoveryItem.PrequelIds in every personalized rail. Older payloads cannot be
+        // sequel-gated correctly, so they are discarded instead of being shown once more.
+        private const string CacheVersion = "v9";
+        // Bumped when the catalog rails change their server-side filters, so cached rails built
+        // without the new exclusions are discarded instead of being served once more.
+        private const string RailFilterTag = "tex2";
+        private const string CatalogTypeExclude = "type_exclude=music,cm,pv";
+        private const string CatalogStatusExclude = "status_exclude=not_yet_aired";
         private const double ProfileTtlHours = 72.0;
         private const double RailTtlHours = 6.0;
         private const double DailyRailTtlHours = 24.0;
@@ -125,7 +132,7 @@ namespace MALPlus.XShared.Comm.Discovery
             var user = string.IsNullOrWhiteSpace(Credentials.UserName)
                 ? "anon"
                 : Regex.Replace(Credentials.UserName.Trim().ToLowerInvariant(), @"[^a-z0-9_\-]", "_");
-            return $"{user}_cf{(int)Settings.ContentFilter}_{CacheVersion}";
+            return $"{user}_cf{(int)Settings.ContentFilter}_{CacheVersion}_{RailFilterTag}";
         }
 
         private static int ComputeDailySeed(string tag)
@@ -267,7 +274,7 @@ namespace MALPlus.XShared.Comm.Discovery
         ///     whether an episode lands in it. Reading it as a release is what flagged a show on a
         ///     month-long break as "Airing today" just because today matched its old slot.
         /// </summary>
-        private static async Task<Dictionary<int, LibraryAiringInfo>> TryGetCachedLibraryAiringInfoAsync(
+        public static async Task<Dictionary<int, LibraryAiringInfo>> TryGetCachedLibraryAiringInfoAsync(
             IReadOnlyList<AnimeItemAbstraction> animeLibrary)
         {
             var result = new Dictionary<int, LibraryAiringInfo>();
@@ -407,6 +414,27 @@ namespace MALPlus.XShared.Comm.Discovery
                 onDailyGemReady: null,
                 ct: ct);
 
+        private static async Task EmitDailyPickAsync(
+            DiscoveryItem pick,
+            Action<DiscoveryItem> onDailyMatchReady,
+            CancellationToken ct)
+        {
+            if (pick == null || onDailyMatchReady == null || ct.IsCancellationRequested)
+                return;
+
+            TodayPickCache.Record(pick.Id);
+            if (string.IsNullOrWhiteSpace(pick.BannerUrl))
+            {
+                try
+                {
+                    pick.BannerUrl = await AniListAiringQuery.TryGetCachedBannerImageUrlAsync(pick.Id, pick.IsManga).ConfigureAwait(false);
+                }
+                catch { }
+            }
+            if (!ct.IsCancellationRequested)
+                onDailyMatchReady.Invoke(pick);
+        }
+
         public static Task LoadHomeFeedAsync(
             IReadOnlyList<AnimeItemAbstraction> animeLibrary,
             IReadOnlyList<AnimeItemAbstraction> mangaLibrary,
@@ -429,6 +457,11 @@ namespace MALPlus.XShared.Comm.Discovery
                         quickExcludeSet.Add(a.MalId);
             }
 
+            // Built from the live library, not from the cached taste profile: progress can move
+            // without the profile invalidating. Every rail, including the cached personal ones,
+            // goes through this gate before it reaches the page.
+            var sequelGate = DiscoverySequelGate.FromLibrary(animeLibrary);
+
             var shownIdsLock = new object();
             var shownIds = new HashSet<int>();
 
@@ -448,23 +481,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     return DeduplicateKeepFallback(source, shownIds, minCount, markShown: true);
             }
 
-            // 1. Instant local Continue Watching rail seeded with cached airing info so it doesn't reorder later
-            var cachedAiring = await TryGetCachedLibraryAiringInfoAsync(animeLibrary).ConfigureAwait(false);
-            var continueRail = BuildContinueWatchingRail(animeLibrary, cachedAiring.Count > 0 ? cachedAiring : null);
-            if (continueRail.Items.Count > 0)
-                onRailReady?.Invoke(continueRail);
-
-            // 2. Emit cached Daily Gem immediately + probe local personalized/trending/spotlight/rising caches in parallel
-            var cachedGem = DiscoveryGemQuery.GetCachedGem();
-            if (cachedGem != null)
-            {
-                if (string.IsNullOrWhiteSpace(cachedGem.Synopsis) || cachedGem.Year <= 0 || cachedGem.AllEpisodes <= 0)
-                    await TryEnrichItemDetailsFromCacheOnlyAsync(cachedGem);
-
-                TryClaimShown(cachedGem.Id);
-                onDailyGemReady?.Invoke(cachedGem);
-            }
-
+            // Start all disk cache probes immediately in parallel so Today's Pick & For You emit ASAP.
             var personalizedCacheKey = $"personalized_{dayKey}_{tag}";
             var personalizedLatestKey = $"personalized_latest_{tag}";
             var trendingCacheKey = $"rail_trending_{tag}";
@@ -477,7 +494,32 @@ namespace MALPlus.XShared.Comm.Discovery
             var cachedSpotTask = SafeRetrieveCacheAsync<HomeRail>(spotlightCacheKey);
             var cachedRiseTask = !forceRefresh ? SafeRetrieveCacheAsync<HomeRail>(risingCacheKey) : Task.FromResult<HomeCacheEnvelope<HomeRail>>(null);
 
-            await Task.WhenAll(cachedPersTask, cachedTrendTask, cachedSpotTask, cachedRiseTask).ConfigureAwait(false);
+            // 1. Instant local Continue Watching rail seeded with cached airing info so it doesn't reorder later
+            var continueRail = new HomeRail { Id = "continue", Items = new List<DiscoveryItem>() };
+            if (animeLibrary != null && animeLibrary.Count > 0)
+            {
+                var cachedAiring = await TryGetCachedLibraryAiringInfoAsync(animeLibrary).ConfigureAwait(false);
+                continueRail = BuildContinueWatchingRail(animeLibrary, cachedAiring.Count > 0 ? cachedAiring : null);
+                if (continueRail.Items.Count > 0)
+                    onRailReady?.Invoke(continueRail);
+            }
+
+            // 2. Emit cached Daily Gem immediately
+            var cachedGem = DiscoveryGemQuery.GetCachedGem();
+            if (cachedGem != null)
+            {
+                if (string.IsNullOrWhiteSpace(cachedGem.Synopsis) || cachedGem.Year <= 0 || cachedGem.AllEpisodes <= 0)
+                    await TryEnrichItemDetailsFromCacheOnlyAsync(cachedGem).ConfigureAwait(false);
+
+                if (!sequelGate.IsBlocked(cachedGem))
+                {
+                    TryClaimShown(cachedGem.Id);
+                    onDailyGemReady?.Invoke(cachedGem);
+                }
+            }
+
+            // 3. Emit Today's Pick & Picked For You as soon as personalized cache is ready (without waiting for Trending/Spotlight/Rising)
+            await cachedPersTask.ConfigureAwait(false);
             if (ct.IsCancellationRequested)
                 return;
 
@@ -503,18 +545,23 @@ namespace MALPlus.XShared.Comm.Discovery
             if (cachedPers?.Payload != null && (persFresh || persStale))
             {
                 FilterOutLibrary(cachedPers.Payload.ForYouItems, quickExcludeSet);
+                sequelGate.Filter(cachedPers.Payload.ForYouItems);
                 foreach (var r in cachedPers.Payload.AnchorRails)
+                {
                     FilterOutLibrary(r.Items, quickExcludeSet);
+                    sequelGate.Filter(r.Items);
+                }
 
                 if (cachedPers.Payload.ForYouItems.Count > 0)
                 {
                     preloadedPersonalized = cachedPers.Payload;
                     if (persFresh)
                     {
-                        var pick = cachedPers.Payload.ForYouItems[0];
+                        var pick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
+                                   ?? cachedPers.Payload.ForYouItems[0];
                         TryClaimShown(pick.Id);
                         emittedDailyPick = true;
-                        onDailyMatchReady?.Invoke(pick);
+                        await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
                     }
 
                     var forYouRailItems = DedupItems(cachedPers.Payload.ForYouItems, minCount: 6);
@@ -548,12 +595,13 @@ namespace MALPlus.XShared.Comm.Discovery
             }
 
             HomeRail preloadedTrending = null;
-            var cachedTrend = cachedTrendTask.Result;
+            var cachedTrend = await cachedTrendTask.ConfigureAwait(false);
             if (cachedTrend?.Payload != null && !forceRefresh)
             {
                 if ((DateTime.UtcNow - cachedTrend.FetchedUtc).TotalHours >= RailTtlHours)
                     trendStale = true;
                 FilterOutLibrary(cachedTrend.Payload.Items, quickExcludeSet);
+                sequelGate.Filter(cachedTrend.Payload.Items);
                 if (cachedTrend.Payload.Items.Count > 0)
                 {
                     preloadedTrending = cachedTrend.Payload;
@@ -567,7 +615,7 @@ namespace MALPlus.XShared.Comm.Discovery
             }
 
             HomeRail preloadedSpotlight = null;
-            var cachedSpot = cachedSpotTask.Result;
+            var cachedSpot = await cachedSpotTask.ConfigureAwait(false);
             var spotFresh = cachedSpot?.Payload != null && (DateTime.UtcNow - cachedSpot.FetchedUtc).TotalHours < DailyRailTtlHours;
             if (!spotFresh && !forceRefresh)
             {
@@ -581,6 +629,7 @@ namespace MALPlus.XShared.Comm.Discovery
             if (cachedSpot?.Payload != null && (spotFresh || spotStale))
             {
                 FilterOutLibrary(cachedSpot.Payload.Items, quickExcludeSet);
+                sequelGate.Filter(cachedSpot.Payload.Items);
                 if (cachedSpot.Payload.Items.Count > 0)
                 {
                     preloadedSpotlight = cachedSpot.Payload;
@@ -594,12 +643,13 @@ namespace MALPlus.XShared.Comm.Discovery
             }
 
             HomeRail preloadedRising = null;
-            var cachedRise = cachedRiseTask.Result;
+            var cachedRise = await cachedRiseTask.ConfigureAwait(false);
             if (cachedRise?.Payload != null && !forceRefresh)
             {
                 if ((DateTime.UtcNow - cachedRise.FetchedUtc).TotalHours >= RailTtlHours)
                     riseStale = true;
                 FilterOutLibrary(cachedRise.Payload.Items, quickExcludeSet);
+                sequelGate.Filter(cachedRise.Payload.Items);
                 if (cachedRise.Payload.Items.Count > 0)
                 {
                     preloadedRising = cachedRise.Payload;
@@ -623,11 +673,10 @@ namespace MALPlus.XShared.Comm.Discovery
                 {
                     try
                     {
-                        var gem = cachedGem ?? await DiscoveryGemQuery.GetAsync(quickExcludeSet).ConfigureAwait(false);
+                        var gem = cachedGem ?? await DiscoveryGemQuery.GetAsync(quickExcludeSet, sequelGate).ConfigureAwait(false);
                         if (gem == null || ct.IsCancellationRequested)
                             return null;
 
-                        TryClaimShown(gem.Id);
                         var hadSynopsis = !string.IsNullOrWhiteSpace(gem.Synopsis);
                         if (!hadSynopsis || gem.Year <= 0 || gem.AllEpisodes <= 0)
                         {
@@ -635,6 +684,14 @@ namespace MALPlus.XShared.Comm.Discovery
                             DiscoveryGemQuery.UpdateCachedGemMetadata(gem);
                         }
 
+                        if (gem.PrequelIds == null && !ct.IsCancellationRequested)
+                            await sequelGate.PrepareAsync(new[] { gem }, ct).ConfigureAwait(false);
+
+                        // A gem that is a later season still has to pass the same prerequisite.
+                        if (sequelGate.IsBlocked(gem))
+                            return null;
+
+                        TryClaimShown(gem.Id);
                         if (!ct.IsCancellationRequested && (cachedGem == null || !hadSynopsis))
                             onDailyGemReady?.Invoke(gem);
                         return gem;
@@ -656,7 +713,7 @@ namespace MALPlus.XShared.Comm.Discovery
             if (allRailsCached && !forceRefresh)
             {
                 // Still refresh the real airing badges silently without delaying initial render
-                if (continueRail.Items.Count > 0)
+                if (continueRail?.Items?.Count > 0)
                 {
                     _ = Task.Run(async () =>
                     {
@@ -687,19 +744,20 @@ namespace MALPlus.XShared.Comm.Discovery
                             var excl = prof?.ExcludeIds != null ? new HashSet<int>(prof.ExcludeIds) : quickExcludeSet;
                             if (persStale && prof?.Anchors?.Count > 0 && !ct.IsCancellationRequested)
                             {
-                                await BuildOrLoadPersonalizedRailsAsync(prof, excl, forYouReady =>
+                                await BuildOrLoadPersonalizedRailsAsync(prof, excl, sequelGate, forYouReady =>
                                 {
                                     if (ct.IsCancellationRequested || forYouReady == null || forYouReady.Count == 0)
                                         return;
-                                    onDailyMatchReady?.Invoke(forYouReady[0]);
+                                    var pick = TodayPickCache.Select(forYouReady) ?? forYouReady[0];
+                                    _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
                                 }, ct).ConfigureAwait(false);
                             }
                             if (trendStale && !ct.IsCancellationRequested)
-                                await BuildOrLoadTrendingRailAsync(excl, true, ct).ConfigureAwait(false);
+                                await BuildOrLoadTrendingRailAsync(excl, sequelGate, true, ct).ConfigureAwait(false);
                             if (spotStale && prof != null && !ct.IsCancellationRequested)
-                                await BuildOrLoadRotatingSpotlightRailAsync(prof, excl, ct).ConfigureAwait(false);
+                                await BuildOrLoadRotatingSpotlightRailAsync(prof, excl, sequelGate, ct).ConfigureAwait(false);
                             if (riseStale && prof != null && !ct.IsCancellationRequested)
-                                await BuildOrLoadRisingGemsRailAsync(prof, excl, true, ct).ConfigureAwait(false);
+                                await BuildOrLoadRisingGemsRailAsync(prof, excl, sequelGate, true, ct).ConfigureAwait(false);
                         }
                         catch { }
                     }, ct);
@@ -727,6 +785,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     personalized = await BuildOrLoadPersonalizedRailsAsync(
                         profile,
                         excludeSet,
+                        sequelGate,
                         forYouReady =>
                         {
                             if (ct.IsCancellationRequested || forYouReady == null || forYouReady.Count == 0)
@@ -734,9 +793,9 @@ namespace MALPlus.XShared.Comm.Discovery
                             if (!emittedDailyPick)
                             {
                                 emittedDailyPick = true;
-                                var pick = forYouReady[0];
+                                var pick = TodayPickCache.Select(forYouReady) ?? forYouReady[0];
                                 TryClaimShown(pick.Id);
-                                onDailyMatchReady?.Invoke(pick);
+                                _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
                             }
                             if (!emittedPickedForYou)
                             {
@@ -786,7 +845,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 return;
 
             // 5. Launch remaining non-cached rails + Airing Today in parallel
-            var airingTask = continueRail.Items.Count > 0
+            var airingTask = continueRail?.Items?.Count > 0
                 ? Task.Run(async () =>
                 {
                     var airing = await TryGetLibraryAiringInfoAsync(animeLibrary, ct).ConfigureAwait(false);
@@ -801,29 +860,27 @@ namespace MALPlus.XShared.Comm.Discovery
 
             var trendingTask = preloadedTrending != null
                 ? Task.FromResult(preloadedTrending)
-                : BuildOrLoadTrendingRailAsync(excludeSet, forceRefresh, ct);
+                : BuildOrLoadTrendingRailAsync(excludeSet, sequelGate, forceRefresh, ct);
 
             var spotlightTask = preloadedSpotlight != null
                 ? Task.FromResult(preloadedSpotlight)
-                : BuildOrLoadRotatingSpotlightRailAsync(profile ?? new UserTasteProfile { ExcludeIds = excludeSet.ToList() }, excludeSet, ct);
+                : BuildOrLoadRotatingSpotlightRailAsync(profile ?? new UserTasteProfile { ExcludeIds = excludeSet.ToList() }, excludeSet, sequelGate, ct);
 
             var risingTask = preloadedRising != null
                 ? Task.FromResult(preloadedRising)
-                : BuildOrLoadRisingGemsRailAsync(profile ?? new UserTasteProfile { ExcludeIds = excludeSet.ToList() }, excludeSet, forceRefresh, ct);
+                : BuildOrLoadRisingGemsRailAsync(profile ?? new UserTasteProfile { ExcludeIds = excludeSet.ToList() }, excludeSet, sequelGate, forceRefresh, ct);
 
             if (preloadedTrending == null)
             {
                 var trendingRail = await trendingTask.ConfigureAwait(false);
                 if (!ct.IsCancellationRequested && trendingRail != null && trendingRail.Items.Count > 0)
                 {
+                    sequelGate.Filter(trendingRail.Items);
+
                     if (!emittedDailyPick)
                     {
-                        emittedDailyPick = true;
-                        var fallbackPick = trendingRail.Items[0];
-                        fallbackPick.ReasonBadge = "TODAY'S TOP";
-                        await TryEnrichItemDetailsAsync(fallbackPick, ct).ConfigureAwait(false);
-                        TryClaimShown(fallbackPick.Id);
-                        onDailyMatchReady?.Invoke(fallbackPick);
+                        emittedDailyPick = await TryEmitTrendingFallbackDailyPickAsync(
+                            trendingRail.Items, sequelGate, TryClaimShown, onDailyMatchReady, ct).ConfigureAwait(false);
                     }
 
                     trendingRail.Items = DedupItems(trendingRail.Items, minCount: 6);
@@ -836,11 +893,8 @@ namespace MALPlus.XShared.Comm.Discovery
             }
             else if (!emittedDailyPick && preloadedTrending.Items.Count > 0 && !ct.IsCancellationRequested)
             {
-                emittedDailyPick = true;
-                var fallbackPick = preloadedTrending.Items[0];
-                fallbackPick.ReasonBadge = "TODAY'S TOP";
-                await TryEnrichItemDetailsAsync(fallbackPick, ct).ConfigureAwait(false);
-                onDailyMatchReady?.Invoke(fallbackPick);
+                emittedDailyPick = await TryEmitTrendingFallbackDailyPickAsync(
+                    preloadedTrending.Items, sequelGate, TryClaimShown, onDailyMatchReady, ct).ConfigureAwait(false);
             }
 
             if (preloadedSpotlight == null)
@@ -848,6 +902,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 var spotlightRail = await spotlightTask.ConfigureAwait(false);
                 if (!ct.IsCancellationRequested && spotlightRail != null && spotlightRail.Items.Count > 0)
                 {
+                    sequelGate.Filter(spotlightRail.Items);
                     spotlightRail.Items = DedupItems(spotlightRail.Items, minCount: 6);
                     if (spotlightRail.Items.Count > 0)
                     {
@@ -862,6 +917,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 var risingRail = await risingTask.ConfigureAwait(false);
                 if (!ct.IsCancellationRequested && risingRail != null && risingRail.Items.Count > 0)
                 {
+                    sequelGate.Filter(risingRail.Items);
                     risingRail.Items = DedupItems(risingRail.Items, minCount: 6);
                     if (risingRail.Items.Count > 0)
                     {
@@ -873,6 +929,41 @@ namespace MALPlus.XShared.Comm.Discovery
 
             await airingTask.ConfigureAwait(false);
         }, ct);
+
+        private static async Task<bool> TryEmitTrendingFallbackDailyPickAsync(
+            List<DiscoveryItem> items,
+            DiscoverySequelGate sequelGate,
+            Func<int, bool> tryClaimShown,
+            Action<DiscoveryItem> onDailyMatchReady,
+            CancellationToken ct)
+        {
+            if (items == null || items.Count == 0 || ct.IsCancellationRequested)
+                return false;
+
+            var lockedId = TodayPickCache.GetLockedPickIdForToday();
+            var ordered = lockedId > 0
+                ? items.OrderByDescending(i => i.Id == lockedId).ToList()
+                : items.ToList();
+
+            foreach (var candidate in ordered)
+            {
+                await TryEnrichItemDetailsAsync(candidate, ct).ConfigureAwait(false);
+                if (sequelGate.IsBlocked(candidate))
+                {
+                    items.Remove(candidate);
+                    continue;
+                }
+                if (candidate.Id != lockedId && TodayPickCache.IsOnCooldown(candidate.Id))
+                    continue;
+
+                candidate.ReasonBadge = "TODAY'S TOP";
+                tryClaimShown?.Invoke(candidate.Id);
+                await EmitDailyPickAsync(candidate, onDailyMatchReady, ct).ConfigureAwait(false);
+                return true;
+            }
+
+            return false;
+        }
 
         private static async Task<HomeCacheEnvelope<T>> SafeRetrieveCacheAsync<T>(string cacheKey)
         {
@@ -1225,12 +1316,15 @@ namespace MALPlus.XShared.Comm.Discovery
         private static async Task<HomePersonalizedResult> BuildOrLoadPersonalizedRailsAsync(
             UserTasteProfile profile,
             HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate,
             Action<List<DiscoveryItem>> onForYouReady,
             CancellationToken ct)
         {
             var tag = CurrentCacheTag();
             var dayKey = CurrentDayKey();
             var cacheKey = $"personalized_{dayKey}_{tag}";
+            sequelGate ??= DiscoverySequelGate.Empty;
+
             // Daily-locked picks stay unchanged across manual pull-to-refresh and roll over once at 0:00 local time
             try
             {
@@ -1238,8 +1332,12 @@ namespace MALPlus.XShared.Comm.Discovery
                 if (cached?.Payload != null && (DateTime.UtcNow - cached.FetchedUtc).TotalHours < DailyRailTtlHours)
                 {
                     FilterOutLibrary(cached.Payload.ForYouItems, excludeIds);
+                    sequelGate.Filter(cached.Payload.ForYouItems);
                     foreach (var r in cached.Payload.AnchorRails)
+                    {
                         FilterOutLibrary(r.Items, excludeIds);
+                        sequelGate.Filter(r.Items);
+                    }
                     onForYouReady?.Invoke(cached.Payload.ForYouItems);
                     return cached.Payload;
                 }
@@ -1282,6 +1380,13 @@ namespace MALPlus.XShared.Comm.Discovery
                     var item = pair.Value.Item;
                     var votes = Math.Max(1, pair.Value.Votes);
                     if (excludeIds.Contains(item.Id) || string.IsNullOrEmpty(item.ImgUrl) || string.IsNullOrEmpty(item.Title))
+                        continue;
+                    if (IsNonWatchableCandidate(item))
+                        continue;
+                    // Cheap title pass first: it keeps obvious later seasons out of the candidate
+                    // pool before the batch enrichment spends a slot on them. Relations refine it
+                    // once the full payload arrives.
+                    if (sequelGate.IsBlocked(item))
                         continue;
 
                     list.Add((item, votes));
@@ -1327,6 +1432,14 @@ namespace MALPlus.XShared.Comm.Discovery
 
                 if (enrichMap.TryGetValue(item.Id, out var full) && full != null)
                     MergeFullMetadata(item, full);
+
+                if (IsNonWatchableCandidate(item))
+                    continue;
+
+                // Now that the full payload may have supplied PrequelIds, check the exact
+                // predecessor rather than only the title marker.
+                if (sequelGate.IsBlocked(item))
+                    continue;
 
                 double score = entry.RawScore;
                 if (entry.HitAnchors.Count > 1)
@@ -1415,6 +1528,13 @@ namespace MALPlus.XShared.Comm.Discovery
                     if (!perAnchorPools.TryGetValue(anchor.MalId, out var ap) || ap.Pool.Count < 3)
                         continue;
 
+                    // The first candidates may not have been part of the 25 enriched for Picked
+                    // For You. Fetch their relations before the rail is built so the gate can
+                    // judge the exact prequel instead of only the title marker.
+                    if (!ct.IsCancellationRequested)
+                        await sequelGate.PrepareAsync(
+                            ap.Pool.Take(24).Select(x => x.Item).ToList(), ct);
+
                     var anchorGenre = profile.AnchorPrimaryGenres != null &&
                                       profile.AnchorPrimaryGenres.TryGetValue(anchor.MalId, out var ag)
                         ? ag
@@ -1423,18 +1543,22 @@ namespace MALPlus.XShared.Comm.Discovery
                         continue;
 
                     var railItems = new List<DiscoveryItem>();
-                    var localFranchises = new HashSet<string>(anchorFranchiseKeys, StringComparer.OrdinalIgnoreCase);
                     var missingRailIds = new List<int>();
 
                     foreach (var cand in ap.Pool)
                     {
                         if (heroUsedIds.Contains(cand.Item.Id) && railItems.Count < 3)
                             continue;
+                        if (sequelGate.IsBlocked(cand.Item))
+                            continue;
                         var fk = GetFranchiseKey(cand.Item.Title);
-                        if (!string.IsNullOrEmpty(fk) && localFranchises.Contains(fk))
+                        // One shared franchise set across Picked For You and every anchor rail, so a
+                        // franchise can never reappear in a later rail just because the rail reset
+                        // its own local set.
+                        if (!string.IsNullOrEmpty(fk) && seenFranchises.Contains(fk))
                             continue;
                         if (!string.IsNullOrEmpty(fk))
-                            localFranchises.Add(fk);
+                            seenFranchises.Add(fk);
 
                         var clone = CloneItem(cand.Item);
                         if (enrichMap.TryGetValue(clone.Id, out var full) && full != null)
@@ -1458,6 +1582,10 @@ namespace MALPlus.XShared.Comm.Discovery
                                 MergeFullMetadata(ri, f);
                         }
                     }
+
+                    // A relation that only arrived with the second batch can still turn an
+                    // accepted candidate into a blocked sequel.
+                    sequelGate.Filter(railItems);
 
                     if (railItems.Count >= 3)
                     {
@@ -1570,8 +1698,13 @@ namespace MALPlus.XShared.Comm.Discovery
             return votes > 0 ? $"{votes} community picks" : "Recommended";
         }
 
-        private static async Task<HomeRail> BuildOrLoadTrendingRailAsync(HashSet<int> excludeIds, bool forceRefresh, CancellationToken ct)
+        private static async Task<HomeRail> BuildOrLoadTrendingRailAsync(
+            HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate,
+            bool forceRefresh,
+            CancellationToken ct)
         {
+            sequelGate ??= DiscoverySequelGate.Empty;
             var tag = CurrentCacheTag();
             var cacheKey = $"rail_trending_{tag}";
             if (!forceRefresh)
@@ -1600,20 +1733,12 @@ namespace MALPlus.XShared.Comm.Discovery
                     item.ReasonBadge = null;
                     item.Subtitle = null;
                     filtered.Add(item);
-                    if (filtered.Count >= 20)
-                        break;
                 }
 
-                if (filtered.Count < 6)
-                {
-                    filtered.Clear();
-                    foreach (var item in rawItems.Take(20))
-                    {
-                        item.ReasonBadge = null;
-                        item.Subtitle = null;
-                        filtered.Add(item);
-                    }
-                }
+                await sequelGate.PrepareAsync(filtered, ct).ConfigureAwait(false);
+                sequelGate.Filter(filtered);
+                if (filtered.Count > 20)
+                    filtered = filtered.Take(20).ToList();
             }
 
             var rail = new HomeRail
@@ -1647,8 +1772,10 @@ namespace MALPlus.XShared.Comm.Discovery
         private static async Task<HomeRail> BuildOrLoadRotatingSpotlightRailAsync(
             UserTasteProfile profile,
             HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate,
             CancellationToken ct)
         {
+            sequelGate ??= DiscoverySequelGate.Empty;
             var tag = CurrentCacheTag();
             var dayKey = CurrentDayKey();
             var cacheKey = $"rail_spotlight_{dayKey}_{tag}";
@@ -1678,6 +1805,12 @@ namespace MALPlus.XShared.Comm.Discovery
                     2 => await TryBuildSeasonSpotlightRailAsync(excludeIds, ct),
                     _ => await TryBuildFormatSpotlightRailAsync(profile, excludeIds, cycleIndex, ct)
                 };
+
+                if (rail?.Items != null && rail.Items.Count > 0)
+                {
+                    await sequelGate.PrepareAsync(rail.Items, ct).ConfigureAwait(false);
+                    sequelGate.Filter(rail.Items);
+                }
 
                 if (rail != null && rail.Items.Count >= 4)
                     break;
@@ -1723,6 +1856,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 "limit=25"
             };
             AppendExcludeParams(queryParts, profile, genreId);
+            AppendCatalogExclusions(queryParts);
 
             var items = await FetchCatalogItemsAsync(string.Join("&", queryParts), excludeIds, item =>
             {
@@ -1764,6 +1898,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 "limit=25"
             };
             AppendExcludeParams(queryParts, profile, skipGenreId: null);
+            AppendCatalogExclusions(queryParts);
 
             var items = await FetchCatalogItemsAsync(string.Join("&", queryParts), excludeIds, item =>
             {
@@ -1785,8 +1920,16 @@ namespace MALPlus.XShared.Comm.Discovery
             HashSet<int> excludeIds,
             CancellationToken ct)
         {
+            var queryParts = new List<string>
+            {
+                "order_by=score",
+                "sort=desc",
+                "limit=25"
+            };
+            AppendCatalogExclusions(queryParts);
+
             var items = await FetchCatalogItemsAsync(
-                "seasons/now?order_by=score&sort=desc&limit=25",
+                "seasons/now?" + string.Join("&", queryParts),
                 excludeIds,
                 item =>
                 {
@@ -1823,6 +1966,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 movies ? "limit=25" : "limit=40"
             };
             AppendExcludeParams(queryParts, profile, skipGenreId: null);
+            AppendCatalogExclusions(queryParts);
 
             var fetched = await FetchCatalogItemsAsync(string.Join("&", queryParts), excludeIds, item =>
             {
@@ -1847,9 +1991,11 @@ namespace MALPlus.XShared.Comm.Discovery
         private static async Task<HomeRail> BuildOrLoadRisingGemsRailAsync(
             UserTasteProfile profile,
             HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate,
             bool forceRefresh,
             CancellationToken ct)
         {
+            sequelGate ??= DiscoverySequelGate.Empty;
             var tag = CurrentCacheTag();
             var cacheKey = $"rail_rising_{tag}";
             if (!forceRefresh)
@@ -1875,6 +2021,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 "limit=25"
             };
             AppendExcludeParams(queryParts, profile, skipGenreId: null);
+            AppendCatalogExclusions(queryParts, includeStatusExclude: false);
 
             var rawMomentum = await FetchCatalogItemsAsync(string.Join("&", queryParts), excludeIds, item =>
             {
@@ -1900,6 +2047,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     "limit=25"
                 };
                 AppendExcludeParams(fallbackParts, profile, skipGenreId: null);
+                AppendCatalogExclusions(fallbackParts, includeStatusExclude: false);
                 var fallback = await FetchCatalogItemsAsync(string.Join("&", fallbackParts), excludeIds, item =>
                 {
                     item.ReasonBadge = null;
@@ -1908,6 +2056,12 @@ namespace MALPlus.XShared.Comm.Discovery
 
                 var hiddenFallback = fallback.Where(i => i.Members <= 0 || i.Members <= 180_000).Take(20).ToList();
                 items = hiddenFallback.Count > 0 ? hiddenFallback : fallback.Take(20).ToList();
+            }
+
+            if (items.Count > 0 && !ct.IsCancellationRequested)
+            {
+                await sequelGate.PrepareAsync(items, ct).ConfigureAwait(false);
+                sequelGate.Filter(items);
             }
 
             var rail = new HomeRail
@@ -1928,6 +2082,17 @@ namespace MALPlus.XShared.Comm.Discovery
                 catch { }
             }
             return rail;
+        }
+
+        private static void AppendCatalogExclusions(List<string> queryParts, bool includeStatusExclude = true)
+        {
+            // Music clips, commercials and PVs are not series: asking for them only spends pages
+            // that the client then throws away. Not-yet-aired entries do not belong in a rail of
+            // things the reader can watch now, but Rising Gems opts out of that half because it is
+            // meant to surface new seasons before they have a long score history.
+            queryParts.Add(CatalogTypeExclude);
+            if (includeStatusExclude)
+                queryParts.Add(CatalogStatusExclude);
         }
 
         private static void AppendExcludeParams(List<string> queryParts, UserTasteProfile profile, int? skipGenreId)
@@ -2181,7 +2346,7 @@ namespace MALPlus.XShared.Comm.Discovery
             catch { }
         }
 
-        private static async Task<Dictionary<int, AnimeGeneralDetailsData>> BatchFetchFullDetailsAsync(
+        internal static async Task<Dictionary<int, AnimeGeneralDetailsData>> BatchFetchFullDetailsAsync(
             List<int> ids,
             Dictionary<string, int> studioIdMap)
         {
@@ -2195,8 +2360,8 @@ namespace MALPlus.XShared.Comm.Discovery
                 var first = chunk[0];
                 var others = chunk.Skip(1).ToList();
                 var endpoint = others.Count > 0
-                    ? $"anime/{first}/full?ids={string.Join(",", others)}"
-                    : $"anime/{first}/full";
+                    ? $"anime/{first}/full?include=relations&ids={string.Join(",", others)}"
+                    : $"anime/{first}/full?include=relations";
 
                 try
                 {
@@ -2244,7 +2409,8 @@ namespace MALPlus.XShared.Comm.Discovery
                             StartDate = year > 0 ? year.ToString(CultureInfo.InvariantCulture) : null,
                             Genres = ReadNameArray(entry, "genres", null),
                             Themes = ReadNameArray(entry, "themes", null),
-                            Studios = studioNames
+                            Studios = studioNames,
+                            PrequelIds = ReadPrequelIds(entry)
                         };
                         if (entry.TryGetProperty("images", out var imgs) && imgs.TryGetProperty("jpg", out var jpg))
                         {
@@ -2284,6 +2450,78 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
             }
             return list;
+        }
+
+        /// <summary>
+        ///     MAL ids Tenrai lists as this entry's prequels. Null when the payload has no
+        ///     <c>relations</c> block at all (unknown), empty when it has one but no prequel.
+        /// </summary>
+        private static List<int> ReadPrequelIds(JsonElement entry)
+        {
+            if (!entry.TryGetProperty("relations", out var relations) ||
+                relations.ValueKind != JsonValueKind.Array)
+                return null;
+
+            var ids = new List<int>();
+            foreach (var relation in relations.EnumerateArray())
+            {
+                if (relation.ValueKind != JsonValueKind.Object)
+                    continue;
+                if (!relation.TryGetProperty("relation", out var relationProp) ||
+                    relationProp.ValueKind != JsonValueKind.String)
+                    continue;
+                var relName = relationProp.GetString();
+                // Require the direct prequel, and also treat "Full story" as a prerequisite so
+                // summary/recap entries are never recommended before the main series.
+                if (!string.Equals(relName, "Prequel", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(relName, "Full story", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!relation.TryGetProperty("entry", out var entryProp))
+                    continue;
+
+                if (entryProp.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var related in entryProp.EnumerateArray())
+                        AddPrequelId(related, ids);
+                }
+                else
+                {
+                    AddPrequelId(entryProp, ids);
+                }
+            }
+
+            return ids;
+        }
+
+        private static void AddPrequelId(JsonElement entry, List<int> ids)
+        {
+            if (entry.ValueKind != JsonValueKind.Object)
+                return;
+            if (!entry.TryGetProperty("type", out var typeProp) ||
+                typeProp.ValueKind != JsonValueKind.String ||
+                !string.Equals(typeProp.GetString(), "anime", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            // Include TV, Movie, ONA and OVA (OVAs are often main instalments in franchises like
+            // Gundam Unicorn -> Narrative or Legend of the Galactic Heroes). Exclude Special/Music/CM/PV.
+            if (entry.TryGetProperty("media_type", out var mediaProp) &&
+                mediaProp.ValueKind == JsonValueKind.String)
+            {
+                var mediaType = mediaProp.GetString();
+                var isMain = string.Equals(mediaType, "TV", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(mediaType, "Movie", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(mediaType, "ONA", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(mediaType, "OVA", StringComparison.OrdinalIgnoreCase);
+                if (!isMain)
+                    return;
+            }
+
+            if (!entry.TryGetProperty("mal_id", out var idProp) || idProp.ValueKind != JsonValueKind.Number)
+                return;
+
+            var id = idProp.GetInt32();
+            if (id > 0 && !ids.Contains(id))
+                ids.Add(id);
         }
 
         private static int ReadEntryYear(JsonElement entry)
@@ -2334,6 +2572,8 @@ namespace MALPlus.XShared.Comm.Discovery
                 target.Genres = full.Genres;
             if ((target.Studios == null || target.Studios.Count == 0) && full.Studios?.Count > 0)
                 target.Studios = full.Studios;
+            if (target.PrequelIds == null && full.PrequelIds != null)
+                target.PrequelIds = full.PrequelIds;
         }
 
         private static async Task<Dictionary<int, (DiscoveryItem Item, int Votes)>> ReadAnchorRecommendationsAsync(int malId)
@@ -2387,6 +2627,24 @@ namespace MALPlus.XShared.Comm.Discovery
             }
         }
 
+        private static bool IsNonWatchableCandidate(DiscoveryItem item)
+        {
+            if (item == null)
+                return true;
+            if (!string.IsNullOrEmpty(item.Type))
+            {
+                var t = item.Type.Trim();
+                if (t.Equals("Music", StringComparison.OrdinalIgnoreCase) ||
+                    t.Equals("CM", StringComparison.OrdinalIgnoreCase) ||
+                    t.Equals("PV", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            if (!string.IsNullOrEmpty(item.Status) &&
+                item.Status.Equals("Not yet aired", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return false;
+        }
+
         private static void FilterOutLibrary(List<DiscoveryItem> items, HashSet<int> excludeIds)
         {
             if (items == null || excludeIds == null || excludeIds.Count == 0)
@@ -2415,10 +2673,16 @@ namespace MALPlus.XShared.Comm.Discovery
             AirStartDate = src.AirStartDate,
             Status = src.Status,
             ThemeUrl = src.ThemeUrl,
-            ReasonBadge = src.ReasonBadge
+            ReasonBadge = src.ReasonBadge,
+            PrequelIds = src.PrequelIds != null ? new List<int>(src.PrequelIds) : null
         };
 
-        private static string GetFranchiseKey(string title)
+        /// <summary>
+        ///     Normalizes titles to a clean franchise base key, collapsing sequels and their
+        ///     markers. Used both for cross-rail deduplication and as the fallback key when an
+        ///     entry has no relations payload.
+        /// </summary>
+        internal static string GetFranchiseKey(string title)
         {
             if (string.IsNullOrWhiteSpace(title))
                 return string.Empty;
@@ -2432,9 +2696,14 @@ namespace MALPlus.XShared.Comm.Discovery
             if (dashIdx > 0)
                 t = t.Substring(0, dashIdx);
 
-            t = Regex.Replace(t, @"(?i)\s+(?:part|season|s)\s*\d+.*$", "");
+            t = Regex.Replace(t, @"\s*[\(\[]\s*(?:19|20)\d{2}\s*[\)\]]", "");
+            t = Regex.Replace(t, @"(?i)\s+(?:part|season|s|cour)\s*\d+.*$", "");
             t = Regex.Replace(t, @"(?i)\s+\d+(?:st|nd|rd|th)?\s+season.*$", "");
-            t = Regex.Replace(t, @"(?i)\s+(?:2nd|3rd|4th|5th|final|kanketsu).*$", "");
+            t = Regex.Replace(t, @"(?i)\s+(?:2nd|3rd|4th|5th|6th|7th|8th|9th|10th|final|kanketsu).*$", "");
+            // Roman instalment markers ("Mushoku Tensei II", "Overlord IV") belong to the
+            // instalment, not to the franchise name.
+            t = Regex.Replace(t, @"\s+(?:VIII|VII|III|II|IX|IV|VI|V|X)$", "",
+                RegexOptions.IgnoreCase);
             t = Regex.Replace(t, @"\s+\d+$", "");
             return t.Trim().ToLowerInvariant();
         }

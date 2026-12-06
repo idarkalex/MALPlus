@@ -4,8 +4,8 @@
              xmlns:controls="clr-namespace:MALPlus.Controls"
              x:Class="MALPlus.Views.MainTabsPage"
              BackgroundColor="{DynamicResource EmBackground}">
-    <Grid RowDefinitions="*,Auto" RowSpacing="0">
-        <Grid x:Name="TabsHost" Grid.Row="0" />
+    <Grid RowDefinitions="*,Auto" RowSpacing="0" SafeAreaEdges="Container,None,Container,Container">
+        <Grid x:Name="TabsHost" Grid.Row="0" SafeAreaEdges="None" />
         <controls:BottomNavBar x:Name="RootBottomNav" Grid.Row="1" />
     </Grid>
 </ContentPage>

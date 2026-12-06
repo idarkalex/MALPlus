@@ -171,6 +171,15 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         // which is everything the hero puts on screen.
         await LoadAnimeAsync();
 
+        _currentThemeRequest = new ThemeRequest(
+            MalId,
+            IsOpening,
+            1,
+            AnimeThemesHelper.BuildOpEdSearchQuery(SongLine),
+            AnimeThemesHelper.ExtractOpEdSong(SongLine),
+            SongLine);
+        _themeFallbackAttempted = false;
+        HideFallbackNotice();
         PlayMediaUrl(Url);
     }
 
@@ -186,6 +195,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         VideoFrame.IsVisible = true;
         VideoFailed.IsVisible = false;
 
+        CancelPendingRetries();
         VideoWebViewHelper.BackHandler = OnVideoBackPressed;
         MainActivity.ArmVideoBackCallback();
 
@@ -209,12 +219,15 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
 
     private void OnDirectVideoFailed(object sender, string reason)
     {
-        global::Android.Util.Log.Warn("MALPlus RandomTheme", "direct media failed: " + reason);
+        MALPlus.Services.AppLog.Warn("Themes", $"direct playback failed malId={(_currentThemeRequest?.MalId ?? 0)} reason={reason}");
         StopDirectMedia();
-        OnVideoPlaybackError(_currentVideoUrl);
+        _ = FallbackToYouTubeAsync($"direct:{reason}");
     }
 
     private VideoPlayerSession _player;
+    private ThemeRequest _currentThemeRequest;
+    private bool _themeFallbackAttempted;
+    private CancellationTokenSource _fallbackNoticeCts;
 
     /// <summary>
     ///     Keeps the player box at 16:9, which is the shape of every one of these files.
@@ -257,6 +270,77 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
 
     private readonly VideoRetryPolicy _videoRetry = new();
 
+    private void ShowFallbackNotice(ThemeSource source)
+    {
+        if (FallbackNotice == null)
+            return;
+        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
+        _fallbackNoticeCts = new CancellationTokenSource();
+        var token = _fallbackNoticeCts.Token;
+        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
+            ? "AnimeThemes is unavailable. Showing YouTube search results."
+            : "AnimeThemes is unavailable. Using YouTube instead.";
+        FallbackNotice.IsVisible = true;
+        _ = HideFallbackNoticeAfterDelayAsync(token);
+    }
+
+    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(5000, token);
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (!token.IsCancellationRequested && FallbackNotice != null)
+                    FallbackNotice.IsVisible = false;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void HideFallbackNotice()
+    {
+        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
+        _fallbackNoticeCts = null;
+        if (FallbackNotice != null)
+            FallbackNotice.IsVisible = false;
+    }
+
+    private async Task FallbackToYouTubeAsync(string reason)
+    {
+        if (_themeFallbackAttempted || _currentThemeRequest == null)
+            return;
+        _themeFallbackAttempted = true;
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
+
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        if (!string.IsNullOrEmpty(alternative.Url))
+        {
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
+            PlayMediaUrl(alternative.Url);
+            return;
+        }
+
+        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
+        {
+            await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(resolution.Url))
+        {
+            if (resolution.IsFallback)
+                ShowFallbackNotice(resolution.Source);
+            PlayMediaUrl(resolution.Url);
+            return;
+        }
+
+        VideoFailed.IsVisible = true;
+    }
+
     /// <summary>
     ///     A theme was refused. Asked for again after a wait, so a temporary refusal from the origin
     ///     resolves itself instead of leaving an empty frame behind a random theme.
@@ -274,6 +358,12 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
             var delay = _videoRetry.DelayFor(url);
             if (!delay.HasValue)
             {
+                if (VideoWebViewHelper.IsDirectMedia(url))
+                {
+                    _ = FallbackToYouTubeAsync($"webview:{url}");
+                    return;
+                }
+
                 VideoFailed.IsVisible = true;
                 return;
             }
@@ -398,30 +488,36 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
     {
         try
         {
-            var url = await Task.Run(async () =>
+            var request = new ThemeRequest(
+                MalId,
+                IsOpening,
+                1,
+                AnimeThemesHelper.BuildOpEdSearchQuery(SongLine),
+                AnimeThemesHelper.ExtractOpEdSong(SongLine),
+                SongLine);
+            _currentThemeRequest = request;
+            _themeFallbackAttempted = false;
+            HideFallbackNotice();
+
+            var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
+            if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
             {
-                var themes = await AnimeThemesHelper.GetThemesAsync(MalId);
-                var match = AnimeThemesHelper.FindMatch(themes, IsOpening, 1,
-                    AnimeThemesHelper.BuildOpEdSearchQuery(SongLine),
-                    AnimeThemesHelper.ExtractOpEdSong(SongLine), SongLine);
-                if (!string.IsNullOrEmpty(match?.Url))
-                    return match.Url;
-
-                var videoId = await VideoWebViewHelper.SearchYouTubeVideoId(SongLine);
-                if (!string.IsNullOrEmpty(videoId))
-                    return $"https://www.youtube.com/watch?v={videoId}";
-
-                return null;
-            });
-
-            if (!string.IsNullOrEmpty(url))
-            {
-                PlayMediaUrl(url);
+                MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={MalId} reason={resolution.Reason}");
+                await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
                 return;
             }
 
-            PlayMediaUrl("https://www.youtube.com/results?search_query=" +
-                         System.Net.WebUtility.UrlEncode(SongLine));
+            if (!string.IsNullOrEmpty(resolution.Url))
+            {
+                if (resolution.IsFallback)
+                    ShowFallbackNotice(resolution.Source);
+                PlayMediaUrl(resolution.Url);
+                return;
+            }
+
+            await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(
+                new Uri("https://www.youtube.com/results?search_query=" +
+                        System.Net.WebUtility.UrlEncode(SongLine)));
         }
         catch (Exception ex)
         {
@@ -473,6 +569,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
             _player?.Close();
             if (VideoFailed != null)
                 VideoFailed.IsVisible = false;
+            HideFallbackNotice();
 
             var theme = await AnimeThemesHelper.GetRandomThemeAsync();
             if (string.IsNullOrEmpty(theme?.Url))
@@ -501,6 +598,14 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
                 Raise(name);
 
             await LoadAnimeAsync();
+            _currentThemeRequest = new ThemeRequest(
+                MalId,
+                IsOpening,
+                1,
+                AnimeThemesHelper.BuildOpEdSearchQuery(SongLine),
+                AnimeThemesHelper.ExtractOpEdSong(SongLine),
+                SongLine);
+            _themeFallbackAttempted = false;
             PlayMediaUrl(Url);
         }
         catch (Exception ex)
@@ -535,6 +640,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         CancelPendingRetries();
         StopDirectMedia();
         _player?.Close();
+        HideFallbackNotice();
         _ = Shell.Current.GoToAsync("..");
     }
 
@@ -559,5 +665,6 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         StopDirectMedia();
         _player?.Close();
         _player?.Dispose();
+        HideFallbackNotice();
     }
 }

@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using MALPlus.Converters;
+using MALPlus.Models.Enums;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using Microsoft.Maui.Controls.Shapes;
@@ -56,6 +57,26 @@ public partial class AnimePosterCard : ContentView
         set => SetValue(QuickStepPreviewProperty, value);
     }
 
+    public static readonly BindableProperty CenterTitleProperty =
+        BindableProperty.Create(nameof(CenterTitle), typeof(bool), typeof(AnimePosterCard), false,
+            propertyChanged: (b, _, _) => ((AnimePosterCard)b).UpdateTitleAlignment());
+
+    public bool CenterTitle
+    {
+        get => (bool)GetValue(CenterTitleProperty);
+        set => SetValue(CenterTitleProperty, value);
+    }
+
+    public static readonly BindableProperty PreviewProgressFractionProperty =
+        BindableProperty.Create(nameof(PreviewProgressFraction), typeof(double), typeof(AnimePosterCard), -1d,
+            propertyChanged: (b, _, _) => ((AnimePosterCard)b).UpdateProgressBar());
+
+    public double PreviewProgressFraction
+    {
+        get => (double)GetValue(PreviewProgressFractionProperty);
+        set => SetValue(PreviewProgressFractionProperty, value);
+    }
+
     private static void OnPosterUrlChanged(BindableObject bindable, object oldValue, object newValue)
     {
         ((AnimePosterCard)bindable).UpdatePosterImage(newValue as string);
@@ -100,6 +121,7 @@ public partial class AnimePosterCard : ContentView
         }
 
         UpdateQuickStepButtons();
+        UpdateProgressBar();
         UpdateLeftChipsPosition();
         UpdateTopRightBadgesVisibility();
         UpdateIndicatorsPosition();
@@ -128,9 +150,14 @@ public partial class AnimePosterCard : ContentView
             e.PropertyName == nameof(AnimeItemViewModel.IncrementEpsVisibility) ||
             e.PropertyName == nameof(AnimeItemViewModel.DecrementEpsVisibility) ||
             e.PropertyName == nameof(AnimeItemViewModel.MyStatus) ||
-            e.PropertyName == nameof(AnimeItemViewModel.IsOnMyList))
+            e.PropertyName == nameof(AnimeItemViewModel.IsOnMyList) ||
+            e.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeMain))
         {
-            MainThread.BeginInvokeOnMainThread(UpdateQuickStepButtons);
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                UpdateQuickStepButtons();
+                UpdateProgressBar();
+            });
         }
         else if (e.PropertyName == nameof(AnimeItemViewModel.HasTags) ||
                  e.PropertyName == nameof(AnimeItemViewModel.HasNote) ||
@@ -650,9 +677,13 @@ public partial class AnimePosterCard : ContentView
         Settings.PosterTitleBelowChanged += OnPosterTitleBelowChanged;
         Settings.PosterQuickStepModeChanged -= OnPosterQuickStepModeChanged;
         Settings.PosterQuickStepModeChanged += OnPosterQuickStepModeChanged;
+        Settings.ShowPosterProgressBarChanged -= OnShowPosterProgressBarChanged;
+        Settings.ShowPosterProgressBarChanged += OnShowPosterProgressBarChanged;
         UpdateTitlePlacement();
+        UpdateTitleAlignment();
         ApplyCornerRadius();
         UpdateQuickStepButtons();
+        UpdateProgressBar();
         UpdateLeftChipsPosition();
         UpdateTopRightBadgesVisibility();
         UpdateIndicatorsPosition();
@@ -663,6 +694,63 @@ public partial class AnimePosterCard : ContentView
         Settings.RoundedPostersChanged -= OnRoundedPostersChanged;
         Settings.PosterTitleBelowChanged -= OnPosterTitleBelowChanged;
         Settings.PosterQuickStepModeChanged -= OnPosterQuickStepModeChanged;
+        Settings.ShowPosterProgressBarChanged -= OnShowPosterProgressBarChanged;
+    }
+
+    private void OnShowPosterProgressBarChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(UpdateProgressBar);
+    }
+
+    private void UpdateTitleAlignment()
+    {
+        var alignment = CenterTitle ? TextAlignment.Center : TextAlignment.Start;
+        if (TitleLabel != null && TitleLabel.HorizontalTextAlignment != alignment)
+            TitleLabel.HorizontalTextAlignment = alignment;
+        if (BelowTitleLabel != null && BelowTitleLabel.HorizontalTextAlignment != alignment)
+            BelowTitleLabel.HorizontalTextAlignment = alignment;
+    }
+
+    private void UpdateProgressBar()
+    {
+        if (PosterProgressBar == null)
+            return;
+
+        if (!Settings.ShowPosterProgressBar)
+        {
+            if (PosterProgressBar.IsVisible)
+                PosterProgressBar.IsVisible = false;
+            return;
+        }
+
+        double fraction = 0;
+        if (BindingContext is AnimeItemViewModel itemVm)
+        {
+            int total = itemVm.AllEpisodesFocused;
+            int watched = itemVm.MyEpisodesFocused;
+            bool inProgress = total > 0 && watched > 0 && watched < total &&
+                              (itemVm.MyStatus == AnimeStatus.Watching ||
+                               itemVm.MyStatus == AnimeStatus.OnHold ||
+                               itemVm.MyStatus == AnimeStatus.Dropped);
+            if (inProgress)
+                fraction = Math.Min(1.0, (double)watched / total);
+        }
+        else if (PreviewProgressFraction > 0d && PreviewProgressFraction < 1.0d)
+        {
+            fraction = PreviewProgressFraction;
+        }
+
+        if (fraction <= 0d)
+        {
+            if (PosterProgressBar.IsVisible)
+                PosterProgressBar.IsVisible = false;
+            return;
+        }
+
+        if (Math.Abs(PosterProgressBar.ScaleX - fraction) > 0.001)
+            PosterProgressBar.ScaleX = fraction;
+        if (!PosterProgressBar.IsVisible)
+            PosterProgressBar.IsVisible = true;
     }
 
     private void OnPosterQuickStepModeChanged()
@@ -946,6 +1034,7 @@ public partial class AnimePosterCard : ContentView
             var idleMargin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
             if (TitleLabel.Margin != idleMargin)
                 TitleLabel.Margin = idleMargin;
+            SetProgressBarRightInset(0d);
             return;
         }
 
@@ -964,6 +1053,7 @@ public partial class AnimePosterCard : ContentView
             var idleMargin = new Thickness(sideMargin, 0, sideMargin, bottomMargin);
             if (TitleLabel.Margin != idleMargin)
                 TitleLabel.Margin = idleMargin;
+            SetProgressBarRightInset(0d);
             return;
         }
 
@@ -1051,8 +1141,19 @@ public partial class AnimePosterCard : ContentView
         if (TitleLabel.Margin != targetTitleMargin)
             TitleLabel.Margin = targetTitleMargin;
 
+        SetProgressBarRightInset(totalWidth);
+
         if (!QuickStepLayout.IsVisible)
             QuickStepLayout.IsVisible = true;
+    }
+
+    private void SetProgressBarRightInset(double rightInset)
+    {
+        if (PosterProgressBar == null)
+            return;
+        var targetMargin = rightInset > 0d ? new Thickness(0, 0, rightInset, 0) : Thickness.Zero;
+        if (PosterProgressBar.Margin != targetMargin)
+            PosterProgressBar.Margin = targetMargin;
     }
 
     private static void SetCornerRadius(Border border, CornerRadius radius)

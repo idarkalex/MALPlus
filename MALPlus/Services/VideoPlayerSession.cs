@@ -275,7 +275,7 @@ public sealed class VideoPlayerSession : IDisposable
                 return;
             window.SetStatusBarColor(video
                 ? global::Android.Graphics.Color.Black
-                : global::Android.Graphics.Color.ParseColor("#051522"));
+                : global::Android.Graphics.Color.Transparent);
             window.SetNavigationBarColor(global::Android.Graphics.Color.Black);
         }
         catch (Exception ex)

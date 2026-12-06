@@ -130,16 +130,18 @@ public partial class LogInPage : ContentPage
     {
         base.OnAppearing();
         StripEntryUnderlines();
+        try
+        {
+            if (!Credentials.Authenticated)
+                ShowBusy(false, null);
+            Vm.Init();
+        }
+        catch (Exception)
+        {
+        }
         if (_initialized)
             return;
         _initialized = true;
-        try
-        {
-            Vm.Init();
-        }
-        catch (Exception ex)
-        {
-        }
         try
         {
 #if ANDROID
@@ -173,7 +175,7 @@ public partial class LogInPage : ContentPage
             var pass = PassEntry.Text ?? string.Empty;
             if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass))
             {
-                ShowStatus("Enter your MyAnimeList username and password.");
+                ShowStatus("Enter your MyAnimeList username and password.", isError: true);
                 return;
             }
             _autoUser = user;
@@ -181,8 +183,11 @@ public partial class LogInPage : ContentPage
             _autoMode = true;
             _autoSubmitted = false;
             _oauthInFlight = false;
+            _autoVerdictReached = false;
+            _leftLoginForm = null;
             _consentInFlight = false;
             _consentClicked = false;
+            _cookies = null;
             LoginForm.IsEnabled = false;
             ShowBusy(true, "Connecting to MyAnimeList…");
 #if ANDROID
@@ -242,14 +247,37 @@ public partial class LogInPage : ContentPage
         try
         {
             await Task.Delay(400, token);
-            AuthWebView.Source = "https://myanimelist.net/login.php";
+            NavigateToLoginPhp();
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
+    }
+
+    private void NavigateToLoginPhp()
+    {
+        const string loginUrl = "https://myanimelist.net/login.php";
+        if (AuthWebView.Source is UrlWebViewSource { Url: string cur } &&
+            string.Equals(cur.TrimEnd('/'), loginUrl, StringComparison.OrdinalIgnoreCase))
+        {
+#if ANDROID
+            if (AuthWebView?.Handler?.PlatformView is global::Android.Webkit.WebView androidWebView)
+            {
+                androidWebView.LoadUrl(loginUrl);
+                return;
+            }
+#elif WINDOWS
+            if (AuthWebView?.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.WebView2 winWebView && winWebView.CoreWebView2 != null)
+            {
+                winWebView.CoreWebView2.Navigate(loginUrl);
+                return;
+            }
+#endif
+        }
+        AuthWebView.Source = new UrlWebViewSource { Url = loginUrl };
     }
 
     private const string DesktopUserAgent =
@@ -270,6 +298,11 @@ public partial class LogInPage : ContentPage
             var settings = platform.Settings;
             if (settings != null && settings.UserAgentString != DesktopUserAgent)
                 settings.UserAgentString = DesktopUserAgent;
+            if (settings != null)
+            {
+                settings.UseWideViewPort = true;
+                settings.LoadWithOverviewMode = true;
+            }
             if (_lastAppliedUserAgent == null)
                 _lastAppliedUserAgent = settings?.UserAgentString;
             var cookies = global::Android.Webkit.CookieManager.Instance;
@@ -449,9 +482,22 @@ public partial class LogInPage : ContentPage
             return false;
         var trimmed = url.TrimEnd('/');
         return trimmed == "https://myanimelist.net" ||
-               url.StartsWith("https://myanimelist.net/?") ||
-               url.StartsWith("https://myanimelist.net/#") ||
-               url.StartsWith("https://myanimelist.net/index.php");
+               url.StartsWith("https://myanimelist.net/?", StringComparison.OrdinalIgnoreCase) ||
+               url.StartsWith("https://myanimelist.net/#", StringComparison.OrdinalIgnoreCase) ||
+               url.StartsWith("https://myanimelist.net/index.php", StringComparison.OrdinalIgnoreCase);
+    }
+#endif
+
+#if !WINDOWS
+    private static bool IsMalHomeUrl(string url)
+    {
+        if (string.IsNullOrEmpty(url))
+            return false;
+        var trimmed = url.TrimEnd('/');
+        return trimmed == "https://myanimelist.net" ||
+               url.StartsWith("https://myanimelist.net/?", StringComparison.OrdinalIgnoreCase) ||
+               url.StartsWith("https://myanimelist.net/#", StringComparison.OrdinalIgnoreCase) ||
+               url.StartsWith("https://myanimelist.net/index.php", StringComparison.OrdinalIgnoreCase);
     }
 #endif
 
@@ -508,9 +554,9 @@ public partial class LogInPage : ContentPage
 #endif
             await Task.Delay(600, token);
             _loginPageReady = false;
-            AuthWebView.Source = "https://myanimelist.net/login.php";
+            NavigateToLoginPhp();
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
             // The reload below is the whole point of this method: without it the WebView keeps
             // showing whatever page it had, and after a sign-out that page belongs to the account
@@ -530,7 +576,7 @@ public partial class LogInPage : ContentPage
         {
             await Task.Delay(TimeSpan.FromSeconds(30), token);
             if (_autoMode)
-                FallbackToManual("Taking too long. Continue here.");
+                FallbackToManual("MyAnimeList took too long to respond. Try again or tap \"Use the MyAnimeList site instead\" below.");
         }
         catch (TaskCanceledException)
         {
@@ -543,6 +589,31 @@ public partial class LogInPage : ContentPage
         {
             var url = e.Url ?? string.Empty;
             _navigationInFlight = false;
+            SetWebLoading(false);
+
+            if (e.Result == WebNavigationResult.Cancel)
+                return;
+
+            if (e.Result == WebNavigationResult.Failure || e.Result == WebNavigationResult.Timeout)
+            {
+                _loginPageReady = false;
+                Probe($"NAVIGATED FAILED ({e.Result}) {url}");
+                if (_autoMode)
+                {
+                    _autoVerdictReached = true;
+                    var msg = e.Result == WebNavigationResult.Timeout
+                        ? "Connection to MyAnimeList timed out. Check your internet and try again."
+                        : "Could not reach MyAnimeList. Check your internet connection and try again.";
+                    FailAuto(msg);
+                    return;
+                }
+                if (WebOverlay.IsVisible)
+                {
+                    WebEmptyState.IsVisible = true;
+                }
+                return;
+            }
+
             if (url.StartsWith("https://myanimelist.net") && !url.Contains("maloauth") &&
                 !url.Contains("/v1/oauth2/"))
             {
@@ -553,6 +624,8 @@ public partial class LogInPage : ContentPage
             Probe("NAVIGATED " + url);
             if (url.Contains("login.php"))
                 _loginPageReady = true;
+            if (!_autoMode && WebOverlay.IsVisible && url.Contains("myanimelist.net", StringComparison.OrdinalIgnoreCase))
+                _ = ApplyMobileLayoutToWebOverlayAsync();
 #if WINDOWS
             if (IsMalHomeUrl(url) && !_oauthInFlight)
             {
@@ -600,6 +673,21 @@ public partial class LogInPage : ContentPage
                         });
                     }
                 });
+            }
+#endif
+#if !WINDOWS
+            if (!_autoMode && !_oauthInFlight && !url.Contains("login.php") && !url.Contains("register.php") &&
+                url.StartsWith("https://myanimelist.net") && !url.Contains("/v1/oauth2/") &&
+                !url.Contains("dialog/authorization") && !url.Contains("submission/authorization"))
+            {
+                var jar = global::Android.Webkit.CookieManager.Instance.GetCookie("https://myanimelist.net");
+                if (!string.IsNullOrEmpty(jar) && (jar.Contains("is_logged_in=1") || jar.Contains("MAL_SESSION")))
+                {
+                    Probe("Android: detected logged-in cookies in manual mode on " + url + ". Triggering OAuth flow.");
+                    CaptureSessionCookies(url);
+                    NavigateToOAuthAuthorize();
+                    return;
+                }
             }
 #endif
             if (!_autoMode)
@@ -693,17 +781,34 @@ public partial class LogInPage : ContentPage
 
             var js = "(function(){"
                 + "var t=(document.title||'')+' '+(document.body?document.body.innerText:'');"
-                + "if(/400\\s*bad request|bad request|403|forbidden|too many requests|access denied|error occurred/i.test(t))return 'error';"
+                + "if(/too many requests|rate limit|slow down|429/i.test(t))return 'throttled';"
+                + "if(/400\\s*bad request|bad request|403|forbidden|access denied|error occurred|500|502|503|504|service unavailable/i.test(t))return 'error';"
                 + "if(/we value your privacy/i.test(t))return 'wall';"
                 + "return 'ok';})();";
             var result = await MainThread.InvokeOnMainThreadAsync(() => AuthWebView.EvaluateJavaScriptAsync(js));
             Probe("page check=" + result);
-            if (result == null || !result.Contains("error"))
+            if (result == null)
                 return;
             if (!_autoMode || _oauthInFlight)
                 return;
+            if (result.Contains("wall"))
+            {
+                if (await TryClickButtonAsync("privacy", "privacy", "agree", "accept", "i agree", "allow", "accept all"))
+                    ShowBusy(true, "Accepting MyAnimeList's privacy notice…");
+                return;
+            }
+            if (result.Contains("throttled"))
+            {
+                _autoVerdictReached = true;
+                WebOverlay.IsVisible = false;
+                FallbackToManual("MyAnimeList is rate limiting requests. Wait a moment and try again.");
+                return;
+            }
+            if (!result.Contains("error"))
+                return;
+            _autoVerdictReached = true;
             WebOverlay.IsVisible = false;
-            FailAuto("Could not complete sign in with MyAnimeList. Try signing in on their site.");
+            FailAuto("MyAnimeList returned an error. Try again or use the MyAnimeList site instead.");
         }
         catch (Exception ex)
         {
@@ -716,9 +821,12 @@ public partial class LogInPage : ContentPage
         {
             await AutoFillAndSubmitAsync(_autoCts?.Token ?? CancellationToken.None);
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception ex)
         {
-            FallbackToManual("Could not fill the login form. Continue here.");
+            FallbackToManual("Could not fill the login form. Tap \"Use the MyAnimeList site instead\" below.");
         }
     }
 
@@ -753,6 +861,10 @@ public partial class LogInPage : ContentPage
     {
         try
         {
+            token.ThrowIfCancellationRequested();
+            // Create _leftLoginForm before b.click() so an immediate navigation in
+            // OnAuthNavigating is never missed before SubmitWithFallbacksAsync starts.
+            _leftLoginForm = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var js = "(function(){"
                 + "var wt=document.body&&/we value your privacy/i.test(document.body.innerText);"
                 + "if(wt)return 'wall';"
@@ -768,6 +880,8 @@ public partial class LogInPage : ContentPage
                 + "return 'filled';})();";
             var result = await MainThread.InvokeOnMainThreadAsync(() => AuthWebView.EvaluateJavaScriptAsync(js));
             Probe("autofill result=" + result);
+            if (token.IsCancellationRequested || !_autoMode)
+                return;
             if (result != null && result.Contains("wall"))
             {
                 // MyAnimeList gates the login form behind its privacy notice. The user is
@@ -779,7 +893,7 @@ public partial class LogInPage : ContentPage
                     await AutoFillAndSubmitAsync(token);
                     return;
                 }
-                FallbackToManual("Could not pass MyAnimeList's privacy notice.");
+                FallbackToManual("Could not pass MyAnimeList's privacy notice. Use the MyAnimeList site instead.");
             }
             else if (result != null && result.Contains("filled"))
             {
@@ -798,6 +912,8 @@ public partial class LogInPage : ContentPage
                 // reported "could not fill the login form" right after a successful submit.
                 if (await SubmitWithFallbacksAsync(_autoCts.Token))
                     return;
+                if (_autoVerdictReached || !_autoMode)
+                    return;
                 FailAuto("Could not submit the login form. Try again.");
             }
             else
@@ -812,12 +928,17 @@ public partial class LogInPage : ContentPage
                     return;
                 }
 
-                FallbackToManual("Could not fill the login form.");
+                FallbackToManual("Could not load MyAnimeList's login form. Try again or use the MyAnimeList site instead.");
             }
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {
-            FallbackToManual("Could not fill the login form.");
+            if (!_autoMode || (token.CanBeCanceled && token.IsCancellationRequested))
+                return;
+            FallbackToManual("Could not fill the login form. Use the MyAnimeList site instead.");
         }
     }
 
@@ -976,17 +1097,19 @@ public partial class LogInPage : ContentPage
                 + "var e=document.querySelector('.error,.error-message,#error,.form-error,div[class*=\"error\"],div[class*=\"Error\"]');"
                 + "var msg=(e?((e.innerText||e.value||'')+''):'')||((t.match(/[^\\n]*(incorrect|invalid|wrong|credentials|password|denied|too many|rate|captcha|robot|blocked|temporarily)[^\\n]*/i)||[''])[0]);"
                 + "var head=(document.title||'')+' >> '+msg.trim().slice(0,200);"
-                // Rendered captcha: the one case where the user genuinely has to do something.
-                + "var els=document.querySelectorAll('iframe[src*=\"recaptcha\"],iframe[title*=\"challenge\"],div.g-recaptcha,#captcha,div[class*=\"captcha\"]');"
+                // Rendered captcha / turnstile: the one case where the user genuinely has to do something.
+                + "var els=document.querySelectorAll('iframe[src*=\"recaptcha\"],iframe[src*=\"challenges.cloudflare\"],iframe[title*=\"challenge\"],div.g-recaptcha,div.cf-turnstile,input[name=\"cf-turnstile-response\"],#captcha,div[class*=\"captcha\"]');"
                 + "for(var i=0;i<els.length;i++){"
                 + "var r=els[i].getBoundingClientRect();"
                 + "var st=getComputedStyle(els[i]);"
                 + "if(r.width>40&&r.height>20&&st.display!=='none'&&st.visibility!=='hidden')return 'challenge|'+head;}"
+                // Throttling / captcha text checked before credentials so rate-limit messages
+                // mentioning username/password are not misclassified as wrong password.
+                + "if(/not a robot|verification required|confirm you'?re not a robot|confirme que es humano|security check|complete the captcha|human verification/i.test(t))return 'challenge|'+head;"
+                + "if(/too many requests|rate limit|slow down|try again later|temporarily blocked|too many failed/i.test(t))return 'throttled|'+head;"
                 // Credentials named explicitly.
                 + "if(/incorrect (?:username|password|credentials)|invalid (?:username|password|credentials)|wrong (?:username|password)|username or password/i.test(t))return 'denied|'+head;"
-                + "if(/not a robot|verification required|confirm you'?re not a robot/i.test(t))return 'challenge|'+head;"
-                + "if(/too many requests|rate limit|slow down|try again later|temporarily blocked/i.test(t))return 'throttled|'+head;"
-                + "if(/400|bad request|403|forbidden|access denied|error occurred|internal server error|500|502|503/i.test(t))return 'server|'+head;"
+                + "if(/400|bad request|403|forbidden|access denied|error occurred|internal server error|500|502|503|504|service unavailable|cloudflare/i.test(t))return 'server|'+head;"
                 + "return 'unknown|'+head;})();";
             var result = await MainThread.InvokeOnMainThreadAsync(() => AuthWebView.EvaluateJavaScriptAsync(js));
             Probe("diagnose result=" + result);
@@ -1007,7 +1130,7 @@ public partial class LogInPage : ContentPage
 
             if (result.Contains("challenge"))
             {
-                FallbackToManual("MyAnimeList is asking for verification. Complete it here.");
+                FallbackToManual("MyAnimeList is asking for verification (captcha). Tap \"Use the MyAnimeList site instead\" below.");
                 return;
             }
             if (result.Contains("denied"))
@@ -1020,16 +1143,16 @@ public partial class LogInPage : ContentPage
             }
             if (result.Contains("throttled"))
             {
-                FallbackToManual("MyAnimeList is rate limiting this login. Wait a moment and try again.");
+                FallbackToManual("MyAnimeList is rate limiting logins. Wait a moment and try again.");
                 return;
             }
             if (result.Contains("server"))
             {
-                FallbackToManual("MyAnimeList returned an error, not a login problem. Try again shortly.");
+                FallbackToManual("MyAnimeList returned a server error. Try again shortly, or use the MyAnimeList site instead.");
                 return;
             }
 
-            FallbackToManual("Sign-in did not complete. You can finish it on the MyAnimeList site.");
+            FallbackToManual("Sign-in did not complete. Tap \"Use the MyAnimeList site instead\" below.");
         }
         catch (Exception ex)
         {
@@ -1197,17 +1320,15 @@ public partial class LogInPage : ContentPage
 #if WINDOWS
             await PurgeAllWindowsCookiesAsync();
 #endif
+            _cookies = null;
+            _loginPageReady = false;
             ResetToForm(null);
             await LoadCleanLoginFormAsync(CancellationToken.None);
             ShowStatus("Session reset. You can sign in now.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            ShowStatus("Session reset failed.");
-        }
-        finally
-        {
-            ShowBusy(false, StatusLabel.Text);
+            ShowBusy(false, "Session reset failed. Try again.", isError: true);
         }
     }
 
@@ -1215,16 +1336,27 @@ public partial class LogInPage : ContentPage
     {
         try
         {
+            _cookies = null;
+            _oauthInFlight = false;
+            _consentInFlight = false;
+            _consentClicked = false;
+            _loginPageReady = false;
+            WebEmptyState.IsVisible = false;
+            SetWebLoading(true);
+            OverlayHint.Text = "Clearing session…";
+            OverlayHint.IsVisible = true;
             Credentials.ClearMalWebSession();
             Credentials.PurgeAllWebCookies();
 #if WINDOWS
             await PurgeAllWindowsCookiesAsync();
 #endif
-            ShowStatus("Session cleared.");
+            OverlayHint.Text = "Sign in with MyAnimeList, then tap Close";
             await LoadCleanLoginFormAsync(CancellationToken.None);
+            _ = WatchForBlankPageAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
+            SetWebLoading(false);
         }
     }
 
@@ -1235,8 +1367,7 @@ public partial class LogInPage : ContentPage
     /// </summary>
     private void OnWebCloseClicked(object sender, EventArgs e)
     {
-        ResetToForm(null);
-        ManualLoginButton.IsVisible = true;
+        ResetToForm(null, isError: false);
     }
 
     private void OnWebRetryClicked(object sender, EventArgs e)
@@ -1244,7 +1375,7 @@ public partial class LogInPage : ContentPage
         try
         {
             WebEmptyState.IsVisible = false;
-            ShowStatus("Loading MyAnimeList…");
+            SetWebLoading(true);
             _loginPageReady = false;
             _lastAppliedUserAgent = null;
 #if ANDROID
@@ -1254,9 +1385,56 @@ public partial class LogInPage : ContentPage
 #elif WINDOWS
             EnsureWindowsWebViewConfigured();
 #endif
-            _ = LoadLoginFormAsync(_autoCts?.Token ?? CancellationToken.None);
+            _ = LoadCleanLoginFormAsync(CancellationToken.None);
+            _ = WatchForBlankPageAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
+        {
+            SetWebLoading(false);
+        }
+    }
+
+    private void OnTogglePasswordClicked(object sender, EventArgs e)
+    {
+        PassEntry.IsPassword = !PassEntry.IsPassword;
+        if (PassToggleLabel != null)
+            PassToggleLabel.Text = PassEntry.IsPassword ? "\uf06e" : "\uf070";
+    }
+
+    private void SetWebLoading(bool loading)
+    {
+        if (WebLoadingSpinner != null)
+        {
+            WebLoadingSpinner.IsRunning = loading;
+            WebLoadingSpinner.IsVisible = loading;
+        }
+    }
+
+    private async Task ApplyMobileLayoutToWebOverlayAsync()
+    {
+        try
+        {
+            const string js = @"(function(){
+                var m = document.querySelector('meta[name=""viewport""]');
+                if (!m) {
+                    m = document.createElement('meta');
+                    m.name = 'viewport';
+                    document.head && document.head.appendChild(m);
+                }
+                if (m) m.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0';
+                if (!document.getElementById('malplus-mobile-style')) {
+                    var s = document.createElement('style');
+                    s.id = 'malplus-mobile-style';
+                    s.textContent = 'html,body{max-width:100vw!important;min-width:0!important;overflow-x:hidden!important;margin:0 auto!important;}'
+                        + '.wrapper,#myanimelist,#contentWrapper,#content,#dialog,.login-form,.page-common,.box-unit-list{width:100%!important;min-width:0!important;max-width:100%!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box!important;}'
+                        + '.login-form,form[name=""login""],#dialog .login-form{padding:16px!important;}'
+                        + 'input[type=""text""],input[type=""password""],.inputtext{max-width:100%!important;box-sizing:border-box!important;}';
+                    (document.head || document.documentElement).appendChild(s);
+                }
+            })();";
+            await MainThread.InvokeOnMainThreadAsync(() => AuthWebView.EvaluateJavaScriptAsync(js));
+        }
+        catch (Exception)
         {
         }
     }
@@ -1289,27 +1467,54 @@ public partial class LogInPage : ContentPage
         }
     }
 
-    private void ShowBusy(bool busy, string status)
+    private void ShowBusy(bool busy, string status, bool isError = false)
     {
         BusySpinner.IsRunning = busy;
         BusySpinner.IsVisible = busy;
-        ShowStatus(status);
+        ShowStatus(status, isError);
     }
 
-    private void ShowStatus(string status)
+    private void ShowStatus(string status, bool isError = false)
     {
         if (string.IsNullOrEmpty(status))
         {
+            StatusLabel.Text = string.Empty;
             StatusLabel.IsVisible = false;
+            if (StatusBanner != null)
+                StatusBanner.IsVisible = false;
             return;
         }
         StatusLabel.Text = status;
         StatusLabel.IsVisible = true;
+        if (StatusBanner != null)
+        {
+            StatusBanner.IsVisible = true;
+            if (isError)
+            {
+                StatusBanner.BackgroundColor = Color.FromArgb("#1AFF5252");
+                StatusBanner.Stroke = Color.FromArgb("#66FF5252");
+                StatusLabel.TextColor = Color.FromArgb("#FFFF8A80");
+            }
+            else
+            {
+                StatusBanner.BackgroundColor = Color.FromArgb("#14FFFFFF");
+                StatusBanner.Stroke = Color.FromArgb("#33FFFFFF");
+                StatusLabel.TextColor = Colors.White;
+            }
+        }
+    }
+
+    private void ShowBackupOptions(bool visible)
+    {
+        if (ManualLoginButton != null)
+            ManualLoginButton.IsVisible = visible;
+        if (ResetSessionButton != null)
+            ResetSessionButton.IsVisible = visible;
     }
 
     private void FailAuto(string message)
     {
-        ResetToForm(message);
+        ResetToForm(message, isError: true);
     }
 
     /// <summary>
@@ -1326,11 +1531,10 @@ public partial class LogInPage : ContentPage
             _autoMode = false;
             _autoSubmitted = false;
             _autoCts?.Cancel();
-            ShowBusy(false, null);
             LoginForm.IsEnabled = true;
             WebOverlay.IsVisible = false;
-            // The button is always on the form now, so it is never toggled here.
-            ShowStatus(string.IsNullOrEmpty(hint) ? "Sign-in needs one more step." : hint);
+            ShowBackupOptions(true);
+            ShowBusy(false, string.IsNullOrEmpty(hint) ? "Sign-in needs one more step." : hint, isError: true);
         }
         catch (Exception ex)
         {
@@ -1348,12 +1552,21 @@ public partial class LogInPage : ContentPage
             _autoSubmitted = false;
             _autoUser = string.Empty;
             _autoPass = string.Empty;
+            _oauthInFlight = false;
+            _autoVerdictReached = false;
+            _leftLoginForm = null;
+            _navigationInFlight = false;
+            _consentInFlight = false;
+            _consentClicked = false;
+            _cookies = null;
+            _loginPageReady = false;
             LoginForm.IsEnabled = true;
             ShowBusy(false, null);
 
             OverlayHint.Text = "Sign in with MyAnimeList, then tap Close";
             OverlayHint.IsVisible = true;
             WebEmptyState.IsVisible = false;
+            SetWebLoading(true);
             _lastAppliedUserAgent = null;
             WebOverlay.IsVisible = true;
             // Same clean jar as the automatic path, so the site option cannot be handed a live
@@ -1373,7 +1586,7 @@ public partial class LogInPage : ContentPage
         }
     }
 
-    private void ResetToForm(string message)
+    private void ResetToForm(string message, bool isError = false)
     {
         try
         {
@@ -1393,6 +1606,8 @@ public partial class LogInPage : ContentPage
             _navigationInFlight = false;
             _consentInFlight = false;
             _consentClicked = false;
+            _cookies = null;
+            SetWebLoading(false);
             try
             {
                 Vm.PasswordInput = string.Empty;
@@ -1406,10 +1621,8 @@ public partial class LogInPage : ContentPage
             WebEmptyState.IsVisible = false;
             LoginForm.IsVisible = true;
             LoginForm.IsEnabled = true;
-            // Both routes are restored on every reset, so no failure path can leave the form
-            // without a way forward.
-            ManualLoginButton.IsVisible = true;
-            ShowBusy(false, message);
+            ShowBackupOptions(isError);
+            ShowBusy(false, message, isError);
         }
         catch (Exception ex)
         {
@@ -1512,6 +1725,9 @@ public partial class LogInPage : ContentPage
         try
         {
             var url = e.Url ?? string.Empty;
+            if (url.Equals("about:blank", StringComparison.OrdinalIgnoreCase))
+                return;
+
             Probe("NAVIGATING " + url);
 #if WINDOWS
             EnsureWindowsWebViewConfigured();
@@ -1519,6 +1735,8 @@ public partial class LogInPage : ContentPage
 
             // From here until the page commits, the DOM belongs to the page being replaced.
             _navigationInFlight = true;
+            if (WebOverlay.IsVisible)
+                SetWebLoading(true);
 
             // MyAnimeList accepting the credentials sends it straight into its own OAuth
             // redirect. Anything after that point is the sign in succeeding, not a form to fill.
@@ -1536,11 +1754,11 @@ public partial class LogInPage : ContentPage
             if (url.Contains("maloauth?state=signin&error="))
             {
                 e.Cancel = true;
-                var denied = _autoMode;
-                ResetToForm(denied ? "Connection cancelled. Tap Sign in to retry." : null);
-                if (!denied)
-                    MainThread.BeginInvokeOnMainThread(() => WebOverlay.IsVisible = false);
-                Vm.FailedSignIn();
+                _navigationInFlight = false;
+                var msg = url.Contains("access_denied", StringComparison.OrdinalIgnoreCase)
+                    ? "Authorization was cancelled. Tap Sign in to try again."
+                    : "MyAnimeList did not authorize the connection. Please try again.";
+                ResetToForm(msg, isError: true);
                 return;
             }
             if (url.Contains("maloauth"))
@@ -1571,15 +1789,16 @@ public partial class LogInPage : ContentPage
                 if (!string.IsNullOrEmpty(code))
                 {
                     e.Cancel = true;
+                    _navigationInFlight = false;
                     Probe("oauth code captured");
 #if WINDOWS
                     ShowBusy(true, "Signing you in…");
                     _ = Task.Run(async () =>
                     {
                         await CaptureSessionCookiesWindowsAsync("maloauth callback");
-                        MainThread.BeginInvokeOnMainThread(() =>
+                        MainThread.BeginInvokeOnMainThread(async () =>
                         {
-                            Vm.SignIn(_cookies ?? string.Empty, code);
+                            await CompleteSignInAsync(_cookies ?? string.Empty, code);
                         });
                     });
 #else
@@ -1587,16 +1806,16 @@ public partial class LogInPage : ContentPage
                     // is done, so the jar is guaranteed to hold the MAL session.
                     CaptureSessionCookies("maloauth callback");
                     ShowBusy(true, "Signing you in…");
-                    Vm.SignIn(_cookies ?? string.Empty, code);
+                    _ = CompleteSignInAsync(_cookies ?? string.Empty, code);
 #endif
                 }
                 else
                 {
-                    if (hadAuto)
-                        ResetToForm("Could not complete the connection.");
-                    else
-                        ResetToForm(null);
-                    Vm.FailedSignIn();
+                    ResetToForm(
+                        hadAuto
+                            ? "Could not complete the connection. Please try again."
+                            : "MyAnimeList did not return an authorization code. Please try again.",
+                        isError: true);
                 }
                 return;
             }
@@ -1645,8 +1864,7 @@ public partial class LogInPage : ContentPage
                 }
             }
 #else
-            if (url == "https://myanimelist.net/" || url == "https://myanimelist.net/#"
-                || url.StartsWith("https://myanimelist.net/#"))
+            if (IsMalHomeUrl(url))
             {
                 if (_autoMode)
                 {
@@ -1659,6 +1877,8 @@ public partial class LogInPage : ContentPage
                     if (!_autoSubmitted)
                     {
                         Probe("Auto-mode reached home without submit (stale session). Purging jar and reloading form.");
+                        e.Cancel = true;
+                        _navigationInFlight = false;
                         ForgetMalSession();
                         global::Android.Webkit.CookieManager.Instance.RemoveSessionCookies(null);
                         global::Android.Webkit.CookieManager.Instance.Flush();
@@ -1667,6 +1887,7 @@ public partial class LogInPage : ContentPage
                     }
 
                     e.Cancel = true;
+                    _navigationInFlight = false;
                     CaptureSessionCookies();
                     NavigateToOAuthAuthorize();
                     return;
@@ -1678,6 +1899,7 @@ public partial class LogInPage : ContentPage
                     // Proceed immediately to OAuth authorization so they can connect MAL+.
                     Probe("Manual mode reached home page. Starting OAuth flow.");
                     e.Cancel = true;
+                    _navigationInFlight = false;
                     CaptureSessionCookies();
                     NavigateToOAuthAuthorize();
                     return;
@@ -1763,10 +1985,26 @@ public partial class LogInPage : ContentPage
             }
 
             e.Cancel = true;
+            _navigationInFlight = false;
             AuthWebView.Source = "https://myanimelist.net/login.php";
         }
         catch (Exception ex)
         {
+        }
+    }
+
+    private async Task CompleteSignInAsync(string cookies, string code)
+    {
+        try
+        {
+            LoginForm.IsEnabled = false;
+            var (success, error) = await Vm.SignInAsync(cookies, code);
+            if (!success)
+                ResetToForm(string.IsNullOrWhiteSpace(error) ? "Unable to sign in. Please try again." : error, isError: true);
+        }
+        catch (Exception)
+        {
+            ResetToForm("Unable to sign in. Please try again.", isError: true);
         }
     }
 }

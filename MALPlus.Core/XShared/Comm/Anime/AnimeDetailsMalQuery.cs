@@ -190,7 +190,7 @@ namespace MALPlus.XShared.Comm.Anime
                     if (volumes > 0) info.Add($"Volumes: {volumes}");
                     if (chapters > 0) info.Add($"Chapters: {chapters}");
                     if (!string.IsNullOrEmpty(published)) info.Add($"Published: {published}");
-                    if (serializations.Count > 0) info.Add($"Studios: {string.Join(", ", serializations)}");
+                    if (serializations.Count > 0) info.Add($"Serialization: {string.Join(", ", serializations)}");
                     if (authors.Count > 0) info.Add($"Authors: {string.Join(", ", authors)}");
                 }
 

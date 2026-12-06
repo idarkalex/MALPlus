@@ -124,7 +124,7 @@
             </Grid>
         </Border>
 
-        <Grid IsVisible="{Binding Loading}" BackgroundColor="#CC000510" ZIndex="99">
+        <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                 <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                    WidthRequest="40" HeightRequest="40" />

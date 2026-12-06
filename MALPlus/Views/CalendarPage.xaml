@@ -51,7 +51,7 @@
 
         <!-- Loading overlay -->
         <Grid Grid.Row="2" Grid.RowSpan="2" IsVisible="{Binding CalendarBuildingVisibility}"
-              BackgroundColor="#80000000" VerticalOptions="Fill" HorizontalOptions="Fill">
+              BackgroundColor="{DynamicResource EmBackground}" VerticalOptions="Fill" HorizontalOptions="Fill">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                 <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
                                    WidthRequest="36" HeightRequest="36" />

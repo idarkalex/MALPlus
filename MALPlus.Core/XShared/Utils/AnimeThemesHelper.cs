@@ -154,6 +154,12 @@ namespace MALPlus.XShared.Utils
             public List<EpisodeRange> Episodes { get; set; } = new List<EpisodeRange>();
         }
 
+        public sealed class ThemeLookupResult
+        {
+            public List<ThemeVideo> Themes { get; set; } = new List<ThemeVideo>();
+            public string Failure { get; set; }
+        }
+
             /// <summary>
             ///     A class and not a ValueTuple on purpose: this list is round tripped through the
             ///     cache with plain System.Text.Json options, and a tuple serialises as an anonymous
@@ -449,6 +455,13 @@ namespace MALPlus.XShared.Utils
         private static readonly Dictionary<int, List<ThemeVideo>> ThemesByMalId =
             new Dictionary<int, List<ThemeVideo>>();
 
+        private static readonly Dictionary<int, DateTime> EmptyThemesUntil =
+            new Dictionary<int, DateTime>();
+
+        private static readonly TimeSpan EmptyThemeCooldown = TimeSpan.FromSeconds(60);
+
+        private static string _lastGraphQlFailure;
+
         private static string CacheFileName(string key)
         {
             return Regex.Replace(key ?? "", @"[^a-z0-9]", "_");
@@ -526,30 +539,37 @@ namespace MALPlus.XShared.Utils
         /// </remarks>
         public static async Task<List<ThemeVideo>> GetThemesAsync(int malId)
         {
-            if (malId <= 0)
-                return new List<ThemeVideo>();
+            return (await GetThemesDetailedAsync(malId)).Themes;
+        }
 
-            if (ThemesByMalId.TryGetValue(malId, out var remembered))
-                return remembered;
+        public static async Task<ThemeLookupResult> GetThemesDetailedAsync(int malId)
+        {
+            if (malId <= 0)
+                return new ThemeLookupResult { Failure = "no_mal_id" };
+
+            if (ThemesByMalId.TryGetValue(malId, out var remembered) && remembered.Count > 0)
+                return new ThemeLookupResult { Themes = remembered };
+
+            if (EmptyThemesUntil.TryGetValue(malId, out var emptyUntil) && DateTime.UtcNow < emptyUntil)
+                return new ThemeLookupResult { Failure = "empty_recent" };
 
             var onDisk = await DataCache.RetrieveData<List<ThemeVideo>>(
                 ThemeCacheFileForMalId(malId), "AnimeThemes", 7);
             if (onDisk != null && onDisk.Count > 0)
             {
                 ThemesByMalId[malId] = onDisk;
-                return onDisk;
+                return new ThemeLookupResult { Themes = onDisk };
             }
 
-            // Direct GraphQL lookup: single roundtrip, carries OPs/EDs + videos directly,
-            // and remains fully operational even when the legacy REST API (api.animethemes.moe) is 503.
             var merged = await FetchThemesFromGraphQlByMalIdAsync(malId);
+            var failure = _lastGraphQlFailure;
             if (merged == null || merged.Count == 0)
             {
                 var slugs = await GetSlugsByMalIdAsync(malId);
                 if (slugs.Count == 0)
                 {
-                    ThemesByMalId[malId] = new List<ThemeVideo>();
-                    return ThemesByMalId[malId];
+                    RememberEmpty(malId);
+                    return new ThemeLookupResult { Failure = failure ?? "empty" };
                 }
 
                 merged = new List<ThemeVideo>();
@@ -572,6 +592,12 @@ namespace MALPlus.XShared.Utils
                     .ToList();
             }
 
+            if (merged == null || merged.Count == 0)
+            {
+                RememberEmpty(malId);
+                return new ThemeLookupResult { Failure = failure ?? "empty" };
+            }
+
             foreach (var theme in merged)
                 theme.MalId = malId;
 
@@ -583,7 +609,12 @@ namespace MALPlus.XShared.Utils
             catch
             {
             }
-            return merged;
+            return new ThemeLookupResult { Themes = merged };
+        }
+
+        private static void RememberEmpty(int malId)
+        {
+            EmptyThemesUntil[malId] = DateTime.UtcNow.Add(EmptyThemeCooldown);
         }
 
         /// <summary>
@@ -611,8 +642,12 @@ namespace MALPlus.XShared.Utils
         public static async Task<List<ThemeVideo>> FetchThemesFromGraphQlByMalIdAsync(int malId)
         {
             var result = new List<ThemeVideo>();
+            _lastGraphQlFailure = null;
             if (malId <= 0)
+            {
+                _lastGraphQlFailure = "no_mal_id";
                 return result;
+            }
 
             try
             {
@@ -623,7 +658,10 @@ namespace MALPlus.XShared.Utils
                 var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
                 var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
                 if (!response.IsSuccessStatusCode)
+                {
+                    _lastGraphQlFailure = $"http_{(int)response.StatusCode}";
                     return result;
+                }
 
                 var json = await response.Content.ReadAsStringAsync();
                 using var doc = JsonDocument.Parse(json);
@@ -702,6 +740,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
+                _lastGraphQlFailure = $"exception:{ex.GetType().Name}";
                 AppendThemeDebug($"GraphQL error for malId={malId}: {ex.Message}");
             }
 

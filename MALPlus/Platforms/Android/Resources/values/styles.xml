@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="maui_splash_color_midnight">#ff051522</color>
+    <color name="maui_splash_color_amoled">#ff000000</color>
+
+    <style name="Maui.SplashTheme.Midnight" parent="Maui.SplashTheme">
+        <item name="android:windowBackground">@drawable/maui_splash_midnight</item>
+        <item name="android:windowSplashScreenBackground">@color/maui_splash_color_midnight</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/maui_splash_image</item>
+    </style>
+
+    <style name="Maui.SplashTheme.Amoled" parent="Maui.SplashTheme">
+        <item name="android:windowBackground">@drawable/maui_splash_amoled</item>
+        <item name="android:windowSplashScreenBackground">@color/maui_splash_color_amoled</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/maui_splash_image</item>
+    </style>
+</resources>

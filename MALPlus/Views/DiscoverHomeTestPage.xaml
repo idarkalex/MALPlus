@@ -80,17 +80,19 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <Grid x:Name="PageRootGrid">
+    <Grid x:Name="PageRootGrid" SafeAreaEdges="None">
         <RefreshView x:Name="HomeRefreshView"
+                     SafeAreaEdges="None"
                      RefreshColor="{StaticResource EmAccent}"
                      Refreshing="OnPullRefreshing">
-            <ScrollView x:Name="MainScroll">
-                <VerticalStackLayout Spacing="0" Padding="0">
+            <ScrollView x:Name="MainScroll" SafeAreaEdges="None">
+                <VerticalStackLayout Spacing="0" Padding="0" SafeAreaEdges="None">
 
                     <!-- ═══════════════════════════════════════════════════
                          1.  HERO INMERSIVO (245 dp)
                          ═══════════════════════════════════════════════════ -->
                     <Grid x:Name="HeroGrid"
+                          SafeAreaEdges="None"
                           HeightRequest="245"
                           IsClippedToBounds="True">
 
@@ -105,7 +107,8 @@
                                IsVisible="True" />
 
                         <!-- Top gradient: status-bar & search button legibility -->
-                        <BoxView VerticalOptions="Start"
+                        <BoxView x:Name="HeroTopGradient"
+                                 VerticalOptions="Start"
                                  HeightRequest="72"
                                  InputTransparent="True">
                             <BoxView.Background>
@@ -130,7 +133,8 @@
                         </BoxView>
 
                         <!-- Search button: top-right circular -->
-                        <Border BackgroundColor="{StaticResource SearchBtnBg}"
+                        <Border x:Name="HeroSearchButton"
+                                BackgroundColor="{StaticResource SearchBtnBg}"
                                 StrokeThickness="1"
                                 Stroke="#26FFFFFF"
                                 WidthRequest="44" HeightRequest="44"
@@ -158,10 +162,12 @@
                                Margin="16,14,0,0"
                                MaxLines="1" LineBreakMode="NoWrap"
                                InputTransparent="True"
+                               IsVisible="False"
                                ZIndex="3" />
 
                         <!-- Hero content overlay -->
-                        <VerticalStackLayout VerticalOptions="End"
+                        <VerticalStackLayout SafeAreaEdges="None"
+                                             VerticalOptions="End"
                                              Padding="16,0,16,12"
                                              Spacing="5"
                                              InputTransparent="True"

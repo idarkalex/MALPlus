@@ -36,6 +36,17 @@ public class DiscoveryItem
             public List<string> Genres { get; set; }
             public List<string> Studios { get; set; }
             public string ReasonBadge { get; set; }
+            public string BannerUrl { get; set; }
+
+            /// <summary>
+            ///     MAL ids of the immediately preceding main instalments, taken from Tenrai's
+            ///     <c>relations</c> payload. Null means "not looked up yet"; an empty list means
+            ///     there is no main prequel (only side stories, or none). A later season is
+            ///     recommended only when one of these ids is already watched; otherwise the title
+            ///     marker is used as the fallback.
+            /// </summary>
+            public List<int> PrequelIds { get; set; }
+
         /// <summary>Direct media url, only set for the OP/ED discovery entries.</summary>
         public string ThemeUrl { get; set; }
     }
@@ -100,7 +111,7 @@ public class DiscoveryItem
             try
             {
                 var url = ContentFilter.Query(
-                    $"anime?status=airing&order_by=members_gained_7d&sort=desc&page=1&limit={limit}");
+                    $"anime?status=airing&type_exclude=music,cm,pv&order_by=members_gained_7d&sort=desc&page=1&limit={limit}");
 
                 var raw = await TenraiClient.GetRawJsonAsync(url);
                 if (string.IsNullOrEmpty(raw))
@@ -690,7 +701,9 @@ public class DiscoveryItem
         ///     Returns today's cached gem when valid, otherwise draws a new one using Tenrai's
         ///     filtered random endpoint and persists it. Returns null if no candidate qualifies.
         /// </summary>
-        public static async Task<DiscoveryItem> GetAsync(HashSet<int> alreadyInLibrary)
+        public static async Task<DiscoveryItem> GetAsync(
+            HashSet<int> alreadyInLibrary,
+            DiscoverySequelGate sequelGate = null)
         {
             var cached = GetCachedGem();
             if (cached != null)
@@ -710,6 +723,7 @@ public class DiscoveryItem
                 types: "tv,movie,ova",
                 standaloneOnly: true,
                 excludeSet: excludeSet,
+                sequelGate: sequelGate,
                 attempts: 4);
 
             // Tier 2: Hidden gem allowing franchise entries / ONAs / 1990+ classics
@@ -722,10 +736,11 @@ public class DiscoveryItem
                 types: "tv,movie,ova,ona",
                 standaloneOnly: false,
                 excludeSet: excludeSet,
+                sequelGate: sequelGate,
                 attempts: 4);
 
             // Tier 3: Score-weighted catalog sampling fallback
-            gem ??= await TryWeightedCatalogFallbackAsync(excludeSet);
+            gem ??= await TryWeightedCatalogFallbackAsync(excludeSet, sequelGate);
 
             if (gem == null)
                 return null;
@@ -788,7 +803,7 @@ public class DiscoveryItem
 
         private static async Task<DiscoveryItem> TryRandomEndpointAsync(double minScore, int minScoredBy,
             int minMembers, int maxMembers, int minYear, string types, bool standaloneOnly,
-            HashSet<int> excludeSet, int attempts)
+            HashSet<int> excludeSet, DiscoverySequelGate sequelGate, int attempts)
         {
             var query = "random/anime?" + BuildCommonParams(
                 minScore, minScoredBy, minMembers, maxMembers, minYear, types, standaloneOnly, excludeSet);
@@ -807,8 +822,18 @@ public class DiscoveryItem
                         continue;
 
                     var item = DiscoveryRandomQuery.ParseCatalogEntry(data, false);
-                    if (IsValidGem(item, excludeSet, minScore, maxMembers, minYear))
-                        return item;
+                    if (!IsValidGem(item, excludeSet, minScore, maxMembers, minYear))
+                        continue;
+
+                    if (sequelGate != null)
+                    {
+                        if (!standaloneOnly && item.PrequelIds == null)
+                            await sequelGate.PrepareAsync(new[] { item }, System.Threading.CancellationToken.None);
+                        if (sequelGate.IsBlocked(item))
+                            continue;
+                    }
+
+                    return item;
                 }
                 catch
                 {
@@ -818,7 +843,9 @@ public class DiscoveryItem
             return null;
         }
 
-        private static async Task<DiscoveryItem> TryWeightedCatalogFallbackAsync(HashSet<int> excludeSet)
+        private static async Task<DiscoveryItem> TryWeightedCatalogFallbackAsync(
+            HashSet<int> excludeSet,
+            DiscoverySequelGate sequelGate)
         {
             var baseQuery = "anime?" + BuildCommonParams(
                 Tier2MinScore, 1000, Tier2MinMembers, Tier2MaxMembers, Tier2MinYear,
@@ -855,6 +882,12 @@ public class DiscoveryItem
                 catch
                 {
                 }
+            }
+
+            if (pool.Count > 0 && sequelGate != null)
+            {
+                await sequelGate.PrepareAsync(pool, System.Threading.CancellationToken.None);
+                sequelGate.Filter(pool);
             }
 
             if (pool.Count == 0)

@@ -212,7 +212,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
             OrientationPolicy.SetVideoActive(true);
             VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
             // Opening in portrait too: the bars are visible and reserve space of their own.
-            VideoOverlayInsets.Apply(null, OverlayControls);
+            VideoOverlayInsets.Apply(OverlayControls, null);
             VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
             VideoWebViewHelper.LoadSource(webView, url);
 VideoWebViewHelper.BackHandler = OnVideoBackPressed;

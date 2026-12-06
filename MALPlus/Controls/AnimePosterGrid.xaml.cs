@@ -335,6 +335,15 @@ public partial class AnimePosterGrid : ContentView
         set => SetValue(QuickStepEnabledProperty, value);
     }
 
+    public static readonly BindableProperty CenterTitleProperty =
+        BindableProperty.Create(nameof(CenterTitle), typeof(bool), typeof(AnimePosterGrid), false);
+
+    public bool CenterTitle
+    {
+        get => (bool)GetValue(CenterTitleProperty);
+        set => SetValue(CenterTitleProperty, value);
+    }
+
     public static readonly BindableProperty DetailedListEnabledProperty =
         BindableProperty.Create(nameof(DetailedListEnabled), typeof(bool), typeof(AnimePosterGrid), false,
             propertyChanged: (b, o, n) =>

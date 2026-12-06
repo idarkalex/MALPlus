@@ -533,13 +533,13 @@ namespace MALPlus.XShared.Utils
 
         public static bool ShowFormatTag
         {
-            get => (bool)(ApplicationDataService["ShowFormatTag"] ?? false);
+            get => (bool)(ApplicationDataService["ShowFormatTag"] ?? true);
             set => ApplicationDataService["ShowFormatTag"] = value;
         }
 
         public static int PosterScoreDisplay
         {
-            get => (int)(ApplicationDataService["PosterScoreDisplay"] ?? 2);
+            get => (int)(ApplicationDataService["PosterScoreDisplay"] ?? 0);
             set => ApplicationDataService["PosterScoreDisplay"] = value;
         }
 
@@ -628,6 +628,29 @@ namespace MALPlus.XShared.Utils
             }
         }
 
+        public static event Action ShowPosterProgressBarChanged;
+
+        public static bool ShowPosterProgressBar
+        {
+            get => (bool)(ApplicationDataService[nameof(ShowPosterProgressBar)] ?? true);
+            set
+            {
+                var current = (bool)(ApplicationDataService[nameof(ShowPosterProgressBar)] ?? true);
+                if (current != value)
+                {
+                    ApplicationDataService[nameof(ShowPosterProgressBar)] = value;
+                    try
+                    {
+                        ShowPosterProgressBarChanged?.Invoke();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Settings] ShowPosterProgressBarChanged error: {ex.Message}");
+                    }
+                }
+            }
+        }
+
         public static event Action PosterQuickStepModeChanged;
 
         /// <summary>
@@ -635,11 +658,11 @@ namespace MALPlus.XShared.Utils
         /// </summary>
         public static int PosterQuickStepMode
         {
-            get => (int)(ApplicationDataService[nameof(PosterQuickStepMode)] ?? 0);
+            get => (int)(ApplicationDataService[nameof(PosterQuickStepMode)] ?? 1);
             set
             {
                 var clamped = Math.Clamp(value, 0, 3);
-                var current = (int)(ApplicationDataService[nameof(PosterQuickStepMode)] ?? 0);
+                var current = (int)(ApplicationDataService[nameof(PosterQuickStepMode)] ?? 1);
                 if (current != clamped)
                 {
                     ApplicationDataService[nameof(PosterQuickStepMode)] = clamped;
@@ -713,19 +736,19 @@ namespace MALPlus.XShared.Utils
 
         public static bool ShowAiringCountdown
         {
-            get => (bool)(ApplicationDataService["ShowAiringCountdown"] ?? false);
+            get => (bool)(ApplicationDataService["ShowAiringCountdown"] ?? true);
             set => ApplicationDataService["ShowAiringCountdown"] = value;
         }
 
         public static bool ShowPosterTags
         {
-            get => (bool)(ApplicationDataService["ShowPosterTags"] ?? true);
+            get => (bool)(ApplicationDataService["ShowPosterTags"] ?? false);
             set => ApplicationDataService["ShowPosterTags"] = value;
         }
 
         public static bool ShowPosterNotes
         {
-            get => (bool)(ApplicationDataService["ShowPosterNotes"] ?? true);
+            get => (bool)(ApplicationDataService["ShowPosterNotes"] ?? false);
             set => ApplicationDataService["ShowPosterNotes"] = value;
         }
 
@@ -1163,7 +1186,7 @@ namespace MALPlus.XShared.Utils
         /// </summary>
         public static int HeroLayout
         {
-            get => (int)(ApplicationDataService[nameof(HeroLayout)] ?? 0);
+            get => (int)(ApplicationDataService[nameof(HeroLayout)] ?? 6);
             set => ApplicationDataService[nameof(HeroLayout)] = value;
         }
 

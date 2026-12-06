@@ -26,7 +26,8 @@ namespace MALPlus.XShared.Comm.Discovery
         private const int MaxAnchors = 6;
 
         public static async Task<List<DiscoveryItem>> GetAsync(
-            IReadOnlyList<RecommendationAnchor> anchors, HashSet<int> alreadyInLibrary)
+            IReadOnlyList<RecommendationAnchor> anchors, HashSet<int> alreadyInLibrary,
+            DiscoverySequelGate sequelGate = null)
         {
             var output = new List<DiscoveryItem>();
             if (anchors == null || anchors.Count == 0)
@@ -38,6 +39,11 @@ namespace MALPlus.XShared.Comm.Discovery
 
             if (validAnchors.Count == 0)
                 return output;
+
+            // A sequel may only be recommended when the reader has already started or finished the
+            // instalment right before it. The caller builds the gate from the live library; without
+            // one, only the title fallback can be trusted.
+            sequelGate ??= DiscoverySequelGate.Empty;
 
             var rng = new Random();
 
@@ -149,6 +155,8 @@ namespace MALPlus.XShared.Comm.Discovery
                 var item = overlap.Item;
                 if (addedIds.Contains(item.Id))
                     continue;
+                if (sequelGate.IsBlocked(item))
+                    continue;
 
                 var fKey = GetFranchiseKey(item.Title);
                 if (!string.IsNullOrEmpty(fKey) && seenFranchises.Contains(fKey))
@@ -191,6 +199,8 @@ namespace MALPlus.XShared.Comm.Discovery
                         pool.RemoveAt(0);
 
                         if (addedIds.Contains(candidate.Id))
+                            continue;
+                        if (sequelGate.IsBlocked(candidate))
                             continue;
 
                         var fKey = GetFranchiseKey(candidate.Title);
@@ -236,6 +246,8 @@ namespace MALPlus.XShared.Comm.Discovery
 
                             if (addedIds.Contains(candidate.Id))
                                 continue;
+                            if (sequelGate.IsBlocked(candidate))
+                                continue;
 
                             var fKey = GetFranchiseKey(candidate.Title);
                             if (!string.IsNullOrEmpty(fKey) && seenFranchises.Contains(fKey))
@@ -279,6 +291,8 @@ namespace MALPlus.XShared.Comm.Discovery
                                     continue;
                                 if (output.Any(o => o.Id == fItem.Id))
                                     continue;
+                                if (sequelGate.IsBlocked(fItem))
+                                    continue;
 
                                 fItem.Subtitle = "Popular on MyAnimeList";
                                 output.Add(fItem);
@@ -296,6 +310,11 @@ namespace MALPlus.XShared.Comm.Discovery
 
             // Enrich all chosen recommendations with format type, mean score and episodes via Tenrai batch
             await EnrichDiscoveryItemsAsync(output);
+
+            // The full payload also carries prequel relations. Use them for the exact per-season
+            // check and drop anything that failed it.
+            await sequelGate.PrepareAsync(output, System.Threading.CancellationToken.None);
+            sequelGate.Filter(output);
 
             return output;
         }
@@ -341,8 +360,8 @@ namespace MALPlus.XShared.Comm.Discovery
 
                 var mediaPrefix = first.IsManga ? "manga" : "anime";
                 var endpoint = others.Count > 0
-                    ? $"{mediaPrefix}/{first.Id}/full?ids={string.Join(",", others)}"
-                    : $"{mediaPrefix}/{first.Id}/full";
+                    ? $"{mediaPrefix}/{first.Id}/full?include=relations&ids={string.Join(",", others)}"
+                    : $"{mediaPrefix}/{first.Id}/full?include=relations";
 
                 try
                 {
@@ -416,27 +435,7 @@ namespace MALPlus.XShared.Comm.Discovery
         ///     Normalizes titles to extract a clean franchise base key, collapsing sequels
         ///     (e.g. "3-gatsu no Lion 2nd Season" -> "3-gatsu no lion", "86 Part 2" -> "86").
         /// </summary>
-        private static string GetFranchiseKey(string title)
-        {
-            if (string.IsNullOrWhiteSpace(title))
-                return string.Empty;
-
-            var t = title;
-            var colonIdx = t.IndexOf(':');
-            if (colonIdx > 0)
-                t = t.Substring(0, colonIdx);
-
-            var dashIdx = t.IndexOf(" - ", StringComparison.Ordinal);
-            if (dashIdx > 0)
-                t = t.Substring(0, dashIdx);
-
-            t = Regex.Replace(t, @"(?i)\s+(?:part|season|s)\s*\d+.*$", "");
-            t = Regex.Replace(t, @"(?i)\s+\d+(?:st|nd|rd|th)?\s+season.*$", "");
-            t = Regex.Replace(t, @"(?i)\s+(?:2nd|3rd|4th|5th|final|kanketsu).*$", "");
-            t = Regex.Replace(t, @"\s+\d+$", "");
-
-            return t.Trim().ToLowerInvariant();
-        }
+        public static string GetFranchiseKey(string title) => HomeDiscoveryService.GetFranchiseKey(title);
 
         /// <summary>
         ///     What Tenrai recommends alongside one entry.

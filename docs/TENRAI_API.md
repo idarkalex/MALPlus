@@ -47,7 +47,7 @@ The following endpoints are currently active in MAL+ and mapped to their respect
 | `GET /manga?q={query}&sfw` | Manga search with filters | `MangaSearchQuery` |
 | `GET /anime/{id}` | Lightweight anime details (basic fields) | `AnimeDetailsMalQuery.FetchFromTenraiAsync` |
 | `GET /manga/{id}` | Lightweight manga details | `AnimeDetailsMalQuery` (manga path) |
-| `GET /anime/{id}/full` | Comprehensive anime details (includes themes, relations, streaming, external) | `AnimeGeneralDetailsQuery.BuildFromFullData` |
+| `GET /anime/{id}/full` | Comprehensive anime details (includes themes, relations, streaming, external; add `include=relations` to populate `relations[].entry`) | `AnimeGeneralDetailsQuery.BuildFromFullData` |
 | `GET /manga/{id}/full` | Comprehensive manga details | `AnimeGeneralDetailsQuery` |
 | `GET /anime/{id}/themes` | Opening and ending theme songs | `AnimeDetailsMalQuery` |
 | `GET /anime/{id}/episodes` | Full episode list (with titles, air dates, filler/recap flags) | `AnimeEpisodesQuery` |
@@ -95,6 +95,7 @@ Added to `/seasons/{year}/{season}`, `/seasons/now`, `/seasons/previous`, and `/
 **Integration in MAL+:**
 - `AnimeSeasonalQuery` automatically requests `order_by=popularity` by default, ensuring the first page rendered by `FirstPageReady` contains the most relevant shows immediately.
 - `AnimeSeasonalQuery` and `ContentFilter` incorporate `rating_exclude=rx` on seasonal requests when `Settings.ContentFilter == ContentFilterMode.Mature`, letting Tenrai filter adult content on the wire.
+- Discover's catalog rails send `type_exclude=music,cm,pv` through `HomeDiscoveryService.AppendCatalogExclusions`, so those rows never consume a page. Spotlight also sends `status_exclude=not_yet_aired`; Rising Gems deliberately omits it so new/upcoming seasons can surface.
 - Distinct SHA1 cache hashing via `CacheTagFor(year, season, extraQuery)` ensures all filtered seasonal variations remain isolated without cache collisions.
 
 ---
@@ -238,6 +239,12 @@ New parameters added to `/schedules`:
   - Request full details for up to **25 IDs in a single HTTP request** (1 primary + 24 batched).
   - Supports `sfw=true` across all batched titles.
   - Supports `mode=deleted` and `mode=denied` archive lookups for offline cache reconciliation.
+  - **Relation payloads:** `relations[].entry` is only populated when `include=relations` is present. Without it, each relation's `entry` is an empty string. This applies to both single and batched `/full` requests. MAL+ uses `?include=relations&ids=...` in `HomeDiscoveryService.BatchFetchFullDetailsAsync` and `BecauseYouLikedQuery.EnrichDiscoveryItemsAsync`.
+
+### 4b. Approval & Batch ID Filters
+- `unapproved=true|false` — Include/exclude entries that MAL has not approved yet. Not enabled in MAL+ by default: unapproved entries can be unstable or incomplete.
+- `include=approved` — Explicitly include approved entries when `unapproved` is used. Documented for completeness; not used by MAL+.
+- **`/anime/ids`, `/characters/ids`, `/people/ids`, `/producers/ids`** — Batch lookup variants that accept the same `sfw`, `sfw-strict`, `mode=deleted`, and `mode=denied` filters as the main `/full` batch endpoints. Useful for cache reconciliation, not for UI rendering.
 
 ### 5. Advanced Search & Filtering Parameters
 Available on both `/anime` and `/manga`:
