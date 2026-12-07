@@ -13,7 +13,7 @@ Tenrai (`https://api.tenrai.org/v1`) is a free, high-performance unofficial REST
   - 120 requests per minute (RPM)
   - 4 requests per second (RPS)
   - 40,000 requests per day (RPD) per client IP
-- **Backoff & Throttling:** On `429 Too Many Requests`, clients must honor the `Retry-After` header. `TenraiClient` in MAL+ automatically enforces a 500 ms spacing between requests and handles retries with exponential backoff.
+- **Backoff & Throttling:** On `429 Too Many Requests`, clients honor the `Retry-After` header (capped at 2.0s). `TenraiClient` in MAL+ enforces `SemaphoreSlim(3,3)` concurrency, 300 ms request spacing, and `MaxAttempts = 2`.
 
 ### Conventions & Envelope
 - **Unknown/Missing Values:** Single unknown fields return `null`. Empty lists/objects return `[]` or `{}`.
@@ -47,9 +47,7 @@ The following endpoints are currently active in MAL+ and mapped to their respect
 | `GET /manga?q={query}&sfw` | Manga search with filters | `MangaSearchQuery` |
 | `GET /anime/{id}` | Lightweight anime details (basic fields) | `AnimeDetailsMalQuery.FetchFromTenraiAsync` |
 | `GET /manga/{id}` | Lightweight manga details | `AnimeDetailsMalQuery` (manga path) |
-| `GET /anime/{id}/full` | Comprehensive anime details (includes themes, relations, streaming, external; add `include=relations` to populate `relations[].entry`) | `AnimeGeneralDetailsQuery.BuildFromFullData` |
-| `GET /manga/{id}/full` | Comprehensive manga details | `AnimeGeneralDetailsQuery` |
-| `GET /anime/{id}/themes` | Opening and ending theme songs | `AnimeDetailsMalQuery` |
+| `GET /anime/{id}/full` | Comprehensive anime details (includes themes, relations, streaming, external; add `include=relations` to populate `relations[].entry`) | `AnimeGeneralDetailsQuery.BuildFromFullData` & `AnimeDetailsMalQuery` |
 | `GET /anime/{id}/episodes` | Full episode list (with titles, air dates, filler/recap flags) | `AnimeEpisodesQuery` |
 | `GET /anime/{id}/characters` | Character roster with voice actor credits | `AnimeCharactersStaffQuery` |
 | `GET /manga/{id}/characters` | Manga character roster | `AnimeCharactersStaffQuery` |
@@ -414,8 +412,8 @@ With recent Tenrai capabilities, the status of legacy scrapers is as follows:
 |---|---|---|---|
 | **News & Articles Reader** (`MalArticleQuery`) | HTML scraping (`div.news-container`) | `GET /news/{id}?format=html`<br>`GET /articles/{id}?format=html` | **Migrated & Integrated:** Tenrai provides clean, sanitized article HTML directly in `data.content.html` without loading heavy web pages. |
 | **Manga Adapted to Anime** (`AnimeAdaptedToAnimeQuery`) | HTML scraping | `GET /manga/adapted` | **Migrated & Integrated:** Tenrai REST API `GET /manga/adapted` completely replaces HTML scraping. Supports `filter=airing`, `filter=upcoming`, and all adapted manga with multi-status support and automatic SFW filtering. |
-| **Popular & Promotional Videos** (`PopularVideosQuery`) | HTML scraping (`/watch/promotion`) | `GET /v1/top/videos` | **Ready for migration:** Tenrai provides structured YT video entries. |
-| **Community Recommendations** (`AnimeRecomendationsQuery`) | HTML scraping (`recommendations.php`) | `GET /top/recommendations` | **Ready for migration:** Provides structured recommended pairs. |
-| **Weekly Airing Schedules** (`AiringInfoProvider`) | Third-party feeds | `GET /schedules` | **Ready for migration:** Provides official broadcast timestamps and timezone data. |
+| **Popular & Promotional Videos** (`PopularVideosQuery`) | HTML scraping (`/watch/promotion`) | `GET /v1/top/videos` | **Migrated & Integrated:** Calls `top/videos` first with HTML fallback. |
+| **Community Recommendations** (`AnimeRecomendationsQuery`) | HTML scraping (`recommendations.php`) | `GET /top/recommendations` | **Migrated & Integrated:** Calls `top/recommendations` + `/full?ids=...` first with HTML fallback. |
+| **Weekly Airing Schedules** (`AiringInfoProvider`) | Third-party feeds | `GET /schedules` | **Migrated & Integrated:** `AnimeSchedulesQuery` fetches `schedules?page=...&time_zone=...`. |
 | **Interest Stacks Collections** | None / Web view | `GET /stacks`<br>`GET /anime/{id}/stacks`<br>`GET /manga/{id}/stacks` | **Ready for UI:** First-class API available for curated anime/manga stacks. |
 | **Forums & Discussions** | HTML scraping | None (stays HTML) | **Kept as HTML:** The official MAL API does not expose post message bodies (returns 404/empty). |

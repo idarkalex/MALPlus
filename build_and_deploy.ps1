@@ -246,9 +246,7 @@ $buildArguments = @(
     "-p:AndroidSdkDirectory=`"$env:ANDROID_HOME`"",
     "-v:m",
     "--nologo",
-    # This repo produces ~90 known warnings (obsolete APIs, CS0618 Frame/DisplayAlert,
-    # CS4014 fire-and-forget, MA002). Release/CI is where warnings are meant to be read;
-    # flooding the dev loop only hides real errors.
+    # Release/CI is where warnings are meant to be read; flooding the dev loop only hides real errors.
     "-clp:ErrorsOnly"
 )
 

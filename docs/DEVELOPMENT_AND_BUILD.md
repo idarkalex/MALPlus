@@ -22,14 +22,14 @@ Welcome! This guide is written to help anyone—including developers with **zero
 
 ## 1. Tech Stack Overview
 
-MAL+ is written in C# and XAML on top of **.NET 11** and **.NET MAUI (Multi-platform App UI)** targeting Android.
+MAL+ is written in C# and XAML on top of **.NET 11** and **.NET MAUI (Multi-platform App UI)** targeting Android and Windows Desktop.
 
 | Component | Technology | Description |
 |---|---|---|
-| **Language & Runtime** | C# 13 / .NET 11 | High-performance managed runtime |
-| **UI Framework** | .NET MAUI | Native Android views (`ViewPager2`, `RecyclerView`) |
-| **Media Engine** | AndroidX Media3 (ExoPlayer) | Seamless OP/ED video playback |
-| **Architectural Pattern** | MVVM | Clean separation of business logic and UI |
+| **Language & Runtime** | C# 15 / .NET 11 | High-performance managed runtime |
+| **UI Framework** | .NET MAUI | Native Android & WinUI 3 views (`CollectionView`, `MainTabsPage`) |
+| **Media Engine** | WebView Player | Unified OP/ED playback via AnimeThemes & YouTube fallback |
+| **Architectural Pattern** | MVVM | `CommunityToolkit.Mvvm` + DI service locators |
 
 ---
 
@@ -46,9 +46,9 @@ MAL+ pins the .NET 11 GA SDK in `global.json` (`11.0.100`).
    *Tip: Ensure your `global.json` is respected and reports the 11.0.100 SDK.*
 
 ### Step 2: Install .NET MAUI Workload
-Install the MAUI Android workload into your .NET 11 SDK:
+Install the MAUI workloads into your .NET 11 SDK:
 ```bash
-dotnet workload install maui-android
+dotnet workload install maui-android maui-windows
 ```
 *(On Windows, run your terminal as Administrator if required).*
 
@@ -65,11 +65,8 @@ You do **not** need Android Studio running in the background to build MAL+, but 
 1. **Option A (Via Android Studio):**
    - Install Android Studio.
    - Open *Settings > Appearance & Behavior > System Settings > Android SDK*.
-   - In **SDK Platforms**, install:
-     - `Android 13.0 (API 33)`
-     - `Android 14.0 (API 34)`
-     - `Android 15.0 (API 35)`
-   - In **SDK Tools**, ensure **Android SDK Build-Tools 35+**, **Android SDK Command-line Tools**, and **Android SDK Platform-Tools** (`adb`) are installed.
+   - In **SDK Platforms**, install **Android API 37** (`android-37.0`).
+   - In **SDK Tools**, ensure **Android SDK Build-Tools 36.0.0+**, **Android SDK Command-line Tools**, and **Android SDK Platform-Tools** (`adb`) are installed.
 2. **Option B (Standalone command-line tools):**
    - Download the Command line tools from [developer.android.com](https://developer.android.com/studio#command-tools).
 3. Set your environment variables:
@@ -140,10 +137,12 @@ dotnet build MALPlus/MALPlus.csproj -f net11.0-android37.0 -p:Configuration=Debu
 dotnet build MALPlus/MALPlus.csproj -f net11.0-android37.0 -p:Configuration=Release
 ```
 
-Once built, manually install the APK located at `MALPlus/bin/Debug/net11.0-android37.0/com.idarkalex.malplus-Signed.apk`:
+Once built, manually install the APK located at `MALPlus/bin/Debug/net11.0-android37.0/android-arm64/com.idarkalex.malplus-Signed.apk`:
 ```bash
-adb install -r MALPlus/bin/Debug/net11.0-android37.0/com.idarkalex.malplus-Signed.apk
+adb install -r MALPlus/bin/Debug/net11.0-android37.0/android-arm64/com.idarkalex.malplus-Signed.apk
 ```
+
+For Windows Desktop (`.\run_windows.ps1`), build and launch with `maui-windows`.
 
 ---
 
@@ -155,16 +154,18 @@ MAL+ is divided into two main projects:
 MALPlus/
 ├── MALPlus.Core/             # Platform-agnostic C# business logic
 │   ├── XShared/
-│   │   ├── BL/               # AiringInfoProvider, seed import, data caches
+│   │   ├── BL/               # AiringInfoProvider, data storages, HTTP context
 │   │   ├── Comm/             # API queries (MAL, AniList, AnimeThemes, Tenrai)
-│   │   ├── ViewModels/       # MVVM ViewModels (AnimeDetails, Calendar, Library, etc.)
-│   │   └── Utils/            # Settings, time zone conversions, string helpers
+│   │   ├── ViewModels/       # MVVM ViewModels (split into focused partials)
+│   │   └── Utils/            # Settings, DataCache, time zone & string helpers
 │
-└── MALPlus/                  # MAUI Application (Android presentation)
-    ├── Controls/             # Custom UI controls (PosterCard, PosterGrid, BottomNavBar)
-    ├── Views/                # XAML Pages (DiscoverHomeTestPage, AnimeListPage, CalendarPage, etc.)
-    ├── Services/             # ThemeService, ExoPlayer handlers, popups
-    └── Platforms/Android/    # Android Manifest, MainActivity, native ViewPager adapters
+├── MALPlus/                  # MAUI Application (Android & Windows)
+│   ├── Controls/             # Custom UI controls (PosterCard, PosterGrid, BottomNavBar, Desktop/)
+│   ├── Views/                # XAML Pages (DiscoverHomePage, AnimeListPage, CalendarPage, Desktop/)
+│   ├── Services/             # ThemeService, VideoWebViewHelper, MauiAdapters, ShareCardGenerator
+│   └── Platforms/            # Android (MainActivity, insets) & Windows (DesktopInputHandler, images)
+│
+└── MALPlus.Tests/            # xUnit unit tests for MALPlus.Core
 ```
 
 ### Where to start if you want to contribute:

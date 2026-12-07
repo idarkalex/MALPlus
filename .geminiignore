@@ -22,8 +22,8 @@ project.assets.json
 *.nuget.targets
 
 # Heavy raw data, fonts & binary/vector assets
-MALPlus/Resources/Raw/studios.zip
-MALPlus/Resources/Raw/producers.json
+MALPlus.Core/Resources/studios.zip
+MALPlus.Core/Resources/producers.json
 MALPlus/Resources/Raw/*.jpg
 MALPlus/Resources/Raw/*.png
 MALPlus/Resources/Fonts/

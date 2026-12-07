@@ -1,6 +1,6 @@
 # Contributing to MAL+ (MALPlus)
 
-Thank you for your interest in contributing to **MAL+**! This project is a modern, high-performance MyAnimeList client for Android built with **.NET 11** and **.NET MAUI**.
+Thank you for your interest in contributing to **MAL+**! This project is a modern, high-performance MyAnimeList client for Android and Windows built with **.NET 11** and **.NET MAUI**.
 
 ---
 
@@ -10,8 +10,8 @@ Thank you for your interest in contributing to **MAL+**! This project is a moder
 
 To build and run MAL+ locally, you will need:
 - **.NET 11 SDK** (GA version pinned in `global.json`)
-- .NET MAUI Android workload (`dotnet workload install maui-android`)
-- **Android SDK** (API platforms 33, 34, 35, and 37 preview)
+- .NET MAUI workloads (`dotnet workload install maui-android maui-windows`)
+- **Android SDK** (platform API 37 and build-tools 36.0.0+)
 - **JDK 21** (Microsoft OpenJDK recommended)
 - A physical Android device with wireless or USB debugging enabled (recommended; software emulators do not accurately reflect gesture and animation performance).
 
@@ -39,9 +39,11 @@ Always use the incremental build script at the repository root:
 
 | Directory | Purpose |
 |---|---|
-| `MALPlus` | MAUI Android application: XAML pages, native platform controls, ViewPager2 adapters, custom handlers, and Android manifest. |
+| `MALPlus` | MAUI application (Android & Windows): XAML pages (`Views/`, `Views/Desktop/`), custom controls, platform handlers, and Android/Windows manifests. |
 | `MALPlus.Core` | Platform-independent business logic: MVVM ViewModels, API clients (MAL, Tenrai, AnimeThemes), domain models, and caching layer. |
-| `docs` | Technical documentation and architectural migration notes. |
+| `MALPlus.Tests` | xUnit unit test suite for `MALPlus.Core`. |
+| `docs` | Technical documentation, Tenrai API reference, and `PROJECT_MAP.md`. |
+| `scripts` | ADB smoke test and profiler scripts (`e2e_smoke.ps1`, `e2e_discovery.ps1`, `e2e_lists.ps1`). |
 
 ---
 

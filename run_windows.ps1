@@ -46,10 +46,10 @@ if ($DotnetRoot -and (Test-Path "$DotnetRoot\dotnet.exe")) {
 
 $ExePath = Join-Path $Root "MALPlus\bin\Debug\net11.0-windows10.0.19041.0\win-x64\MALPlus.exe"
 
-if (-not $NoBuild -or -not (Test-Path $ExePath)) {
+if ($Build -or (-not $NoBuild) -or (-not (Test-Path $ExePath))) {
     Write-Host "Building MAL+ for Windows desktop (incremental)..." -ForegroundColor Cyan
     $projectPath = Join-Path $Root "MALPlus\MALPlus.csproj"
-    & $dotnet build $projectPath -f net11.0-windows10.0.19041.0 -c Debug -v:q
+    & $dotnet build $projectPath -f net11.0-windows10.0.19041.0 -c Debug -clp:ErrorsOnly -nologo
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Build failed with exit code $LASTEXITCODE."
         exit $LASTEXITCODE

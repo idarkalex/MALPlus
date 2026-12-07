@@ -75,7 +75,7 @@ namespace MALPlus.XShared.Comm.Discovery
     }
 
     /// <summary>
-    ///     Home recommendation engine for DiscoverHomeTestPage:
+    ///     Home recommendation engine for DiscoverHomePage:
     ///     - Instant local Continue Watching rail prioritized by airing today &amp; active progress
     ///     - Positive/negative taste profiling across genres, themes &amp; studios (anime-only exclusions)
     ///     - Daily-seeded rotation + pull-to-refresh rotation salt for Picked For You, Because you liked,

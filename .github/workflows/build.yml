@@ -64,7 +64,6 @@ jobs:
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v5
         with:
-          # .NET 11 for Android is still an RC, so the preview channel is required.
           dotnet-version: 11.0.x
 
       - name: Install MAUI Android workload
@@ -308,7 +307,7 @@ jobs:
 
       - name: Install MAUI Windows workload
         shell: pwsh
-        run: dotnet workload install maui-windows maui-android
+        run: dotnet workload install maui-windows
 
       - name: Install Inno Setup
         shell: pwsh

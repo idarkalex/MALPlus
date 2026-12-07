@@ -35,7 +35,7 @@
   <a href="#why-mal">Why MAL+</a> &bull;
   <a href="#features">Features</a> &bull;
   <a href="#screenshots">Screenshots</a> &bull;
-  <a href="#windows-edition-work-in-progress">Windows (WIP)</a> &bull;
+  <a href="#windows-desktop-edition-redesigned-ui--preview">Windows (WIP)</a> &bull;
   <a href="#install">Install</a> &bull;
   <a href="#build-from-source">Build</a> &bull;
   <a href="#community">Community</a>
@@ -49,7 +49,7 @@
 |---|:---:|:---:|
 | **Ads and tracking** | ❌ Ads and analytics | ✅ **Ad-free, zero telemetry** |
 | **Navigation** | ⚠️ WebViews, sluggish tab switches | ✅ **Native Android gestures** |
-| **Openings and endings** | ❌ None | ✅ **Built-in AnimeThemes player (ExoPlayer)** |
+| **Openings and endings** | ❌ None | ✅ **Built-in AnimeThemes player** |
 | **Offline resilience** | ❌ Blank screens, failed loads | ✅ **Instant start with resilient offline cache** |
 | **Discovery** | ❌ Basic search and rankings | ✅ **Recommendations, OP/ED roulette, filters** |
 | **De-Googled devices** | ❌ Needs Google Play Services | ✅ **Standalone: GrapheneOS, LineageOS, microG** |
@@ -65,7 +65,7 @@
 
 - **Full library management.** Two-way sync with MyAnimeList: scores, watched episodes, reading volumes, status tags, rewatching progress and private notes.
 - **3 Library View Styles.** Switch seamlessly between **Modern Grid** (2–5 columns), **Compact Seamless** (edge-to-edge posters with overlaid titles) and **Detailed List** (horizontal cards with custom tags, airing pills and inline `+/-` steppers).
-- **3 Dark-First Themes.** Choose between **Midnight Blue**, **Dark AMOLED** (pure `#000000` black) and **Real Dark**, with live preview in Visual Studio setup.
+- **11 Dark-First Themes.** Choose between **Midnight Blue**, **Dark AMOLED**, **Real Dark** (`#000000`), and 8 accent variants, with live preview in Visual Setup.
 - **Customizable poster cards.** Format chips (TV, OVA, Movie...), score display modes (community rating, personal score or hidden) and release season tags.
 - **Redesigned Anime & Manga Details.** Blurred poster hero, tap-to-zoom full-screen cover viewer with save & share, airing countdowns, cast, franchise relations and reviews.
 - **Share Cards.** Generate crisp visual cards for any anime or manga showing your status, progress bar, personal score and community rating ready to share anywhere.
@@ -73,7 +73,7 @@
 
 **Listen**
 
-- **Integrated AnimeThemes player.** Native video and audio for openings (OP) and endings (ED) with **AndroidX Media3 (ExoPlayer)**, right inside anime details or the seasonal catalog.
+- **Integrated AnimeThemes player.** Native WebView video and audio playback for openings (OP) and endings (ED), right inside anime details or the seasonal catalog.
 
 **Discover**
 
@@ -83,7 +83,7 @@
 
 **Feel fast, stay private**
 
-- **Fluid dark-first interface.** Native `ViewPager2` tab navigation, swipe gestures between libraries and a bottom bar anchored across the root sections.
+- **Fluid dark-first interface.** Instant tab switching across root sections, swipe gestures between libraries and a bottom bar anchored across the root sections.
 - **Built-in updater.** Daily background checks and a one-tap manual check, with the full changelog.
 - **100% local.** No third-party telemetry, tracking or analytics. Diagnostics and crash logs can be exported from Settings as a `.txt` bundle through the Android share sheet.
 
@@ -158,11 +158,11 @@ Download the installer for your platform from the **[latest release](https://git
 
 | Layer | Technology |
 |---|---|
-| **Framework** | .NET 11.0 (allow-prerelease) + .NET MAUI workload |
-| **Platform target** | Android 7.0 (API 24) to Android 15 (API 35+) · Windows 10 / 11 (x64) |
-| **Architecture** | MVVM with decoupled service locators |
-| **Media playback** | AndroidX Media3 / ExoPlayer through a custom native MAUI handler |
-| **Graphics** | SkiaSharp for Android |
+| **Framework** | .NET 11.0 GA + .NET MAUI workload |
+| **Platform target** | Android 7.0 (API 24) to Android 17 (API 37) · Windows 10 / 11 (x64) |
+| **Architecture** | MVVM with `CommunityToolkit.Mvvm` and DI service locators |
+| **Media playback** | Unified `WebView` OP/ED player with AnimeThemes & YouTube fallback |
+| **Graphics** | SkiaSharp (Android & Windows) |
 | **Metadata providers** | **Tenrai API** (fast catalogue and episodes fallback), **MyAnimeList API** (user library and auth), **AnimeThemes GraphQL** (openings and endings) |
 | **Storage and cache** | Private app storage JSON caches with bounded TTL and stale-while-revalidate degradation |
 
@@ -174,7 +174,7 @@ Download the installer for your platform from the **[latest release](https://git
 
 > **New to Android development?** Follow the step-by-step **[Development and Build Guide](docs/DEVELOPMENT_AND_BUILD.md)** for toolchain setup, device configuration and contribution tips.
 
-**Prerequisites:** Windows 10/11 or Linux with the Android SDK, the [.NET 11 SDK](https://dotnet.microsoft.com/) (GA pinned in `global.json`), the MAUI Android workload (`dotnet workload install maui-android`), JDK 21 and Android SDK build tools 35.0.0+ with platform 33+.
+**Prerequisites:** Windows 10/11 or Linux with the Android SDK, the [.NET 11 SDK](https://dotnet.microsoft.com/) (GA pinned in `global.json`), the MAUI workload (`dotnet workload install maui-android` / `maui-windows`), JDK 21 and Android SDK build tools 36.0.0+ with platform 37.
 
 **Dev loop** (incremental build and deploy over adb, WiFi or USB):
 

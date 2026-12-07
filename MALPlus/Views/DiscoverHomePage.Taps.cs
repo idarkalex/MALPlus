@@ -19,7 +19,7 @@ using Microsoft.Maui.Controls.Shapes;
 
 namespace MALPlus.Views;
 
-public partial class DiscoverHomeTestPage
+public partial class DiscoverHomePage
 {
     private async Task HandleCardLongPressAsync(DiscoveryItem item, AnimeItemViewModel vm)
     {

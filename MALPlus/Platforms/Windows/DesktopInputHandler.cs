@@ -157,7 +157,7 @@ public static class DesktopInputHandler
 
             if (key is VirtualKey.Left or VirtualKey.Right)
             {
-                if (Shell.Current?.CurrentPage is Views.DiscoverHomeTestPage discoverHome &&
+                if (Shell.Current?.CurrentPage is Views.DiscoverHomePage discoverHome &&
                     discoverHome.TryScrollFocusedOrVisibleRail(key == VirtualKey.Right ? 1 : -1))
                 {
                     e.Handled = true;

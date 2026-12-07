@@ -40,7 +40,7 @@ public partial class MainTabsPage : ContentPage
             ["discover"] = new TabSlot
             {
                 Section = "discover",
-                Factory = () => new DiscoverHomeTestPage()
+                Factory = () => new DiscoverHomePage()
             },
             ["anime"] = new TabSlot
             {
@@ -72,7 +72,7 @@ public partial class MainTabsPage : ContentPage
         {
             if (initSlot.Page is AnimeListPage initListPage)
                 initListPage.ApplyRouteFromShell(_sectionLocations[initialSection]);
-            else if (initSlot.Page is DiscoverHomeTestPage initDiscover)
+            else if (initSlot.Page is DiscoverHomePage initDiscover)
                 initDiscover.HandleHostAppearing();
             else
                 InitializationRoutines.MarkPrimaryTabReady();
@@ -294,7 +294,7 @@ public partial class MainTabsPage : ContentPage
             case AnimeListPage listPage:
                 listPage.HandleHostAppearing();
                 break;
-            case DiscoverHomeTestPage discoverHome:
+            case DiscoverHomePage discoverHome:
                 discoverHome.HandleHostAppearing();
                 break;
             case MorePage morePage:
@@ -310,7 +310,7 @@ public partial class MainTabsPage : ContentPage
             case AnimeListPage listPage:
                 listPage.HandleHostDisappearing();
                 break;
-            case DiscoverHomeTestPage discoverHome:
+            case DiscoverHomePage discoverHome:
                 discoverHome.HandleHostDisappearing();
                 break;
             case MorePage morePage:

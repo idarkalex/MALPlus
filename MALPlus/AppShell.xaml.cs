@@ -349,7 +349,7 @@ public partial class AppShell : Shell
         var contents = new List<ShellContent>();
         foreach (var (route, title, pageType) in new (string, string, Type)[]
         {
-            ("discover", "Discover", typeof(Views.DiscoverHomeTestPage)),
+            ("discover", "Discover", typeof(Views.DiscoverHomePage)),
             ("anime", "Anime", typeof(Views.AnimeListPage)),
             ("manga", "Manga", typeof(Views.AnimeListPage)),
             ("more", "More", typeof(Views.MorePage))

@@ -19,7 +19,7 @@ using Microsoft.Maui.Controls.Shapes;
 
 namespace MALPlus.Views;
 
-public partial class DiscoverHomeTestPage : ContentPage
+public partial class DiscoverHomePage : ContentPage
 {
     private sealed class RailRenderState
     {
@@ -134,7 +134,7 @@ public partial class DiscoverHomeTestPage : ContentPage
     private const string IconicAnimeCoverUrl = "https://cdn.myanimelist.net/images/anime/1208/94745.jpg"; // Fullmetal Alchemist: Brotherhood
     private const string IconicMangaCoverUrl = "https://cdn.myanimelist.net/images/manga/1/157897.jpg";  // Berserk
 
-    public DiscoverHomeTestPage()
+    public DiscoverHomePage()
     {
         InitializeComponent();
 #if WINDOWS

@@ -99,7 +99,7 @@ public static class DebugSmokeRunner
                 {
                     var p = GetActivePage();
                     if (route == "more") return p is MorePage;
-                    if (route == "discover") return p is DiscoverHomeTestPage;
+                    if (route == "discover") return p is DiscoverHomePage;
                     if (p is AnimeListPage lp)
                         return string.Equals(lp.RootRoute, route, StringComparison.OrdinalIgnoreCase);
                     return false;
@@ -165,6 +165,32 @@ public static class DebugSmokeRunner
                 var page = GetActivePage();
                 var count = await WaitForPagePopulatedAsync(page, 3000);
                 return $"page={page?.GetType().Name ?? "null"} items={count}";
+            }
+
+            case "discover_report":
+            {
+                if (GetActivePage() is not DiscoverHomePage discoverPage)
+                    throw new InvalidOperationException($"Expected DiscoverHomePage, got {GetActivePage()?.GetType().Name ?? "null"}");
+                return discoverPage.GetDiscoveryComponentsReport();
+            }
+
+            case "discover_refresh":
+            {
+                if (GetActivePage() is not DiscoverHomePage discoverPage)
+                    throw new InvalidOperationException($"Expected DiscoverHomePage, got {GetActivePage()?.GetType().Name ?? "null"}");
+                await discoverPage.TriggerSmokeRefreshAsync();
+                return discoverPage.GetDiscoveryComponentsReport();
+            }
+
+            case "list_report":
+            {
+                if (GetActivePage() is not AnimeListPage listPage)
+                    throw new InvalidOperationException($"Expected AnimeListPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+                var vm = listPage.BindingContext as AnimeListViewModel;
+                var displayed = vm?.DisplayedItems?.Count ?? 0;
+                var total = vm?.AnimeItems?.Count ?? 0;
+                var loading = GetBoolProp(vm, "Loading");
+                return $"route={listPage.RootRoute} loading={loading} displayed={displayed} total={total}";
             }
 
             case "top_range":
