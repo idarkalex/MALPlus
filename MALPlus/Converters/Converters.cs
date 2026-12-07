@@ -12,12 +12,12 @@ public class StringToImageSourceConverter : IValueConverter
     // UriImageSource each time made the image loader treat every re-evaluation as a
     // new source, so the same handful of posters were re-decoded over and over during
     // a single navigation. One shared instance per URL removes that entirely.
-    private static readonly ConcurrentDictionary<string, UriImageSource> Sources = new(StringComparer.Ordinal);
+    private static readonly LruCache<UriImageSource> Sources = new(800);
 
     // Poster variant already on disk, so the decoded copy does not have to survive the view.
-    private static readonly ConcurrentDictionary<string, FileImageSource> LocalSources = new(StringComparer.Ordinal);
+    private static readonly LruCache<FileImageSource> LocalSources = new(800);
     private static readonly ConcurrentDictionary<string, byte> DownloadStarted = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, string> UrlToPath = new(StringComparer.Ordinal);
+    private static readonly LruCache<string> UrlToPath = new(1500);
     private static readonly ConcurrentDictionary<string, byte> ExistingCacheFiles = new(StringComparer.OrdinalIgnoreCase);
     private static volatile bool _cacheIndexReady;
     private static int _cacheIndexStarted;
@@ -54,14 +54,96 @@ public class StringToImageSourceConverter : IValueConverter
         });
     }
 
-    private static void TrimCachesIfNeeded()
+    /// <summary>
+    ///     Bounded least-recently-used map for the image-source caches. The previous behaviour
+    ///     cleared the whole dictionary once it passed 800 entries, so one long scroll threw
+    ///     away every poster still on screen and the next screens re-decoded all of them.
+    ///     Evicting only the coldest entries keeps the working set (the visible rail/grid) resident.
+    /// </summary>
+    private sealed class LruCache<TValue>
     {
-        if (LocalSources.Count > 800)
-            LocalSources.Clear();
-        if (Sources.Count > 800)
-            Sources.Clear();
-        if (UrlToPath.Count > 1500)
-            UrlToPath.Clear();
+        private readonly object _lock = new();
+        private readonly Dictionary<string, LinkedListNode<KeyValuePair<string, TValue>>> _index;
+        private readonly LinkedList<KeyValuePair<string, TValue>> _order = new();
+        private readonly int _capacity;
+
+        public LruCache(int capacity)
+        {
+            _capacity = capacity;
+            _index = new Dictionary<string, LinkedListNode<KeyValuePair<string, TValue>>>(StringComparer.Ordinal);
+        }
+
+        public int Count
+        {
+            get { lock (_lock) return _index.Count; }
+        }
+
+        public bool TryGetValue(string key, out TValue value)
+        {
+            lock (_lock)
+            {
+                if (_index.TryGetValue(key, out var node))
+                {
+                    TouchLocked(node);
+                    value = node.Value.Value;
+                    return true;
+                }
+                value = default;
+                return false;
+            }
+        }
+
+        public bool ContainsKey(string key)
+        {
+            lock (_lock) return _index.ContainsKey(key);
+        }
+
+        public TValue GetOrAdd(string key, Func<string, TValue> factory)
+        {
+            lock (_lock)
+            {
+                if (_index.TryGetValue(key, out var existing))
+                {
+                    TouchLocked(existing);
+                    return existing.Value.Value;
+                }
+                var created = factory(key);
+                AddLocked(key, created);
+                return created;
+            }
+        }
+
+        public void Set(string key, TValue value)
+        {
+            lock (_lock)
+            {
+                if (_index.TryGetValue(key, out var existing))
+                {
+                    existing.Value = new KeyValuePair<string, TValue>(key, value);
+                    TouchLocked(existing);
+                    return;
+                }
+                AddLocked(key, value);
+            }
+        }
+
+        private void TouchLocked(LinkedListNode<KeyValuePair<string, TValue>> node)
+        {
+            _order.Remove(node);
+            _order.AddFirst(node);
+        }
+
+        private void AddLocked(string key, TValue value)
+        {
+            var node = _order.AddFirst(new KeyValuePair<string, TValue>(key, value));
+            _index[key] = node;
+            while (_index.Count > _capacity)
+            {
+                var last = _order.Last;
+                _order.RemoveLast();
+                _index.Remove(last.Value.Key);
+            }
+        }
     }
 
     public static event Action<string> ImageDownloaded;
@@ -107,14 +189,13 @@ public class StringToImageSourceConverter : IValueConverter
         if (!isHttp && File.Exists(url))
         {
             var direct = new FileImageSource { File = url };
-            LocalSources[url] = direct;
+            LocalSources.Set(url, direct);
             return direct;
         }
 
         // With a stable cache name the file can already be on disk from a previous
         // session, so serve it immediately instead of going back to the network.
         // Cache path calculation is memoized to avoid JNI calls to FileSystem and repeated SHA1 hashing.
-        TrimCachesIfNeeded();
         var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
         var existsOnDisk = _cacheIndexReady
             ? ExistingCacheFiles.ContainsKey(path)
@@ -123,7 +204,7 @@ public class StringToImageSourceConverter : IValueConverter
         {
             ExistingCacheFiles.TryAdd(path, 0);
             var cached = new FileImageSource { File = path };
-            LocalSources[url] = cached;
+            LocalSources.Set(url, cached);
             return cached;
         }
 
@@ -205,7 +286,7 @@ public class StringToImageSourceConverter : IValueConverter
         var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
         if (File.Exists(path))
         {
-            LocalSources[url] = new FileImageSource { File = path };
+            LocalSources.Set(url, new FileImageSource { File = path });
             return;
         }
 
@@ -258,7 +339,7 @@ public class StringToImageSourceConverter : IValueConverter
             }
             if (File.Exists(path))
             {
-                LocalSources[url] = new FileImageSource { File = path };
+                LocalSources.Set(url, new FileImageSource { File = path });
                 if (downloadedNow)
                     ImageDownloaded?.Invoke(url);
             }
