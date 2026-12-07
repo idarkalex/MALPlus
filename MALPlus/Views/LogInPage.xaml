@@ -37,7 +37,7 @@
                                 <TapGestureRecognizer Tapped="OnTogglePasswordClicked" />
                             </Grid.GestureRecognizers>
                             <Label x:Name="PassToggleLabel" Text="&#xf06e;" FontFamily="FontAwesome" FontSize="15"
-                                   TextColor="#99FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                                   TextColor="{DynamicResource BrushTextSecondary}" HorizontalOptions="Center" VerticalOptions="Center" />
                         </Grid>
                     </Grid>
                 </Border>

@@ -129,7 +129,7 @@
                     <Button Text="{Binding ReviewToggleText}" Clicked="OnReviewMoreClicked"
                             CommandParameter="{Binding .}" BackgroundColor="Transparent" BorderWidth="0"
                             Padding="0" HeightRequest="26" HorizontalOptions="End"
-                            FontFamily="InterSemiBold" FontSize="12" TextColor="#60A5FA"
+                            FontFamily="InterSemiBold" FontSize="12" TextColor="{DynamicResource EmAccentLight}"
                             IsVisible="{Binding ReviewToggleVisible}" />
                 </VerticalStackLayout>
             </Border>
@@ -306,8 +306,8 @@
                 <BoxView.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#44030B14" Offset="0.0" />
-                        <GradientStop Color="#CC051522" Offset="0.65" />
-                        <GradientStop Color="#FF0A1F2E" Offset="1.0" />
+                        <GradientStop Color="{DynamicResource EmBgGradMid}" Offset="0.65" />
+                        <GradientStop Color="{DynamicResource EmSheet}" Offset="1.0" />
                     </LinearGradientBrush>
                 </BoxView.Background>
             </BoxView>
@@ -317,7 +317,7 @@
                 <HorizontalStackLayout Grid.Row="0" HorizontalOptions="End" VerticalOptions="Start" Spacing="8" ZIndex="10">
                     <HorizontalStackLayout x:Name="RandomFloatingControls" Spacing="8" IsVisible="False">
                         <Button WidthRequest="32" HeightRequest="32" CornerRadius="16"
-                                BackgroundColor="#B3051522" BorderColor="#33FFFFFF" BorderWidth="1"
+                                BackgroundColor="{DynamicResource EmBgGradTop}" BorderColor="#33FFFFFF" BorderWidth="1"
                                 Padding="0" Text="&#xf013;" FontFamily="FontAwesome" FontSize="14"
                                 TextColor="White" Clicked="OnRandomFiltersTapped" />
                         <Button HeightRequest="32" Padding="12,0" CornerRadius="16"
@@ -327,7 +327,7 @@
                     </HorizontalStackLayout>
 
                     <Button WidthRequest="32" HeightRequest="32" CornerRadius="16"
-                            BackgroundColor="#B3051522" BorderColor="#33FFFFFF" BorderWidth="1"
+                            BackgroundColor="{DynamicResource EmBgGradTop}" BorderColor="#33FFFFFF" BorderWidth="1"
                             Padding="0" Text="&#xf00d;" FontFamily="FontAwesome" FontSize="14"
                             TextColor="White" Clicked="OnDesktopBackTapped" />
                 </HorizontalStackLayout>
@@ -528,7 +528,7 @@
                                             </Label.GestureRecognizers>
                                         </Label>
                                         <Label Text="{Binding MoreInfoToggleText}" FontFamily="InterSemiBold" FontSize="11.5"
-                                               TextColor="#60A5FA" HorizontalOptions="End" IsVisible="{Binding MoreInfoToggleVisible}">
+                                               TextColor="{DynamicResource EmAccentLight}" HorizontalOptions="End" IsVisible="{Binding MoreInfoToggleVisible}">
                                             <Label.GestureRecognizers>
                                                 <TapGestureRecognizer Tapped="OnMoreInfoTapped" />
                                             </Label.GestureRecognizers>
@@ -574,9 +574,9 @@
                                                         <TapGestureRecognizer Tapped="OnExternalLinkTapped" CommandParameter="{Binding Url}" />
                                                     </Border.GestureRecognizers>
                                                     <HorizontalStackLayout Spacing="4" InputTransparent="True">
-                                                        <Label Text="{Binding Label}" FontFamily="Inter" FontSize="12" TextColor="#60A5FA"
+                                                        <Label Text="{Binding Label}" FontFamily="Inter" FontSize="12" TextColor="{DynamicResource EmAccentLight}"
                                                                MaxLines="1" LineBreakMode="NoWrap" />
-                                                        <Label Text="↗" FontFamily="Inter" FontSize="11" TextColor="#60A5FA"
+                                                        <Label Text="↗" FontFamily="Inter" FontSize="11" TextColor="{DynamicResource EmAccentLight}"
                                                                Opacity="0.7" MaxLines="1" VerticalOptions="Center" />
                                                     </HorizontalStackLayout>
                                                 </Border>
@@ -987,7 +987,7 @@
                                                                    TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                                                         </Border>
                                                         <Label Text="View full profile ›" FontFamily="InterSemiBold" FontSize="11.5"
-                                                               TextColor="#60A5FA" Margin="0,2,0,0" />
+                                                               TextColor="{DynamicResource EmAccentLight}" Margin="0,2,0,0" />
                                                     </VerticalStackLayout>
                                                 </Grid>
 

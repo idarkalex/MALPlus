@@ -25,7 +25,7 @@
                 <Image Source="icon_share" WidthRequest="18" HeightRequest="18"
                        VerticalOptions="Center" InputTransparent="True" />
                 <Label Text="Share update" FontFamily="InterSemiBold" FontSize="13"
-                       TextColor="#FFFFFF" VerticalOptions="Center" InputTransparent="True" />
+                       TextColor="{DynamicResource BrushText}" VerticalOptions="Center" InputTransparent="True" />
             </HorizontalStackLayout>
 
             <BoxView Grid.Column="1" WidthRequest="1" HeightRequest="18" BackgroundColor="#40FFFFFF"
@@ -36,7 +36,7 @@
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnDismissTapped" />
                 </Border.GestureRecognizers>
-                <Label Text="✕" FontFamily="InterBold" FontSize="12" TextColor="#FFFFFF"
+                <Label Text="✕" FontFamily="InterBold" FontSize="12" TextColor="{DynamicResource BrushText}"
                        HorizontalTextAlignment="Center" VerticalTextAlignment="Center" InputTransparent="True" />
             </Border>
         </Grid>

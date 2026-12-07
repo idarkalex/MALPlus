@@ -206,7 +206,7 @@
                                        TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
                                 <Border x:Name="TrailerPill" Grid.Column="1" Padding="8,3"
                                         StrokeShape="RoundRectangle 6"
-                                        BackgroundColor="#1F0066FF" Stroke="#590066FF" StrokeThickness="1"
+                                        BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="#590066FF" StrokeThickness="1"
                                         IsVisible="False">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnTrailerTapped" />

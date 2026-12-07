@@ -74,7 +74,7 @@
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Color="#00051522" Offset="0.0" />
                                 <GradientStop Color="#00051522" Offset="0.5" />
-                                <GradientStop Color="#B3051522" Offset="1.0" />
+                                <GradientStop Color="{DynamicResource EmBgGradTop}" Offset="1.0" />
                             </LinearGradientBrush>
                         </BoxView.Background>
                     </BoxView>

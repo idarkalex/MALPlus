@@ -145,7 +145,7 @@
                     <Button Text="{Binding ReviewToggleText}" Clicked="OnReviewMoreClicked"
                             CommandParameter="{Binding .}" BackgroundColor="Transparent" BorderWidth="0"
                             Padding="0" HeightRequest="28" HorizontalOptions="End"
-                            FontFamily="InterSemiBold" FontSize="11" TextColor="#60A5FA"
+                            FontFamily="InterSemiBold" FontSize="11" TextColor="{DynamicResource EmAccentLight}"
                             IsVisible="{Binding ReviewToggleVisible}" />
                 </VerticalStackLayout>
             </Border>
@@ -509,7 +509,7 @@
                                     </Label.GestureRecognizers>
                                 </Label>
                                 <Label Text="{Binding SynopsisToggleText}" FontFamily="InterSemiBold" FontSize="11"
-                                       TextColor="#60A5FA" MaxLines="1" Padding="0,2" HorizontalOptions="End"
+                                       TextColor="{DynamicResource EmAccentLight}" MaxLines="1" Padding="0,2" HorizontalOptions="End"
                                        IsVisible="{Binding SynopsisToggleVisible}">
                                     <Label.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnSynopsisTapped" />
@@ -663,7 +663,7 @@
                                     </Label.GestureRecognizers>
                                 </Label>
                                 <Label Text="{Binding MoreInfoToggleText}" FontFamily="InterSemiBold" FontSize="11"
-                                       TextColor="#60A5FA" MaxLines="1" Padding="0,2" HorizontalOptions="End"
+                                       TextColor="{DynamicResource EmAccentLight}" MaxLines="1" Padding="0,2" HorizontalOptions="End"
                                        IsVisible="{Binding MoreInfoToggleVisible}">
                                     <Label.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnMoreInfoTapped" />
@@ -735,9 +735,9 @@
                                             </Border.GestureRecognizers>
                                             <HorizontalStackLayout Spacing="4" InputTransparent="True">
                                                 <Label Text="{Binding Label}" FontFamily="Inter" FontSize="12"
-                                                       TextColor="#60A5FA" MaxLines="1" LineBreakMode="NoWrap" />
+                                                       TextColor="{DynamicResource EmAccentLight}" MaxLines="1" LineBreakMode="NoWrap" />
                                                 <Label Text="↗" FontFamily="Inter" FontSize="11"
-                                                       TextColor="#60A5FA" Opacity="0.7" MaxLines="1" VerticalOptions="Center" />
+                                                       TextColor="{DynamicResource EmAccentLight}" Opacity="0.7" MaxLines="1" VerticalOptions="Center" />
                                             </HorizontalStackLayout>
                                         </Border>
                                     </DataTemplate>
@@ -1166,7 +1166,7 @@
                                                                    TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                                                         </Border>
                                                         <Label Text="View full profile ›" FontFamily="InterSemiBold" FontSize="11"
-                                                               TextColor="#60A5FA" Margin="0,2,0,0" />
+                                                               TextColor="{DynamicResource EmAccentLight}" Margin="0,2,0,0" />
                                                     </VerticalStackLayout>
                                                 </Grid>
 
@@ -1250,7 +1250,7 @@
                                 <GradientStop Color="#8A030B14" Offset="0.70" />
                                 <GradientStop Color="#C7030B14" Offset="0.82" />
                                 <GradientStop Color="#F20A1F2E" Offset="0.93" />
-                                <GradientStop Color="#FF0A1F2E" Offset="1.0" />
+                                <GradientStop Color="{DynamicResource EmSheet}" Offset="1.0" />
                             </LinearGradientBrush>
                         </BoxView.Background>
                     </BoxView>
@@ -2397,7 +2397,7 @@
                      Opacity="0" InputTransparent="True">
                 <BoxView.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#FF0A1F2E" Offset="0.0" />
+                        <GradientStop Color="{DynamicResource EmSheet}" Offset="0.0" />
                         <GradientStop Color="#000A1F2E" Offset="1.0" />
                     </LinearGradientBrush>
                 </BoxView.Background>
@@ -2453,7 +2453,7 @@
                  entry rendered as nothing at all. -->
             <Border x:Name="DesktopBackButton" ZIndex="500" HorizontalOptions="Start" VerticalOptions="Start"
                     Margin="16,16,0,0" WidthRequest="40" HeightRequest="40"
-                    StrokeShape="RoundRectangle 20" BackgroundColor="#B3051522" Stroke="#33FFFFFF" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20" BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF" StrokeThickness="1"
                     IsVisible="False">
                 <Grid>
                     <Image Source="icon_chevron_left.png" WidthRequest="20" HeightRequest="20"
@@ -2471,7 +2471,7 @@
                 <Border x:Name="RandomFiltersButton"
                         WidthRequest="40" HeightRequest="40"
                         StrokeShape="RoundRectangle 20"
-                        BackgroundColor="#B3051522" Stroke="#33FFFFFF" StrokeThickness="1"
+                        BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF" StrokeThickness="1"
                         Padding="0">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />

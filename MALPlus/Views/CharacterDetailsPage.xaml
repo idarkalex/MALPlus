@@ -89,7 +89,7 @@
         <!-- Floating Back Button -->
         <Border ZIndex="500" HorizontalOptions="Start" VerticalOptions="Start"
                 Margin="16,16,0,0" WidthRequest="40" HeightRequest="40"
-                StrokeShape="RoundRectangle 20" BackgroundColor="#B3051522" Stroke="#33FFFFFF" StrokeThickness="1">
+                StrokeShape="RoundRectangle 20" BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF" StrokeThickness="1">
             <Grid>
                 <Label Text="←" FontFamily="InterBold" FontSize="18" TextColor="White"
                        HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />

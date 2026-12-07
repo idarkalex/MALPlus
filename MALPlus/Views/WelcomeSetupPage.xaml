@@ -113,9 +113,9 @@
                         <VerticalStackLayout Spacing="6" InputTransparent="True">
                             <HorizontalStackLayout Spacing="4">
                                 <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="#051522" Stroke="#1E3A52" StrokeThickness="1" />
+                                        BackgroundColor="{DynamicResource EmBackground}" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" />
                                 <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="#0A1F2E" Stroke="#1E3A52" StrokeThickness="1" />
+                                        BackgroundColor="{DynamicResource EmSheet}" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" />
                             </HorizontalStackLayout>
                             <Label Text="Midnight Blue" FontFamily="InterSemiBold" FontSize="12"
                                    TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />

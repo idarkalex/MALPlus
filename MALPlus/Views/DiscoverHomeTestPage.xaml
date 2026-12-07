@@ -480,7 +480,7 @@
                                         <Label Text="Themes &amp; Music"
                                                FontFamily="Inter" FontSize="10"
                                                LineHeight="1.05"
-                                               TextColor="#99FFFFFF" />
+                                               TextColor="{DynamicResource BrushTextSecondary}" />
                                     </VerticalStackLayout>
 
                                     <Grid Grid.Row="1"
@@ -627,7 +627,7 @@
                                                    MaxLines="2" LineBreakMode="WordWrap" />
                                             <Label Text="Every airing show"
                                                    FontFamily="Inter" FontSize="10.5"
-                                                   TextColor="#99FFFFFF" />
+                                                   TextColor="{DynamicResource BrushTextSecondary}" />
                                         </VerticalStackLayout>
                                         <Label Grid.Column="1" Text="&#xf073;"
                                                FontFamily="FontAwesome" FontSize="30"
@@ -659,7 +659,7 @@
                                                        LineBreakMode="NoWrap" />
                                                 <Label Text="Spin a pick"
                                                        FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="#99FFFFFF" />
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
                                             </VerticalStackLayout>
                                             <Border Grid.Column="1" WidthRequest="30" HeightRequest="44"
                                                     StrokeThickness="1" Stroke="#73FFFFFF"
@@ -715,7 +715,7 @@
                                                        LineBreakMode="NoWrap" />
                                                 <Label Text="Spin a pick"
                                                        FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="#99FFFFFF" />
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
                                             </VerticalStackLayout>
                                             <Border Grid.Column="1" WidthRequest="30" HeightRequest="44"
                                                     StrokeThickness="1" Stroke="#73FFFFFF"
@@ -771,7 +771,7 @@
                                                        LineBreakMode="NoWrap" />
                                                 <Label Text="Themes &amp; music"
                                                        FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="#99FFFFFF" />
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
                                             </VerticalStackLayout>
                                             <Grid Grid.Column="1"
                                                   ColumnDefinitions="*,*,*,*,*,*"
@@ -818,7 +818,7 @@
                                                        LineBreakMode="NoWrap" />
                                                 <Label Text="Random OP/ED"
                                                        FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="#99FFFFFF" />
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
                                             </VerticalStackLayout>
                                             <Label Grid.Column="1" Text="&#xf074;"
                                                    FontFamily="FontAwesome" FontSize="26"

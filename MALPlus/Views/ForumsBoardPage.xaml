@@ -67,7 +67,7 @@
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnRetryTapped" />
                     </Border.GestureRecognizers>
-                    <Label Text="Retry" FontFamily="InterSemiBold" FontSize="13" TextColor="#FFFFFF" HorizontalOptions="Center" />
+                    <Label Text="Retry" FontFamily="InterSemiBold" FontSize="13" TextColor="{DynamicResource BrushText}" HorizontalOptions="Center" />
                 </Border>
             </VerticalStackLayout>
 
