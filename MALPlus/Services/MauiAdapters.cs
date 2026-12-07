@@ -795,6 +795,10 @@ public class MauiLocalDiagnosticsProvider : ILocalDiagnosticsProvider
 
     public void LogEvent(string @event)
     {
+        // Callers pass raw API payloads here on parse failure; a 1000-item library response is
+        // ~2 MB and writing that to the log file on every retry thrashes the disk and the log.
+        if (@event != null && @event.Length > 8192)
+            @event = @event.Substring(0, 8192) + $"…[truncated, total {@event.Length} chars]";
         AppLog.Debug("Event", @event);
     }
 
@@ -810,6 +814,10 @@ public class MauiLocalDiagnosticsProvider : ILocalDiagnosticsProvider
 
     public void TrackExceptionWithAttachment(Exception e, string attachment = null, [System.Runtime.CompilerServices.CallerMemberName] string caller = null)
     {
+        // Attachments are raw API payloads (a full 1000-item library JSON is ~2 MB). Logging one
+        // verbatim per failure both stalls the writer and rolls the 2 MB log file instantly.
+        if (attachment != null && attachment.Length > 8192)
+            attachment = attachment.Substring(0, 8192) + $"…[truncated, total {attachment.Length} chars]";
         var msg = !string.IsNullOrEmpty(attachment)
             ? $"Exception in {caller} [attachment: {attachment}]: {e?.Message}"
             : $"Exception in {caller}: {e?.Message}";

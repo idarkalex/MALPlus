@@ -14,6 +14,9 @@ namespace MALPlus.XShared.BL
 
         private bool _hasSomethingChanged;
 
+        // The library fetch and the details prefetch batches run concurrently and both feed this
+        // dictionary; unsynchronised writes corrupt its buckets and every later access throws.
+        private readonly object _gate = new();
         private readonly IDataCache _cache;
         private Dictionary<string, string> _englishTitles;
 
@@ -29,15 +32,20 @@ namespace MALPlus.XShared.BL
 
         public void AddOrUpdate(int id, bool isAnime, string title)
         {
-            if(string.IsNullOrEmpty(title) || _englishTitles == null)
+            if(string.IsNullOrEmpty(title))
                 return;
 
             var sId = FormatId(id, isAnime);
 
-            if (!_englishTitles.ContainsKey(sId) || _englishTitles[sId] != title)
+            lock (_gate)
             {
-                _englishTitles[sId] = title;
-                _hasSomethingChanged = true;
+                if (_englishTitles == null)
+                    return;
+                if (!_englishTitles.ContainsKey(sId) || _englishTitles[sId] != title)
+                {
+                    _englishTitles[sId] = title;
+                    _hasSomethingChanged = true;
+                }
             }
         }
 
@@ -50,10 +58,10 @@ namespace MALPlus.XShared.BL
         {
             var sId = FormatId(id, isAnime);
 
-            if (_englishTitles != null && _englishTitles.ContainsKey(sId))
+            lock (_gate)
             {
-                title = _englishTitles[sId];
-                return true;
+                if (_englishTitles != null && _englishTitles.TryGetValue(sId, out title))
+                    return true;
             }
 
             title = null;
@@ -62,19 +70,27 @@ namespace MALPlus.XShared.BL
 
         public async Task SaveData()
         {
-            if (_hasSomethingChanged)
+            Dictionary<string, string> snapshot;
+            lock (_gate)
             {
-                await _cache.SaveData(_englishTitles, StorageFile, null);
+                if (!_hasSomethingChanged || _englishTitles == null)
+                    return;
+                snapshot = new Dictionary<string, string>(_englishTitles);
                 _hasSomethingChanged = false;
             }
+            await _cache.SaveData(snapshot, StorageFile, null);
         }
 
         private async Task LoadData()
         {
-            _englishTitles = await _cache.RetrieveData<Dictionary<string, string>>(
+            var loaded = await _cache.RetrieveData<Dictionary<string, string>>(
                 StorageFile,
                 null,
                 0) ?? new Dictionary<string, string>();
+            lock (_gate)
+            {
+                _englishTitles = loaded;
+            }
         }
     }
 }
