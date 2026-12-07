@@ -71,7 +71,9 @@ namespace MALPlus.XShared.Comm.Articles
             var raw = await rssTask;
             if (string.IsNullOrEmpty(raw))
             {
-                return new List<MalNewsUnitModel>();
+                // ANN is behind a Cloudflare challenge from this network right now: serve the
+                // expired index instead of a blank tab.
+                return await RetrieveStaleIndexAsync() ?? new List<MalNewsUnitModel>();
             }
 
             var output = ParseRss(raw);
@@ -91,11 +93,32 @@ namespace MALPlus.XShared.Comm.Articles
                 await DataCache.SaveData(output, "ann_news_index_v9.json", "Articles");
                 _ = PrefetchThumbs(output);
             }
-            return output;
+            return output.Count > 0 ? output : await RetrieveStaleIndexAsync() ?? output;
+        }
+
+        private static async Task<List<MalNewsUnitModel>> RetrieveStaleIndexAsync()
+        {
+            try
+            {
+                var stale = await DataCache.RetrieveData<List<MalNewsUnitModel>>("ann_news_index_v9.json", "Articles", 0);
+                if (stale != null && stale.Count > 0)
+                {
+                    CoreLog.Warn("AnnNews", "RSS fetch failed; serving stale cached index");
+                    await ApplyRememberedThumbs(stale);
+                    _ = PrefetchThumbs(stale);
+                    return stale;
+                }
+            }
+            catch (Exception ex)
+            {
+                CoreLog.Warn("AnnNews", "stale cache read failed: " + ex.GetType().Name);
+            }
+            return null;
         }
 
         private static async Task<string> FetchRssAsync()
         {
+            Exception lastError = null;
             for (var attempt = 1; attempt <= 3; attempt++)
             {
                 try
@@ -104,12 +127,14 @@ namespace MALPlus.XShared.Comm.Articles
                     if (!string.IsNullOrWhiteSpace(raw))
                         return raw;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    lastError = ex;
                     if (attempt < 3)
                         await Task.Delay(TimeSpan.FromSeconds(attempt));
                 }
             }
+            CoreLog.Warn("AnnNews", $"RSS fetch failed after 3 attempts: {lastError?.GetType().Name}");
             return null;
         }
 
