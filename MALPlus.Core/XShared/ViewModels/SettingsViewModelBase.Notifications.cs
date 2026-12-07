@@ -36,7 +36,6 @@ namespace MALPlus.XShared.ViewModels
             _callBackgroundTaskCommand ??
             (_callBackgroundTaskCommand = new RelayCommand(async () =>
             {
-                ResourceLocator.NotificationsTaskManager.CallTask(BgTasks.Notifications);
                 IsCallNotificationsButtonEnabled = false;
                 await Task.Delay(60000);
                 IsCallNotificationsButtonEnabled = true;
@@ -67,28 +66,13 @@ namespace MALPlus.XShared.ViewModels
         public bool EnableNotifications
         {
             get => Settings.EnableNotifications;
-            set
-            {
-                Settings.EnableNotifications = value;
-                if (value)
-                    ResourceLocator.NotificationsTaskManager.StartTask(BgTasks.Notifications);
-                else
-                    ResourceLocator.NotificationsTaskManager.StopTask(BgTasks.Notifications);
-            }
+            set => Settings.EnableNotifications = value;
         }
 
         public bool NotificationCheckInRuntime
         {
             get => Settings.NotificationCheckInRuntime;
-            set
-            {
-                Settings.NotificationCheckInRuntime = value;
-                if (value)
-                    ResourceLocator.SchdeuledJobsManger.StartJob(ScheduledJob.FetchNotifications, 5,
-                        () => ResourceLocator.NotificationsTaskManager.CallTask(BgTasks.Notifications));
-                else
-                    ResourceLocator.SchdeuledJobsManger.StopJob(ScheduledJob.FetchNotifications);
-            }
+            set => Settings.NotificationCheckInRuntime = value;
         }
 
         public int NotificationsRefreshTime
@@ -100,11 +84,7 @@ namespace MALPlus.XShared.ViewModels
         public MalNotificationsTypes EnabledNotificationTypes
         {
             get => Settings.EnabledNotificationTypes;
-            set
-            {
-                Settings.EnabledNotificationTypes = value;
-                ResourceLocator.NotificationsTaskManager.StartTask(BgTasks.Notifications);
-            }
+            set => Settings.EnabledNotificationTypes = value;
         }
 
         #endregion Notifications

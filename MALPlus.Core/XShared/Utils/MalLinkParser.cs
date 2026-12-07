@@ -12,12 +12,48 @@ using MALPlus.XShared.ViewModels.Main;
 
 namespace MALPlus.XShared.Utils
 {
-    public static class MalLinkParser
+    public static partial class MalLinkParser
     {
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/forum\/\?subboard=\d+")]
+        private static partial Regex SubboardRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/forum\/\?board=\d+")]
+        private static partial Regex BoardRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/forum\/\?animeid=\d+")]
+        private static partial Regex AnimeForumRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/forum\/\?mangaid=\d+")]
+        private static partial Regex MangaForumRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/forum\/message\/\d+\.*")]
+        private static partial Regex ForumMessageRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/forum\/\?topicid=\d+.*")]
+        private static partial Regex TopicIdRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/comtocom\.php\?id1=\d+&id2=\d+\|.*")]
+        private static partial Regex ComToComRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/mymessages\.php\?go=read&id=\d+\|.*")]
+        private static partial Regex MessageReadRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/people/\d+\/.*")]
+        private static partial Regex PeopleRegex();
+
+        [GeneratedRegex(@"https:\/\/myanimelist\.net\/character/\d+\/.*")]
+        private static partial Regex CharacterRegex();
+
+        [GeneratedRegex(@"anime\/\d")]
+        private static partial Regex AnimePathRegex();
+
+        [GeneratedRegex(@"manga\/\d")]
+        private static partial Regex MangaPathRegex();
+
         public static Tuple<PageIndex, object> GetNavigationParametersForUrl(string uri)
         {
             uri = uri.Replace("http://", "https://");
-            if (Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/forum\/\?subboard=\d+"))
+            if (SubboardRegex().IsMatch(uri))
             {
                 var id = uri.Split('=').Last();
                 if (id == "1")
@@ -25,7 +61,7 @@ namespace MALPlus.XShared.Utils
                 else if (id == "4")
                     return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsBoardNavigationArgs(ForumBoards.MangaSeriesDisc));
             }
-            else if (Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/forum\/\?board=\d+"))
+            else if (BoardRegex().IsMatch(uri))
             {
                 ForumBoards board;
                 if (ForumBoards.TryParse(uri.Split('=').Last(), out board))
@@ -33,13 +69,7 @@ namespace MALPlus.XShared.Utils
                     return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsBoardNavigationArgs(board));
                 }
             }
-            //else if (Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/forum\/\?clubid=\d+"))
-            //{
-            //    var id = uri.Split('=').Last();
-
-            //    return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsBoardNavigationArgs());
-            //}
-            else if(Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/forum\/\?animeid=\d+"))
+            else if (AnimeForumRegex().IsMatch(uri))
             {
                 int id;
                 if (int.TryParse(uri.Split('=').Last(), out id))
@@ -47,7 +77,7 @@ namespace MALPlus.XShared.Utils
                     return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsBoardNavigationArgs(id, "Anime Series Board", true));
                 }
             }
-            else if(Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/forum\/\?mangaid=\d+"))
+            else if (MangaForumRegex().IsMatch(uri))
             {
                 int id;
                 if (int.TryParse(uri.Split('=').Last(), out id))
@@ -55,13 +85,13 @@ namespace MALPlus.XShared.Utils
                     return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsBoardNavigationArgs(id, "Manga Series Board", false));
                 }
             }
-            else if(Regex.IsMatch(uri, @"https:\/\/myanimelist\.net\/forum\/message\/\d+\.*"))
+            else if (ForumMessageRegex().IsMatch(uri))
             {
                 //https://myanimelist.net/forum/message/49205130?goto=topic
                 var id = int.Parse(uri.Replace("?goto=topic","").Substring(10).Split('/')[3]);
                 return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsTopicNavigationArgs(null,id));
             }
-            else if(Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/forum\/\?topicid=\d+.*"))
+            else if (TopicIdRegex().IsMatch(uri))
             {
                 bool lastpost = false;
                 if (uri.Contains("&goto=lastpost"))
@@ -83,7 +113,7 @@ namespace MALPlus.XShared.Utils
             {
                 return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsNavigationArgs());
             }
-            else if (Regex.IsMatch(uri,@"https:\/\/myanimelist.net\/comtocom.php\?id1=\d+&id2=\d+\|.*"))
+            else if (ComToComRegex().IsMatch(uri))
             {
                 var split = uri.Split('|');
                 uri = split[0];
@@ -94,7 +124,7 @@ namespace MALPlus.XShared.Utils
                     Arg = new MalComment { ComToCom = uri.Split('?').Last() , User = new MalUser { Name = data } }
                 });
             }
-            else if (Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/mymessages.php\?go=read&id=\d+\|.*"))
+            else if (MessageReadRegex().IsMatch(uri))
             {
                 var split = uri.Split('|');
                 var data = string.Join("", split.Skip(1));
@@ -105,12 +135,12 @@ namespace MALPlus.XShared.Utils
                     Arg = msg
                 });
             }
-            else if(Regex.IsMatch(uri , @"https:\/\/myanimelist.net\/people/\d+\/.*"))
+            else if (PeopleRegex().IsMatch(uri))
             {
                 var tokens = uri.Split('/');
                 return new Tuple<PageIndex, object>(PageIndex.PageStaffDetails, new StaffDetailsNaviagtionArgs {Id = int.Parse(tokens[tokens.Length - 2]), ResetNav = true});
             }
-            else if (Regex.IsMatch(uri, @"https:\/\/myanimelist.net\/character/\d+\/.*"))
+            else if (CharacterRegex().IsMatch(uri))
             {
                 var tokens = uri.Split('/');
                 return new Tuple<PageIndex, object>(PageIndex.PageCharacterDetails,
@@ -143,7 +173,7 @@ namespace MALPlus.XShared.Utils
             var paramIndex = uri.IndexOf('?');
             if (paramIndex != -1)
                 uri = uri.Substring(0, paramIndex);
-            if (Regex.IsMatch(uri, "anime\\/\\d") || Regex.IsMatch(uri, "manga\\/\\d"))
+            if (AnimePathRegex().IsMatch(uri) || MangaPathRegex().IsMatch(uri))
             {
                 var link = uri.Substring(8).Split('/');
                 if (link.Length < 3) //we probably don't have name

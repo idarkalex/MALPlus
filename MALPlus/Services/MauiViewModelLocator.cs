@@ -31,8 +31,6 @@ public static class MauiViewModelLocator
         services.AddSingleton<IMessageDialogProvider, MauiMessageDialogProvider>();
         services.AddSingleton<IImageDownloaderService, MauiImageDownloaderService>();
         services.AddSingleton<ILocalDiagnosticsProvider, MauiLocalDiagnosticsProvider>();
-        services.AddSingleton<INotificationsTaskManager, MauiNotificationsTaskManager>();
-        services.AddSingleton<ISchdeuledJobsManger, MauiScheduledJobsManager>();
         services.AddSingleton<ICssManager, MauiCssManager>();
         services.AddSingleton<IChangeLogProvider, MauiChangeLogProvider>();
         services.AddSingleton<IMalHttpContextProvider, MauiMalHttpContextProvider>();

@@ -133,9 +133,6 @@ namespace MALPlus.XShared.BL
                 } catch { }
             });
 
-            if (Settings.NotificationCheckInRuntime && Credentials.Authenticated)
-                ResourceLocator.SchdeuledJobsManger.StartJob(ScheduledJob.FetchNotifications, 5,
-                    () => { ResourceLocator.NotificationsTaskManager.CallTask(BgTasks.Notifications); });
             ResourceLocator.HandyDataStorage.Init();
             AwaitableCompletion.TrySetResult(true);
         }

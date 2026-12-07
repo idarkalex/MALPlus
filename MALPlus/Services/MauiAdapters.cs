@@ -812,32 +812,6 @@ public class MauiLocalDiagnosticsProvider : ILocalDiagnosticsProvider
     }
 }
 
-public class MauiNotificationsTaskManager : INotificationsTaskManager
-{
-    public void StartTask(BgTasks task)
-    {
-    }
-
-    public void StopTask(BgTasks task)
-    {
-    }
-
-    public void CallTask(BgTasks task)
-    {
-    }
-}
-
-public class MauiScheduledJobsManager : ISchdeuledJobsManger
-{
-    public void StartJob(ScheduledJob job, int reccurence, Action jobDefinition)
-    {
-    }
-
-    public void StopJob(ScheduledJob job)
-    {
-    }
-}
-
 public class MauiChangeLogProvider : IChangeLogProvider
 {
     public bool NewChangelog { get; set; }

@@ -33,13 +33,9 @@ namespace MALPlus.XShared.ViewModels
 
         public static ILocalDiagnosticsProvider LocalDiagnostics => AppServices.Get<ILocalDiagnosticsProvider>();
 
-        public static INotificationsTaskManager  NotificationsTaskManager  => AppServices.Get<INotificationsTaskManager>();
-
         public static IChangeLogProvider  ChangelogProvider  => AppServices.Get<IChangeLogProvider>();
 
         public static IHandyDataStorage HandyDataStorage => AppServices.Get<IHandyDataStorage>();
-
-        public static ISchdeuledJobsManger SchdeuledJobsManger => AppServices.Get<ISchdeuledJobsManger>();
 
         public static ICssManager CssManager => AppServices.Get<ICssManager>();
 
