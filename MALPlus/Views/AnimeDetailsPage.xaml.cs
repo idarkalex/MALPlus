@@ -495,9 +495,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     public EpisodeScoreChartDrawable EpisodeChartDrawable { get; } = new();
     private bool _showEpisodeScoreChart;
-    private readonly MALPlus.XShared.Comm.Anime.AnimeEpisodesQuery _episodeHistoryQuery = new();
-    private CancellationTokenSource _episodeHistoryCts;
-    private AnimeEpisode _analyticsEpisode;
+    private EpisodeAnalyticsController _analytics;
+    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay);
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
@@ -543,8 +542,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         if (!pos.HasValue)
             return;
         var ep = EpisodeChartDrawable.HitTest((float)pos.Value.X, (float)pos.Value.Y);
-        if (ep != null)
-            await OpenEpisodeAnalyticsAsync(ep);
+        if (ep != null && Vm != null)
+            await Analytics.OpenAsync(ep, Vm.Id);
     }
 
     public string ReviewsErrorText => EmptyStateText(_reviewsError, "Unable to load reviews.");
@@ -2262,266 +2261,23 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     {
         if (e.Parameter is not AnimeEpisode episode)
             return;
-        await OpenEpisodeForumAsync(episode);
+        await EpisodeAnalyticsController.OpenForumAsync(episode);
     }
 
-    private static async Task OpenEpisodeForumAsync(AnimeEpisode episode)
-    {
-        try
-        {
-            if (episode == null || string.IsNullOrWhiteSpace(episode.ForumUrl))
-                return;
-            var match = System.Text.RegularExpressions.Regex.Match(
-                episode.ForumUrl,
-                @"(?:topicid|topic)=([0-9]+)",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            if (!match.Success)
-                return;
-            await Shell.Current.GoToAsync($"forumtopic?id={match.Groups[1].Value}");
-        }
-        catch (Exception ex)
-        {
-            AppLog.Warn("AnimeDetails", "MALPLUS OpenEpisodeForumAsync failed: " + ex.GetType().Name);
-        }
-    }
 
     private async void OnEpisodeStatsTapped(object sender, TappedEventArgs e)
     {
-        if (e.Parameter is not AnimeEpisode episode)
+        if (e.Parameter is not AnimeEpisode episode || Vm == null)
             return;
-        await OpenEpisodeAnalyticsAsync(episode);
+        await Analytics.OpenAsync(episode, Vm.Id);
     }
 
-    private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e)
-    {
-        _episodeHistoryCts?.Cancel();
-        EpisodeAnalyticsOverlay.IsVisible = false;
-    }
+    private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e) => Analytics.Close();
 
-    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e)
-    {
-        var ep = _analyticsEpisode;
-        EpisodeAnalyticsOverlay.IsVisible = false;
-        await OpenEpisodeForumAsync(ep);
-    }
+    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e) => await Analytics.CloseAndOpenForumAsync();
 
-    private async Task OpenEpisodeAnalyticsAsync(AnimeEpisode episode)
-    {
-        if (episode == null || Vm == null)
-            return;
 
-        _analyticsEpisode = episode;
-        _episodeHistoryCts?.Cancel();
-        _episodeHistoryCts?.Dispose();
-        _episodeHistoryCts = new CancellationTokenSource();
-        var token = _episodeHistoryCts.Token;
 
-        EpStatsHeaderLabel.Text = $"Ep {episode.EpisodeId} · {episode.Title}";
-        EpStatsSubheaderLabel.Text = episode.HasAiredLabel ? $"Aired {episode.AiredLabel}" : "Episode analytics";
-        EpStatsScorePill.Text = episode.HasScore
-            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"★ {episode.Score.Value:0.00} / 5")
-            : "No score";
-
-        if (episode.Replies.HasValue && episode.Replies.Value > 0)
-        {
-            EpStatsRepliesPill.Text = $"{episode.Replies.Value:N0} replies";
-            EpStatsRepliesBorder.IsVisible = true;
-        }
-        else
-        {
-            EpStatsRepliesBorder.IsVisible = false;
-        }
-
-        EpStatsVotesBorder.IsVisible = false;
-        EpStatsVoteBars.Children.Clear();
-        EpStatsHistoryRows.Children.Clear();
-        EpStatsVotesSection.IsVisible = false;
-        EpStatsHistorySection.IsVisible = false;
-        EpStatsEmptyLabel.IsVisible = false;
-
-        if (!string.IsNullOrWhiteSpace(episode.Synopsis))
-        {
-            EpStatsSynopsisLabel.Text = episode.Synopsis;
-            EpStatsSynopsisLabel.IsVisible = true;
-        }
-        else
-        {
-            EpStatsSynopsisLabel.IsVisible = false;
-        }
-
-        EpStatsForumButton.IsVisible = !string.IsNullOrWhiteSpace(episode.ForumUrl);
-        EpStatsLoadingRow.IsVisible = true;
-        EpisodeAnalyticsOverlay.IsVisible = true;
-
-        try
-        {
-            var history = await _episodeHistoryQuery.GetEpisodeHistoryAsync(Vm.Id, episode.EpisodeId, token);
-            if (token.IsCancellationRequested)
-                return;
-
-            EpStatsLoadingRow.IsVisible = false;
-
-            if (history == null || history.Count == 0)
-            {
-                EpStatsEmptyLabel.IsVisible = true;
-                return;
-            }
-
-            // Vote distribution from the most recent snapshot that includes votes
-            var latestVotes = history.FirstOrDefault(h => h.Votes != null && h.Votes.Scores.Count > 0)?.Votes;
-            if (latestVotes != null)
-            {
-                EpStatsVotesPill.Text = $"{latestVotes.Total:N0} votes";
-                EpStatsVotesBorder.IsVisible = true;
-                EpStatsVotesTitle.Text = $"Vote distribution ({latestVotes.Total:N0} votes)";
-                EpStatsVotesSection.IsVisible = true;
-
-                foreach (var bucket in latestVotes.Scores.OrderByDescending(b => b.Score))
-                {
-                    EpStatsVoteBars.Children.Add(BuildVoteBarRow(bucket.Score, bucket.Votes, bucket.Percentage));
-                }
-            }
-
-            // Recent timeline snapshots
-            var timeline = history.Take(8).ToList();
-            if (timeline.Count > 0)
-            {
-                EpStatsHistorySection.IsVisible = true;
-                foreach (var entry in timeline)
-                {
-                    EpStatsHistoryRows.Children.Add(BuildHistoryRow(entry));
-                }
-            }
-        }
-        catch (OperationCanceledException) { }
-        catch
-        {
-            EpStatsLoadingRow.IsVisible = false;
-            EpStatsEmptyLabel.IsVisible = true;
-        }
-    }
-
-    internal static View BuildVoteBarRow(int stars, int votes, double percentage)
-    {
-        var barColor = stars switch
-        {
-            5 => Color.FromArgb("#2E9E5B"),
-            4 => Color.FromArgb("#3B82F6"),
-            3 => Color.FromArgb("#60A5FA"),
-            2 => Color.FromArgb("#FFB84D"),
-            _ => Color.FromArgb("#FF6666")
-        };
-
-        var pct = Math.Clamp(percentage, 0, 100);
-        var track = new Grid
-        {
-            HeightRequest = 10,
-            VerticalOptions = LayoutOptions.Center
-        };
-        track.Children.Add(new BoxView
-        {
-            Color = Color.FromArgb("#1AFFFFFF"),
-            CornerRadius = 5
-        });
-
-        var fillGrid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(Math.Max(0.5, pct), GridUnitType.Star) },
-                new ColumnDefinition { Width = new GridLength(Math.Max(0.01, 100 - pct), GridUnitType.Star) }
-            }
-        };
-        fillGrid.Add(new BoxView
-        {
-            Color = barColor,
-            CornerRadius = 5
-        }, 0, 0);
-        track.Children.Add(fillGrid);
-
-        var row = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(30) },
-                new ColumnDefinition { Width = GridLength.Star },
-                new ColumnDefinition { Width = new GridLength(96) }
-            },
-            ColumnSpacing = 8
-        };
-
-        row.Add(new Label
-        {
-            Text = $"{stars}★",
-            FontFamily = "InterSemiBold",
-            FontSize = 11,
-            TextColor = Color.FromArgb("#D0FFFFFF"),
-            VerticalOptions = LayoutOptions.Center
-        }, 0, 0);
-
-        row.Add(track, 1, 0);
-
-        row.Add(new Label
-        {
-            Text = string.Create(
-                System.Globalization.CultureInfo.InvariantCulture,
-                $"{pct:0.0}% ({votes:N0})"),
-            FontFamily = "Inter",
-            FontSize = 11,
-            TextColor = Color.FromArgb("#90FFFFFF"),
-            HorizontalTextAlignment = TextAlignment.End,
-            VerticalOptions = LayoutOptions.Center
-        }, 2, 0);
-
-        return row;
-    }
-
-    internal static View BuildHistoryRow(AnimeEpisodeHistoryEntry entry)
-    {
-        var row = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Star },
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = GridLength.Auto }
-            },
-            ColumnSpacing = 10
-        };
-
-        row.Add(new Label
-        {
-            Text = entry.Date ?? "—",
-            FontFamily = "Inter",
-            FontSize = 11,
-            TextColor = Color.FromArgb("#A0FFFFFF"),
-            VerticalOptions = LayoutOptions.Center
-        }, 0, 0);
-
-        row.Add(new Label
-        {
-            Text = entry.Score.HasValue
-                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"★ {entry.Score.Value:0.00}")
-                : "—",
-            FontFamily = "InterSemiBold",
-            FontSize = 11,
-            TextColor = Color.FromArgb("#93C5FD"),
-            VerticalOptions = LayoutOptions.Center
-        }, 1, 0);
-
-        row.Add(new Label
-        {
-            Text = entry.Replies.HasValue ? $"{entry.Replies.Value:N0} replies" : "—",
-            FontFamily = "Inter",
-            FontSize = 11,
-            TextColor = Color.FromArgb("#80FFFFFF"),
-            VerticalOptions = LayoutOptions.Center,
-            HorizontalTextAlignment = TextAlignment.End,
-            MinimumWidthRequest = 72
-        }, 2, 0);
-
-        return row;
-    }
 
     /// <summary>
     ///     Splits the recommendation blurb so it really wraps around the poster: the first slice sits

@@ -805,9 +805,8 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
     public EpisodeScoreChartDrawable EpisodeChartDrawable { get; } = new();
     private bool _showEpisodeScoreChart;
-    private readonly MALPlus.XShared.Comm.Anime.AnimeEpisodesQuery _episodeHistoryQuery = new();
-    private CancellationTokenSource _episodeHistoryCts;
-    private AnimeEpisode _analyticsEpisode;
+    private EpisodeAnalyticsController _analytics;
+    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay);
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
@@ -853,128 +852,22 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         if (!pos.HasValue)
             return;
         var ep = EpisodeChartDrawable.HitTest((float)pos.Value.X, (float)pos.Value.Y);
-        if (ep != null)
-            await OpenEpisodeAnalyticsAsync(ep);
+        if (ep != null && Vm != null)
+            await Analytics.OpenAsync(ep, Vm.Id);
     }
 
     private async void OnEpisodeStatsTapped(object sender, TappedEventArgs e)
     {
-        if (e.Parameter is not AnimeEpisode episode)
+        if (e.Parameter is not AnimeEpisode episode || Vm == null)
             return;
-        await OpenEpisodeAnalyticsAsync(episode);
+        await Analytics.OpenAsync(episode, Vm.Id);
     }
 
-    private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e)
-    {
-        _episodeHistoryCts?.Cancel();
-        EpisodeAnalyticsOverlay.IsVisible = false;
-    }
+    private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e) => Analytics.Close();
 
-    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e)
-    {
-        var ep = _analyticsEpisode;
-        EpisodeAnalyticsOverlay.IsVisible = false;
-        await OpenEpisodeForumAsync(ep);
-    }
+    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e) => await Analytics.CloseAndOpenForumAsync();
 
-    private async Task OpenEpisodeAnalyticsAsync(AnimeEpisode episode)
-    {
-        if (episode == null || Vm == null)
-            return;
 
-        _analyticsEpisode = episode;
-        _episodeHistoryCts?.Cancel();
-        _episodeHistoryCts?.Dispose();
-        _episodeHistoryCts = new CancellationTokenSource();
-        var token = _episodeHistoryCts.Token;
-
-        EpStatsHeaderLabel.Text = $"Ep {episode.EpisodeId} · {episode.Title}";
-        EpStatsSubheaderLabel.Text = episode.HasAiredLabel ? $"Aired {episode.AiredLabel}" : "Episode analytics";
-        EpStatsScorePill.Text = episode.HasScore
-            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"★ {episode.Score.Value:0.00} / 5")
-            : "No score";
-
-        if (episode.Replies.HasValue && episode.Replies.Value > 0)
-        {
-            EpStatsRepliesPill.Text = $"{episode.Replies.Value:N0} replies";
-            EpStatsRepliesBorder.IsVisible = true;
-        }
-        else
-        {
-            EpStatsRepliesBorder.IsVisible = false;
-        }
-
-        EpStatsVotesBorder.IsVisible = false;
-        EpStatsVoteBars.Children.Clear();
-        EpStatsHistoryRows.Children.Clear();
-        EpStatsVotesSection.IsVisible = false;
-        EpStatsHistorySection.IsVisible = false;
-        EpStatsEmptyLabel.IsVisible = false;
-
-        if (!string.IsNullOrWhiteSpace(episode.Synopsis))
-        {
-            EpStatsSynopsisLabel.Text = episode.Synopsis;
-            EpStatsSynopsisLabel.IsVisible = true;
-        }
-        else
-        {
-            EpStatsSynopsisLabel.IsVisible = false;
-        }
-
-        EpStatsForumButton.IsVisible = !string.IsNullOrWhiteSpace(episode.ForumUrl);
-        EpStatsLoadingRow.IsVisible = true;
-        EpisodeAnalyticsOverlay.IsVisible = true;
-
-        try
-        {
-            var history = await _episodeHistoryQuery.GetEpisodeHistoryAsync(Vm.Id, episode.EpisodeId, token);
-            if (token.IsCancellationRequested)
-                return;
-
-            EpStatsLoadingRow.IsVisible = false;
-
-            if (history == null || history.Count == 0)
-            {
-                EpStatsEmptyLabel.IsVisible = true;
-                return;
-            }
-
-            var latestVotes = history.FirstOrDefault(h => h.Votes != null && h.Votes.Scores.Count > 0)?.Votes;
-            if (latestVotes != null)
-            {
-                EpStatsVotesPill.Text = $"{latestVotes.Total:N0} votes";
-                EpStatsVotesBorder.IsVisible = true;
-                EpStatsVotesTitle.Text = $"Vote distribution ({latestVotes.Total:N0} votes)";
-                EpStatsVotesSection.IsVisible = true;
-
-                foreach (var bucket in latestVotes.Scores.OrderByDescending(b => b.Score))
-                    EpStatsVoteBars.Children.Add(AnimeDetailsPage.BuildVoteBarRow(bucket.Score, bucket.Votes, bucket.Percentage));
-            }
-
-            var timeline = history.Take(8).ToList();
-            if (timeline.Count > 0)
-            {
-                EpStatsHistorySection.IsVisible = true;
-                foreach (var entry in timeline)
-                    EpStatsHistoryRows.Children.Add(AnimeDetailsPage.BuildHistoryRow(entry));
-            }
-        }
-        catch (OperationCanceledException) { }
-        catch
-        {
-            EpStatsLoadingRow.IsVisible = false;
-            EpStatsEmptyLabel.IsVisible = true;
-        }
-    }
-
-    private async Task OpenEpisodeForumAsync(AnimeEpisode ep)
-    {
-        if (ep == null || string.IsNullOrWhiteSpace(ep.ForumUrl))
-            return;
-        var m = System.Text.RegularExpressions.Regex.Match(ep.ForumUrl, @"(?:topicid|topic)=([0-9]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if (m.Success)
-            try { await Shell.Current.GoToAsync($"forumtopic?id={m.Groups[1].Value}"); } catch { }
-    }
 
     private async void OnMangaAuthorTapped(object sender, TappedEventArgs e)
     {
@@ -1002,9 +895,9 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         if (e.Parameter is not AnimeEpisode ep)
             return;
         if (!string.IsNullOrWhiteSpace(ep.ForumUrl))
-            await OpenEpisodeForumAsync(ep);
+            await EpisodeAnalyticsController.OpenForumAsync(ep);
         else if (ep.HasScore)
-            await OpenEpisodeAnalyticsAsync(ep);
+            if (Vm != null) await Analytics.OpenAsync(ep, Vm.Id);
     }
 
     private void OnReviewMoreClicked(object sender, EventArgs e)
