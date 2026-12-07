@@ -64,7 +64,7 @@ namespace MALPlus.XShared.Comm.Anime
         {
             structured = await GetCharStaffDataStructuredAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
 
@@ -116,7 +116,7 @@ namespace MALPlus.XShared.Comm.Anime
                     return htmlResult;
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
             }
         }
@@ -539,8 +539,6 @@ namespace MALPlus.XShared.Comm.Anime
                 var mainContainer = doc.FirstOfDescendantsWithClassContaining("div", "js-scrollfix-bottom-rel");
                 List<HtmlNode> charTables = new List<HtmlNode>();
                 List<HtmlNode> staffTables = new List<HtmlNode>();
-                bool nowStaff = false;
-                int headerCount = 0;
                 foreach (var node in mainContainer.Descendants("table"))
                 {
                     try
@@ -559,7 +557,7 @@ namespace MALPlus.XShared.Comm.Anime
 
                         }
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
 
                     }
@@ -677,7 +675,7 @@ namespace MALPlus.XShared.Comm.Anime
                                 }
                             }
                         }
-                        catch (Exception e)
+                        catch (Exception)
                         {
                         }
 
@@ -691,7 +689,7 @@ namespace MALPlus.XShared.Comm.Anime
                         if (output.AnimeCharacterPairs.Count >= MaxCharacterPairs)
                             break;
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //oddities
                     }
@@ -723,13 +721,13 @@ namespace MALPlus.XShared.Comm.Anime
                         if (output.AnimeStaff.Count >= MaxStaff)
                             break;
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //what can I say?
                     }
                 }
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //mysteries of html
             }

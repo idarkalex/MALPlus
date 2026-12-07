@@ -115,7 +115,7 @@ namespace MALPlus.XShared.ViewModels.Forums
                                                   {
                                                       msg = BBCode.BBCode.ToHtml(Message);
                                                   }
-                                                  catch (Exception e)
+                                                  catch (Exception)
                                                   {
                                                       msg = $"Error occured while parsing BBCode ---- {Message}";
                                                   }

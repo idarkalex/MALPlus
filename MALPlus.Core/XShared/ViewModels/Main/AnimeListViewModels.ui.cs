@@ -457,7 +457,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 return _goBackToMyListCommand ?? (_goBackToMyListCommand = new RelayCommand(() =>
                 {
                     ListSource = Credentials.UserName;
-                    FetchData();
+                    _ = FetchData();
                 }));
             }
         }
@@ -558,7 +558,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 CurrentSeason = SeasonSelection[value];
                 RaisePropertyChanged(() => SeasonalUrlsSelectedIndex);
                 HideSeasonSelectionFlyout?.Invoke();
-                FetchSeasonalData();
+                _ = FetchSeasonalData();
             }
         }
 
@@ -602,7 +602,7 @@ namespace MALPlus.XShared.ViewModels.Main
                     _seasonalUrlsSelectedIndex = 4;
                     RaisePropertyChanged(() => SeasonalUrlsSelectedIndex);
                     _goingCustomSeason = false;
-                    FetchSeasonalData();
+                    _ = FetchSeasonalData();
                 }));
 
         private SortOptions _sortOption = SortOptions.SortNothing;

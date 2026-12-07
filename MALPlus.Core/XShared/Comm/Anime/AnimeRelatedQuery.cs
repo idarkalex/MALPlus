@@ -489,7 +489,7 @@ foreach (var content in tileContents)
                 }
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
             }
 

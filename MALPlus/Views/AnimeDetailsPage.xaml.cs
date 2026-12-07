@@ -1015,7 +1015,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             ApplyTabActiveState();
             UpdateHeroMetaLayout();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             throw;
         }
@@ -3208,7 +3208,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         var id = ResolveCharacterId(e.CurrentSelection[0]);
         ClearSenderSelection(sender);
         if (id > 0)
-            NavigateToCharacter(id);
+            _ = NavigateToCharacter(id);
     }
 
     // All three CollectionViews (CharactersList, MangaCharactersList, StaffList) are now

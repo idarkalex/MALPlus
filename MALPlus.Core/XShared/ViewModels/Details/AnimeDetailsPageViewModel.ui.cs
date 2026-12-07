@@ -880,7 +880,7 @@ set
         private ICommand _loadCharactersCommand;
 
         public ICommand LoadCharactersCommand
-            => _loadCharactersCommand ?? (_loadCharactersCommand = new RelayCommand(() => LoadCharacters()));
+            => _loadCharactersCommand ?? (_loadCharactersCommand = new RelayCommand(() => { _ = LoadCharacters(); }));
 
         private ICommand _loadVideosCommand;
 

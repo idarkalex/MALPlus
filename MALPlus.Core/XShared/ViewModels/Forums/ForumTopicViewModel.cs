@@ -510,7 +510,7 @@ namespace MALPlus.XShared.ViewModels.Forums
                                                              ToggleWatchingButtonText =
                                                                  res == true ? "Watching" : "Stopped watching";
                                                          }
-                                                         catch (Exception e)
+                                                         catch (Exception)
                                                          {
                                                              ResourceLocator.MessageDialogProvider.ShowMessageDialog(
                                                                  "Unable to toggle watching status.",

@@ -198,12 +198,10 @@ namespace MALPlus.XShared.ViewModels.Details
 
                 var now = DateTime.UtcNow;
                 string result = "";
-                string source = "none";
                 var malId = (_animeItemReference as AnimeItemViewModel)?.ParentAbstraction?.MalId ?? Id;
                 if (_animeItemReference is AnimeItemViewModel syncVm && !string.IsNullOrEmpty(syncVm.TimeTillNextAirCache))
                 {
                     result = syncVm.TimeTillNextAirCache;
-                    source = "itemVm-cache";
                 }
                 else if (string.IsNullOrEmpty(result) &&
                     DataCache.TryRetrieveDataForId(malId, out var volatileData) &&
@@ -211,7 +209,6 @@ namespace MALPlus.XShared.ViewModels.Details
                     (volatileData.NextAirUtc.Value > now || AirTimeUtils.IsInAiringWindow(volatileData.NextAirUtc.Value, now)))
                 {
                     result = FormatAirCountdown(volatileData.NextAirUtc.Value, now);
-                    source = "volatile-cache";
                 }
 
                 if (string.IsNullOrEmpty(result) &&
@@ -220,7 +217,6 @@ namespace MALPlus.XShared.ViewModels.Details
                     (airDate > now || AirTimeUtils.IsInAiringWindow(airDate, now)))
                 {
                     result = FormatAirCountdown(airDate, now);
-                    source = "declared-direct";
                 }
 
                 if (string.IsNullOrEmpty(result))
@@ -345,14 +341,13 @@ namespace MALPlus.XShared.ViewModels.Details
             {
                 DateTime chosenDate;
                 int chosenEp;
-                string source;
                 if (schedDate.HasValue && epDate.HasValue)
                 {
-                    if (schedDate.Value >= epDate.Value) { chosenDate = schedDate.Value; chosenEp = schedEp; source = "schedule"; }
-                    else { chosenDate = epDate.Value; chosenEp = epNum; source = "episodes"; }
+                    if (schedDate.Value >= epDate.Value) { chosenDate = schedDate.Value; chosenEp = schedEp; }
+                    else { chosenDate = epDate.Value; chosenEp = epNum; }
                 }
-                else if (schedDate.HasValue) { chosenDate = schedDate.Value; chosenEp = schedEp; source = "schedule"; }
-                else { chosenDate = epDate.Value; chosenEp = epNum; source = "episodes"; }
+                else if (schedDate.HasValue) { chosenDate = schedDate.Value; chosenEp = schedEp; }
+                else { chosenDate = epDate.Value; chosenEp = epNum; }
                 LastAired = LastAiredValue = $"{chosenEp} · {chosenDate.ToString("d MMM", CultureInfo.InvariantCulture)}";
                 RaisePropertyChanged(() => LastAired);
                 RaisePropertyChanged(() => LastAiredValue);
@@ -1600,7 +1595,7 @@ RaisePropertyChanged(() => GeneralSeason);
                     return new MangaUpdateQuery(_animeItemReference, rewatchCount.Value);
                 }
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 ResourceLocator.DispatcherAdapter.Run(() => ResourceLocator.SnackbarProvider.ShowText("Failed to update the entry."));
                 return null;
@@ -2361,7 +2356,6 @@ RaisePropertyChanged(() => GeneralSeason);
         {
             if (_animeItemReference == null)
                 return;
-            var uSure = false;
             ResourceLocator.MessageDialogProvider.ShowMessageDialogWithInput(
                 "Are you sure about deleting this entry from your list?", "You are about to remove this entry!",
                 "I'm sure", "Cancel",
@@ -2700,7 +2694,7 @@ RaisePropertyChanged(() => GeneralSeason);
                                 : null);
                 ExtractData(data, clearEnrichment);
             }
-            catch (Exception e)
+            catch (Exception)
             {
 
                 LoadingGlobal = false;
@@ -3125,7 +3119,7 @@ var isAiring = !IsFinishedStatus(Status);
                     if (!duplicated)
                         information.Add(new Tuple<string, string>(label, value));
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
 
                 }
@@ -3274,7 +3268,7 @@ RaisePropertyChanged(() => ProducersVisible);
             {
                 var atId = Id;
                 var atAnime = AnimeMode;
-                Task.Run(async () =>
+                _ = Task.Run(async () =>
                 {
                     // By MAL id, not by name. A name is what the two sources disagree about: AnimeThemes
                     // calls Psyren "PSYЯEN", with a Cyrillic letter, so a search by the name this app
@@ -3521,7 +3515,7 @@ RaisePropertyChanged(() => ProducersVisible);
                             itemVm.RefreshTimeTillNextAirInBackground();
                     }
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                 }
                 finally
@@ -3554,7 +3548,7 @@ RaisePropertyChanged(() => ProducersVisible);
                     Reviews.ReplaceRange(revs);
                     NoReviewsDataNoticeVisibility = Reviews.Count <= 0;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                 }
                 finally
@@ -3713,7 +3707,7 @@ RaisePropertyChanged(() => ProducersVisible);
                     _loadedRecomm = true;
                     NoRecommDataNoticeVisibility = Recommendations.Count <= 0;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                     NoRecommDataNoticeVisibility = Recommendations.Count <= 0;
                 }
@@ -3832,7 +3826,7 @@ RaisePropertyChanged(() => ProducersVisible);
                     RelatedAnime.ReplaceRange(related);
                     NoRelatedDataNoticeVisibility = RelatedAnime.Count <= 0;
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                 }
                 finally
@@ -3974,7 +3968,7 @@ RaisePropertyChanged(() => ProducersVisible);
                     MangaCharacterGridVisibility = true;
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
             }
             finally
@@ -4041,7 +4035,7 @@ RaisePropertyChanged(() => ProducersVisible);
                 else
                     ResourceLocator.SystemControlsLauncherService.LaunchUri(new Uri(data.YtLink));
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 ResourceLocator.MessageDialogProvider.ShowMessageDialog("Something went wrong with loading this video, probably google has messed again with their api again... yay!","Unable to load youtube video!");
             }

@@ -67,7 +67,7 @@ namespace MALPlus.XShared.Utils
             {
                 await DataCacheService.SaveDataRoaming(data, filename);
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //magic
             }
@@ -1100,7 +1100,7 @@ var finished = !string.IsNullOrEmpty(data.Status) &&
                             $"mal_{(type == MalNewsType.Article ? "article" : "news")}_html_{title}.json", "Articles");
                 });
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //magic
             }

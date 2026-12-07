@@ -249,7 +249,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 while (!provider.InitializationSuccess && sw.ElapsedMilliseconds < milliseconds)
                     await Task.Delay(80);
                 if (!init.IsCompleted)
-                    init.ContinueWith(_ => { }, TaskScheduler.Default);
+                    _ = init.ContinueWith(_ => { }, TaskScheduler.Default);
             }
             catch (Exception)
             {

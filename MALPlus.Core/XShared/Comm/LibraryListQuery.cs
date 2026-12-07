@@ -49,7 +49,7 @@ namespace MALPlus.XShared.Comm
                 if (!_inFlight.TryAdd(key, mine))
                 {
                     // Another caller won the race; drop ours and use theirs.
-                    mine.ContinueWith(t => { var ignored = t.Exception; },
+                    _ = mine.ContinueWith(t => { var ignored = t.Exception; },
                         TaskContinuationOptions.OnlyOnFaulted);
                     continue;
                 }
@@ -140,7 +140,7 @@ namespace MALPlus.XShared.Comm
 
                                                 anime = JsonSerializer.Deserialize<Root>(rawAnime, AppJson.Options);
                                             }
-                                            catch (Exception e)
+                                            catch (Exception)
                                             {
                                                 ResourceLocator.LocalDiagnostics.LogEvent(rawAnime);
                                                 var cached = await DataCache.RetrieveDataForUser(_source, _mode, ignoreExpiration: true);
@@ -281,7 +281,7 @@ namespace MALPlus.XShared.Comm
 
                                                 manga = JsonSerializer.Deserialize<Root>(rawManga, AppJson.Options);
                                             }
-                                            catch (Exception e)
+                                            catch (Exception)
                                             {
                                                 ResourceLocator.LocalDiagnostics.LogEvent(rawManga);
                                                 var cached = await DataCache.RetrieveDataForUser(_source, _mode, ignoreExpiration: true);
@@ -671,7 +671,7 @@ namespace MALPlus.XShared.Comm
             }
 
             if (fetchedCleanly || output.Count > 0)
-                DataCache.SaveDataForUser(_source, output, _mode);
+                _ = DataCache.SaveDataForUser(_source, output, _mode);
             return output;
         }
 

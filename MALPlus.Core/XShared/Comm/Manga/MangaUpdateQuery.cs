@@ -92,7 +92,7 @@ namespace MALPlus.XShared.Comm.Manga
                     if (response.IsSuccessStatusCode)
                         result = "Updated";
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     ResourceLocator.SnackbarProvider.ShowText("Failed to send update to MAL.");
                 }

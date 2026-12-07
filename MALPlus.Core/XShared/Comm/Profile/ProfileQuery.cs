@@ -185,7 +185,7 @@ namespace MALPlus.XShared.Comm.Profile
                             current.AnimeMean = float.Parse(generalStats.Last().ChildNodes[3].InnerText.Trim(),
                                 NumberStyles.Any, CultureInfo.InvariantCulture);
                         }
-                        catch (Exception e)
+                        catch (Exception)
                         {
                             //no mean
                         }
@@ -270,7 +270,7 @@ namespace MALPlus.XShared.Comm.Profile
                             current.MangaMean = float.Parse(generalStats.Last().ChildNodes[3].InnerText.Trim(),
                                 NumberStyles.Any, CultureInfo.InvariantCulture);
                         }
-                        catch (Exception e)
+                        catch (Exception)
                         {
                            //no mean
                         }
@@ -349,7 +349,7 @@ namespace MALPlus.XShared.Comm.Profile
 
                         #endregion
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //hatml
                     }
@@ -520,7 +520,7 @@ namespace MALPlus.XShared.Comm.Profile
                             current.Comments.Add(curr);
                         }
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //no comments
                     }
@@ -585,7 +585,7 @@ namespace MALPlus.XShared.Comm.Profile
                     DataCache.SaveProfileData(_userName, current);
                 return current;
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //ResourceLocator.LocalDiagnostics.LogEvent($"Profile Query Crash: {_userName}, {e}");
                 //ResourceLocator.MessageDialogProvider.ShowMessageDialog(

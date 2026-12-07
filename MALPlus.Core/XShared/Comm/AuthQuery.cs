@@ -145,7 +145,7 @@ namespace MALPlus.XShared.Comm
                     return null;
                 return "ok";
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 return null;
             }

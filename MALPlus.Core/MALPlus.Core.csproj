@@ -7,7 +7,7 @@
     <AssemblyName>MALPlus.Core</AssemblyName>
     <RootNamespace>MALPlus.Core</RootNamespace>
     <!-- Suppress benign compiler noise in legacy codebase (unused catch vars, obsolete Uri escaping, unawaited fire-and-forget, unused fields) -->
-    <NoWarn>$(NoWarn);CS0168;CS0649;CS0169;CS0414;CS0067;CS4014;CS0219;CS0162</NoWarn>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS0067</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

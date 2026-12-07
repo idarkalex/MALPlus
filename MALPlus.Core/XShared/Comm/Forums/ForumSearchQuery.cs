@@ -43,7 +43,7 @@ namespace MALPlus.XShared.Comm.Forums
                         }
                     }
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     //
                 }
@@ -160,7 +160,7 @@ namespace MALPlus.XShared.Comm.Forums
                 current.Op = WebUtility.HtmlDecode(spans[offset].InnerText.Trim());
                 current.Created = WebUtility.HtmlDecode(spans[1+offset].InnerText.Trim());
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //html and specific indexes...
             }

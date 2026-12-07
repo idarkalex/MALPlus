@@ -1036,7 +1036,7 @@ namespace MALPlus.XShared.ViewModels.Main
                         else
                             items = items.Where(item => item.Title.ToLower().Contains(query.ToLower()));
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //ResourceLocator.LocalDiagnostics.TrackException(e);
                     }
@@ -2151,7 +2151,7 @@ catch (Exception)
                     if (WorkMode == AnimeListWorkModes.TopAnime || WorkMode == AnimeListWorkModes.TopManga)
                         target[target.Count - 1].ViewModel.EnableRank();
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     // wat
                 }
@@ -2415,7 +2415,7 @@ catch (Exception)
             {
                 await FetchDataCore(force, modeOverride);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 LoadError = "Could not load your list. Pull down to try again.";
                 LoadErrorVisibility = true;
@@ -3101,7 +3101,7 @@ catch (Exception)
                         }
                         ItemsLoaded++;
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //searching for crash source
                     }

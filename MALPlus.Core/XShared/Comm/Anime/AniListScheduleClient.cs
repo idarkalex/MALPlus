@@ -98,7 +98,7 @@ namespace MALPlus.XShared.Comm.Anime
     public static class AniListScheduleClient
     {
         /// <summary>Kill switch. See "HOW TO TURN IT OFF" above.</summary>
-        public const bool Enabled = true;
+        public static readonly bool Enabled = true;
 
         private const string Endpoint = "https://graphql.anilist.co";
 

@@ -499,7 +499,7 @@ namespace MALPlus.XShared.Comm.Details
                         }
                     }
                     catch
-                        (Exception e)
+                        (Exception)
                     {
                         //htaml
                     }

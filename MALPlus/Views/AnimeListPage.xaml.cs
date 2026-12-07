@@ -2042,7 +2042,7 @@ Season? routeSeason = null, int? routeYear = null)
                 // The panel names exactly one genre or studio and the chevron that used to list
                 // every other one is hidden, so the only row left is the way back.
                 AddDropdownRow("Back to my list", _lastStatus == DefaultStatusIndex,
-                    () => LoadPanelAsync((int)AnimeListWorkModes.Anime, null));
+                    () => { _ = LoadPanelAsync((int)AnimeListWorkModes.Anime, null); });
                 return;
             }
 

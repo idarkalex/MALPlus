@@ -146,7 +146,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Forums
 
                 return true;
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 return false;
             }
@@ -338,13 +338,11 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Forums
             }
             if (data?.Messages != null)
             {
-                var firstMessage = true;
                 foreach (var message in data.Messages)
                 {
                     if (message == null)
                         continue;
                     builder.Append("<article class=\"message\" data-id=\"");
-                    firstMessage = false;
                     builder.Append(WebUtility.HtmlEncode(NormalizeMessageId(message.Id) ?? string.Empty));
 builder.Append("\"><header class=\"message-header\">");
 var avatarUrl = WebUtility.HtmlEncode(message.Poster?.MalUser?.ImgUrl ?? string.Empty);

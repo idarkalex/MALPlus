@@ -161,7 +161,7 @@ namespace MALPlus.XShared.Comm.Anime
                 doc.LoadHtml(raw);
                 return doc.FirstOfDescendantsWithClass("img", "ac").Attributes["data-src"].Value;
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //well it's html
             }
@@ -178,7 +178,7 @@ namespace MALPlus.XShared.Comm.Anime
                     {
                         return base[key];
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         return default(TVal);
                     }

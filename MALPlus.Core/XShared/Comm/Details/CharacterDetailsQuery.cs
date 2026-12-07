@@ -400,7 +400,7 @@ namespace MALPlus.XShared.Comm.Details
                         "No voice actors have been added to this character. Help improve our database by searching for a voice actor, and adding this character to their roles.",
                         "");
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //html
             }

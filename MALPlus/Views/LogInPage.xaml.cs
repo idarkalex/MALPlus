@@ -46,7 +46,7 @@ public partial class LogInPage : ContentPage
                 }
             });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
 
@@ -157,7 +157,7 @@ public partial class LogInPage : ContentPage
             // the login page is what makes "sign in as somebody else" actually mean somebody else.
             _ = LoadCleanLoginFormAsync(CancellationToken.None);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -219,7 +219,7 @@ public partial class LogInPage : ContentPage
                 _ = LoadCleanLoginFormAsync(_autoCts.Token);
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             ResetToForm("Could not start login. Try again.");
         }
@@ -331,7 +331,7 @@ public partial class LogInPage : ContentPage
             EnsureWindowsWebViewConfigured();
 #endif
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -762,7 +762,7 @@ public partial class LogInPage : ContentPage
             }
             _ = AutoFillAndSubmitAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -811,7 +811,7 @@ public partial class LogInPage : ContentPage
             WebOverlay.IsVisible = false;
             FailAuto("MyAnimeList returned an error. Try again or use the MyAnimeList site instead.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -825,7 +825,7 @@ public partial class LogInPage : ContentPage
         catch (OperationCanceledException)
         {
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             FallbackToManual("Could not fill the login form. Tap \"Use the MyAnimeList site instead\" below.");
         }
@@ -935,7 +935,7 @@ public partial class LogInPage : ContentPage
         catch (OperationCanceledException)
         {
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             if (!_autoMode || (token.CanBeCanceled && token.IsCancellationRequested))
                 return;
@@ -973,7 +973,7 @@ public partial class LogInPage : ContentPage
                 var result = await MainThread.InvokeOnMainThreadAsync(() => AuthWebView.EvaluateJavaScriptAsync(attempt.Js));
                 Probe("submit " + attempt.Name + "=" + result);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
             }
             if (await WaitForLoginFormToGoAsync(token))
@@ -1300,7 +1300,7 @@ public partial class LogInPage : ContentPage
             Probe(what + " click=" + result);
             return result != null && result.StartsWith("clicked", StringComparison.Ordinal);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return false;
         }
@@ -1462,7 +1462,7 @@ public partial class LogInPage : ContentPage
                 ShowStatus("MyAnimeList did not load.");
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             // A WebView with no handler yet throws here; nothing to report.
         }
@@ -1537,7 +1537,7 @@ public partial class LogInPage : ContentPage
             ShowBackupOptions(true);
             ShowBusy(false, string.IsNullOrEmpty(hint) ? "Sign-in needs one more step." : hint, isError: true);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -1582,7 +1582,7 @@ public partial class LogInPage : ContentPage
             _ = LoadCleanLoginFormAsync(CancellationToken.None);
             _ = WatchForBlankPageAsync();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -1625,7 +1625,7 @@ public partial class LogInPage : ContentPage
             ShowBackupOptions(isError);
             ShowBusy(false, message, isError);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }
@@ -1989,7 +1989,7 @@ public partial class LogInPage : ContentPage
             _navigationInFlight = false;
             AuthWebView.Source = "https://myanimelist.net/login.php";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
         }
     }

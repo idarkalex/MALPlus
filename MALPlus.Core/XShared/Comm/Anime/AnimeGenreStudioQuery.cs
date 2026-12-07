@@ -81,7 +81,7 @@ namespace MALPlus.XShared.Comm.Anime
                     });
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return output;
             }

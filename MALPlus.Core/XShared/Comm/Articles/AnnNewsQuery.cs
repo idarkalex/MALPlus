@@ -150,7 +150,7 @@ namespace MALPlus.XShared.Comm.Articles
                     if (html == null && attempt < 3)
                         await Task.Delay(TimeSpan.FromSeconds(attempt));
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                     if (attempt < 3)
                         await Task.Delay(TimeSpan.FromSeconds(attempt));
@@ -542,7 +542,7 @@ public static async Task<Dictionary<string, string>> FetchThumbMap()
                     }
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return new Dictionary<string, string>();
             }
@@ -600,7 +600,7 @@ public static async Task<Dictionary<string, string>> FetchThumbMap()
                         Id = ExtractAnnId(link) ?? ExtractAnnId(guid) ?? Guid.NewGuid().ToString("N"),
                     });
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
                 }
             }

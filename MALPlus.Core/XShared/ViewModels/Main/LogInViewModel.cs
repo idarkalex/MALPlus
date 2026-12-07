@@ -157,7 +157,7 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 ResourceLocator.SystemControlsLauncherService.LaunchUri(new Uri("https://myanimelist.net/register.php"));
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 ResourceLocator.MessageDialogProvider.ShowMessageDialog("Looks like there's nothing that can launch this link... You can register at: https://myanimelist.net/register.php", "Error");
             }
@@ -407,7 +407,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
 
                 ResourceLocator.AnimeLibraryDataStorage.Reset();
-                ResourceLocator.DataCacheService.ClearAnimeListData();
+                _ = ResourceLocator.DataCacheService.ClearAnimeListData();
                 ViewModelLocator.AnimeList.ResetData();
                 ViewModelLocator.AnimeList.ListSource = Credentials.UserName;
                 ViewModelLocator.GeneralMain.HideOffContentCommand.Execute(null);

@@ -369,7 +369,7 @@ public sealed class ProfilePageViewModel : ViewModelBase
                 if(CurrentData.Cached)
                     RefreshCommentsCommand.Execute(null);
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 //ResourceLocator.LocalDiagnostics.LogEvent($"Profile Crash: {args.TargetUser}, {e} , {e.StackTrace}");
                 //ResourceLocator.MessageDialogProvider.ShowMessageDialog(
@@ -639,7 +639,7 @@ public sealed class ProfilePageViewModel : ViewModelBase
                     await CurrentData.UpdateComments();
                     MalComments = new ObservableCollection<MalComment>(CurrentData.Comments);
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     ResourceLocator.SnackbarProvider.ShowText("Failed to load comments.");
                 }

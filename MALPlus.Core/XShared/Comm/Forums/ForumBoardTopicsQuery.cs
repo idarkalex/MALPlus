@@ -87,7 +87,7 @@ namespace MALPlus.XShared.Comm.Forums
                     }
 
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     //
                 }

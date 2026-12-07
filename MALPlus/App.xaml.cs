@@ -263,7 +263,7 @@ base.OnStart();
             finally
             {
                 InitializationRoutines.AwaitableCompletion.TrySetResult(true);
-                initTask.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                _ = initTask.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
             }
 
             StartupTrace.Mark("initapp-ready");

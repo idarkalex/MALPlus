@@ -158,7 +158,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Clubs
                             current.ImgUrl = member.Descendants("img").First().Attributes["data-src"].Value
                                 .Replace("/thumbs", "").Replace("_thumb", "");
                         }
-                        catch (Exception e)
+                        catch (Exception)
                         {
                             //yes image again
                         }
@@ -184,7 +184,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Clubs
                             .Descendants("img").First().Attributes["data-src"].Value
                             .Replace("/thumbs", "").Replace("_thumb", "");
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //yes image again
                     }
@@ -256,7 +256,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Clubs
                             .Descendants("img").First().Attributes["data-src"].Value
                             .Replace("/thumbs", "").Replace("_thumb", "");
                     }
-                    catch (Exception e)
+                    catch (Exception)
                     {
                         //yes image again
                     }

@@ -50,7 +50,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
                         output.Add(new MalNotification(notification));
                     }
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     //hatml
                 }
@@ -83,7 +83,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
                 return (await response.Content.ReadAsStringAsync()).Contains("true");
 
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 ResourceLocator.MalHttpContextProvider.ErrorMessage("Notifications");
                 return false;

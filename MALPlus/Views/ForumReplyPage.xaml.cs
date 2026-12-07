@@ -33,7 +33,7 @@ public partial class ForumReplyPage : ContentPage
             Vm.ReplyMessage = Vm.ReplyMessage ?? string.Empty;
             if (Vm.CurrentTopicData == null && int.TryParse(TopicId, out _))
             {
-                Vm.Init(new ForumsTopicNavigationArgs(null, null) { TopicId = TopicId });
+                _ = Vm.Init(new ForumsTopicNavigationArgs(null, null) { TopicId = TopicId });
                 for (var i = 0; i < 60 && Vm.LoadingTopic; i++)
                     await Task.Delay(200);
             }

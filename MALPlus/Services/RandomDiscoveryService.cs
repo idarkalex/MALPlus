@@ -115,7 +115,6 @@ public static class RandomDiscoveryService
         }
 
         OptionsSheet filterSheet = null;
-        string pending = null;
 
         void BackToFilters() =>
             filterSheet?.OpenCompactWithSubtitle(title, Summarize(filter), BuildFilterRows(), null);
@@ -127,7 +126,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 0;
                     filter.MaxScore = 0;
-                    pending = "0";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -136,7 +134,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 6;
                     filter.MaxScore = 0;
-                    pending = "6+";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -145,7 +142,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 7;
                     filter.MaxScore = 0;
-                    pending = "7+";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -154,7 +150,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 7.5;
                     filter.MaxScore = 0;
-                    pending = "7.5+";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -163,7 +158,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 8;
                     filter.MaxScore = 0;
-                    pending = "8+";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -172,7 +166,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 8.5;
                     filter.MaxScore = 0;
-                    pending = "8.5+";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -181,7 +174,6 @@ public static class RandomDiscoveryService
                 {
                     filter.MinScore = 9;
                     filter.MaxScore = 0;
-                    pending = "9+";
                     _ = SaveFilterAsync(manga, filter);
                     BackToFilters();
                     return true;
@@ -215,7 +207,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 0;
                 filter.MaxYear = 0;
-                pending = "Any";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -224,7 +215,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 2020;
                 filter.MaxYear = 0;
-                pending = "2020+";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -233,7 +223,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 2015;
                 filter.MaxYear = 0;
-                pending = "2015+";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -242,7 +231,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 2010;
                 filter.MaxYear = 0;
-                pending = "2010+";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -251,7 +239,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 2000;
                 filter.MaxYear = 2009;
-                pending = "2000s";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -260,7 +247,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 1990;
                 filter.MaxYear = 1999;
-                pending = "90s";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -269,7 +255,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 1980;
                 filter.MaxYear = 1989;
-                pending = "80s";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
@@ -278,7 +263,6 @@ public static class RandomDiscoveryService
             {
                 filter.MinYear = 0;
                 filter.MaxYear = 1999;
-                pending = "Before 2000";
                 _ = SaveFilterAsync(manga, filter);
                 BackToFilters();
                 return true;
