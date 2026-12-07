@@ -73,7 +73,7 @@ namespace MALPlus.XShared.BL
             // The declared next air dates are read from disk before anything else so a cold start
             // can show a countdown without waiting on the network.
             if (_nextAirFetchedAtUtc == DateTime.MinValue)
-                LoadDeclaredNextAirCache();
+                await LoadDeclaredNextAirCacheAsync();
 
             List<AiringData> data = null;
             try
@@ -492,7 +492,7 @@ namespace MALPlus.XShared.BL
         ///     Reads the cached dates so a cold start can show a countdown before the network is
         ///     touched.
         /// </summary>
-        private void LoadDeclaredNextAirCache()
+        private async Task LoadDeclaredNextAirCacheAsync()
         {
             try
             {
@@ -500,7 +500,10 @@ namespace MALPlus.XShared.BL
                 if (raw != null)
                     _nextAirFetchedAtUtc = DateTime.FromBinary(Convert.ToInt64(raw));
 
-                var cached = _dataCache.RetrieveData<Dictionary<int, DateTime>>(NextAirCacheFile, null, 0).Result;
+                var datesTask = _dataCache.RetrieveData<Dictionary<int, DateTime>>(NextAirCacheFile, null, 0);
+                var episodesTask = _dataCache.RetrieveData<Dictionary<int, int>>(NextAirEpisodesCacheFile, null, 0);
+                await Task.WhenAll(datesTask, episodesTask);
+                var cached = await datesTask;
                 if (cached != null && cached.Count > 0)
                 {
                     lock (_nextAirMapLock)
@@ -510,7 +513,7 @@ namespace MALPlus.XShared.BL
                     }
                 }
 
-                var cachedEps = _dataCache.RetrieveData<Dictionary<int, int>>(NextAirEpisodesCacheFile, null, 0).Result;
+                var cachedEps = await episodesTask;
                 if (cachedEps != null && cachedEps.Count > 0)
                 {
                     lock (_nextAirMapLock)
