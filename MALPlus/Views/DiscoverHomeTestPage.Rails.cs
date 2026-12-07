@@ -455,6 +455,13 @@ public partial class DiscoverHomeTestPage
         var cardStep = Math.Round(AnimePosterGrid.DefaultCellHeight * AnimePosterGrid.PosterAspect) + 10d;
         // Only what the viewport can show (plus a small margin): the rest is appended on scroll.
         var needed = (int)Math.Ceiling((viewportW + 60d) / cardStep);
+#if WINDOWS
+        // Windows rails are a plain StackLayout (no virtualization): every realised card is
+        // re-arranged on each appearance, which at desktop widths meant ~15 cards x all rails
+        // and over a second just switching back to Discover. Cap the eager fill; the carousel
+        // scroll handlers append the rest as the rail is scrolled.
+        needed = Math.Min(needed, 10);
+#endif
         if (needed > state.RenderedCount)
             AppendNextRailCards(state, needed - state.RenderedCount);
     }
