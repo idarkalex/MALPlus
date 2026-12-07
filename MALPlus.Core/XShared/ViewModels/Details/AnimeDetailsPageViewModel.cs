@@ -1075,6 +1075,19 @@ private static string FormatCompact(int value)
 
         public async Task InitAsync(AnimeDetailsPageNavigationArgs param, bool fakeDelay = true)
         {
+            await _initGate.WaitAsync();
+            try
+            {
+                await InitAsyncCore(param, fakeDelay);
+            }
+            finally
+            {
+                _initGate.Release();
+            }
+        }
+
+        private async Task InitAsyncCore(AnimeDetailsPageNavigationArgs param, bool fakeDelay = true)
+        {
             var t0 = System.Diagnostics.Stopwatch.StartNew();
             Initialized = false;
             LoadingGlobal = false;
@@ -1392,6 +1405,10 @@ RaisePropertyChanged(() => GeneralSeason);
             PrevArgs.Source = PageIndex.PageAnimeDetails;
 
             Initialized = true;
+
+            var totalMs = t0.ElapsedMilliseconds;
+            if (t1Reset > 80 || t2AuthRef - t1Reset > 80 || totalMs - t2AuthRef > 80)
+                CoreLog.Warn("Perf", $"details-init-vm reset={t1Reset}ms authRef={t2AuthRef - t1Reset}ms fetch={totalMs - t2AuthRef}ms total={totalMs}ms id={Id}");
         }
 
         private void OpenMalPage()
@@ -2687,7 +2704,11 @@ RaisePropertyChanged(() => GeneralSeason);
                                     ? (ApiType?) ApiType.Mal
                                     : null
                                 : null);
+                var queryMs = sw.ElapsedMilliseconds;
                 ExtractData(data, clearEnrichment);
+                var extractMs = sw.ElapsedMilliseconds - queryMs;
+                if (queryMs > 80 || extractMs > 80)
+                    CoreLog.Warn("Perf", $"details-fetch query={queryMs}ms extract={extractMs}ms id={Id}");
             }
             catch (Exception)
             {
@@ -2784,6 +2805,11 @@ RaisePropertyChanged(() => GeneralSeason);
         }
 
         private readonly Dictionary<string, Task> _inFlightTabLoads = new Dictionary<string, Task>();
+
+        // Serializes InitAsync: the VM is a singleton shared by every details page instance,
+        // so two rapid navigations used to interleave reset/fetch and leave the visible page
+        // in the reset (empty) state of the losing init.
+        private readonly SemaphoreSlim _initGate = new SemaphoreSlim(1, 1);
 
         /// <summary>
         ///     Runs a tab loader at most once at a time. The open-time preload and the

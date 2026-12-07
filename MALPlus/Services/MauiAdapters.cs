@@ -1014,8 +1014,14 @@ public class MauiDataCache : IDataCache
                 return default;
             if (expiration > 0 && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) > TimeSpan.FromDays(expiration))
                 return default;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var json = await File.ReadAllTextAsync(path).ConfigureAwait(false);
-            return JsonSerializer.Deserialize<T>(json, CacheSerializerOptions);
+            var readMs = sw.ElapsedMilliseconds;
+            var result = JsonSerializer.Deserialize<T>(json, CacheSerializerOptions);
+            var totalMs = sw.ElapsedMilliseconds;
+            if (totalMs > 80)
+                AppLog.Warn("Perf", $"cache-retrieve {filename} read={readMs}ms deser={totalMs - readMs}ms jsonKB={json.Length / 1024} type={typeof(T).Name}");
+            return result;
         }
         finally
         {

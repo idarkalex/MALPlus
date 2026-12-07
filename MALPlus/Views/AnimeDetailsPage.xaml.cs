@@ -1818,7 +1818,10 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         {
             _generalError = string.Empty;
             NotifyStateProperties();
-            await vm.InitAsync(args, fakeDelay: false);
+            using (MALPlus.Services.AppLog.Measure("details-vm-init", 100))
+            {
+                await vm.InitAsync(args, fakeDelay: false);
+            }
 
             // The wait is bounded and entry-aware. A load that never clears LoadingGlobal used to
             // park this continuation forever, so the tab strip and the character/staff bindings
@@ -1831,18 +1834,25 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 if (version != _entryVersion)
                     return;
             }
+            if ((DateTime.UtcNow - waitStarted).TotalMilliseconds > 100)
+                AppLog.Warn("Perf", $"details-loadwait {(DateTime.UtcNow - waitStarted).TotalMilliseconds:0}ms");
 
             if (PageScroll != null)
                 await SafeScrollToAsync(PageScroll, 0, 0, false);
             if (PageScroll != null && PageScroll.Width > 0)
-                UpdateRelatedCardDimensions(PageScroll.Width);
-            ApplyHeroState(0);
+            {
+                using (MALPlus.Services.AppLog.Measure("details-relateddims", 50))
+                    UpdateRelatedCardDimensions(PageScroll.Width);
+            }
+            using (MALPlus.Services.AppLog.Measure("details-hero", 50))
+                ApplyHeroState(0);
             var initialTab = Math.Clamp(args.SourceTabIndex, 0, 7);
             vm.DetailsPivotSelectedIndex = IsTabVisible(initialTab) ? initialTab : 0;
             _lastTabIndex = vm.DetailsPivotSelectedIndex;
             ApplyTabStripVisibility();
             ApplyTabActiveState();
-            ApplyCharacterStaffBindings();
+            using (MALPlus.Services.AppLog.Measure("details-charstaff", 50))
+                ApplyCharacterStaffBindings();
             Dispatcher.Dispatch(UpdateHeaderSpacer);
             NotifyStateProperties();
 
