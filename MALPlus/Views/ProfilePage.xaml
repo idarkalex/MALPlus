@@ -210,8 +210,8 @@
                                                                 <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="14"
                                                                        TextColor="{DynamicResource TabChipInactiveText}"
                                                                        HorizontalOptions="Center" VerticalOptions="Center" />
-                                                                <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                                       Aspect="AspectFill" />
+                                                                <controls:RecycledPosterImage ImageUrl="{Binding ImgUrl}"
+                                                                       ImageAspect="AspectFill" />
                                                             </Grid>
                                                         </Border>
                                                         <Label Grid.Column="1" Text="{Binding Name}" FontFamily="InterSemiBold" FontSize="13"
@@ -246,8 +246,8 @@
                                                                     <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="11"
                                                                            TextColor="{DynamicResource TabChipInactiveText}"
                                                                            HorizontalOptions="Center" VerticalOptions="Center" />
-                                                                    <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                                           Aspect="AspectFill" />
+                                                                    <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}"
+                                                                           ImageAspect="AspectFill" />
                                                                 </Grid>
                                                             </Border>
                                                             <Label Text="{Binding User.Name}" FontFamily="InterBold" FontSize="13"
@@ -313,8 +313,8 @@
                                                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                                                 BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                                                 VerticalOptions="Center">
-                                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                                   Aspect="AspectFill" />
+                                                            <controls:RecycledPosterImage ImageUrl="{Binding ImgUrl}"
+                                                                   ImageAspect="AspectFill" />
                                                         </Border>
                                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
@@ -349,8 +349,8 @@
                                                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                                                 BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                                                 VerticalOptions="Center">
-                                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                                   Aspect="AspectFill" />
+                                                            <controls:RecycledPosterImage ImageUrl="{Binding ImgUrl}"
+                                                                   ImageAspect="AspectFill" />
                                                         </Border>
                                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"

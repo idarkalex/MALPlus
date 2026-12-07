@@ -2,7 +2,9 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
              x:Class="MALPlus.Controls.AnimePosterGrid"
+             x:DataType="controls:AnimePosterGrid"
              x:Name="Root">
     <ContentView.Resources>
         <ResourceDictionary>
@@ -11,7 +13,7 @@
             <!-- No margin here on purpose: a card margin insets the artwork on all four sides and
                  reads as a dark frame around every poster. The gutter comes from the grid's own
                  item spacing instead, so the artwork is flush with its cell. -->
-            <DataTemplate x:Key="DefaultCellTemplate">
+            <DataTemplate x:Key="DefaultCellTemplate" x:DataType="vm:AnimeItemViewModel">
                 <controls:AnimePosterCard
                     WidthRequest="{Binding CellWidth, Source={x:Reference Root}, FallbackValue=130}"
                     HeightRequest="{Binding CellHeight, Source={x:Reference Root}, FallbackValue=195}"
@@ -39,7 +41,7 @@
                 </controls:AnimePosterCard>
             </DataTemplate>
 
-            <DataTemplate x:Key="DetailedListCellTemplate">
+            <DataTemplate x:Key="DetailedListCellTemplate" x:DataType="vm:AnimeItemViewModel">
                 <controls:AnimeDetailedListCard
                     PosterUrl="{Binding ImgUrl}">
                     <controls:AnimeDetailedListCard.GestureRecognizers>
