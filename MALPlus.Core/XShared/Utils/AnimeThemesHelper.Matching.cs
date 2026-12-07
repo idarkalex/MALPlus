@@ -53,8 +53,7 @@ namespace MALPlus.XShared.Utils
             var result = new List<EpisodeRange>();
             if (string.IsNullOrEmpty(opEdText))
                 return result;
-            var match = Regex.Match(opEdText, @"\(\s*eps?\s*\.?\s*([0-9]+)\s*(?:(-)\s*([0-9]+)?\s*)?\)",
-                RegexOptions.IgnoreCase);
+            var match = EpisodeRangeRegex().Match(opEdText);
             if (!match.Success)
                 return result;
             if (!int.TryParse(match.Groups[1].Value, out var from))
@@ -116,7 +115,7 @@ namespace MALPlus.XShared.Utils
             var title = NormalizeSong(songTitle);
             if (title.Length == 0)
                 return 0.0;
-            var tokens = Regex.Matches(query, @"[A-Za-z0-9]{2,}")
+            var tokens = WordTokenRegex().Matches(query)
                 .Cast<Match>()
                 .Select(m => m.Value.ToLowerInvariant())
                 .Distinct()
@@ -289,7 +288,7 @@ namespace MALPlus.XShared.Utils
         public static int ParseSequence(string opEdText)
         {
             if (string.IsNullOrEmpty(opEdText)) return 1;
-            var match = Regex.Match(opEdText, @"^(\d+):");
+            var match = SequencePrefixRegex().Match(opEdText);
             return match.Success ? int.Parse(match.Groups[1].Value) : 1;
         }
 
@@ -301,7 +300,7 @@ namespace MALPlus.XShared.Utils
         public static string ExtractOpEdSong(string opEdText)
         {
             if (string.IsNullOrEmpty(opEdText)) return "";
-            var match = Regex.Match(opEdText, "\"\\s*([^\"]+?)\\s*(?:\\([^)]*\\))?\\s*\"");
+            var match = OpEdSongRegex().Match(opEdText);
             return match.Success ? match.Groups[1].Value.Trim() : "";
         }
 
@@ -312,11 +311,32 @@ namespace MALPlus.XShared.Utils
         public static string BuildOpEdSearchQuery(string opEdText)
         {
             var song = ExtractOpEdSong(opEdText);
-            var artistMatch = Regex.Match(opEdText ?? "", @"by\s+(.+?)(?:\s*\(eps|\s*$)");
+            var artistMatch = OpEdArtistRegex().Match(opEdText ?? "");
             var artist = artistMatch.Success ? artistMatch.Groups[1].Value.Trim() : "";
             var query = $"{song} {artist}".Trim();
-            query = Regex.Replace(query, @"[\u3000-\u9FFF\uFF00-\uFFEF]+", " ").Trim();
-            return Regex.Replace(query, @"\s+", " ");
+            query = JapaneseGlyphRegex().Replace(query, " ").Trim();
+            return WhitespaceRunRegex().Replace(query, " ");
         }
+
+        [GeneratedRegex(@"\(\s*eps?\s*\.?\s*([0-9]+)\s*(?:(-)\s*([0-9]+)?\s*)?\)", RegexOptions.IgnoreCase)]
+        private static partial Regex EpisodeRangeRegex();
+
+        [GeneratedRegex(@"[A-Za-z0-9]{2,}")]
+        private static partial Regex WordTokenRegex();
+
+        [GeneratedRegex(@"^(\d+):")]
+        private static partial Regex SequencePrefixRegex();
+
+        [GeneratedRegex("\"(?:\\s*)([^\"]+?)(?:\\s*(?:\\([^)]*\\))?\\s*)\"")]
+        private static partial Regex OpEdSongRegex();
+
+        [GeneratedRegex(@"by\s+(.+?)(?:\s*\(eps|\s*$)")]
+        private static partial Regex OpEdArtistRegex();
+
+        [GeneratedRegex(@"[\u3000-\u9FFF\uFF00-\uFFEF]+")]
+        private static partial Regex JapaneseGlyphRegex();
+
+        [GeneratedRegex(@"\s+")]
+        private static partial Regex WhitespaceRunRegex();
     }
 }
