@@ -130,10 +130,25 @@ public partial class AnimeListPage
         QuickInspector.ClosedRequested += (_, _) => CloseQuickInspector();
     }
 
+    private bool? _desktopPillsBuiltForManga;
+    private int _desktopPillsBuiltForStatus = int.MinValue;
+    private long _desktopPillsBuiltForRevision = -1;
+
     private void RebuildDesktopStatusPills(bool manga)
     {
         if (DesktopStatusPills == null)
             return;
+
+        // UpdateContextBars runs on every appearance; rebuilding six pills (with gesture
+        // recognizers and resource lookups) only to draw the same state costs a visible
+        // chunk of every Windows tab switch.
+        if (_desktopPillsBuiltForManga == manga
+            && _desktopPillsBuiltForStatus == _lastStatus
+            && _desktopPillsBuiltForRevision == SettingsViewModelBase.SettingsRevision)
+            return;
+        _desktopPillsBuiltForManga = manga;
+        _desktopPillsBuiltForStatus = _lastStatus;
+        _desktopPillsBuiltForRevision = SettingsViewModelBase.SettingsRevision;
 
         DesktopStatusPills.Children.Clear();
         // Put the active watching/reading flow first, then Completed, On Hold, Dropped, Planned, All.
