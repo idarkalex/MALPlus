@@ -119,7 +119,7 @@ public async void Init(bool force = false)
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"MALPLUS Feeds FriendsQuery failed: {ex.Message}");
+                        CoreLog.Warn("FriendsFeeds", $"MALPLUS Feeds FriendsQuery failed: {ex.Message}");
                     }
 
                     if (friends == null || friends.Count == 0)
@@ -133,7 +133,7 @@ public async void Init(bool force = false)
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine($"MALPLUS Feeds ProfilePage fallback failed: {ex.Message}");
+                            CoreLog.Warn("FriendsFeeds", $"MALPLUS Feeds ProfilePage fallback failed: {ex.Message}");
                         }
                         finally
                         {

@@ -105,7 +105,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"MALPLUS top/videos Tenrai failed: {ex.Message}");
+                CoreLog.Warn("PopularVideos", $"MALPLUS top/videos Tenrai failed: {ex.Message}");
                 return null;
             }
         }

@@ -474,7 +474,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 {
                     // there are some numm ref crashes and I don't know really know where
                     // probably MAL returns some odd stuff and we cannot get details
-                    Console.WriteLine("MALPLUS calendar day placement failed: " + e.GetType().Name);
+                    CoreLog.Warn("Calendar", "MALPLUS calendar day placement failed: " + e.GetType().Name);
                 }
             }
         }
@@ -624,7 +624,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS calendar countdown refresh failed: " + ex.GetType().Name);
+                CoreLog.Warn("Calendar", "MALPLUS calendar countdown refresh failed: " + ex.GetType().Name);
             }
         }
 

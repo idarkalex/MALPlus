@@ -941,7 +941,7 @@ builder.Append("\">Quote</a></header>");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("MALPLUS FetchTopicPollAsync failed: " + ex.Message);
+                CoreLog.Warn("ForumTopicQueries", "MALPLUS FetchTopicPollAsync failed: " + ex.Message);
             }
             return null;
         }
@@ -977,7 +977,7 @@ builder.Append("\">Quote</a></header>");
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("MALPLUS VotePollOption failed: " + ex.Message);
+                CoreLog.Warn("ForumTopicQueries", "MALPLUS VotePollOption failed: " + ex.Message);
                 return false;
             }
         }

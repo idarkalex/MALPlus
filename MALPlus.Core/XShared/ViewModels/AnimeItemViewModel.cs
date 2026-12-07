@@ -2006,7 +2006,7 @@ private string _title;
             catch (Exception ex)
             {
                 Comment = prev;
-                Console.WriteLine($"MALPLUS ChangeCommentAsync failed for {Id}: {ex.Message}");
+                CoreLog.Warn("AnimeItem", $"MALPLUS ChangeCommentAsync failed for {Id}: {ex.Message}");
             }
             finally
             {
@@ -2040,7 +2040,7 @@ private string _title;
             catch (Exception ex)
             {
                 Notes = prev;
-                Console.WriteLine($"MALPLUS ChangeTagsAsync failed for {Id}: {ex.Message}");
+                CoreLog.Warn("AnimeItem", $"MALPLUS ChangeTagsAsync failed for {Id}: {ex.Message}");
             }
             finally
             {

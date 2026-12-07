@@ -522,7 +522,7 @@ namespace MALPlus.XShared.Comm.Discovery
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPlus SeasonThemes: GraphQL season request failed for " +
+                CoreLog.Warn("SeasonThemes", "MALPlus SeasonThemes: GraphQL season request failed for " +
                                   season + " " + year + ": " + ex.GetType().Name + " " + ex.Message);
                 return (output, output.Count == 0);
             }

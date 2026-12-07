@@ -89,7 +89,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"MALPLUS Feeds GetFeeds exception: {ex.GetType().Name}: {ex.Message}");
+                CoreLog.Warn("MalFriendsFeeds", $"MALPLUS Feeds GetFeeds exception: {ex.GetType().Name}: {ex.Message}");
                 return new List<UserFeedEntryModel>();
             }
         }
@@ -163,7 +163,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"MALPLUS Feeds parse failed for {user.Name} ({rssType}): {ex.Message}");
+                CoreLog.Warn("MalFriendsFeeds", $"MALPLUS Feeds parse failed for {user.Name} ({rssType}): {ex.Message}");
                 return null;
             }
             finally

@@ -208,7 +208,7 @@ var result = new List<SeasonalAnimeData>();
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine("MALPLUS season first page render failed: " + ex.GetType().Name);
+                            CoreLog.Warn("AnimeSeasonal", "MALPLUS season first page render failed: " + ex.GetType().Name);
                         }
                     }
 
@@ -244,7 +244,7 @@ var result = new List<SeasonalAnimeData>();
                     // is what made a failed season indistinguishable from a season with no entries.
                     if (attempt == maxAttempts)
                     {
-                        Console.WriteLine("MALPLUS season fetch failed for " + requestedYear + " " +
+                        CoreLog.Warn("AnimeSeasonal", "MALPLUS season fetch failed for " + requestedYear + " " +
                                           requestedSeason + ": " + ex.GetType().Name + " " + ex.Message);
                         // A finished season does not change, so its expired entry beats nothing.
                         return stale ?? result;

@@ -244,7 +244,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS panel filter failed: " + ex.Message);
+                CoreLog.Warn("AnimeList", "MALPLUS panel filter failed: " + ex.Message);
             }
         }
 
@@ -444,7 +444,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine("Preview library preload failed: " + e.Message);
+                    CoreLog.Warn("AnimeList", "Preview library preload failed: " + e.Message);
                 }
             });
         }
@@ -2055,7 +2055,7 @@ catch (Exception)
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS season first page failed: " + ex.Message);
+                CoreLog.Warn("AnimeList", "MALPLUS season first page failed: " + ex.Message);
             }
             return Task.CompletedTask;
         }
@@ -2806,7 +2806,7 @@ catch (Exception)
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"MALPLUS bg revalidate failed ({mode}): {ex.Message}");
+                    CoreLog.Warn("AnimeList", $"MALPLUS bg revalidate failed ({mode}): {ex.Message}");
                 }
                 finally
                 {

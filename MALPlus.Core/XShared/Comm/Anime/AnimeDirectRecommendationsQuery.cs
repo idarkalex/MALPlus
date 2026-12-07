@@ -253,7 +253,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"MALPLUS RecBg failed: {ex.GetType().Name} - {ex.Message}");
+                CoreLog.Warn("AnimeDirectRecommendations", $"MALPLUS RecBg failed: {ex.GetType().Name} - {ex.Message}");
             }
             finally
             {
@@ -466,7 +466,7 @@ namespace MALPlus.XShared.Comm.Anime
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine($"MALPLUS RecEnrich batch failed: {ex.GetType().Name} - {ex.Message}");
+                            CoreLog.Warn("AnimeDirectRecommendations", $"MALPLUS RecEnrich batch failed: {ex.GetType().Name} - {ex.Message}");
                         }
                     }
                 }
@@ -559,7 +559,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"MALPLUS RecEnrich id={item.Id} '{item.Title}' FAILED {ex.GetType().Name}: {ex.Message}");
+                CoreLog.Warn("AnimeDirectRecommendations", $"MALPLUS RecEnrich id={item.Id} '{item.Title}' FAILED {ex.GetType().Name}: {ex.Message}");
             }
             finally
             {

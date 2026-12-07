@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.Comm
 {
@@ -811,7 +812,7 @@ namespace MALPlus.XShared.Comm
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS Tenrai page failed for " + endpoint + ": " + ex.GetType().Name);
+                CoreLog.Warn("TenraiClient", "MALPLUS Tenrai page failed for " + endpoint + ": " + ex.GetType().Name);
                 return new List<JsonElement>();
             }
         }

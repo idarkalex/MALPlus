@@ -628,7 +628,7 @@ namespace MALPlus.XShared.Comm
                         {
                             ResourceLocator.LocalDiagnostics.TrackException(e);
                             lastError = e;
-                            Console.WriteLine("MALPLUS library read failed: " + e);
+                            CoreLog.Warn("LibraryList", "MALPLUS library read failed: " + e);
                             var authFailure = LooksLikeAuthFailure(e);
                             if (authFailure || retryCount >= 2)
                             {

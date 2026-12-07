@@ -305,7 +305,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS foryou fallback exception: " + ex.Message);
+                    CoreLog.Warn("BecauseYouLiked", "MALPLUS foryou fallback exception: " + ex.Message);
                 }
             }
 

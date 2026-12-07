@@ -64,7 +64,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Messages
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS GetMessageDetails failed: " + ex.Message);
+                CoreLog.Warn("MalMessageDetails", "MALPLUS GetMessageDetails failed: " + ex.Message);
             }
 
             return msg ?? new MalMessageModel();
@@ -194,7 +194,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Messages
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS GetMessagesInThread failed: " + ex.Message);
+                CoreLog.Warn("MalMessageDetails", "MALPLUS GetMessagesInThread failed: " + ex.Message);
             }
 
             // Fallback: return at least the message the user clicked on

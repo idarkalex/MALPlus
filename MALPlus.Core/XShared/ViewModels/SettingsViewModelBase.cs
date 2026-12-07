@@ -507,7 +507,7 @@ protected ICommand _requestNavigationCommand;
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS sort setting refresh failed: " + ex.Message);
+                    CoreLog.Warn("SettingsViewModelBase", "MALPLUS sort setting refresh failed: " + ex.Message);
                 }
                 InvalidateSettings(resetData: false, refreshTitles: false);
             }
@@ -533,7 +533,7 @@ protected ICommand _requestNavigationCommand;
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS individual sort toggle failed: " + ex.Message);
+                    CoreLog.Warn("SettingsViewModelBase", "MALPLUS individual sort toggle failed: " + ex.Message);
                 }
             }
         }
@@ -553,7 +553,7 @@ protected ICommand _requestNavigationCommand;
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS reset per-list sorts failed: " + ex.Message);
+                CoreLog.Warn("SettingsViewModelBase", "MALPLUS reset per-list sorts failed: " + ex.Message);
             }
         }
 
@@ -573,7 +573,7 @@ protected ICommand _requestNavigationCommand;
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS reset data failed: " + ex.Message);
+                    CoreLog.Warn("SettingsViewModelBase", "MALPLUS reset data failed: " + ex.Message);
                 }
             }
 
@@ -665,7 +665,7 @@ protected ICommand _requestNavigationCommand;
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS RefreshAllLoadedCards failed: " + ex.Message);
+                    CoreLog.Warn("SettingsViewModelBase", "MALPLUS RefreshAllLoadedCards failed: " + ex.Message);
                 }
             }
 
@@ -1412,7 +1412,7 @@ protected ICommand _requestNavigationCommand;
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS MangaFocusVolumes update failed: " + ex.Message);
+                    CoreLog.Warn("SettingsViewModelBase", "MALPLUS MangaFocusVolumes update failed: " + ex.Message);
                 }
             }
         }

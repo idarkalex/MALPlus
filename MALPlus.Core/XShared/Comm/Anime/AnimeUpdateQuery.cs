@@ -123,7 +123,7 @@ namespace MALPlus.XShared.Comm.Anime
                 {
                     // The snackbar is a no-op on MAUI, so without this an update that never reached
                     // MAL is indistinguishable from a menu row that was never wired.
-                    Console.WriteLine($"MALPLUS list update failed for {_item.Id}: {e.GetType().Name}: {e.Message}");
+                    CoreLog.Warn("AnimeUpdate", $"MALPLUS list update failed for {_item.Id}: {e.GetType().Name}: {e.Message}");
                     ResourceLocator.SnackbarProvider.ShowText("Failed to send update to MAL. Please try signing in again if problem persists.");
                 }
 

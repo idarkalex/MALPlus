@@ -155,7 +155,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS web session clear failed: " + ex.GetType().Name);
+                CoreLog.Warn("Credentials", "MALPLUS web session clear failed: " + ex.GetType().Name);
             }
         }
 
@@ -172,7 +172,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS login blocker clear failed: " + ex.GetType().Name);
+                CoreLog.Warn("Credentials", "MALPLUS login blocker clear failed: " + ex.GetType().Name);
             }
         }
 
@@ -187,7 +187,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS web session purge failed: " + ex.GetType().Name);
+                CoreLog.Warn("Credentials", "MALPLUS web session purge failed: " + ex.GetType().Name);
             }
         }
 
@@ -336,7 +336,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS session restore failed: " + ex.GetType().Name + " " + ex.Message);
+                CoreLog.Warn("Credentials", "MALPLUS session restore failed: " + ex.GetType().Name + " " + ex.Message);
             }
             return false;
         }
@@ -366,7 +366,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS web session restore failed: " + ex.GetType().Name);
+                CoreLog.Warn("Credentials", "MALPLUS web session restore failed: " + ex.GetType().Name);
             }
 
             // Nothing in the new entry: an older build may still have the cookies sitting in the
@@ -387,7 +387,7 @@ namespace MALPlus.XShared.Utils
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS web session restore failed for " + domain + ": " + ex.GetType().Name);
+                    CoreLog.Warn("Credentials", "MALPLUS web session restore failed for " + domain + ": " + ex.GetType().Name);
                 }
             }
             return false;
@@ -408,7 +408,7 @@ namespace MALPlus.XShared.Utils
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS web session migration failed: " + ex.GetType().Name);
+                CoreLog.Warn("Credentials", "MALPLUS web session migration failed: " + ex.GetType().Name);
             }
         }
 

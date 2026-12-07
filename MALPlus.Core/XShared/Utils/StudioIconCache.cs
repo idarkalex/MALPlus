@@ -160,7 +160,7 @@ namespace MALPlus.XShared.Utils
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS studio seed extraction failed: " + ex);
+                    CoreLog.Warn("StudioIconCache", "MALPLUS studio seed extraction failed: " + ex);
                 }
                 finally
                 {

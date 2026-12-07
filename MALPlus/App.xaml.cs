@@ -8,6 +8,7 @@ public partial class App : Application
 {
     public App()
     {
+        CoreLog.WarnSink = AppLog.Warn;
         StartupTrace.Mark("app-ctor-begin");
         InitializeComponent();
         MALPlus.XShared.ViewModels.SettingsViewModelBase.OnAmoledThemeChanged = () => ThemeService.ApplyTheme();

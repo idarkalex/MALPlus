@@ -95,7 +95,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS Tenrai manga/adapted fetch failed: " + ex.Message);
+                CoreLog.Warn("AnimeAdaptedToAnime", "MALPLUS Tenrai manga/adapted fetch failed: " + ex.Message);
             }
 
             if (output.Count > 0)

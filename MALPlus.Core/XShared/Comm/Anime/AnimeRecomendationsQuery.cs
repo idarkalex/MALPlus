@@ -75,7 +75,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"MALPLUS recs Tenrai failed: {ex.Message}");
+                CoreLog.Warn("AnimeRecomendations", $"MALPLUS recs Tenrai failed: {ex.Message}");
                 return null;
             }
         }
@@ -266,7 +266,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS recs enrich failed: " + ex.Message);
+                CoreLog.Warn("AnimeRecomendations", "MALPLUS recs enrich failed: " + ex.Message);
             }
         }
 

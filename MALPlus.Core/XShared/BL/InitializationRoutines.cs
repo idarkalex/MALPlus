@@ -120,7 +120,7 @@ namespace MALPlus.XShared.BL
                 }
                 catch (Exception e)
                 {
-                    Console.WriteLine("Library preload failed: " + e.Message);
+                    CoreLog.Warn("InitializationRoutines", "Library preload failed: " + e.Message);
                 }
 
                 // Now that primary tab + libraries are settled, warm seasonal cache & network airing schedule.

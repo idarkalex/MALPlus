@@ -138,7 +138,7 @@ namespace MALPlus.XShared.ViewModels.Main
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine("MALPLUS LoadMore inbox failed: " + ex.Message);
+                            CoreLog.Warn("MalMessaging", "MALPLUS LoadMore inbox failed: " + ex.Message);
                             // Suppressed hacky implementation error popup
                             LoadMorePagesVisibility = false;
                         }
@@ -160,14 +160,14 @@ namespace MALPlus.XShared.ViewModels.Main
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine("MALPLUS LoadMore outbox failed: " + ex.Message);
+                        CoreLog.Warn("MalMessaging", "MALPLUS LoadMore outbox failed: " + ex.Message);
                         // Suppressed hacky implementation error popup
                     }
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("MALPLUS LoadMore failed: " + ex.Message);
+                CoreLog.Warn("MalMessaging", "MALPLUS LoadMore failed: " + ex.Message);
             }
             finally
             {

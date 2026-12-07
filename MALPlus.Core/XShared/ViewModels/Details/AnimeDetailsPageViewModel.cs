@@ -4002,7 +4002,7 @@ RaisePropertyChanged(() => ProducersVisible);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Failed to load promotional videos: {ex.Message}");
+                CoreLog.Warn("AnimeDetails", $"Failed to load promotional videos: {ex.Message}");
                 return new List<AnimeVideoData>();
             }
             finally
@@ -4070,7 +4070,7 @@ RaisePropertyChanged(() => ProducersVisible);
             {
                 if (LoadingGlobal) return;
                 try { RefreshData(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("MALPLUS RefreshCommand failed: " + ex.Message); }
+                catch (Exception ex) { CoreLog.Warn("AnimeDetails", "MALPLUS RefreshCommand failed: " + ex.Message); }
             }));
         private RelayCommand _refreshCommand;
 
@@ -4092,7 +4092,7 @@ RaisePropertyChanged(() => ProducersVisible);
             ?? (_showMoreCommand = new RelayCommand(() =>
             {
                 try { ShowMoreRequested?.Invoke(); }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine("MALPLUS ShowMore failed: " + ex.Message); }
+                catch (Exception ex) { CoreLog.Warn("AnimeDetails", "MALPLUS ShowMore failed: " + ex.Message); }
             }));
         private RelayCommand _showMoreCommand;
 

@@ -195,7 +195,7 @@ namespace MALPlus.XShared.Comm.Anime
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"MALPLUS RelatedEnrich batch failed: {ex.GetType().Name} - {ex.Message}");
+                        CoreLog.Warn("AnimeRelated", $"MALPLUS RelatedEnrich batch failed: {ex.GetType().Name} - {ex.Message}");
                     }
                 }
             }

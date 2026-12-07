@@ -186,7 +186,7 @@ public void SetCookies(string cookies)
                     //A network hiccup while refreshing is not a dead session, and saying it is
                     //sends the user through a pointless sign-in.
                     var authFailure = AuthFailure.LooksLikeAuthFailure(e);
-                    Console.WriteLine("MALPLUS auth context failed (auth=" + authFailure + "): " + e);
+                    CoreLog.Warn("MalHttpContextProviderBase", "MALPLUS auth context failed (auth=" + authFailure + "): " + e);
                     if (!authFailure && !string.IsNullOrEmpty(Settings.ApiToken) &&
                         (DateTimeOffset.FromUnixTimeSeconds(Settings.ApiTokenExpires) - DateTimeOffset.UtcNow) > TimeSpan.FromSeconds(30))
                     {
@@ -215,7 +215,7 @@ public void SetCookies(string cookies)
 
         public void ErrorMessage(string what)
         {
-            System.Diagnostics.Debug.WriteLine($"MALPLUS {what} query failed (hacky endpoint)");
+            CoreLog.Warn("MalHttpContextProviderBase", $"MALPLUS {what} query failed (hacky endpoint)");
         }
 
         public virtual async Task<CsrfHttpClient> GetHttpContextAsync(bool skipAtuhCheck = false)
@@ -245,7 +245,7 @@ public void SetCookies(string cookies)
                 if (e.Message.Contains("Unable to authorize") && !_warnedAboutAuth)
                 {
                     _warnedAboutAuth = true;
-                    System.Diagnostics.Debug.WriteLine("MALPLUS website auth check failed: " + e.Message);
+                    CoreLog.Warn("MalHttpContextProviderBase", "MALPLUS website auth check failed: " + e.Message);
                 }
 
                 return new CsrfHttpClient(ResourceLocator.MalHttpContextProvider.GetHandler())
