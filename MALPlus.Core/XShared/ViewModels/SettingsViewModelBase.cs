@@ -27,7 +27,7 @@ namespace MALPlus.XShared.ViewModels
     }
 
 
-    public abstract class SettingsViewModelBase : ViewModelBase
+    public abstract partial class SettingsViewModelBase : ViewModelBase
     {
         public abstract event SettingsNavigationRequest NavigationRequest;
 
@@ -1425,94 +1425,6 @@ protected ICommand _requestNavigationCommand;
 
         public abstract void LoadCachedEntries();
 
-        #region Notifications
-
-        private ICommand _SetNotificationsRefreshTimeCommand;
-
-        public ICommand SetNotificationsRefreshTimeCommand
-            =>
-            _SetNotificationsRefreshTimeCommand ??
-            (_SetNotificationsRefreshTimeCommand = new RelayCommand<int>(i => NotificationsRefreshTime = i));
-
-        private ICommand _callBackgroundTaskCommand;
-
-        public ICommand CallBackgroundTaskCommand
-            =>
-            _callBackgroundTaskCommand ??
-            (_callBackgroundTaskCommand = new RelayCommand(async () =>
-            {
-                ResourceLocator.NotificationsTaskManager.CallTask(BgTasks.Notifications);
-                IsCallNotificationsButtonEnabled = false;
-                await Task.Delay(60000);
-                IsCallNotificationsButtonEnabled = true;
-            }));
-
-        private ICommand _resetSeenNotificationsCommand;
-
-        public ICommand ResetSeenNotificationsCommand
-            =>
-            _resetSeenNotificationsCommand ??
-            (_resetSeenNotificationsCommand = new RelayCommand(() =>
-            {
-                ResourceLocator.ApplicationDataService[nameof(RoamingDataTypes.ReadNotifications)] = string.Empty;
-            }));
-
-        private bool _isCallNotificationsButtonEnabled = true;
-
-        public bool IsCallNotificationsButtonEnabled
-        {
-            get => _isCallNotificationsButtonEnabled;
-            set
-            {
-                _isCallNotificationsButtonEnabled = value;
-                RaisePropertyChanged(() => IsCallNotificationsButtonEnabled);
-            }
-        }
-
-        public bool EnableNotifications
-        {
-            get => Settings.EnableNotifications;
-            set
-            {
-                Settings.EnableNotifications = value;
-                if (value)
-                    ResourceLocator.NotificationsTaskManager.StartTask(BgTasks.Notifications);
-                else
-                    ResourceLocator.NotificationsTaskManager.StopTask(BgTasks.Notifications);
-            }
-        }
-
-        public bool NotificationCheckInRuntime
-        {
-            get => Settings.NotificationCheckInRuntime;
-            set
-            {
-                Settings.NotificationCheckInRuntime = value;
-                if (value)
-                    ResourceLocator.SchdeuledJobsManger.StartJob(ScheduledJob.FetchNotifications, 5,
-                        () => ResourceLocator.NotificationsTaskManager.CallTask(BgTasks.Notifications));
-                else
-                    ResourceLocator.SchdeuledJobsManger.StopJob(ScheduledJob.FetchNotifications);
-            }
-        }
-
-        public int NotificationsRefreshTime
-        {
-            get => Settings.NotificationsRefreshTime;
-            set => Settings.NotificationsRefreshTime = value;
-        }
-
-        public MalNotificationsTypes EnabledNotificationTypes
-        {
-            get => Settings.EnabledNotificationTypes;
-            set
-            {
-                Settings.EnabledNotificationTypes = value;
-                ResourceLocator.NotificationsTaskManager.StartTask(BgTasks.Notifications);
-            }
-        }
-
-        #endregion Notifications
 
         #region RecentlyMovedToMvvm
 
