@@ -53,19 +53,19 @@ namespace MALPlus.XShared.Utils
             var result = new List<EpisodeRange>();
             if (string.IsNullOrEmpty(opEdText))
                 return result;
-            var match = Regex.Match(opEdText, @"\(\s*eps?\s*\.?\s*([0-9]+)\s*(?:-\s*([0-9]+)?\s*)?\)",
+            var match = Regex.Match(opEdText, @"\(\s*eps?\s*\.?\s*([0-9]+)\s*(?:(-)\s*([0-9]+)?\s*)?\)",
                 RegexOptions.IgnoreCase);
             if (!match.Success)
                 return result;
             if (!int.TryParse(match.Groups[1].Value, out var from))
                 return result;
             var to = from;
-            var tailGroup = match.Groups[2];
-            if (tailGroup.Success)
-            {
-                var tail = tailGroup.Value.Trim();
-                to = tail.Length == 0 ? from + 5000 : (int.TryParse(tail, out var parsed) ? parsed : from);
-            }
+            // The dash is captured separately: with "(eps 1139-)" the digits group does not
+            // participate at all, so checking it alone made open ranges look like one episode.
+            if (match.Groups[3].Success && int.TryParse(match.Groups[3].Value, out var parsedTail))
+                to = parsedTail;
+            else if (match.Groups[2].Success)
+                to = from + 5000;
             if (to < from) { var swap = from; from = to; to = swap; }
             result.Add(new EpisodeRange(from, to));
             return result;
