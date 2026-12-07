@@ -87,75 +87,104 @@ namespace MALPlus.XShared.Comm.Discovery
             if (ids == null || ids.Count == 0)
                 return result;
 
+            var chunks = new List<List<int>>();
             for (int i = 0; i < ids.Count; i += 25)
-            {
-                var chunk = ids.Skip(i).Take(25).ToList();
-                var first = chunk[0];
-                var others = chunk.Skip(1).ToList();
-                var endpoint = others.Count > 0
-                    ? $"anime/{first}/full?include=relations&ids={string.Join(",", others)}"
-                    : $"anime/{first}/full?include=relations";
+                chunks.Add(ids.Skip(i).Take(25).ToList());
 
+            // Chunk requests are independent full round trips; running them one by one made a
+            // season-sized id list wait for every chunk in series. Bounded parallelism keeps
+            // the pressure on Tenrai at the level the season enrichment gate already applies.
+            using var gate = new SemaphoreSlim(4);
+            var chunkResults = await Task.WhenAll(chunks.Select(async chunk =>
+            {
+                await gate.WaitAsync();
                 try
                 {
-                    var raw = await TenraiClient.GetRawJsonAsync(endpoint);
-                    if (string.IsNullOrEmpty(raw))
+                    return await FetchFullDetailsChunkAsync(chunk, studioIdMap);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+
+            foreach (var chunkResult in chunkResults)
+                foreach (var (malId, parsed) in chunkResult)
+                    result[malId] = parsed;
+
+            return result;
+        }
+
+        private static async Task<Dictionary<int, AnimeGeneralDetailsData>> FetchFullDetailsChunkAsync(
+            List<int> chunk,
+            Dictionary<string, int> studioIdMap)
+        {
+            var result = new Dictionary<int, AnimeGeneralDetailsData>();
+            var first = chunk[0];
+            var others = chunk.Skip(1).ToList();
+            var endpoint = others.Count > 0
+                ? $"anime/{first}/full?include=relations&ids={string.Join(",", others)}"
+                : $"anime/{first}/full?include=relations";
+
+            try
+            {
+                var raw = await TenraiClient.GetRawJsonAsync(endpoint);
+                if (string.IsNullOrEmpty(raw))
+                    return result;
+
+                using var doc = JsonDocument.Parse(raw);
+                var entries = new List<JsonElement>();
+                if (doc.RootElement.TryGetProperty("data", out var dataEl))
+                {
+                    if (dataEl.ValueKind == JsonValueKind.Object)
+                        entries.Add(dataEl);
+                    else if (dataEl.ValueKind == JsonValueKind.Array)
+                        entries.AddRange(dataEl.EnumerateArray());
+                }
+                if (doc.RootElement.TryGetProperty("included", out var incEl) && incEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var inc in incEl.EnumerateArray())
+                        if (inc.ValueKind == JsonValueKind.Object)
+                            entries.Add(inc);
+                }
+
+                foreach (var entry in entries)
+                {
+                    if (!entry.TryGetProperty("mal_id", out var idP) || idP.ValueKind != JsonValueKind.Number)
+                        continue;
+                    var malId = idP.GetInt32();
+                    if (malId <= 0)
                         continue;
 
-                    using var doc = JsonDocument.Parse(raw);
-                    var entries = new List<JsonElement>();
-                    if (doc.RootElement.TryGetProperty("data", out var dataEl))
-                    {
-                        if (dataEl.ValueKind == JsonValueKind.Object)
-                            entries.Add(dataEl);
-                        else if (dataEl.ValueKind == JsonValueKind.Array)
-                            entries.AddRange(dataEl.EnumerateArray());
-                    }
-                    if (doc.RootElement.TryGetProperty("included", out var incEl) && incEl.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var inc in incEl.EnumerateArray())
-                            if (inc.ValueKind == JsonValueKind.Object)
-                                entries.Add(inc);
-                    }
+                    var studioNames = ReadNameArray(entry, "studios", studioIdMap);
+                    var year = ReadEntryYear(entry);
 
-                    foreach (var entry in entries)
+                    var parsed = new AnimeGeneralDetailsData
                     {
-                        if (!entry.TryGetProperty("mal_id", out var idP) || idP.ValueKind != JsonValueKind.Number)
-                            continue;
-                        var malId = idP.GetInt32();
-                        if (malId <= 0)
-                            continue;
-
-                        var studioNames = ReadNameArray(entry, "studios", studioIdMap);
-                        var year = ReadEntryYear(entry);
-
-                        var parsed = new AnimeGeneralDetailsData
-                        {
-                            MalId = malId,
-                            Id = malId,
-                            Title = entry.TryGetProperty("title", out var tP) && tP.ValueKind == JsonValueKind.String ? tP.GetString() : null,
-                            Type = entry.TryGetProperty("type", out var tyP) && tyP.ValueKind == JsonValueKind.String ? tyP.GetString() : null,
-                            Status = entry.TryGetProperty("status", out var stP) && stP.ValueKind == JsonValueKind.String ? stP.GetString() : null,
-                            Synopsis = entry.TryGetProperty("synopsis", out var syP) && syP.ValueKind == JsonValueKind.String ? syP.GetString() : null,
-                            AllEpisodes = entry.TryGetProperty("episodes", out var epP) && epP.ValueKind == JsonValueKind.Number ? epP.GetInt32() : 0,
-                            GlobalScore = entry.TryGetProperty("score", out var scP) && scP.ValueKind == JsonValueKind.Number ? (float)scP.GetDouble() : 0f,
-                            StartDate = year > 0 ? year.ToString(CultureInfo.InvariantCulture) : null,
-                            Genres = ReadNameArray(entry, "genres", null),
-                            Themes = ReadNameArray(entry, "themes", null),
-                            Studios = studioNames,
-                            PrequelIds = ReadPrequelIds(entry)
-                        };
-                        if (entry.TryGetProperty("images", out var imgs) && imgs.TryGetProperty("jpg", out var jpg))
-                        {
-                            parsed.ImgUrl = jpg.TryGetProperty("large_image_url", out var lP) && lP.ValueKind == JsonValueKind.String
-                                ? lP.GetString()
-                                : (jpg.TryGetProperty("image_url", out var sP) && sP.ValueKind == JsonValueKind.String ? sP.GetString() : null);
-                        }
-                        result[malId] = parsed;
+                        MalId = malId,
+                        Id = malId,
+                        Title = entry.TryGetProperty("title", out var tP) && tP.ValueKind == JsonValueKind.String ? tP.GetString() : null,
+                        Type = entry.TryGetProperty("type", out var tyP) && tyP.ValueKind == JsonValueKind.String ? tyP.GetString() : null,
+                        Status = entry.TryGetProperty("status", out var stP) && stP.ValueKind == JsonValueKind.String ? stP.GetString() : null,
+                        Synopsis = entry.TryGetProperty("synopsis", out var syP) && syP.ValueKind == JsonValueKind.String ? syP.GetString() : null,
+                        AllEpisodes = entry.TryGetProperty("episodes", out var epP) && epP.ValueKind == JsonValueKind.Number ? epP.GetInt32() : 0,
+                        GlobalScore = entry.TryGetProperty("score", out var scP) && scP.ValueKind == JsonValueKind.Number ? (float)scP.GetDouble() : 0f,
+                        StartDate = year > 0 ? year.ToString(CultureInfo.InvariantCulture) : null,
+                        Genres = ReadNameArray(entry, "genres", null),
+                        Themes = ReadNameArray(entry, "themes", null),
+                        Studios = studioNames,
+                        PrequelIds = ReadPrequelIds(entry)
+                    };
+                    if (entry.TryGetProperty("images", out var imgs) && imgs.TryGetProperty("jpg", out var jpg))
+                    {
+                        parsed.ImgUrl = jpg.TryGetProperty("large_image_url", out var lP) && lP.ValueKind == JsonValueKind.String
+                            ? lP.GetString()
+                            : (jpg.TryGetProperty("image_url", out var sP) && sP.ValueKind == JsonValueKind.String ? sP.GetString() : null);
                     }
+                    result[malId] = parsed;
                 }
-                catch { }
             }
+            catch { }
 
             return result;
         }

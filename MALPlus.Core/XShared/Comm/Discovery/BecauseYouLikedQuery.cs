@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using MALPlus.XShared.Utils;
 
@@ -331,10 +332,17 @@ namespace MALPlus.XShared.Comm.Discovery
             if (missing.Count == 0)
                 return;
 
-            var stillMissing = new List<DiscoveryItem>();
-            foreach (var item in missing)
+            // Local cache reads: independent per item, so run them together instead of
+            // awaiting each one in series before the network chunks even start.
+            var cacheReads = await Task.WhenAll(missing.Select(async item =>
             {
                 var cached = await DataCache.RetrieveAnimeSearchResultsData(item.Id.ToString(), !item.IsManga);
+                return (item, cached);
+            }));
+
+            var stillMissing = new List<DiscoveryItem>();
+            foreach (var (item, cached) in cacheReads)
+            {
                 if (cached != null)
                 {
                     if (string.IsNullOrEmpty(item.Type) && !string.IsNullOrEmpty(cached.Type))
@@ -352,82 +360,101 @@ namespace MALPlus.XShared.Comm.Discovery
             if (stillMissing.Count == 0)
                 return;
 
+            var chunks = new List<List<DiscoveryItem>>();
             for (int i = 0; i < stillMissing.Count; i += 25)
+                chunks.Add(stillMissing.Skip(i).Take(25).ToList());
+
+            // Independent chunks, bounded like the season enrichment gate: a long
+            // missing list used to wait for every 25-item round trip in series.
+            using var gate = new SemaphoreSlim(4);
+            await Task.WhenAll(chunks.Select(async chunk =>
             {
-                var chunk = stillMissing.Skip(i).Take(25).ToList();
-                var first = chunk[0];
-                var others = chunk.Skip(1).Select(x => x.Id).ToList();
-
-                var mediaPrefix = first.IsManga ? "manga" : "anime";
-                var endpoint = others.Count > 0
-                    ? $"{mediaPrefix}/{first.Id}/full?include=relations&ids={string.Join(",", others)}"
-                    : $"{mediaPrefix}/{first.Id}/full?include=relations";
-
+                await gate.WaitAsync();
                 try
                 {
-                    var raw = await TenraiClient.GetRawJsonAsync(endpoint);
-                    if (string.IsNullOrEmpty(raw))
+                    await EnrichChunkAsync(chunk);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }));
+        }
+
+        private static async Task EnrichChunkAsync(List<DiscoveryItem> chunk)
+        {
+            var first = chunk[0];
+            var others = chunk.Skip(1).Select(x => x.Id).ToList();
+
+            var mediaPrefix = first.IsManga ? "manga" : "anime";
+            var endpoint = others.Count > 0
+                ? $"{mediaPrefix}/{first.Id}/full?include=relations&ids={string.Join(",", others)}"
+                : $"{mediaPrefix}/{first.Id}/full?include=relations";
+
+            try
+            {
+                var raw = await TenraiClient.GetRawJsonAsync(endpoint);
+                if (string.IsNullOrEmpty(raw))
+                    return;
+
+                using var doc = JsonDocument.Parse(raw);
+                var entries = new List<JsonElement>();
+
+                if (doc.RootElement.TryGetProperty("data", out var dataEl))
+                {
+                    if (dataEl.ValueKind == JsonValueKind.Object)
+                        entries.Add(dataEl);
+                    else if (dataEl.ValueKind == JsonValueKind.Array)
+                        entries.AddRange(dataEl.EnumerateArray());
+                }
+
+                if (doc.RootElement.TryGetProperty("included", out var incEl) && incEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var inc in incEl.EnumerateArray())
+                        if (inc.ValueKind == JsonValueKind.Object)
+                            entries.Add(inc);
+                }
+
+                foreach (var entry in entries)
+                {
+                    int malId = 0;
+                    if (entry.TryGetProperty("mal_id", out var idProp) && idProp.ValueKind == JsonValueKind.Number)
+                        malId = idProp.GetInt32();
+                    if (malId <= 0)
                         continue;
 
-                    using var doc = JsonDocument.Parse(raw);
-                    var entries = new List<JsonElement>();
+                    var target = chunk.FirstOrDefault(c => c.Id == malId);
+                    if (target == null)
+                        continue;
 
-                    if (doc.RootElement.TryGetProperty("data", out var dataEl))
+                    if (string.IsNullOrEmpty(target.Type) && entry.TryGetProperty("type", out var typeProp) && typeProp.ValueKind == JsonValueKind.String)
+                        target.Type = typeProp.GetString();
+
+                    if (target.Score <= 0 && entry.TryGetProperty("score", out var scoreProp) && scoreProp.ValueKind == JsonValueKind.Number)
+                        target.Score = scoreProp.GetDouble();
+
+                    if (target.AllEpisodes <= 0 && entry.TryGetProperty("episodes", out var epProp) && epProp.ValueKind == JsonValueKind.Number)
+                        target.AllEpisodes = epProp.GetInt32();
+
+                    if (string.IsNullOrEmpty(target.Status) && entry.TryGetProperty("status", out var stProp) && stProp.ValueKind == JsonValueKind.String)
+                        target.Status = stProp.GetString();
+
+                    var dateProp = target.IsManga ? "published" : "aired";
+                    if (string.IsNullOrEmpty(target.AirStartDate) && entry.TryGetProperty(dateProp, out var dEl) && dEl.ValueKind == JsonValueKind.Object &&
+                        dEl.TryGetProperty("from", out var fromEl) && fromEl.ValueKind == JsonValueKind.String)
                     {
-                        if (dataEl.ValueKind == JsonValueKind.Object)
-                            entries.Add(dataEl);
-                        else if (dataEl.ValueKind == JsonValueKind.Array)
-                            entries.AddRange(dataEl.EnumerateArray());
+                        target.AirStartDate = fromEl.GetString();
                     }
 
-                    if (doc.RootElement.TryGetProperty("included", out var incEl) && incEl.ValueKind == JsonValueKind.Array)
+                    if (!string.IsNullOrEmpty(target.Status) || !string.IsNullOrEmpty(target.AirStartDate))
                     {
-                        foreach (var inc in incEl.EnumerateArray())
-                            if (inc.ValueKind == JsonValueKind.Object)
-                                entries.Add(inc);
-                    }
-
-                    foreach (var entry in entries)
-                    {
-                        int malId = 0;
-                        if (entry.TryGetProperty("mal_id", out var idProp) && idProp.ValueKind == JsonValueKind.Number)
-                            malId = idProp.GetInt32();
-                        if (malId <= 0)
-                            continue;
-
-                        var target = chunk.FirstOrDefault(c => c.Id == malId);
-                        if (target == null)
-                            continue;
-
-                        if (string.IsNullOrEmpty(target.Type) && entry.TryGetProperty("type", out var typeProp) && typeProp.ValueKind == JsonValueKind.String)
-                            target.Type = typeProp.GetString();
-
-                        if (target.Score <= 0 && entry.TryGetProperty("score", out var scoreProp) && scoreProp.ValueKind == JsonValueKind.Number)
-                            target.Score = scoreProp.GetDouble();
-
-                        if (target.AllEpisodes <= 0 && entry.TryGetProperty("episodes", out var epProp) && epProp.ValueKind == JsonValueKind.Number)
-                            target.AllEpisodes = epProp.GetInt32();
-
-                        if (string.IsNullOrEmpty(target.Status) && entry.TryGetProperty("status", out var stProp) && stProp.ValueKind == JsonValueKind.String)
-                            target.Status = stProp.GetString();
-
-                        var dateProp = target.IsManga ? "published" : "aired";
-                        if (string.IsNullOrEmpty(target.AirStartDate) && entry.TryGetProperty(dateProp, out var dEl) && dEl.ValueKind == JsonValueKind.Object &&
-                            dEl.TryGetProperty("from", out var fromEl) && fromEl.ValueKind == JsonValueKind.String)
-                        {
-                            target.AirStartDate = fromEl.GetString();
-                        }
-
-                        if (!string.IsNullOrEmpty(target.Status) || !string.IsNullOrEmpty(target.AirStartDate))
-                        {
-                            DataCache.UpdateVolatileData(malId, status: target.Status, airStartDate: target.AirStartDate);
-                        }
+                        DataCache.UpdateVolatileData(malId, status: target.Status, airStartDate: target.AirStartDate);
                     }
                 }
-                catch (Exception ex)
-                {
-                    Console.WriteLine("MALPLUS enrich error: " + ex.Message);
-                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MALPLUS enrich error: " + ex.Message);
             }
         }
 
