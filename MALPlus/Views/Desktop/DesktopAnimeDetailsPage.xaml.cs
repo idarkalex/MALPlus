@@ -806,7 +806,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     public EpisodeScoreChartDrawable EpisodeChartDrawable { get; } = new();
     private bool _showEpisodeScoreChart;
     private EpisodeAnalyticsController _analytics;
-    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay);
+    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay, EpisodeAnalyticsSheet);
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
@@ -865,15 +865,12 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
     private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e) => Analytics.Close();
 
-    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e) => await Analytics.CloseAndOpenForumAsync();
-
-
-
     private async void OnMangaAuthorTapped(object sender, TappedEventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is AnimeDetailsPageViewModel.MangaAuthorProfile author && author.Id > 0)
             try { await Shell.Current.GoToAsync($"staff?id={author.Id}"); } catch { }
     }
+
 
     private async void OnMangaAuthorWorkTapped(object sender, TappedEventArgs e)
     {

@@ -496,7 +496,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     public EpisodeScoreChartDrawable EpisodeChartDrawable { get; } = new();
     private bool _showEpisodeScoreChart;
     private EpisodeAnalyticsController _analytics;
-    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay);
+    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay, EpisodeAnalyticsSheet);
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
@@ -2274,11 +2274,6 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e) => Analytics.Close();
 
-    private async void OnEpStatsOpenForumTapped(object sender, TappedEventArgs e) => await Analytics.CloseAndOpenForumAsync();
-
-
-
-
     /// <summary>
     ///     Splits the recommendation blurb so it really wraps around the poster: the first slice sits
     ///     beside the artwork, whatever is left flows underneath it at full card width. The only honest
@@ -2402,6 +2397,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             item.SetDescriptionSplit(top, bottom);
         }
     }
+
 
     private async void OnRecommendationTapped(object sender, TappedEventArgs e)
         => await NavigateToRelatedItem(e.Parameter as IDetailsPageArgs);

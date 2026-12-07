@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MALPlus.Controls.EpisodeAnalyticsOverlay">
+                <Border x:Name="Sheet" Background="{DynamicResource EmSheetBrush}"
+                        Stroke="{DynamicResource EmBorderBrush}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 14"
+                        MaximumWidthRequest="480"
+                        VerticalOptions="Center"
+                        HorizontalOptions="Fill"
+                        Padding="16">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer />
+                    </Border.GestureRecognizers>
+                        <ScrollView x:Name="SheetScroll" VerticalOptions="Start" MaximumHeightRequest="560">
+                            <VerticalStackLayout Spacing="12" VerticalOptions="Start">
+                            <!-- Header -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label x:Name="EpStatsHeaderLabel" FontFamily="InterBold" FontSize="15"
+                                           TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="EpStatsSubheaderLabel" FontFamily="Inter" FontSize="12"
+                                           TextColor="#90FFFFFF" MaxLines="1" />
+                                </VerticalStackLayout>
+                                <Border x:Name="EpStatsCloseButton" Grid.Column="1" WidthRequest="30" HeightRequest="30" StrokeShape="RoundRectangle 15"
+                                        BackgroundColor="#1AFFFFFF" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        VerticalOptions="Start">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer />
+                                    </Border.GestureRecognizers>
+                                    <Label Text="✕" FontFamily="InterBold" FontSize="12" TextColor="{StaticResource BrushText}"
+                                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                                </Border>
+                            </Grid>
+
+                            <!-- Summary pills -->
+                            <HorizontalStackLayout Spacing="8">
+                                <Border BackgroundColor="#200066FF" Stroke="#660066FF" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6" Padding="10,5">
+                                    <Label x:Name="EpStatsScorePill" FontFamily="InterSemiBold" FontSize="12" TextColor="#93C5FD" />
+                                </Border>
+                                <Border x:Name="EpStatsRepliesBorder" BackgroundColor="#1AFFFFFF" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6" Padding="10,5" IsVisible="False">
+                                    <Label x:Name="EpStatsRepliesPill" FontFamily="InterMedium" FontSize="12" TextColor="#D0FFFFFF" />
+                                </Border>
+                                <Border x:Name="EpStatsVotesBorder" BackgroundColor="#1AFFFFFF" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6" Padding="10,5" IsVisible="False">
+                                    <Label x:Name="EpStatsVotesPill" FontFamily="InterMedium" FontSize="12" TextColor="#D0FFFFFF" />
+                                </Border>
+                            </HorizontalStackLayout>
+
+                            <!-- Loading -->
+                            <HorizontalStackLayout x:Name="EpStatsLoadingRow" Spacing="8" IsVisible="False">
+                                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" WidthRequest="18" HeightRequest="18" />
+                                <Label Text="Loading episode history..." FontFamily="Inter" FontSize="12" TextColor="#90FFFFFF"
+                                       VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+
+                            <!-- 1-5 Star Vote Distribution -->
+                            <VerticalStackLayout x:Name="EpStatsVotesSection" Spacing="6" IsVisible="False">
+                                <Label x:Name="EpStatsVotesTitle" Text="Vote distribution" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" />
+                                <VerticalStackLayout x:Name="EpStatsVoteBars" Spacing="5" />
+                            </VerticalStackLayout>
+
+                            <!-- Recent History Snapshots -->
+                            <VerticalStackLayout x:Name="EpStatsHistorySection" Spacing="5" IsVisible="False">
+                                <Label Text="Recent history" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" />
+                                <VerticalStackLayout x:Name="EpStatsHistoryRows" Spacing="4" />
+                            </VerticalStackLayout>
+
+                            <Label x:Name="EpStatsEmptyLabel" Text="No historical data recorded for this episode yet."
+                                   FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF" IsVisible="False" />
+
+                            <!-- Synopsis -->
+                            <Label x:Name="EpStatsSynopsisLabel" FontFamily="Inter" FontSize="12" TextColor="#B0FFFFFF"
+                                   MaxLines="4" LineBreakMode="TailTruncation" IsVisible="False" />
+
+                            <!-- Direct Forum Link -->
+                            <Border x:Name="EpStatsForumButton" BackgroundColor="#E60066FF" Stroke="#4DFFFFFF" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8" Padding="12,10" IsVisible="False">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer />
+                                </Border.GestureRecognizers>
+                                <Label Text="Open forum discussion →" FontFamily="InterSemiBold" FontSize="13"
+                                       TextColor="White" HorizontalOptions="Center" InputTransparent="True" />
+                            </Border>
+                            </VerticalStackLayout>
+                        </ScrollView>
+                </Border>
+</ContentView>

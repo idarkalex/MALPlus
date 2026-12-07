@@ -1,3 +1,4 @@
+using MALPlus.Controls;
 using MALPlus.Models.Models.Anime;
 using MALPlus.XShared.Comm.Anime;
 
@@ -32,25 +33,27 @@ public sealed class EpisodeAnalyticsController
     private CancellationTokenSource _cts;
     private AnimeEpisode _episode;
 
-    public EpisodeAnalyticsController(View overlay)
+    public EpisodeAnalyticsController(View overlay, EpisodeAnalyticsOverlay sheet)
     {
         _overlay = overlay;
-        _headerLabel = overlay.FindByName<Label>("EpStatsHeaderLabel");
-        _subheaderLabel = overlay.FindByName<Label>("EpStatsSubheaderLabel");
-        _scorePill = overlay.FindByName<Label>("EpStatsScorePill");
-        _repliesPill = overlay.FindByName<Label>("EpStatsRepliesPill");
-        _repliesBorder = overlay.FindByName<Border>("EpStatsRepliesBorder");
-        _votesBorder = overlay.FindByName<Border>("EpStatsVotesBorder");
-        _votesPill = overlay.FindByName<Label>("EpStatsVotesPill");
-        _votesTitle = overlay.FindByName<Label>("EpStatsVotesTitle");
-        _votesSection = overlay.FindByName<View>("EpStatsVotesSection");
-        _voteBars = overlay.FindByName<VerticalStackLayout>("EpStatsVoteBars");
-        _historySection = overlay.FindByName<View>("EpStatsHistorySection");
-        _historyRows = overlay.FindByName<VerticalStackLayout>("EpStatsHistoryRows");
-        _emptyLabel = overlay.FindByName<Label>("EpStatsEmptyLabel");
-        _synopsisLabel = overlay.FindByName<Label>("EpStatsSynopsisLabel");
-        _forumButton = overlay.FindByName<View>("EpStatsForumButton");
-        _loadingRow = overlay.FindByName<View>("EpStatsLoadingRow");
+        _headerLabel = sheet.HeaderLabel;
+        _subheaderLabel = sheet.SubheaderLabel;
+        _scorePill = sheet.ScorePill;
+        _repliesPill = sheet.RepliesPill;
+        _repliesBorder = sheet.RepliesBorder;
+        _votesBorder = sheet.VotesBorder;
+        _votesPill = sheet.VotesPill;
+        _votesTitle = sheet.VotesTitle;
+        _votesSection = sheet.VotesSection;
+        _voteBars = sheet.VoteBars;
+        _historySection = sheet.HistorySection;
+        _historyRows = sheet.HistoryRows;
+        _emptyLabel = sheet.EmptyLabel;
+        _synopsisLabel = sheet.SynopsisLabel;
+        _forumButton = sheet.ForumButton;
+        _loadingRow = sheet.LoadingRow;
+        sheet.CloseRequested += (_, _) => Close();
+        sheet.ForumRequested += async (_, _) => await CloseAndOpenForumAsync();
     }
 
     public void Close()
