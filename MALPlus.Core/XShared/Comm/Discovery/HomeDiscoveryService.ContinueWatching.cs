@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using MALPlus.Models.Enums;
+using MALPlus.Models.Models.Anime;
+using MALPlus.Models.Models.Library;
+using MALPlus.XShared.Comm.Anime;
+using MALPlus.XShared.Utils;
+using MALPlus.XShared.ViewModels;
+
+namespace MALPlus.XShared.Comm.Discovery
+{
+    public static partial class HomeDiscoveryService
+    {
+        /// <summary>
+        ///     Builds the local Continue Watching rail immediately from in-memory library data.
+        ///     Priority is "has an unwatched episode", then "airs today", then in-progress by
+        ///     recency, and finally everything already watched so finished shows do not crowd
+        ///     the top of the rail.
+        /// </summary>
+        public static HomeRail BuildContinueWatchingRail(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary,
+            IReadOnlyDictionary<int, LibraryAiringInfo> airingInfo = null)
+        {
+            var rail = new HomeRail
+            {
+                Id = "continue",
+                Title = "Continue Watching",
+                Subtitle = null,
+                AccentHex = "#0066FF",
+                DisplayOrder = 0,
+                IsFromLibrary = true
+            };
+
+            if (animeLibrary == null || animeLibrary.Count == 0)
+                return rail;
+
+            var nowUtc = DateTime.UtcNow;
+            var today = CalendarTimeZone.ToZone(nowUtc, CalendarTimeZone.Resolved).Date;
+            var watching = new List<(AnimeLibraryItemData Data, int Priority, bool HasNewEpisode, bool AiringToday, bool AllWatched, int LatestAired, string NextIn)>();
+
+            foreach (var abs in animeLibrary)
+            {
+                if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+
+                LibraryAiringInfo airing = null;
+                airingInfo?.TryGetValue(d.MalId, out airing);
+
+                var nextEpisode = airing?.NextEpisodeNumber;
+                var latestAired = nextEpisode.HasValue && nextEpisode.Value > 0
+                    ? nextEpisode.Value - 1
+                    : 0;
+
+                var allWatched = d.AllEpisodes > 0 && d.MyEpisodes >= d.AllEpisodes;
+
+                // Only a series that is still releasing can have a new episode. A finished show
+                // with episodes left to watch is backlog, not news, and flagging those was what
+                // put a badge on every card.
+                var hasNewEpisode = !allWatched && airing != null && latestAired > d.MyEpisodes;
+                var airingToday = IsAiringOnLocalDay(airing, today);
+
+                // Caught up but still releasing: tell the reader when the next one lands
+                // ("New EP in 4D") instead of leaving the card silent.
+                var nextIn = airing?.NextAirUtc is DateTime nextUtc && nextUtc > nowUtc
+                    ? AirTimeUtils.FormatAirCountdown(nextUtc, nowUtc)
+                    : null;
+
+                var priority = allWatched ? 3 : hasNewEpisode ? 0 : airing != null ? 1 : 2;
+                watching.Add((d, priority, hasNewEpisode, airingToday, allWatched, latestAired, nextIn));
+            }
+
+            foreach (var entry in watching
+                .OrderBy(x => x.Priority)
+                .ThenByDescending(x => x.Data.LastWatched >= MinValidLastWatchedUtc ? x.Data.LastWatched.Ticks : 0L)
+                .ThenByDescending(x => x.Data.MyEpisodes > 0 ? 1 : 0)
+                .ThenByDescending(x => x.Data.AllEpisodes > 0 ? (double)x.Data.MyEpisodes / x.Data.AllEpisodes : 0.0)
+                .ThenByDescending(x => x.Data.MyScore)
+                .ThenByDescending(x => x.Data.GlobalScore)
+                .ThenByDescending(x => x.Data.MyEpisodes)
+                .Take(20))
+            {
+                var badge = entry.AllWatched ? "All watched"
+                    : entry.HasNewEpisode ? $"New EP {entry.LatestAired}"
+                    : entry.AiringToday ? "Airing today"
+                    : !string.IsNullOrEmpty(entry.NextIn) ? $"New EP in {entry.NextIn}"
+                    : null;
+
+                rail.Items.Add(new DiscoveryItem
+                {
+                    Id = entry.Data.MalId,
+                    Title = entry.Data.Title,
+                    ImgUrl = entry.Data.ImgUrl,
+                    LargeImgUrl = entry.Data.ImgUrl,
+                    Score = entry.Data.GlobalScore > 0 ? Math.Round(entry.Data.GlobalScore, 2) : 0,
+                    AllEpisodes = entry.Data.AllEpisodes,
+                    IsManga = false,
+                    ReasonBadge = badge,
+                    Subtitle = null
+                });
+            }
+
+            return rail;
+        }
+
+        /// <summary>
+        ///     Cheap comparison so the silent airing refresh only re-renders when an id order or a
+        ///     badge actually changed, not on every feed load.
+        /// </summary>
+        private static bool ContinueRailChanged(HomeRail before, HomeRail after)
+        {
+            if (before == null || after == null)
+                return false;
+            if (before.Items.Count != after.Items.Count)
+                return true;
+
+            for (var i = 0; i < before.Items.Count; i++)
+            {
+                if (before.Items[i].Id != after.Items[i].Id ||
+                    !string.Equals(before.Items[i].ReasonBadge, after.Items[i].ReasonBadge, StringComparison.Ordinal))
+                    return true;
+            }
+
+            return false;
+        }
+
+        public sealed class LibraryAiringInfo
+        {
+            public int MalId { get; set; }
+            public DateTime? NextAirUtc { get; set; }
+            public int? NextEpisodeNumber { get; set; }
+        }
+
+        /// <summary>
+        ///     Real next-episode dates for the shows the user is currently watching, from AniList.
+        ///     A weekly broadcast slot is not a release date: it says when the slot exists, not
+        ///     whether an episode lands in it. Reading it as a release is what flagged a show on a
+        ///     month-long break as "Airing today" just because today matched its old slot.
+        /// </summary>
+        public static async Task<Dictionary<int, LibraryAiringInfo>> TryGetCachedLibraryAiringInfoAsync(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary)
+        {
+            var result = new Dictionary<int, LibraryAiringInfo>();
+            if (animeLibrary == null || animeLibrary.Count == 0)
+                return result;
+
+            var ids = new HashSet<int>();
+            foreach (var abs in animeLibrary)
+            {
+                if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+                ids.Add(d.MalId);
+            }
+            if (ids.Count == 0)
+                return result;
+
+            var cacheKey = $"library_airing_{CurrentDayKey()}_{CurrentCacheTag()}";
+            try
+            {
+                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<LibraryAiringInfo>>>(cacheKey, CacheFolder, 1).ConfigureAwait(false);
+                if (cached?.Payload != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl)
+                {
+                    foreach (var entry in cached.Payload)
+                    {
+                        if (entry != null && ids.Contains(entry.MalId))
+                            result[entry.MalId] = entry;
+                    }
+                }
+            }
+            catch { }
+
+            return result;
+        }
+
+        public static async Task<Dictionary<int, LibraryAiringInfo>> TryGetLibraryAiringInfoAsync(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary,
+            CancellationToken ct)
+        {
+            var result = new Dictionary<int, LibraryAiringInfo>();
+            if (animeLibrary == null || animeLibrary.Count == 0)
+                return result;
+
+            var ids = new HashSet<int>();
+            foreach (var abs in animeLibrary)
+            {
+                if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+                ids.Add(d.MalId);
+            }
+
+            if (ids.Count == 0)
+                return result;
+
+            var tag = CurrentCacheTag();
+            var cacheKey = $"library_airing_{CurrentDayKey()}_{tag}";
+            try
+            {
+                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<LibraryAiringInfo>>>(cacheKey, CacheFolder, 1);
+                if (cached?.Payload != null && DateTime.UtcNow - cached.FetchedUtc < AiringScheduleTtl)
+                {
+                    foreach (var entry in cached.Payload)
+                    {
+                        if (entry != null && ids.Contains(entry.MalId))
+                            result[entry.MalId] = entry;
+                    }
+                    return result;
+                }
+            }
+            catch { }
+
+            if (ct.IsCancellationRequested)
+                return result;
+
+            try
+            {
+                var next = await AniListAiringQuery.GetNextAiringInfoAsync(ids).ConfigureAwait(false);
+                if (ct.IsCancellationRequested)
+                    return result;
+
+                foreach (var pair in next)
+                {
+                    result[pair.Key] = new LibraryAiringInfo
+                    {
+                        MalId = pair.Key,
+                        NextAirUtc = pair.Value.NextAirUtc,
+                        NextEpisodeNumber = pair.Value.NextEpisodeNumber
+                    };
+                }
+
+                if (result.Count > 0)
+                {
+                    await DataCache.SaveData(new HomeCacheEnvelope<List<LibraryAiringInfo>>
+                    {
+                        FetchedUtc = DateTime.UtcNow,
+                        Payload = result.Values.ToList()
+                    }, cacheKey, CacheFolder).ConfigureAwait(false);
+                }
+            }
+            catch { }
+
+            return result;
+        }
+
+        /// <summary>
+        ///     True when the declared next episode lands on the user's local calendar day.
+        /// </summary>
+        public static bool IsAiringOnLocalDay(LibraryAiringInfo info, DateTime localDay)
+        {
+            if (info?.NextAirUtc is not DateTime nextUtc)
+                return false;
+            return CalendarTimeZone.ToZone(nextUtc, CalendarTimeZone.Resolved).Date == localDay.Date;
+        }
+    }
+}
