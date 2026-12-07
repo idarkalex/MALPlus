@@ -143,7 +143,6 @@ public static class VideoWebViewHelper
             wv.Settings.MediaPlaybackRequiresUserGesture = false;
             wv.Settings.AllowFileAccessFromFileURLs = true;
             wv.Settings.AllowContentAccess = true;
-            WindowInsetsHelper.ExtendViewUnderBars(wv);
         }
         catch (Exception ex)
         {
@@ -888,7 +887,7 @@ public static class VideoWebViewHelper
                "@keyframes spin{to{transform:rotate(360deg)}}" +
                "html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}" +
                "#s{position:absolute;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;" +
-               "border:4px solid rgba(255,255,255,0.2);border-top-color:#0066FF;border-radius:50%;animation:spin 1s linear infinite}" +
+               $"border:4px solid rgba(255,255,255,0.2);border-top-color:{ThemeService.CurrentAccent.ToArgbHex()};border-radius:50%;animation:spin 1s linear infinite}}" +
                "</style></head><body><div id='s'></div></body></html>";
     }
 

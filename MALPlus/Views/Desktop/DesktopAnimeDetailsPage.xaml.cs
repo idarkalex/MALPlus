@@ -64,11 +64,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     private bool? _episodeSortDescending;
     private bool _randomBusy;
     private WebView _videoWebView;
-    private ThemeRequest _currentThemeRequest;
-    private bool _themeFallbackAttempted;
-    private string _currentVideoUrl;
-    private readonly VideoRetryPolicy _videoRetry = new();
-    private CancellationTokenSource _fallbackNoticeCts;
+    private VideoOverlayController _player;
 
     private bool _episodesLoaded;
     private bool _reviewsLoaded;
@@ -108,14 +104,14 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     {
         InitializeComponent();
         BindingContext = ViewModelLocator.AnimeDetails;
+        _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice, onWebViewClosed: wv => { VideoOverlay.Remove(wv); wv.Handler?.DisconnectHandler(); if (_videoWebView == wv) _videoWebView = null; });
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
         _isAppearing = true;
-        VideoWebViewHelper.PlaybackError += OnVideoPlaybackError;
-        VideoWebViewHelper.PlaybackStarted += OnVideoPlaybackStarted;
+        _player.Attach();
         AttachSubscriptions();
         EnsureInitialized();
         ShareFab?.Subscribe();
@@ -125,8 +121,8 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     {
         base.OnDisappearing();
         _isAppearing = false;
-        VideoWebViewHelper.PlaybackError -= OnVideoPlaybackError;
-        VideoWebViewHelper.PlaybackStarted -= OnVideoPlaybackStarted;
+        _player.Stop();
+        _player.Dispose();
         HideVideoOverlay();
         DetailsSheet?.Dismiss();
         ShareFab?.Unsubscribe();
@@ -815,8 +811,8 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
-    public Color EpisodeStatsToggleBg => ShowEpisodeScoreChart ? Color.FromArgb("#330066FF") : Color.FromArgb("#1AFFFFFF");
-    public Color EpisodeStatsToggleStroke => ShowEpisodeScoreChart ? Color.FromArgb("#0066FF") : Color.FromArgb("#33FFFFFF");
+    public Color EpisodeStatsToggleBg => ShowEpisodeScoreChart ? Services.ThemeService.CurrentAccentSoft : Color.FromArgb("#1AFFFFFF");
+    public Color EpisodeStatsToggleStroke => ShowEpisodeScoreChart ? Services.ThemeService.CurrentAccent : Color.FromArgb("#33FFFFFF");
 
     public string EpisodeChartSummary
     {
@@ -1089,11 +1085,9 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             var entryId = Vm.Id;
 
             var request = new ThemeRequest(entryId, isOp, sequence, query, song, text, Vm.OpEdThemes);
-            _currentThemeRequest = request;
-            _themeFallbackAttempted = false;
-            HideFallbackNotice();
+            _player.HideFallbackNotice();
 
-            ShowVideoLoading();
+            _player.ShowLoading();
             var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
             if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
             {
@@ -1105,9 +1099,9 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
             if (!string.IsNullOrEmpty(resolution.Url))
             {
+                _player.Play(resolution.Url, (failed, reason) => FallbackPlaybackAsync(request, failed, reason));
                 if (resolution.IsFallback)
-                    ShowFallbackNotice(resolution.Source);
-                ShowVideoOverlay(resolution.Url);
+                    _player.ShowFallbackNotice(resolution.Source);
                 return;
             }
 
@@ -1121,139 +1115,26 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         }
     }
 
-    private void ShowFallbackNotice(ThemeSource source)
+    private async Task<(string Url, bool ShowNotice)> FallbackPlaybackAsync(ThemeRequest request, string failedUrl, string reason)
     {
-        if (FallbackNotice == null)
-            return;
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = new CancellationTokenSource();
-        var token = _fallbackNoticeCts.Token;
-        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
-            ? "AnimeThemes is unavailable. Showing YouTube search results."
-            : "AnimeThemes is unavailable. Using YouTube instead.";
-        FallbackNotice.IsVisible = true;
-        _ = HideFallbackNoticeAfterDelayAsync(token);
-    }
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={request.MalId} reason={reason}");
 
-    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(5000, token);
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                if (!token.IsCancellationRequested && FallbackNotice != null)
-                    FallbackNotice.IsVisible = false;
-            });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private void HideFallbackNotice()
-    {
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = null;
-        if (FallbackNotice != null)
-            FallbackNotice.IsVisible = false;
-    }
-
-    private async Task FallbackToYouTubeAsync(string reason)
-    {
-        if (_themeFallbackAttempted || _currentThemeRequest == null)
-            return;
-        _themeFallbackAttempted = true;
-        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
-
-        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
         if (!string.IsNullOrEmpty(alternative.Url))
         {
-            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
-            ShowVideoOverlay(alternative.Url);
-            return;
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={request.MalId} reason={alternative.Reason}");
+            return (alternative.Url, false);
         }
 
-        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
         if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
         {
-            HideVideoOverlay();
+            _player.Stop();
             await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
-            return;
+            return (null, false);
         }
 
-        if (!string.IsNullOrEmpty(resolution.Url))
-        {
-            if (resolution.IsFallback)
-                ShowFallbackNotice(resolution.Source);
-            ShowVideoOverlay(resolution.Url);
-            return;
-        }
-
-        HideVideoOverlay();
-    }
-
-    private void OnVideoPlaybackError(string url)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(url))
-                url = _currentVideoUrl;
-            if (string.IsNullOrWhiteSpace(url) || url != _currentVideoUrl)
-                return;
-
-            _videoRetry.NoteFailed(url);
-            var delay = _videoRetry.DelayFor(url);
-            if (!delay.HasValue)
-            {
-                if (VideoWebViewHelper.IsDirectMedia(url))
-                {
-                    _ = FallbackToYouTubeAsync($"webview:{url}");
-                    return;
-                }
-
-                MALPlus.Services.AppLog.Warn("Themes", "giving up on " + url);
-                HideVideoOverlay();
-                return;
-            }
-
-            MALPlus.Services.AppLog.Warn("Themes", $"refused, retrying in {delay.Value.TotalSeconds}s: {url}");
-            ShowVideoLoading();
-            _ = RetryVideoAsync(url, delay.Value);
-        }
-        catch (Exception ex)
-        {
-            MALPlus.Services.AppLog.Warn("Themes", "OnVideoPlaybackError: " + ex.GetType().Name);
-        }
-    }
-
-    private void OnVideoPlaybackStarted(string url)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(url) && url == _currentVideoUrl)
-                _videoRetry.NotePlaying(url);
-        }
-        catch
-        {
-        }
-    }
-
-    private async Task RetryVideoAsync(string url, TimeSpan delay)
-    {
-        try
-        {
-            await Task.Delay(delay);
-            if (VideoOverlay == null || !VideoOverlay.IsVisible || _currentVideoUrl != url)
-                return;
-            var webView = EnsureVideoWebView();
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            VideoWebViewHelper.LoadSource(webView, url);
-        }
-        catch (Exception ex)
-        {
-            MALPlus.Services.AppLog.Warn("Themes", "RetryVideo: " + ex.GetType().Name);
-        }
+        return (resolution.Url, resolution.IsFallback);
     }
 
     private WebView EnsureVideoWebView()
@@ -1276,49 +1157,11 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         return _videoWebView;
     }
 
-    private void ShowVideoLoading()
-    {
-        if (VideoOverlay == null)
-            return;
-        var webView = EnsureVideoWebView();
-        VideoOverlay.IsVisible = true;
-        VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
-        webView.IsVisible = true;
-        VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
-        VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
-        VideoWebViewHelper.LoadLoadingHtml(webView);
-    }
+    private void ShowVideoLoading() => _player.ShowLoading();
 
-    private void ShowVideoOverlay(string url)
-    {
-        if (VideoOverlay == null || string.IsNullOrWhiteSpace(url))
-            return;
-        _currentVideoUrl = url;
-        var webView = EnsureVideoWebView();
-        VideoOverlay.IsVisible = true;
-        VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
-        webView.IsVisible = true;
-        VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
-        VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
-        VideoWebViewHelper.LoadSource(webView, url);
-    }
+    private void ShowVideoOverlay(string url) => _player.Play(url);
 
-    private void HideVideoOverlay()
-    {
-        if (VideoOverlay == null || !VideoOverlay.IsVisible)
-            return;
-        if (_videoWebView != null)
-        {
-            VideoWebViewHelper.StopMediaAndClear(_videoWebView);
-            _videoWebView.IsVisible = false;
-            VideoOverlay.Remove(_videoWebView);
-            _videoWebView.Handler?.DisconnectHandler();
-            _videoWebView = null;
-        }
-        VideoOverlay.IsVisible = false;
-        HideFallbackNotice();
-        VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
-    }
+    private void HideVideoOverlay() => _player.Stop();
 
     protected override void OnSizeAllocated(double width, double height)
     {
@@ -1339,7 +1182,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         }
         if (VideoOverlay != null && VideoOverlay.IsVisible)
         {
-            HideVideoOverlay();
+            _player.Close();
             return true;
         }
         if (DetailsSheet != null && DetailsSheet.IsVisible)
@@ -1375,7 +1218,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         return false;
     }
 
-    private void CloseVideoOverlay(object sender, TappedEventArgs e) => HideVideoOverlay();
+    private void CloseVideoOverlay(object sender, TappedEventArgs e) => _player.Close();
 
     private async void OnRandomFiltersTapped(object sender, EventArgs e)
     {

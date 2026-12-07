@@ -12,7 +12,6 @@ namespace MALPlus.XShared.ViewModels.Main
         public static readonly Dictionary<string, object> More = new Dictionary<string, object>();
         public static readonly Dictionary<string, object> Recommendations = new Dictionary<string, object>();
         public static readonly Dictionary<string, object> Articles = new Dictionary<string, object>();
-        public static readonly Dictionary<string, object> Wallpapers = new Dictionary<string, object>();
         public static readonly Dictionary<string, object> PromoVideos = new Dictionary<string, object>();
         public static readonly Dictionary<string, object> Feeds = new Dictionary<string, object>();
         public static readonly Dictionary<string, object> NotifHub = new Dictionary<string, object>();

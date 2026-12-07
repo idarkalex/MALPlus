@@ -35,7 +35,7 @@
 
                             <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
                                 <Border x:Name="TypeChip" Padding="7,2" Margin="0,0,5,4"
-                                        StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                                        StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                         StrokeThickness="0" IsVisible="False">
                                     <Label x:Name="TypeLabel" FontFamily="InterBold" FontSize="10" TextColor="White" />
                                 </Border>
@@ -103,7 +103,7 @@
                                 IsVisible="False">
                             <VerticalStackLayout Spacing="8">
                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6" VerticalOptions="Center">
-                                    <Border Grid.Column="0" BackgroundColor="#0066FF" StrokeThickness="0"
+                                    <Border Grid.Column="0" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
                                             StrokeShape="RoundRectangle 8" HeightRequest="32" Padding="10,0"
                                             VerticalOptions="Center">
                                         <Border.GestureRecognizers>
@@ -128,7 +128,7 @@
                                                    VerticalOptions="Center" HorizontalOptions="Center" Padding="10,0" />
                                             <Button Grid.Column="2" Text="+" Clicked="OnIncrementClicked"
                                                     FontFamily="InterBold" FontSize="15"
-                                                    BackgroundColor="#0066FF" TextColor="White"
+                                                    BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                                                     BorderWidth="0" CornerRadius="0" Padding="0" />
                                         </Grid>
                                     </Border>
@@ -175,7 +175,7 @@
                                 IsVisible="False">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                                 <Button Grid.Column="0" Text="+ Add to List" Clicked="OnAddToListClicked"
-                                        HeightRequest="34" CornerRadius="8" BackgroundColor="#0066FF"
+                                        HeightRequest="34" CornerRadius="8" BackgroundColor="{DynamicResource EmAccent}"
                                         TextColor="White" FontFamily="InterBold" FontSize="12.5" BorderWidth="0" />
                                 <Border Grid.Column="1" WidthRequest="34" HeightRequest="34" StrokeShape="RoundRectangle 8"
                                         BackgroundColor="{DynamicResource TabChipInactiveBg}"
@@ -303,7 +303,7 @@
                                 TextColor="{StaticResource BrushText}" FontFamily="InterSemiBold" FontSize="12" />
                         <Button Grid.Column="1" Text="Open Full Details →" Clicked="OnOpenDetailsClicked"
                                 HeightRequest="38" CornerRadius="9"
-                                BackgroundColor="#0066FF" TextColor="White"
+                                BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                                 FontFamily="InterBold" FontSize="13" BorderWidth="0" />
                     </Grid>
                 </Border>

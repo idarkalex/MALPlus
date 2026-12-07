@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Net;
 using System.Threading.Tasks;
 using System.Xml.Linq;
@@ -317,11 +318,12 @@ namespace MALPlus.XShared.Utils
                 if (client == null)
                     return false;
                 var profile = await client.GetStringAsync("https://api.myanimelist.net/v2/users/@me");
-                var data = Newtonsoft.Json.JsonConvert.DeserializeObject<Newtonsoft.Json.Linq.JObject>(profile);
-                if (data == null)
+                using var doc = JsonDocument.Parse(profile);
+                if (!doc.RootElement.TryGetProperty("name", out var nameEl) ||
+                    !doc.RootElement.TryGetProperty("id", out var idEl))
                     return false;
-                UserName = (string)data["name"];
-                var id = (int?)data["id"] ?? 0;
+                UserName = nameEl.GetString();
+                var id = idEl.ValueKind == JsonValueKind.Number ? idEl.GetInt32() : 0;
                 if (!string.IsNullOrWhiteSpace(UserName) && id > 0)
                 {
                     SetId(id);

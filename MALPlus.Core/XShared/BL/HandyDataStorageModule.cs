@@ -5,11 +5,11 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using MALPlus.XShared.Interfaces;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.BL
 {
@@ -51,7 +51,7 @@ namespace MALPlus.XShared.BL
         {
             var data = ResourceLocator.ApplicationDataService[_key] as string;
             if (data != null)
-                StoredItems = new ObservableCollection<T>(JsonConvert.DeserializeObject<List<T>>(data));
+                StoredItems = new ObservableCollection<T>(JsonSerializer.Deserialize<List<T>>(data, AppJson.Options) ?? new List<T>());
             else
                 StoredItems = new ObservableCollection<T>();
 
@@ -84,7 +84,7 @@ namespace MALPlus.XShared.BL
 
         public void SaveData()
         {
-            ResourceLocator.ApplicationDataService[_key] = JsonConvert.SerializeObject(StoredItems);
+            ResourceLocator.ApplicationDataService[_key] = JsonSerializer.Serialize(StoredItems, AppJson.Options);
         }
 
         public void SetCollection(IEnumerable<T> items)

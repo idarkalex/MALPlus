@@ -3,26 +3,25 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace MALPlus.Models.Models.Anime
 {
 
     public class AnimeEpisode : INotifyPropertyChanged
     {
-        [JsonProperty("episode_id")] public long EpisodeId { get; set; }
-        [JsonProperty("title")] public string Title { get; set; }
-        [JsonProperty("title_japanese")] public string TitleJapanese { get; set; }
-        [JsonProperty("title_romanji")] public string TitleRomanji { get; set; }
-        [JsonProperty("filler")] public bool Filler { get; set; }
-        [JsonProperty("recap")] public bool Recap { get; set; }
-        [JsonProperty("video_url")] public string VideoUrl { get; set; }
-        [JsonProperty("forum_url")] public string ForumUrl { get; set; }
-        [JsonProperty("aired")] public DateTime? AiredDate { get; set; }
-        [JsonProperty("score")] public double? Score { get; set; }
-        [JsonProperty("replies")] public int? Replies { get; set; }
-        [JsonProperty("synopsis")] public string Synopsis { get; set; }
+        [JsonPropertyName("episode_id")] public long EpisodeId { get; set; }
+        [JsonPropertyName("title")] public string Title { get; set; }
+        [JsonPropertyName("title_japanese")] public string TitleJapanese { get; set; }
+        [JsonPropertyName("title_romanji")] public string TitleRomanji { get; set; }
+        [JsonPropertyName("filler")] public bool Filler { get; set; }
+        [JsonPropertyName("recap")] public bool Recap { get; set; }
+        [JsonPropertyName("video_url")] public string VideoUrl { get; set; }
+        [JsonPropertyName("forum_url")] public string ForumUrl { get; set; }
+        [JsonPropertyName("aired")] public DateTime? AiredDate { get; set; }
+        [JsonPropertyName("score")] public double? Score { get; set; }
+        [JsonPropertyName("replies")] public int? Replies { get; set; }
+        [JsonPropertyName("synopsis")] public string Synopsis { get; set; }
 
         [JsonIgnore] private bool _isTopEpisode;
         [JsonIgnore]

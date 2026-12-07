@@ -12,8 +12,6 @@ using MALPlus.Models.Models.Forums;
 using MALPlus.Models.Models.Notifications;
 using MALPlus.XShared.Interfaces;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
 using IHandyDataStorage = MALPlus.XShared.ViewModels.Interfaces.IHandyDataStorage;
 
 namespace MALPlus.XShared.BL

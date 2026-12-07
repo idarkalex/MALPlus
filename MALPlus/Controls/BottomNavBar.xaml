@@ -16,7 +16,7 @@
             <Setter Property="VerticalOptions" Value="Fill" />
             <Style.Triggers>
                 <Trigger TargetType="Button" Property="IsPressed" Value="True">
-                    <Setter Property="BackgroundColor" Value="#260066FF" />
+                    <Setter Property="BackgroundColor" Value="{DynamicResource EmAccentSoft}" />
                 </Trigger>
             </Style.Triggers>
         </Style>

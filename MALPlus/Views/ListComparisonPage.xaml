@@ -14,7 +14,7 @@ xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
 
     <Grid>
         <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -41,7 +41,7 @@ xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
                                        FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
                                        VerticalOptions="Center" />
                                 <Label Grid.Column="3" Text="{Binding ScoreDifferenceBind}"
-                                       FontFamily="Inter" FontSize="11" TextColor="{StaticResource EmAccent}"
+                                       FontFamily="Inter" FontSize="11" TextColor="{DynamicResource EmAccent}"
                                        VerticalOptions="Center" />
                             </Grid>
                         </Border>

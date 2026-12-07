@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,7 +8,7 @@ using MALPlus.Models.Enums;
 using MALPlus.Models.Models.ApiResponses;
 using MALPlus.Models.Models.Forums;
 using MALPlus.Models.Models.MalSpecific;
-using Newtonsoft.Json;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.Models.Models.Notifications
 {
@@ -79,7 +80,7 @@ namespace MALPlus.Models.Models.Notifications
             Content = malMessageModel.Content;
             Id = malMessageModel.Id;
             IsSupported = true;
-            LaunchArgs = $"https://myanimelist.net/mymessages.php?go=read&id={malMessageModel.Id}|{JsonConvert.SerializeObject(malMessageModel)}";
+            LaunchArgs = $"https://myanimelist.net/mymessages.php?go=read&id={malMessageModel.Id}|{JsonSerializer.Serialize(malMessageModel, AppJson.Options)}";
             Date = malMessageModel.Date;
         }
 

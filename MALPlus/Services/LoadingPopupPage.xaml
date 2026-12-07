@@ -11,7 +11,7 @@
                    HorizontalOptions="Center" />
             <Label x:Name="ContentLabel" FontFamily="Inter" FontSize="14" TextColor="White"
                    HorizontalOptions="Center" />
-            <ActivityIndicator IsRunning="True" Color="#0066FF" HorizontalOptions="Center" />
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" HorizontalOptions="Center" />
         </VerticalStackLayout>
     </Border>
 </ContentPage>

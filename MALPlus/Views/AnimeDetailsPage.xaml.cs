@@ -452,6 +452,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     private bool _videoHandlerSubscribed;
 #endif
     private WebView _videoWebView;
+    private VideoOverlayController _player;
 
     private string _malId;
     public string MalId
@@ -841,8 +842,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
-    public Color EpisodeStatsToggleBg => ShowEpisodeScoreChart ? Color.FromArgb("#330066FF") : Color.FromArgb("#1AFFFFFF");
-    public Color EpisodeStatsToggleStroke => ShowEpisodeScoreChart ? Color.FromArgb("#0066FF") : Color.FromArgb("#33FFFFFF");
+    public Color EpisodeStatsToggleBg => ShowEpisodeScoreChart ? Services.ThemeService.CurrentAccentSoft : Color.FromArgb("#1AFFFFFF");
+    public Color EpisodeStatsToggleStroke => ShowEpisodeScoreChart ? Services.ThemeService.CurrentAccent : Color.FromArgb("#33FFFFFF");
 
     public string EpisodeChartSummary
     {
@@ -1120,6 +1121,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         try
         {
             InitializeComponent();
+            _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice);
 #if WINDOWS
             if (DesktopBackButton != null)
                 DesktopBackButton.IsVisible = true;
@@ -1846,8 +1848,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         _isAppearing = true;
         // Attached here and released on disappearing, because these are static events: a page that
         // subscribed once and never unsubscribed would answer for every overlay opened afterwards.
-        VideoWebViewHelper.PlaybackError += OnVideoPlaybackError;
-        VideoWebViewHelper.PlaybackStarted += OnVideoPlaybackStarted;
+        _player.Attach();
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged += OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
@@ -2124,8 +2125,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         // reader reached next was spent dismissing a sheet that was not there, which reads as back doing
         // nothing at all.
         MainActivity.DisarmMenuBackCallback();
-        VideoWebViewHelper.PlaybackError -= OnVideoPlaybackError;
-        VideoWebViewHelper.PlaybackStarted -= OnVideoPlaybackStarted;
+        _player.Stop();
+        _player.Dispose();
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnPosterGridSpacingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnPosterGridSpacingChanged;
         MALPlus.Services.ThemeService.ThemeChanged -= UpdateHeroGradientTheme;
@@ -3305,36 +3306,34 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             var entryId = Vm.Id;
 
             var request = new ThemeRequest(entryId, isOp, sequence, query, song, text, Vm.OpEdThemes);
-            _currentThemeRequest = request;
-            _themeFallbackAttempted = false;
-            HideFallbackNotice();
-            ShowVideoLoading();
+            _player.HideFallbackNotice();
+            _player.ShowLoading();
 
             var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
             if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
             {
                 MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={entryId} reason={resolution.Reason}");
-                HideVideoLoading();
+                _player.Stop();
                 await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
                 return;
             }
 
             if (!string.IsNullOrEmpty(resolution.Url))
             {
+                _player.Play(resolution.Url, (failed, reason) => FallbackPlaybackAsync(request, failed, reason));
                 if (resolution.IsFallback)
-                    ShowFallbackNotice(resolution.Source);
-                ShowVideoOverlay(resolution.Url);
+                    _player.ShowFallbackNotice(resolution.Source);
                 return;
             }
 
-            HideVideoLoading();
+            _player.Stop();
             await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(
                 new Uri("https://www.youtube.com/results?search_query=" +
                         System.Net.WebUtility.UrlEncode(query)));
         }
         catch (Exception ex)
         {
-            HideVideoLoading();
+            _player.Stop();
             MALPlus.Services.AppLog.Warn("Themes", "ResolveOpEdAsync: " + ex.GetType().Name);
         }
     }
@@ -3515,12 +3514,6 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
 
     private WebView VideoWebView => _videoWebView ??= EnsureVideoWebView();
 
-    /// <summary>
-    ///     URL handed to ExoPlayer, kept so a playback failure can fall back to the WebView with the
-    ///     same file instead of leaving a black rectangle.
-    /// </summary>
-    private string _directMediaUrl;
-
     private WebView EnsureVideoWebView()
     {
         if (_videoWebView != null)
@@ -3563,386 +3556,32 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
     }
 
     /// <summary>
-    ///     One overlay, two players, and this is the only place that decides between them.
-    ///
-    ///     Direct media (AnimeThemes WebM) goes to ExoPlayer through <see cref="NativeVideoView"/>,
-    ///     which finally gives a real scrub bar, a play button that agrees with what you can hear,
-    ///     a start that does not wait on preload='auto', and a stop that actually silences it.
-    ///     YouTube, the OP/ED search results page and the YouTube fallback stay on the WebView,
-    ///     because a watch page is HTML with an iframe and ExoPlayer cannot load one.
-    ///
-    ///     MAUI 11 RC1 ships no MediaElement at all, which is why this is a hand written handler
-    ///     over AndroidX Media3 rather than the built in control.
+    ///     Opens the shared overlay. Direct WebM and YouTube both play in the WebView: Chromium
+    ///     handles VP9, range requests and seeking natively, and a watch/embed page is HTML with
+    ///     an iframe that only a WebView can load.
     /// </summary>
-    private void ShowVideoOverlay(string url)
+    private void ShowVideoOverlay(string url) => _player.Play(url);
+
+    private async Task<(string Url, bool ShowNotice)> FallbackPlaybackAsync(ThemeRequest request, string failedUrl, string reason)
     {
-        try
-        {
-            if (VideoOverlay == null || string.IsNullOrWhiteSpace(url))
-                return;
-            VideoWebViewHelper.BackHandler = OnVideoBackPressed;
-            MainActivity.ArmVideoBackCallback();
-            OrientationPolicy.SetVideoActive(true);
-            VideoOverlay.IsVisible = true;
-            VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
-            VideoOverlayInsets.Apply(OverlayControls, null);
-            SetSystemBars(true);
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={request.MalId} reason={reason}");
 
-            StopDirectMedia();
-            var webView = EnsureVideoWebView();
-            webView.IsVisible = true;
-            VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
-            VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
-            VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-
-            // Only when this theme is asked for right after the last one was. Tapping down the list
-            // spends the origin's per-IP allowance in a burst and the refusals start at the third
-            // theme; a single theme opened normally is never delayed.
-            var delay = VideoWebViewHelper.BurstDelay();
-            if (delay <= TimeSpan.Zero)
-            {
-                _currentVideoUrl = url;
-                VideoWebViewHelper.LoadSource(webView, url);
-                return;
-            }
-
-            _pendingBurstUrl = url;
-            _currentVideoUrl = url;
-            ShowVideoLoading();
-            _ = PlayAfterBurstAsync(url, delay);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Video", "ShowVideoOverlay: " + ex);
-        }
-    }
-
-    /// <summary>
-    ///     Waits out a burst and then plays, giving up quietly if the overlay is gone or the reader
-    ///     has already moved on to another theme.
-    /// </summary>
-    private async Task PlayAfterBurstAsync(string url, TimeSpan delay)
-    {
-        try
-        {
-            await Task.Delay(delay);
-            if (VideoOverlay == null || !VideoOverlay.IsVisible || _pendingBurstUrl != url)
-                return;
-            _pendingBurstUrl = null;
-            var webView = EnsureVideoWebView();
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            VideoWebViewHelper.LoadSource(webView, url);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Video", "PlayAfterBurst: " + ex.GetType().Name);
-        }
-    }
-
-    private string _pendingBurstUrl;
-
-    /// <summary>
-    ///     How many times a refused theme has been asked for again, so one stubborn file cannot hold the
-    ///     overlay open and a temporary refusal recovers by itself.
-    /// </summary>
-    private readonly VideoRetryPolicy _videoRetry = new();
-
-    private ThemeRequest _currentThemeRequest;
-    private bool _themeFallbackAttempted;
-    private CancellationTokenSource _fallbackNoticeCts;
-
-    private string _currentVideoUrl;
-
-    private void ShowFallbackNotice(ThemeSource source)
-    {
-        if (FallbackNotice == null)
-            return;
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = new CancellationTokenSource();
-        var token = _fallbackNoticeCts.Token;
-        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
-            ? "AnimeThemes is unavailable. Showing YouTube search results."
-            : "AnimeThemes is unavailable. Using YouTube instead.";
-        FallbackNotice.IsVisible = true;
-        _ = HideFallbackNoticeAfterDelayAsync(token);
-    }
-
-    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(5000, token);
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                if (!token.IsCancellationRequested && FallbackNotice != null)
-                    FallbackNotice.IsVisible = false;
-            });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private void HideFallbackNotice()
-    {
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = null;
-        if (FallbackNotice != null)
-            FallbackNotice.IsVisible = false;
-    }
-
-    private async Task FallbackToYouTubeAsync(string reason)
-    {
-        if (_themeFallbackAttempted || _currentThemeRequest == null)
-            return;
-        _themeFallbackAttempted = true;
-        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
-
-        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
         if (!string.IsNullOrEmpty(alternative.Url))
         {
-            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
-            ShowVideoOverlay(alternative.Url);
-            return;
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={request.MalId} reason={alternative.Reason}");
+            return (alternative.Url, false);
         }
 
-        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
         if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
         {
-            HideVideoLoading();
+            _player.Stop();
             await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
-            return;
+            return (null, false);
         }
 
-        if (!string.IsNullOrEmpty(resolution.Url))
-        {
-            if (resolution.IsFallback)
-                ShowFallbackNotice(resolution.Source);
-            ShowVideoOverlay(resolution.Url);
-            return;
-        }
-
-        HideVideoLoading();
-        await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(
-            new Uri("https://www.youtube.com/results?search_query=" +
-                    System.Net.WebUtility.UrlEncode(_currentThemeRequest.Query)));
-    }
-
-    /// <summary>
-    ///     A theme was refused. Asked for again after a wait, up to a point, and then left alone: the
-    ///     origin's refusals are a full budget rather than a broken file, and stopping at the first one
-    ///     is what left the ninth theme dead on a black splash.
-    /// </summary>
-    private void OnVideoPlaybackError(string url)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(url))
-                url = _currentVideoUrl;
-            if (string.IsNullOrWhiteSpace(url) || url != _currentVideoUrl)
-                return;
-
-            _videoRetry.NoteFailed(url);
-            var delay = _videoRetry.DelayFor(url);
-            if (!delay.HasValue)
-            {
-                if (VideoWebViewHelper.IsDirectMedia(url))
-                {
-                    _ = FallbackToYouTubeAsync($"webview:{url}");
-                    return;
-                }
-
-                MALPlus.Services.AppLog.Warn("Themes", "giving up on " + url);
-                HideVideoLoading();
-                return;
-            }
-
-            // Only for a retry the reader is still waiting on. ShowVideoLoading reopens the overlay, so
-            // calling it after the overlay was closed put a spinner back over a video already dismissed.
-            if (VideoOverlay == null || !VideoOverlay.IsVisible)
-                return;
-
-            global::Android.Util.Log.Warn("MALPlus Video",
-                $"refused, retrying in {delay.Value.TotalSeconds}s: {url}");
-            ShowVideoLoading();
-            CancelPendingRetries();
-            _retryTokenSource = new CancellationTokenSource();
-            var token = _retryTokenSource.Token;
-            _ = RetryVideoAsync(url, delay.Value, token);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Video", "OnVideoPlaybackError: " + ex.GetType().Name);
-        }
-    }
-
-    /// <summary>
-    ///     Stops any retry that has not fired yet.
-    /// </summary>
-    /// <remarks>
-    ///     A retry scheduled for a theme the reader has already left is worse than no retry: it waits out
-    ///     its delay and then puts that theme back on screen by itself, which is what left the loading
-    ///     spinner showing over a video that had been dismissed.
-    /// </remarks>
-    private void CancelPendingRetries()
-    {
-        try
-        {
-            _retryTokenSource?.Cancel();
-            _retryTokenSource?.Dispose();
-        }
-        catch
-        {
-        }
-
-        _retryTokenSource = null;
-        _pendingBurstUrl = null;
-    }
-
-    private CancellationTokenSource _retryTokenSource;
-
-    private void OnVideoPlaybackStarted(string url)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(url) && url == _currentVideoUrl)
-                _videoRetry.NotePlaying(url);
-        }
-        catch
-        {
-        }
-    }
-
-    private async Task RetryVideoAsync(string url, TimeSpan delay, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(delay, token);
-            // Everything has to still line up: the reader may have closed the overlay, moved to another
-            // theme, or left the page entirely while this was waiting.
-            if (token.IsCancellationRequested || VideoOverlay == null || !VideoOverlay.IsVisible ||
-                _currentVideoUrl != url)
-                return;
-            var webView = EnsureVideoWebView();
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            VideoWebViewHelper.LoadSource(webView, url);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Video", "RetryVideo: " + ex.GetType().Name);
-        }
-    }
-
-    /// <summary>
-    ///     Starts direct media on ExoPlayer immediately, and nothing checks the file first.
-    /// </summary>
-    /// <remarks>
-    ///     A probe was tried here, asking for a kilobyte with a range header to discover a refusal
-    ///     cheaply. It was wrong twice over: the Range header is a restricted one and has to be set with
-    ///     AddRange, so the request either threw or, when the header went ignored, downloaded the whole
-    ///     file it was supposed to sample. Either way playback stopped for reasons unrelated to the
-    ///     file, and the themes that used to play stopped playing.
-    ///     <para>
-    ///     So the source is asked once, by the player, which is the one client that needs the answer.
-    ///     A refusal surfaces as a player error and is retried from <see cref="OnDirectVideoFailed"/>,
-    ///     which is the only place that answers one.
-    ///     </para>
-    /// </remarks>
-    private void StartDirectMedia(string url)
-    {
-        var player = DirectVideoPlayer;
-        if (player == null)
-            return;
-        _directMediaUrl = url;
-        if (_videoWebView != null)
-            _videoWebView.IsVisible = false;
-        player.IsVisible = true;
-        player.Source = url;
-    }
-
-    /// <summary>
-    ///     ExoPlayer could not play the file. Asks the source again before treating it as final,
-    ///     because the refusals here are a moment and not a verdict.
-    /// </summary>
-    /// <remarks>
-    ///     The origin refuses bursts. One file answered 206, then 503 twice, then 206 twice across a
-    ///     handful of requests minutes apart, so a 503 on the third theme in a row is not that theme
-    ///     being broken, it is the source being unhappy at that instant, and asking again a couple of
-    ///     seconds later gets the file. Reporting it as final instead is what made playback stop after
-    ///     two.
-    ///     <para>
-    ///     The waits are seconds rather than the 700/1400ms this first used. A refusal means the
-    ///     budget is spent, and retrying inside that window spends it again: each early retry is one
-    ///     more request against the same exhausted allowance, which is what turned a hiccup into
-    ///     playback that never recovers.
-    ///     </para>
-    ///     <para>
-    ///     Nothing falls back to the WebView player for a direct file. That fallback was the answer to
-    ///     a codec the device cannot read, which is a real thing on some hardware, but it was also
-    ///     firing on every refusal —and a refusal is what the retry above is for. Letting it through
-    ///     meant the old WebView player and its white flash replacing playback the moment the source
-    ///     blinked.
-    ///     </para>
-    /// </remarks>
-    private void OnDirectVideoFailed(object sender, string reason)
-    {
-        var url = _directMediaUrl;
-        if (string.IsNullOrWhiteSpace(url))
-            return;
-
-        MALPlus.Services.AppLog.Warn("Themes", $"direct playback failed malId={(_currentThemeRequest?.MalId ?? 0)} reason={reason}");
-
-        if (reason.IndexOf("BAD_HTTP_STATUS", StringComparison.Ordinal) >= 0 && RetryDirectMedia(url))
-            return;
-
-        _directMediaUrl = null;
-        _ = FallbackToYouTubeAsync($"direct:{reason}");
-    }
-
-    /// <summary>
-    ///     How many times each URL has been asked again, so one stubborn file cannot loop forever and
-    ///     a refusal does not spend the origin's budget twice for the same theme.
-    /// </summary>
-    private readonly Dictionary<string, int> _directMediaRetries = new();
-
-    /// <summary>
-    ///     The URL a retry is waiting to serve, kept apart from <see cref="_directMediaUrl"/> on purpose.
-    ///     Stopping the player clears the current URL, and the pending retry has to outlive that or it
-    ///     would cancel itself before it ever fired.
-    /// </summary>
-    private string _pendingRetryUrl;
-
-    private bool RetryDirectMedia(string url)
-    {
-        var attempts = _directMediaRetries.TryGetValue(url, out var seen) ? seen : 0;
-        if (attempts >= 2)
-            return false;
-        _directMediaRetries[url] = attempts + 1;
-
-        // Seconds, not the 700/1400ms this started with. The origin refuses bursts, so arriving while
-        // the previous refusal is still settling spends the budget again and earns another refusal.
-        var wait = TimeSpan.FromSeconds(2 + 2 * attempts);
-        _pendingRetryUrl = url;
-        global::Android.Util.Log.Warn("MALPlus Video",
-            $"direct media retry {attempts + 1} in {wait.TotalSeconds}s: {url}");
-        StopDirectMedia();
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            await Task.Delay(wait);
-            // The reader may have moved on or closed the overlay while waiting, and a newer retry
-            // for another theme supersedes this one.
-            if (VideoOverlay == null || !VideoOverlay.IsVisible || _pendingRetryUrl != url)
-                return;
-            _pendingRetryUrl = null;
-            _directMediaUrl = url;
-            DirectVideoPlayer.IsVisible = true;
-            DirectVideoPlayer.Source = url;
-        });
-        return true;
+        return (resolution.Url, resolution.IsFallback);
     }
 
     private void OnDirectControllerVisibilityChanged(object sender, bool visible)
@@ -3953,87 +3592,11 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         OverlayControls.Opacity = visible ? 1 : 0;
     }
 
-    private void StopDirectMedia()
-    {
-        // Closing is also the end of any retry that has not fired yet, and of the record of what was
-        // playing. Without both, a scheduled retry survives the close, reopens the overlay by itself a
-        // few seconds later and puts a spinner over a video the reader already dismissed.
-        CancelPendingRetries();
-        _currentVideoUrl = null;
-        if (OverlayControls != null)
-        {
-            OverlayControls.InputTransparent = false;
-            OverlayControls.Opacity = 1;
-        }
-        var player = DirectVideoPlayer;
-        _directMediaUrl = null;
-        if (player == null)
-            return;
-        try
-        {
-            // Source = null makes the handler Stop and Release, which is what guarantees the audio
-            // is gone. Pause alone would leave the track running behind the closed overlay.
-            player.IsPlaying = false;
-            player.Source = null;
-            player.IsVisible = false;
-        }
-        catch (Exception)
-        {
-        }
-    }
+    private void StopDirectMedia() => _player.Stop();
 
-    private void ShowVideoLoading()
-    {
-        try
-        {
-            if (VideoOverlay == null)
-                return;
-        var webView = EnsureVideoWebView();
-        VideoOverlay.IsVisible = true;
-        VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
-        VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-        VideoWebViewHelper.LoadLoadingHtml(webView);
-        SetSystemBars(true);
-        }
-        catch { }
-    }
+    private void ShowVideoLoading() => _player.ShowLoading();
 
-    /// <summary>
-    ///     Tears the overlay down, and this is where the "the music keeps playing after I close it"
-    ///     bug lived. Setting Source = null unloads the WebView's document but does not stop what
-    ///     is already playing inside it, and a quick close gesture races that unload entirely. The
-    ///     media has to be paused explicitly first, and only then pointed at about:blank, which
-    ///     tears the document down rather than just navigating it. The native side is paused and
-    ///     stopped too, so either player goes quiet.
-    /// </summary>
-private void HideVideoLoading()
-    {
-        try
-        {
-            HideFallbackNotice();
-            VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
-            // Leaving full screen is part of closing, not something to remember: an overlay that went
-            // away while the activity was still landscape left the whole app sideways.
-            FullscreenVideo.Exit();
-            OrientationPolicy.SetVideoActive(false);
-            VideoWebViewHelper.ActivePlatformWebView = null;
-            if (VideoOverlay != null && VideoOverlay.IsVisible)
-            {
-                VideoWebViewHelper.BackHandler = null;
-                MainActivity.DisarmVideoBackCallback();
-                StopDirectMedia();
-                if (_videoWebView != null)
-                {
-                    VideoWebViewHelper.StopMediaAndClear(_videoWebView);
-                    _videoWebView.IsVisible = false;
-                }
-                VideoOverlay.IsVisible = false;
-                SetSystemBars(false);
-            }
-        }
-        catch { }
-    }
-
+    private void HideVideoLoading() => _player.Stop();
 
     private async void OnRandomFiltersTapped(object sender, TappedEventArgs e)
     {
@@ -4104,17 +3667,7 @@ private void HideVideoLoading()
         catch { }
     }
 
-    private void CloseVideoOverlay(object sender, EventArgs e)
-    {
-        if (FullscreenVideo.IsActive)
-        {
-            if (VideoWebViewHelper.TryExitCustomView())
-                return;
-            FullscreenVideo.Exit();
-            return;
-        }
-        HideVideoLoading();
-    }
+    private void CloseVideoOverlay(object sender, EventArgs e) => _player.Close();
 
     /// <summary>
     ///     Opens the list filtered by the genre or studio of the chip that was tapped.
@@ -4157,13 +3710,7 @@ private void HideVideoLoading()
     ///     SwipeGestureRecognizer (the WebView child eats the drag) nor Page.BackButtonPressed
     ///     (not in MAUI 7) works: this is routed through MainActivity.OnBackPressed.
     /// </summary>
-    private bool OnVideoBackPressed()
-    {
-        if (VideoOverlay == null || !VideoOverlay.IsVisible)
-            return false;
-        HideVideoLoading();
-        return true;
-    }
+    private bool OnVideoBackPressed() => _player.HandleBack();
 
     private void OnTabButtonClicked(object sender, EventArgs e)
     {
@@ -5412,10 +4959,10 @@ private void HideVideoLoading()
             }
         }
 
-        public Brush BackgroundBrush => IsSelected ? new SolidColorBrush(Color.FromArgb("#0066FF")) : new SolidColorBrush(MALPlus.Controls.TabChipHelper.InactiveBackground);
-        public Brush StrokeBrush => IsSelected ? new SolidColorBrush(Color.FromArgb("#0066FF")) : new SolidColorBrush(MALPlus.Controls.TabChipHelper.InactiveBorder);
-        public Color BackgroundColor => IsSelected ? Color.FromArgb("#0066FF") : MALPlus.Controls.TabChipHelper.InactiveBackground;
-        public Color StrokeColor => IsSelected ? Color.FromArgb("#0066FF") : MALPlus.Controls.TabChipHelper.InactiveBorder;
+        public Brush BackgroundBrush => IsSelected ? new SolidColorBrush(Services.ThemeService.CurrentAccent) : new SolidColorBrush(MALPlus.Controls.TabChipHelper.InactiveBackground);
+        public Brush StrokeBrush => IsSelected ? new SolidColorBrush(Services.ThemeService.CurrentAccent) : new SolidColorBrush(MALPlus.Controls.TabChipHelper.InactiveBorder);
+        public Color BackgroundColor => IsSelected ? Services.ThemeService.CurrentAccent : MALPlus.Controls.TabChipHelper.InactiveBackground;
+        public Color StrokeColor => IsSelected ? Services.ThemeService.CurrentAccent : MALPlus.Controls.TabChipHelper.InactiveBorder;
         public Color TextColor => IsSelected ? Colors.White : MALPlus.Controls.TabChipHelper.InactiveText;
 
         public event PropertyChangedEventHandler PropertyChanged;

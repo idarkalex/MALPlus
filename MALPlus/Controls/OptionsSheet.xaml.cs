@@ -17,13 +17,13 @@ public partial class OptionsSheet : ContentView
     private static readonly Color _colorBorder       = Color.FromArgb("#3DFFFFFF");
     private static readonly Color _colorBackChip     = Color.FromArgb("#1A94A3B8");
     private static readonly Color _colorNoteHint     = Color.FromArgb("#66FFFFFF");
-    private static readonly Color _colorConfirmOk    = Color.FromArgb("#0066FF");
+    private static Color _colorConfirmOk    => Services.ThemeService.CurrentAccent;
     private static Color _colorConfirmBg => _colorSheet;
     private static Color _colorUpdateNotes => _colorSheet;
     private static Color _colorUpdateStroke =>
         Application.Current?.Resources.TryGetValue("EmBorder", out var val) == true && val is Color c ? c : Color.FromArgb("#1E3A52");
     private static readonly Color _colorUpdateText   = Color.FromArgb("#D4E4F7");
-    private static readonly Color _colorUpdateOk     = Color.FromArgb("#0066FF");
+    private static Color _colorUpdateOk     => Services.ThemeService.CurrentAccent;
     private static Color _colorUpdateCancel =>
         Application.Current?.Resources.TryGetValue("TabChipInactiveBg", out var val) == true && val is Color c ? c : Color.FromArgb("#141D2B");
     private static readonly Color _colorUpdateCancelText = Color.FromArgb("#8FA8C0");
@@ -283,7 +283,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             {
                 IsRunning = true,
                 IsVisible = true,
-                Color = Color.FromArgb("#0066FF"),
+                Color = Services.ThemeService.CurrentAccent,
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
                 WidthRequest = 32,
@@ -367,7 +367,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             var checkBox = new CheckBox
             {
                 IsChecked = true,
-                Color = Color.FromArgb("#0066FF"),
+                Color = Services.ThemeService.CurrentAccent,
                 VerticalOptions = LayoutOptions.Center,
                 HorizontalOptions = LayoutOptions.End
             };
@@ -735,9 +735,9 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             supportRow.Add(BuildSupportCard(
                 iconGlyph: "\uf0e0",
                 iconSize: 13.5,
-                badgeBg: Color.FromArgb("#1A0066FF"),
-                badgeStroke: Color.FromArgb("#330066FF"),
-                iconColor: Color.FromArgb("#0066FF"),
+                badgeBg: Services.ThemeService.CurrentAccent.WithAlpha(0.10f),
+                badgeStroke: Services.ThemeService.CurrentAccent.WithAlpha(0.20f),
+                iconColor: Services.ThemeService.CurrentAccent,
                 titleText: "Feedback",
                 subtitleText: "Send email",
                 onTap: () => onFeedback?.Invoke()), 1, 0);
@@ -1379,7 +1379,8 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         var hasDesc = !string.IsNullOrWhiteSpace(description);
         var hasPreview = !string.IsNullOrWhiteSpace(item.PreviewUrl);
-        var hasLeading = hasPreview || !string.IsNullOrWhiteSpace(item.Icon);
+        var hasSwatch = item.SwatchPrimary != null;
+        var hasLeading = hasPreview || hasSwatch || !string.IsNullOrWhiteSpace(item.Icon);
 
         var border = new Border
         {
@@ -1446,6 +1447,39 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             thumbBorder.Content = thumbGrid;
             Grid.SetColumn(thumbBorder, 0);
             grid.Add(thumbBorder);
+        }
+        else if (hasSwatch)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+
+            var swatch = new Border
+            {
+                WidthRequest = 32,
+                HeightRequest = 32,
+                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(8) },
+                BackgroundColor = item.SwatchPrimary,
+                Stroke = new SolidColorBrush(Color.FromArgb("#33FFFFFF")),
+                StrokeThickness = 1,
+                Padding = new Thickness(0),
+                VerticalOptions = LayoutOptions.Center
+            };
+            if (item.SwatchSecondary != null)
+            {
+                swatch.Content = new BoxView
+                {
+                    Color = item.SwatchSecondary,
+                    WidthRequest = 14,
+                    HeightRequest = 14,
+                    CornerRadius = 7,
+                    HorizontalOptions = LayoutOptions.Center,
+                    VerticalOptions = LayoutOptions.Center,
+                    InputTransparent = true
+                };
+            }
+            Grid.SetColumn(swatch, 0);
+            grid.Add(swatch);
         }
         else if (hasLeading)
         {
@@ -1524,7 +1558,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                 Text = item.Value,
                 FontFamily = isCheck ? "InterBold" : "InterMedium",
                 FontSize = isCheck ? 15 : 11,
-                TextColor = isCheck ? Color.FromArgb("#0066FF") : _colorMuted,
+                TextColor = isCheck ? Services.ThemeService.CurrentAccent : _colorMuted,
                 VerticalOptions = LayoutOptions.Center
             };
             Grid.SetColumn(value, endCol);

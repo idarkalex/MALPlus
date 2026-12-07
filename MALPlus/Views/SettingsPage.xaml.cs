@@ -291,11 +291,17 @@ public partial class SettingsPage : ContentPage
             var vm = Vm;
             if (vm == null) return;
             var current = vm.AppThemeIndex;
-            var rows = vm.AppThemeOptions.Select((themeName, idx) =>
-                new OptionsSheetItem(themeName, null, value: idx == current ? "✓" : null)
+            var rows = Services.ThemeService.Palettes.Select((p, idx) =>
+                new OptionsSheetItem(
+                    p.Name,
+                    icon: null,
+                    description: p.Description,
+                    value: idx == current ? "✓" : null,
+                    swatchPrimary: p.Background,
+                    swatchSecondary: p.Accent)
             ).ToList();
             var picked = await OptionsSheetHost.PickAsync("Theme",
-                "Visual style and OLED black level", rows);
+                "Color palette and OLED black level", rows);
             if (string.IsNullOrEmpty(picked)) return;
             var newIndex = vm.AppThemeOptions.IndexOf(picked);
             if (newIndex >= 0 && newIndex != current)
@@ -701,6 +707,24 @@ public partial class SettingsPage : ContentPage
     private void OnThemeChanged()
     {
         UpdateSelectorLabels();
+        RefreshSwitchColors();
+    }
+
+    private void RefreshSwitchColors()
+    {
+        try
+        {
+            var accent = ThemeService.CurrentAccent;
+            foreach (var element in this.GetVisualTreeDescendants())
+            {
+                if (element is Switch sw)
+                {
+                    sw.OnColor = accent;
+                    sw.ThumbColor = Colors.White;
+                }
+            }
+        }
+        catch { }
     }
 
     private void UpdateDiagnosticsAndVersion()

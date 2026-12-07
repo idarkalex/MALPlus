@@ -94,7 +94,7 @@
                         <HorizontalStackLayout Spacing="6" Margin="0,0,0,4">
                             <Border Padding="8,2" StrokeThickness="0"
                                     StrokeShape="RoundRectangle 6"
-                                    BackgroundColor="#0066FF"
+                                    BackgroundColor="{DynamicResource EmAccent}"
                                     IsVisible="{Binding HasMediaFormat}">
                                 <Label Text="{Binding MediaFormat}" FontFamily="InterBold" FontSize="11"
                                        TextColor="White" />
@@ -120,8 +120,6 @@
                      measured from the width in code rather than guessed, so it stays right on a narrow
                      screen too. -->
                 <Grid x:Name="VideoFrame" BackgroundColor="Black" IsVisible="False">
-                    <controls:NativeVideoView x:Name="DirectVideoPlayer" HorizontalOptions="Fill" VerticalOptions="Fill"
-                                              IsVisible="False" PlayFailed="OnDirectVideoFailed" />
                     <WebView x:Name="ThemeVideo" HorizontalOptions="Fill" VerticalOptions="Fill"
                              BackgroundColor="Black" IsVisible="False" />
                 </Grid>

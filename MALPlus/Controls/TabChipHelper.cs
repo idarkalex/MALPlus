@@ -9,7 +9,7 @@ namespace MALPlus.Controls;
 /// </summary>
 public static class TabChipHelper
 {
-    public static readonly Color ActiveBackground = Color.FromArgb("#0066FF");
+    public static Color ActiveBackground => Services.ThemeService.CurrentAccent;
     public static readonly Color ActiveText = Colors.White;
     public static Color InactiveBackground =>
         Application.Current?.Resources.TryGetValue("TabChipInactiveBg", out var val) == true && val is Color c ? c : Color.FromArgb("#141D2B");

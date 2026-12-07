@@ -43,7 +43,7 @@
 
     <Grid>
         <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -83,7 +83,7 @@
 
                         <Label Grid.Row="0" Grid.Column="0" Text="If you like" Style="{StaticResource RecCaption}" />
                         <Label Grid.Row="0" Grid.Column="2" Text="You might like" Style="{StaticResource RecCaption}"
-                               TextColor="{StaticResource EmAccent}" />
+                               TextColor="{DynamicResource EmAccent}" />
 
                         <Grid Grid.Row="1" Grid.Column="0" BackgroundColor="Transparent">
                             <Grid.GestureRecognizers>
@@ -110,15 +110,16 @@
                             </Border>
                         </Grid>
 
-                        <!-- Conector: circulo azul translucido, el mismo lenguaje que el chip de votos -->
+                        <!-- Conector: circulo translucido con acento del tema -->
                         <Border Grid.Row="1" Grid.Column="1" WidthRequest="40" HeightRequest="40" Padding="0"
-                                BackgroundColor="#1A0066FF" Stroke="#330066FF" StrokeThickness="1"
+                                BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
                                 HorizontalOptions="Center" VerticalOptions="Center"
                                 InputTransparent="True">
                             <Border.StrokeShape>
                                 <RoundRectangle CornerRadius="20" />
                             </Border.StrokeShape>
-                            <Image Source="icon_arrow_right.png" WidthRequest="22" HeightRequest="22"
+                            <Label Text="&#xf061;" FontFamily="FontAwesome" FontSize="15"
+                                   TextColor="{DynamicResource EmAccentLight}"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
 
@@ -184,13 +185,13 @@
                                            TextColor="{DynamicResource TabChipInactiveText}" />
                                     <Label Text="{Binding CurrentRecommendation.RecommendedBy}"
                                            FontFamily="InterSemiBold" FontSize="11"
-                                           TextColor="{StaticResource EmAccent}" />
+                                           TextColor="{DynamicResource EmAccent}" />
                                     <Label Text="{Binding CurrentRecommendation.RecommendedWhen}"
                                            FontFamily="Inter" FontSize="11"
                                            TextColor="{DynamicResource TabChipInactiveText}" />
                                 </HorizontalStackLayout>
                                 <Border Padding="6,2"
-                                        BackgroundColor="#1A0066FF" Stroke="#330066FF" StrokeThickness="1"
+                                        BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
                                         VerticalOptions="Center"
                                         IsVisible="{Binding CurrentRecommendation.HasVotes}">
                                     <Border.StrokeShape>
@@ -199,7 +200,7 @@
                                     <HorizontalStackLayout Spacing="3" VerticalOptions="Center">
                                         <Label Text="★" FontFamily="Inter" FontSize="10" TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                                         <Label Text="{Binding CurrentRecommendation.VotesText}"
-                                               FontFamily="InterSemiBold" FontSize="11" TextColor="#80B4FF"
+                                               FontFamily="InterSemiBold" FontSize="11" TextColor="{DynamicResource EmAccentLight}"
                                                VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </Border>

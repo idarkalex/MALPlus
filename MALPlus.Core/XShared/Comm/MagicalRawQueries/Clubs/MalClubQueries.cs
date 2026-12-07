@@ -11,7 +11,6 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.Comm.MagicalRawQueries.Forums;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.Comm.MagicalRawQueries.Clubs
 {

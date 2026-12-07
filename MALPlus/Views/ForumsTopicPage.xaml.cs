@@ -99,7 +99,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
             "body{font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;word-wrap:break-word;}" +
             ".message-content *{color:#d4e4f7 !important;}.message-content a{color:#4da3ff !important;}" +
             ".message-content img{max-width:100%;height:auto;}" +
-            $".message-content blockquote{{border-left:3px solid #0066ff;background:{bqBg};margin:8px 0;padding:6px 10px;}}" +
+            $".message-content blockquote{{border-left:3px solid {Services.ThemeService.CurrentAccent.ToArgbHex()};background:{bqBg};margin:8px 0;padding:6px 10px;}}" +
             ".message-content blockquote *{color:#b9cde0 !important;}" +
             ".message-content p{margin:0 0 6px;}.message-content p:last-child{margin-bottom:0;}" +
             ".message-content code,.message-content pre{font-family:monospace;white-space:pre-wrap;}" +
@@ -481,7 +481,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
             "body{font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;word-wrap:break-word;}" +
             ".message-content *{color:#d4e4f7 !important;}.message-content a{color:#4da3ff !important;}" +
             ".message-content img{max-width:100%;height:auto;}" +
-            ".message-content blockquote{border-left:3px solid #0066ff;background:#10283d;margin:8px 0;padding:6px 10px;}" +
+            $".message-content blockquote{{border-left:3px solid {Services.ThemeService.CurrentAccent.ToArgbHex()};background:{Services.ThemeService.CurrentSunkenBg.ToArgbHex()};margin:8px 0;padding:6px 10px;}}" +
             ".message-content p{margin:0 0 6px;}.message-content p:last-child{margin-bottom:0;}" +
             "</style></head><body><div class=\"message-content\">" + html + "</div></body></html>";
         try
@@ -632,10 +632,9 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
             return;
         try
         {
-            var isAmoled = MALPlus.Services.ThemeService.IsAmoled;
-            var color = isAmoled
-                ? global::Android.Graphics.Color.Black
-                : global::Android.Graphics.Color.ParseColor("#051522");
+            var bg = MALPlus.Services.ThemeService.CurrentBackground;
+            var color = new global::Android.Graphics.Color(
+                (int)(bg.Red * 255), (int)(bg.Green * 255), (int)(bg.Blue * 255), (int)(bg.Alpha * 255));
             webView.SetBackgroundColor(color);
 
             webView.NestedScrollingEnabled = true;

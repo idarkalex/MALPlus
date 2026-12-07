@@ -47,7 +47,7 @@
         <Style x:Key="SectionAccentStyle" TargetType="BoxView">
             <Setter Property="WidthRequest" Value="3" />
             <Setter Property="HeightRequest" Value="14" />
-            <Setter Property="Color" Value="{StaticResource EmAccent}" />
+            <Setter Property="Color" Value="{DynamicResource EmAccent}" />
             <Setter Property="VerticalOptions" Value="Center" />
         </Style>
 
@@ -70,7 +70,7 @@
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
                     <Label Text="{Binding EpisodeId, StringFormat='Ep {0}'}"
-                           FontFamily="InterBold" FontSize="14" TextColor="#0066FF"
+                           FontFamily="InterBold" FontSize="14" TextColor="{DynamicResource EmAccent}"
                            VerticalOptions="Center" MinimumWidthRequest="64" MaxLines="1" />
                     <Label Grid.Column="1" Text="{Binding Title}" FontFamily="Inter" FontSize="14"
                            TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation"
@@ -164,7 +164,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="RelationChipTemplate">
-            <Border Padding="6,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" Stroke="Transparent">
+            <Border Padding="6,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent">
                 <Label Text="{Binding .}" FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" />
             </Border>
         </DataTemplate>
@@ -210,7 +210,7 @@
                         <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                             <Label Text="{Binding AnimeCharacter.Data.Name}" FontFamily="InterBold" FontSize="13"
                                    TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
-                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                     StrokeThickness="0" HorizontalOptions="Start" IsVisible="{Binding HasRole}">
                                 <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -259,7 +259,7 @@
                     <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                         <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13"
                                TextColor="{StaticResource BrushText}" />
-                        <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                        <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                 StrokeThickness="0" HorizontalOptions="Start" IsVisible="{Binding HasRole}">
                             <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                         </Border>
@@ -321,7 +321,7 @@
                                 Padding="0" Text="&#xf013;" FontFamily="FontAwesome" FontSize="14"
                                 TextColor="White" Clicked="OnRandomFiltersTapped" />
                         <Button HeightRequest="32" Padding="12,0" CornerRadius="16"
-                                BackgroundColor="#0066FF" BorderWidth="0"
+                                BackgroundColor="{DynamicResource EmAccent}" BorderWidth="0"
                                 Text="↻ Reroll" FontFamily="InterSemiBold" FontSize="12"
                                 TextColor="White" Clicked="OnRandomRerollTapped" />
                     </HorizontalStackLayout>
@@ -354,7 +354,7 @@
                         </Label>
 
                         <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
-                            <Border Padding="8,2" Margin="0,0,8,4" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0">
+                            <Border Padding="8,2" Margin="0,0,8,4" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0">
                                 <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" />
                             </Border>
                             <Border Padding="8,2" Margin="0,0,8,4" StrokeShape="RoundRectangle 6" BackgroundColor="#00C853" StrokeThickness="0"
@@ -411,7 +411,7 @@
                                         <Button Grid.Column="2" Command="{Binding IncrementEpsCommand}"
                                                 IsVisible="{Binding IsIncrementButtonEnabled}"
                                                 FontFamily="InterBold" FontSize="15" Text="+"
-                                                BackgroundColor="#0066FF" TextColor="White" BorderWidth="0" CornerRadius="0"
+                                                BackgroundColor="{DynamicResource EmAccent}" TextColor="White" BorderWidth="0" CornerRadius="0"
                                                 WidthRequest="30" HeightRequest="28" Padding="0" />
                                     </Grid>
                                 </Border>
@@ -423,7 +423,7 @@
                                         IsVisible="{Binding AddAnimeVisibility}"
                                         IsEnabled="{Binding IsAddAnimeButtonEnabled}"
                                         FontFamily="InterSemiBold" FontSize="12"
-                                        BackgroundColor="#0066FF" TextColor="White" BorderWidth="0"
+                                        BackgroundColor="{DynamicResource EmAccent}" TextColor="White" BorderWidth="0"
                                         CornerRadius="8" HeightRequest="36" Padding="14,0" />
                                 <Button Text="{Binding MyScoreBind}" Clicked="OnScoreClicked"
                                         FontFamily="InterSemiBold" FontSize="12" Padding="14,0"
@@ -436,8 +436,8 @@
                                     <Button.Triggers>
                                         <DataTrigger TargetType="Button" Binding="{Binding IsFavourite}" Value="True">
                                             <Setter Property="Text" Value="♥ Favorited" />
-                                            <Setter Property="TextColor" Value="{StaticResource EmAccent}" />
-                                            <Setter Property="BorderColor" Value="{StaticResource EmAccent}" />
+                                            <Setter Property="TextColor" Value="{DynamicResource EmAccent}" />
+                                            <Setter Property="BorderColor" Value="{DynamicResource EmAccent}" />
                                         </DataTrigger>
                                     </Button.Triggers>
                                 </Button>
@@ -812,7 +812,7 @@
                     </CollectionView>
 
                     <ActivityIndicator Grid.Row="1" IsRunning="{Binding LoadingEpisodes}" IsVisible="{Binding LoadingEpisodes}"
-                                       Color="#0066FF" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
+                                       Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Label Grid.Row="1" Text="No episodes available."
                            IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=EpisodesEmptyVisible}"
                            Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
@@ -867,7 +867,7 @@
                         </CollectionView.ItemsLayout>
                     </CollectionView>
                     <ActivityIndicator IsRunning="{Binding LoadingReviews}" IsVisible="{Binding LoadingReviews}"
-                                       Color="#0066FF" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
+                                       Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Label Text="No reviews available."
                            IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=ReviewsEmptyVisible}"
                            Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
@@ -883,7 +883,7 @@
                         </CollectionView.ItemsLayout>
                     </CollectionView>
                     <ActivityIndicator IsRunning="{Binding LoadingRecommendations}" IsVisible="{Binding LoadingRecommendations}"
-                                       Color="#0066FF" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
+                                       Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Label Text="No recommendations available."
                            IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=RecommendationsEmptyVisible}"
                            Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
@@ -897,7 +897,7 @@
                                     BindableLayout.ItemTemplate="{StaticResource RelatedCardTemplate}"
                                     Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Start" />
                         <ActivityIndicator IsRunning="{Binding LoadingRelated}" IsVisible="{Binding LoadingRelated}"
-                                           Color="#0066FF" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
+                                           Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
                         <Label Text="No related titles available."
                                IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=RelatedEmptyVisible}"
                                Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
@@ -927,7 +927,7 @@
                         </CollectionView.ItemsLayout>
                     </CollectionView>
                     <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" IsVisible="{Binding LoadingCharactersVisibility}"
-                                       Color="#0066FF" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
+                                       Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
                     <Label Text="No characters available."
                            IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=CharactersEmptyVisible}"
                            Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
@@ -943,7 +943,7 @@
                                         BindableLayout.ItemTemplate="{StaticResource StaffTemplate}"
                                         Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Start" />
                             <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" IsVisible="{Binding LoadingCharactersVisibility}"
-                                               Color="#0066FF" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
+                                               Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
                             <Label Text="No staff available."
                                    IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=StaffEmptyVisible}"
                                    Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
@@ -954,7 +954,7 @@
                                              Spacing="12">
                             <Border IsVisible="{Binding LoadingMangaAuthors}" Style="{StaticResource PanelStyle}" Padding="18">
                                 <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                    <ActivityIndicator IsRunning="{Binding LoadingMangaAuthors}" Color="#0066FF"
+                                    <ActivityIndicator IsRunning="{Binding LoadingMangaAuthors}" Color="{DynamicResource EmAccent}"
                                                        WidthRequest="22" HeightRequest="22" />
                                     <Label Text="Loading author details..." Style="{StaticResource StateTextStyle}" />
                                 </HorizontalStackLayout>
@@ -980,7 +980,7 @@
                                                     <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
                                                         <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="17"
                                                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
-                                                        <Border Padding="8,3" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                                                        <Border Padding="8,3" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                                                 StrokeThickness="0" HorizontalOptions="Start"
                                                                 IsVisible="{Binding HasRole}">
                                                             <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10"
@@ -1032,7 +1032,7 @@
                 <!-- Global Loading Overlay -->
                 <Grid IsVisible="{Binding LoadingGlobal}" BackgroundColor="#CC000510" ZIndex="100">
                     <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                        <ActivityIndicator IsRunning="True" Color="#0066FF" WidthRequest="40" HeightRequest="40" />
+                        <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" WidthRequest="40" HeightRequest="40" />
                         <Label Text="Loading..." FontFamily="Inter" FontSize="12" TextColor="White" />
                     </VerticalStackLayout>
                 </Grid>
@@ -1114,7 +1114,7 @@
                             </HorizontalStackLayout>
 
                             <HorizontalStackLayout x:Name="EpStatsLoadingRow" Spacing="8" IsVisible="False">
-                                <ActivityIndicator IsRunning="True" Color="#0066FF" WidthRequest="18" HeightRequest="18" />
+                                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" WidthRequest="18" HeightRequest="18" />
                                 <Label Text="Loading episode history..." FontFamily="Inter" FontSize="12" TextColor="#90FFFFFF"
                                        VerticalOptions="Center" />
                             </HorizontalStackLayout>

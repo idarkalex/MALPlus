@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -8,7 +9,6 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels.Main;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.Utils
 {
@@ -98,7 +98,7 @@ namespace MALPlus.XShared.Utils
             {
                 var split = uri.Split('|');
                 var data = string.Join("", split.Skip(1));
-                var msg = JsonConvert.DeserializeObject<MalMessageModel>(data);
+                var msg = JsonSerializer.Deserialize<MalMessageModel>(data, AppJson.Options);
                 return new Tuple<PageIndex, object>(PageIndex.PageMessageDetails, new MalMessageDetailsNavArgs
                 {
                     WorkMode = MessageDetailsWorkMode.Message,

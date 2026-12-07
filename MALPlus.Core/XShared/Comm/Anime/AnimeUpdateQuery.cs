@@ -14,8 +14,6 @@ using MALPlus.Models.Models.Library;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.Utils.Managers;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace MALPlus.XShared.Comm.Anime
 {

@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using MALPlus.Models.Models.ApiResponses;
 using MALPlus.XShared.Comm;
-using Newtonsoft.Json;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.Comm.Search
 {
@@ -35,7 +35,7 @@ namespace MALPlus.XShared.Comm.Search
                 {
                     var jsonUser = await _client.GetStringAsync(
                         $"https://myanimelist.net/search/prefix.json?type=user&keyword={query}&v=1");
-                    var userResponse = JsonConvert.DeserializeObject<SearchEverywhereResponse>(jsonUser);
+                    var userResponse = JsonSerializer.Deserialize<SearchEverywhereResponse>(jsonUser, AppJson.Options);
                     if (userResponse?.Categories?.Any() == true)
                     {
                         userResponse.Categories[0].Items =
@@ -50,7 +50,7 @@ namespace MALPlus.XShared.Comm.Search
 
                 var json = await _client.GetStringAsync(
                     $"https://myanimelist.net/search/prefix.json?type=all&keyword={query}&v=1");
-                return JsonConvert.DeserializeObject<SearchEverywhereResponse>(json);
+                return JsonSerializer.Deserialize<SearchEverywhereResponse>(json, AppJson.Options);
             }
             catch (Exception)
             {

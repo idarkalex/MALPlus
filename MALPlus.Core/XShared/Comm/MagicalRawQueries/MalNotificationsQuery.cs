@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -13,7 +14,6 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.Models.Models.Notifications;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.Comm.MagicalRawQueries
 {
@@ -41,7 +41,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
                     var endPos = scriptBegin.IndexOf("};");
                     var json = scriptBegin.Substring(startPos+1, endPos-startPos);
                     var notifications =
-                        JsonConvert.DeserializeObject<MalScrappedRootNotification>(json);
+                        JsonSerializer.Deserialize<MalScrappedRootNotification>(json, AppJson.Options);
 
                     foreach (var notification in notifications.items)
                     {
@@ -77,7 +77,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
                 var client = await ResourceLocator.MalHttpContextProvider.GetHttpContextAsync();
 
                 var dto = new ReadNotificationDTO(notification,client.Token);
-                var content = new StringContent(JsonConvert.SerializeObject(dto));
+                var content = new StringContent(JsonSerializer.Serialize(dto, AppJson.Options));
                 var response = await client.PostAsync("https://myanimelist.net/notification/api/check-items-as-read.json", content);
 
                 return (await response.Content.ReadAsStringAsync()).Contains("true");

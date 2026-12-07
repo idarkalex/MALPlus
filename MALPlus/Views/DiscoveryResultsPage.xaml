@@ -35,7 +35,7 @@
                  glifo de texto "✕" era el unico icono de la app que no era un icono. -->
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="14,18,14,10" ColumnSpacing="10">
                 <BoxView Grid.Column="0" WidthRequest="3" HeightRequest="20" CornerRadius="2"
-                         Color="{StaticResource EmAccent}" VerticalOptions="Center" />
+                         Color="{DynamicResource EmAccent}" VerticalOptions="Center" />
                 <Label x:Name="HeadingLabel" Grid.Column="1" FontFamily="InterBold" FontSize="20"
                        TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation"
                        VerticalOptions="Center" />
@@ -79,7 +79,7 @@
 
                             <!-- Mismo chip azul que las etiquetas de los posters -->
                             <Border Padding="8,3" Margin="14,14,0,0"
-                                    BackgroundColor="#0066FF" StrokeThickness="0"
+                                    BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
                                     HorizontalOptions="Start" VerticalOptions="Start"
                                     InputTransparent="True">
                                 <Border.StrokeShape>
@@ -166,7 +166,7 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
 
-            <ActivityIndicator x:Name="Busy" Grid.Row="1" IsRunning="False" Color="{StaticResource EmAccent}"
+            <ActivityIndicator x:Name="Busy" Grid.Row="1" IsRunning="False" Color="{DynamicResource EmAccent}"
                                VerticalOptions="Center" HorizontalOptions="Center" />
 
             <Label x:Name="EmptyLabel" Grid.Row="1" Text="Nothing found." IsVisible="False"

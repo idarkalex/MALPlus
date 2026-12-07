@@ -11,10 +11,25 @@
             <Color x:Key="EmBackground">#051522</Color>
             <Color x:Key="EmSheet">#0A1F2E</Color>
             <Color x:Key="EmAccent">#0066FF</Color>
+            <Color x:Key="EmAccentPressed">#0052CC</Color>
+            <Color x:Key="EmAccentSoft">#1F0066FF</Color>
+            <Color x:Key="EmAccentBorder">#520066FF</Color>
+            <Color x:Key="EmAccentLight">#60A5FA</Color>
+            <Color x:Key="EmBgGradTop">#B3051522</Color>
+            <Color x:Key="EmBgGradMid">#CC051522</Color>
+            <Color x:Key="EmBgGradBot">#FF051522</Color>
             <Color x:Key="EmBorder">#1E3A52</Color>
+            <Color x:Key="EmSunkenBg">#061522</Color>
+            <Color x:Key="EmSunkenBorder">#162E44</Color>
             <SolidColorBrush x:Key="EmBorderBrush" Color="#1E3A52" />
             <SolidColorBrush x:Key="EmBackgroundBrush" Color="#051522" />
             <SolidColorBrush x:Key="EmSheetBrush" Color="#0A1F2E" />
+            <SolidColorBrush x:Key="EmAccentBrush" Color="#0066FF" />
+            <SolidColorBrush x:Key="EmAccentSoftBrush" Color="#1F0066FF" />
+            <SolidColorBrush x:Key="EmAccentBorderBrush" Color="#520066FF" />
+            <SolidColorBrush x:Key="EmAccentLightBrush" Color="#60A5FA" />
+            <SolidColorBrush x:Key="EmSunkenBgBrush" Color="#061522" />
+            <SolidColorBrush x:Key="EmSunkenBorderBrush" Color="#162E44" />
             <Color x:Key="BrushText">#FFFFFF</Color>
             <Color x:Key="BrushTextSecondary">#99FFFFFF</Color>
             <x:Double x:Key="EmTitleMd">18</x:Double>
@@ -57,7 +72,7 @@
 
             <!-- Exact chip style shared between AnimePosterCard and Discover Hero -->
             <Style x:Key="PosterChipBorderStyle" TargetType="Border">
-                <Setter Property="BackgroundColor" Value="#0066FF" />
+                <Setter Property="BackgroundColor" Value="{DynamicResource EmAccent}" />
                 <Setter Property="Stroke" Value="Transparent" />
                 <Setter Property="StrokeThickness" Value="0" />
                 <Setter Property="StrokeShape" Value="RoundRectangle 6" />

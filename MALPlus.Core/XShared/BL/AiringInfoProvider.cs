@@ -9,7 +9,6 @@ using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Interfaces;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.BL
 {
@@ -733,28 +732,19 @@ namespace MALPlus.XShared.BL
 
         public class Episode
         {
-            [JsonProperty("t")]
             public int Timestamp { get; set; }
-            [JsonProperty("n")]
             public int EpisodeNumber { get; set; }
         }
 
 
         public class AiringData
         {
-            [JsonProperty("mal_id")]
             public int MalId { get; set; }
-            [JsonProperty("score")]
             public float Score { get; set; }
-            [JsonProperty("airing")]
             public List<Episode> Episodes { get; set; }
-            [JsonProperty("title")]
             public string Title { get; set; }
-            [JsonProperty("img_url")]
             public string ImgUrl { get; set; }
-            [JsonProperty("type")]
             public int Type { get; set; }
-            [JsonProperty("all_episodes")]
             public int AllEpisodes { get; set; }
 
             /// <summary>

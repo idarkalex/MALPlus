@@ -30,7 +30,7 @@
 
             <!-- Mean / Personal score pill -->
             <Border x:Name="ScoreTagBorder"
-                    BackgroundColor="#0066FF"
+                    BackgroundColor="{DynamicResource EmAccent}"
                     Stroke="Transparent"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 6"
@@ -80,7 +80,7 @@
                              InputTransparent="True">
 
             <!-- 1. Counter pill -->
-            <Border x:Name="BadgeBorder" BackgroundColor="#0066FF" Stroke="Transparent" StrokeThickness="0"
+            <Border x:Name="BadgeBorder" BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent" StrokeThickness="0"
                     StrokeShape="RoundRectangle 6" Padding="6,2"
                     HorizontalOptions="End"
                     IsVisible="{Binding HasBadge}">
@@ -116,7 +116,7 @@
                 </Border>
 
                 <Border x:Name="RankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                        BackgroundColor="#0066FF" Stroke="Transparent"
+                        BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
                         IsVisible="{Binding HasRank}">
                     <Label x:Name="RankLabel" Text="{Binding RankTag}"
                            FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
@@ -161,7 +161,7 @@
             <Border x:Name="QuickPlusButton"
                     WidthRequest="32" HeightRequest="32"
                     Padding="0"
-                    BackgroundColor="#0066FF"
+                    BackgroundColor="{DynamicResource EmAccent}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 8,0,0,0"
                     VerticalOptions="End">
@@ -191,7 +191,7 @@
             </Border>
 
             <Border x:Name="DiscoverRankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent"
+                    BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
                     IsVisible="{Binding HasRank}">
                 <Label x:Name="DiscoverRankLabel" Text="{Binding RankTag}"
                        FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
@@ -231,7 +231,7 @@
                  HeightRequest="3"
                  HorizontalOptions="Fill"
                  VerticalOptions="End"
-                 BackgroundColor="#0066FF"
+                 BackgroundColor="{DynamicResource EmAccent}"
                  AnchorX="0"
                  ZIndex="4"
                  InputTransparent="True"

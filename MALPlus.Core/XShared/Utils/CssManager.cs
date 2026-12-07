@@ -35,6 +35,11 @@ namespace MALPlus.XShared.Utils
                        </head><body id='root' onload='notifyDocumentHeightChanged(""content"");bindButtons();'><div id='content'>";
         private const string End = @"</div></body></html>";
 
+        public static string ThemeBackgroundHex { get; set; } = "#051522";
+        public static string ThemeSheetHex { get; set; } = "#0A1F2E";
+        public static string ThemeBorderHex { get; set; } = "#1E3A52";
+        public static string ThemeAccentHex { get; set; } = "#0066FF";
+
         protected abstract string AccentColour { get; }
         protected abstract string AccentColourLight { get; }
         protected abstract string AccentColourDark { get; }
@@ -47,10 +52,10 @@ namespace MALPlus.XShared.Utils
             string bodyCss = CssHtmlBodyScrollEnabled;
             string bodyCssMinWidth = CssHtmlBodyMinWidth;
 
-            var bodyBg = Settings.AppTheme != 0 ? "#000000" : (Settings.SelectedTheme == 1 ? "#051522" : "#e6e6e6");
+            var bodyBg = Settings.SelectedTheme == 1 ? ThemeBackgroundHex : "#e6e6e6";
             var bodyFg = Settings.SelectedTheme == 1 ? "white" : "black";
-            var sepCol = Settings.AppTheme != 0 ? "#262626" : (Settings.SelectedTheme == 1 ? "#424656" : "#b3b3b3");
-            var darkBg = Settings.AppTheme == 2 ? "#000000" : (Settings.AppTheme == 1 ? "#0d0d0d" : (Settings.SelectedTheme == 1 ? "#0d1d2a" : "#dadada"));
+            var sepCol = Settings.SelectedTheme == 1 ? ThemeBorderHex : "#b3b3b3";
+            var darkBg = Settings.SelectedTheme == 1 ? ThemeSheetHex : "#dadada";
 
             css = css.Replace("AccentColourBase", AccentColour)
                 .Replace("AccentColourLight", AccentColourLight)

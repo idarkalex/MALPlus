@@ -19,20 +19,21 @@ public partial class ArticlesPage : ContentPage, ITabSwipeHost
 
     private static string GetArticleCss()
     {
-        var theme = MALPlus.XShared.Utils.Settings.AppTheme;
-        var bg = theme != 0 ? "#000000" : "#051522";
-        var border = theme == 2 ? "#282828" : (theme == 1 ? "#262626" : "#1E3A52");
-        var thBg = theme == 2 ? "#000000" : (theme == 1 ? "#0D0D0D" : "#0d1d2c");
-        var codeBg = theme == 2 ? "#080808" : (theme == 1 ? "#121212" : "#0a1d2e");
+        var palette = Services.ThemeService.CurrentPalette;
+        var bg = palette.Background.ToArgbHex();
+        var border = palette.Border.ToArgbHex();
+        var thBg = palette.Sheet.ToArgbHex();
+        var codeBg = palette.SunkenBg.ToArgbHex();
+        var accent = palette.Accent.ToArgbHex();
         return $@"
 body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
 background:{bg};color:#d4e4f7;line-height:1.6;padding:16px;margin:0;font-size:14px;}}
 h1,h2,h3{{color:#FFFFFF;font-weight:600;line-height:1.3;margin:18px 0 10px;}}
 h1{{font-size:20px;}} h2{{font-size:17px;}} h3{{font-size:15px;}}
 p{{margin:0 0 12px;}}
-a{{color:#0066FF;text-decoration:none;}} a:hover{{text-decoration:underline;}}
+a{{color:{accent};text-decoration:none;}} a:hover{{text-decoration:underline;}}
 img{{max-width:100%!important;height:auto;border-radius:6px;margin:8px 0;background:#000;}}
-blockquote{{border-left:3px solid #0066FF;margin:12px 0;padding:8px 14px;color:#a8c5e0;background:rgba(0,102,255,0.05);}}
+blockquote{{border-left:3px solid {accent};margin:12px 0;padding:8px 14px;color:#a8c5e0;background:rgba(255,255,255,0.04);}}
 cite{{font-style:italic;color:#a8c5e0;}}
 ul,ol{{margin:0 0 12px 22px;padding:0;}}
 li{{margin:4px 0;}}

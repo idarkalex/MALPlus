@@ -60,7 +60,7 @@
         <Style x:Key="SectionAccentStyle" TargetType="BoxView">
             <Setter Property="WidthRequest" Value="3" />
             <Setter Property="HeightRequest" Value="14" />
-            <Setter Property="Color" Value="{StaticResource EmAccent}" />
+            <Setter Property="Color" Value="{DynamicResource EmAccent}" />
             <Setter Property="VerticalOptions" Value="Center" />
         </Style>
 
@@ -85,7 +85,7 @@
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                     <Label Text="{Binding EpisodeId, StringFormat='Ep {0}'}"
-                           FontFamily="InterBold" FontSize="14" TextColor="#0066FF"
+                           FontFamily="InterBold" FontSize="14" TextColor="{DynamicResource EmAccent}"
                            VerticalOptions="Center" MinimumWidthRequest="52" MaxLines="1" />
                     <Label Grid.Column="1" Text="{Binding Title}" FontFamily="Inter" FontSize="14"
                            TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation"
@@ -187,7 +187,7 @@
 
         <DataTemplate x:Key="RelationChipTemplate">
             <Border Margin="0" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#0066FF" Stroke="Transparent">
+                    BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent">
                 <Label Text="{Binding .}" FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" />
             </Border>
         </DataTemplate>
@@ -234,7 +234,7 @@
                             <Image Source="{Binding AnimeCharacter.Data.ImgUrl, Converter={StaticResource ImageConverter}}"
                                    Aspect="AspectFill" />
                             <Border VerticalOptions="End" HorizontalOptions="Start" Margin="5" Padding="7,2"
-                                    StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
                                     IsVisible="{Binding HasRole}">
                                 <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -287,7 +287,7 @@
                             <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
                                    Aspect="AspectFill" />
                             <Border VerticalOptions="End" HorizontalOptions="Start" Margin="5" Padding="7,2"
-                                    StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0"
+                                    StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
                                     IsVisible="{Binding HasRole}">
                                 <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -344,7 +344,7 @@
                         <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
                             <Label Text="{Binding AnimeCharacter.Data.Name}" FontFamily="InterBold" FontSize="12"
                                    TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
-                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                     StrokeThickness="0" HorizontalOptions="Start" IsVisible="{Binding HasRole}">
                                 <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -415,7 +415,7 @@
                         <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13"
                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
                         <HorizontalStackLayout Spacing="8">
-                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                            <Border Padding="7,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                     StrokeThickness="0" IsVisible="{Binding HasRole}">
                                 <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -482,7 +482,7 @@
                         <Border IsVisible="{Binding Source={x:Reference DetailsPage}, Path=GeneralLoadingVisible}"
                                 Style="{StaticResource PanelStyle}" Padding="18" Margin="0,12,0,0">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingGlobal}" Color="#0066FF"
+                                <ActivityIndicator IsRunning="{Binding LoadingGlobal}" Color="{DynamicResource EmAccent}"
                                                    WidthRequest="22" HeightRequest="22" />
                                 <Label Text="Loading details..." Style="{StaticResource StateTextStyle}" />
                             </HorizontalStackLayout>
@@ -926,7 +926,7 @@
                                 VerticalOptions="Start"
                                 Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingEpisodes}" Color="#0066FF"
+                                <ActivityIndicator IsRunning="{Binding LoadingEpisodes}" Color="{DynamicResource EmAccent}"
                                                    WidthRequest="22" HeightRequest="22" />
                                 <Label Text="Loading episodes..." Style="{StaticResource StateTextStyle}" />
                             </HorizontalStackLayout>
@@ -980,7 +980,7 @@
                                              Spacing="6" />
                         <Border IsVisible="{Binding LoadingReviews}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingReviews}" Color="#0066FF"
+                                <ActivityIndicator IsRunning="{Binding LoadingReviews}" Color="{DynamicResource EmAccent}"
                                                    WidthRequest="22" HeightRequest="22" />
                                 <Label Text="Loading reviews..." Style="{StaticResource StateTextStyle}" />
                             </HorizontalStackLayout>
@@ -1006,7 +1006,7 @@
                                              Spacing="6" />
                         <Border IsVisible="{Binding LoadingRecommendations}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingRecommendations}" Color="#0066FF"
+                                <ActivityIndicator IsRunning="{Binding LoadingRecommendations}" Color="{DynamicResource EmAccent}"
                                                    WidthRequest="22" HeightRequest="22" />
                                 <Label Text="Loading recommendations..." Style="{StaticResource StateTextStyle}" />
                             </HorizontalStackLayout>
@@ -1027,7 +1027,7 @@
                                          Padding="{Binding Source={x:Reference DetailsPage}, Path=RelatedPanelPadding}" Spacing="6">
                         <Border IsVisible="{Binding LoadingRelated}" Margin="4,8" Style="{StaticResource PanelStyle}" Padding="18">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingRelated}" Color="#0066FF"
+                                <ActivityIndicator IsRunning="{Binding LoadingRelated}" Color="{DynamicResource EmAccent}"
                                                    WidthRequest="22" HeightRequest="22" />
                                 <Label Text="Loading related titles..." Style="{StaticResource StateTextStyle}" />
                             </HorizontalStackLayout>
@@ -1065,7 +1065,7 @@
                                          Padding="0,8,0,32" Spacing="6">
                         <Border IsVisible="{Binding LoadingCharactersVisibility}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
                             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" Color="#0066FF"
+                                <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" Color="{DynamicResource EmAccent}"
                                                    WidthRequest="22" HeightRequest="22" />
                                 <Label Text="Loading characters..." Style="{StaticResource StateTextStyle}" />
                             </HorizontalStackLayout>
@@ -1100,7 +1100,7 @@
                         <VerticalStackLayout IsVisible="{Binding AnimeMode}" Spacing="6">
                             <Border IsVisible="{Binding LoadingCharactersVisibility}" Margin="12,8" Style="{StaticResource PanelStyle}" Padding="18">
                                 <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                    <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" Color="#0066FF"
+                                    <ActivityIndicator IsRunning="{Binding LoadingCharactersVisibility}" Color="{DynamicResource EmAccent}"
                                                        WidthRequest="22" HeightRequest="22" />
                                     <Label Text="Loading staff..." Style="{StaticResource StateTextStyle}" />
                                 </HorizontalStackLayout>
@@ -1133,7 +1133,7 @@
                                              Padding="12,0" Spacing="10">
                             <Border IsVisible="{Binding LoadingMangaAuthors}" Margin="0,8" Style="{StaticResource PanelStyle}" Padding="18">
                                 <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                                    <ActivityIndicator IsRunning="{Binding LoadingMangaAuthors}" Color="#0066FF"
+                                    <ActivityIndicator IsRunning="{Binding LoadingMangaAuthors}" Color="{DynamicResource EmAccent}"
                                                        WidthRequest="22" HeightRequest="22" />
                                     <Label Text="Loading author details..." Style="{StaticResource StateTextStyle}" />
                                 </HorizontalStackLayout>
@@ -1159,7 +1159,7 @@
                                                     <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
                                                         <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="17"
                                                                TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" />
-                                                        <Border Padding="8,3" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF"
+                                                        <Border Padding="8,3" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}"
                                                                 StrokeThickness="0" HorizontalOptions="Start"
                                                                 IsVisible="{Binding HasRole}">
                                                             <Label Text="{Binding Role}" FontFamily="InterBold" FontSize="10"
@@ -1290,18 +1290,18 @@
                             </Label.Shadow>
                         </Label>
                         <FlexLayout Grid.Row="1" Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Center" Margin="0,0,0,6">
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4">
                                 <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                 <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -1314,11 +1314,11 @@
                                 </Border.IsVisible>
                                 <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding ShowHeroEpisodesChip}">
                                 <Label Text="{Binding HeroEpisodesChipBind}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
                                 <Label Text="{Binding AllEpisodesBind, StringFormat='{0} CHS'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -1379,7 +1379,7 @@
                                     <Button Grid.Column="2" Command="{Binding IncrementEpsCommand}"
                                             IsVisible="{Binding IsIncrementButtonEnabled}"
                                             FontFamily="InterBold" FontSize="17" Text="+"
-                                            BackgroundColor="{StaticResource EmAccent}" TextColor="White" BorderWidth="0" CornerRadius="0"
+                                            BackgroundColor="{DynamicResource EmAccent}" TextColor="White" BorderWidth="0" CornerRadius="0"
                                             WidthRequest="34" VerticalOptions="Fill" MinimumHeightRequest="0" Padding="0" />
                                 </Grid>
                             </Border>
@@ -1413,18 +1413,18 @@
                         <VerticalStackLayout x:Name="HeroVariantAContent" VerticalOptions="End" Padding="20,10,20,12"
                                              ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
                             <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Center" AlignItems="Center" Margin="0,0,0,2">
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4">
                                     <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                                 </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                         IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                     <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                                 </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                         IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                     <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                                 </Border>
-                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                                <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                         IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                     <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                                 </Border>
@@ -1488,7 +1488,7 @@
                                                 <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                             </Label.GestureRecognizers>
                                         </Label>
-                                        <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                        <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                 VerticalOptions="Fill">
                                             <Border.StrokeShape>
                                                 <RoundRectangle CornerRadius="0,7,0,7" />
@@ -1510,7 +1510,7 @@
                         </VerticalStackLayout>
 
                         <BoxView HeightRequest="3" HorizontalOptions="Fill" VerticalOptions="End"
-                                 BackgroundColor="#0066FF" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
+                                 BackgroundColor="{DynamicResource EmAccent}" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
                                  IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
                     </Grid>
 
@@ -1524,18 +1524,18 @@
                                  left. The 12 on the left is that gutter, and it puts the chips
                                  back on the screen centre. -->
                             <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Center" AlignItems="Center" Margin="12,0,0,2">
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4">
                                 <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                 <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -1645,7 +1645,7 @@
                                                     <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                                 </Label.GestureRecognizers>
                                             </Label>
-                                            <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                            <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                     VerticalOptions="Fill">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="0,7,0,7" />
@@ -1724,7 +1724,7 @@
                                                     <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                                 </Label.GestureRecognizers>
                                             </Label>
-                                            <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                            <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                     VerticalOptions="Fill">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="0,22,22,0" />
@@ -1812,7 +1812,7 @@
                                                     <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                                 </Label.GestureRecognizers>
                                             </Label>
-                                            <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                            <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                     VerticalOptions="Fill">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="0,20,20,0" />
@@ -1902,7 +1902,7 @@
                                                     <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                                 </Label.GestureRecognizers>
                                             </Label>
-                                            <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                            <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                     VerticalOptions="Fill">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="0,20,20,0" />
@@ -1932,18 +1932,18 @@
                                              InputTransparent="True" CascadeInputTransparent="False">
                             <!-- Same gutter compensation as B, so the chips stay screen centred. -->
                             <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Center" AlignItems="Center" Margin="12,0,0,2">
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4">
                                 <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                 <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,6,4"
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4"
                                     IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                 <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
@@ -2036,7 +2036,7 @@
                                                 <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                             </Label.GestureRecognizers>
                                         </Label>
-                                        <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                        <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                 VerticalOptions="Fill">
                                             <Border.StrokeShape>
                                                 <RoundRectangle CornerRadius="0,7,0,7" />
@@ -2110,7 +2110,7 @@
                                                 <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                             </Label.GestureRecognizers>
                                         </Label>
-                                        <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                        <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                 VerticalOptions="Fill">
                                             <Border.StrokeShape>
                                                 <RoundRectangle CornerRadius="0,7,0,7" />
@@ -2133,7 +2133,7 @@
 
                         <Grid x:Name="HeroProgressHostC" InputTransparent="True">
                             <BoxView HeightRequest="3" HorizontalOptions="Fill" VerticalOptions="End"
-                                     BackgroundColor="#0066FF" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
+                                     BackgroundColor="{DynamicResource EmAccent}" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
                                      IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
                         </Grid>
                     </Grid>
@@ -2169,18 +2169,18 @@
 
                                 <FlexLayout Grid.Row="1" Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Center"
                                             Margin="0,2,0,0" InputTransparent="True">
-                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5">
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,5,5">
                                         <Label Text="{Binding Type}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,5,5"
                                             IsVisible="{Binding GlobalScoreBind, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                         <Label Text="{Binding GlobalScoreBind, StringFormat='★ {0}'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,5,5"
                                             IsVisible="{Binding StartYear, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
                                         <Label Text="{Binding StartYear}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,5,5"
                                             IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                         <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
@@ -2193,11 +2193,11 @@
                                         </Border.IsVisible>
                                         <Label Text="{Binding TimeTillNextAir}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,5,5"
                                             IsVisible="{Binding ShowHeroEpisodesChip}">
                                         <Label Text="{Binding HeroEpisodesChipBind}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
-                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="#0066FF" StrokeThickness="0" Margin="0,0,5,5"
+                                    <Border HeightRequest="22" Padding="8,0" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,5,5"
                                             IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
                                         <Label Text="{Binding AllEpisodesBind, StringFormat='{0} CHS'}" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" VerticalOptions="Center" VerticalTextAlignment="Center" />
                                     </Border>
@@ -2299,7 +2299,7 @@
                                                         <TapGestureRecognizer Tapped="OnEpisodesCounterTapped" />
                                                     </Label.GestureRecognizers>
                                                 </Label>
-                                                <Border Grid.Column="2" BackgroundColor="{StaticResource EmAccent}" StrokeThickness="0" Padding="0"
+                                                <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Padding="0"
                                                         VerticalOptions="Fill">
                                                     <Border.StrokeShape>
                                                         <RoundRectangle CornerRadius="0,9,0,9" />
@@ -2324,7 +2324,7 @@
 
                         <Grid x:Name="HeroProgressHostCompact" InputTransparent="True">
                             <BoxView HeightRequest="3" HorizontalOptions="Fill" VerticalOptions="End"
-                                     BackgroundColor="#0066FF" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
+                                     BackgroundColor="{DynamicResource EmAccent}" AnchorX="0" ScaleX="{Binding HeroProgressFraction}"
                                      IsVisible="{Binding IsHeroProgressVisible}" InputTransparent="True" />
                         </Grid>
                     </Grid>
@@ -2349,8 +2349,8 @@
                         <Button.Triggers>
                             <DataTrigger TargetType="Button" Binding="{Binding IsFavourite}" Value="True">
                                 <Setter Property="Text" Value="♥ Favorited" />
-                                <Setter Property="TextColor" Value="{StaticResource EmAccent}" />
-                                <Setter Property="BorderColor" Value="{StaticResource EmAccent}" />
+                                <Setter Property="TextColor" Value="{DynamicResource EmAccent}" />
+                                <Setter Property="BorderColor" Value="{DynamicResource EmAccent}" />
                             </DataTrigger>
                         </Button.Triggers>
                     </Button>
@@ -2406,7 +2406,7 @@
 
         <Grid IsVisible="{Binding LoadingGlobal}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="100">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                <ActivityIndicator IsRunning="True" Color="#0066FF" WidthRequest="40" HeightRequest="40" />
+                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" WidthRequest="40" HeightRequest="40" />
                 <Label Text="Loading..." FontFamily="Inter" FontSize="12" TextColor="White" MaxLines="1" />
             </VerticalStackLayout>
         </Grid>
@@ -2438,10 +2438,6 @@
                    BackgroundColor="#CC000000" Padding="8,4"
                    HorizontalOptions="Center" VerticalOptions="End"
                    Margin="0,0,0,12" ZIndex="60" />
-                <controls:NativeVideoView x:Name="DirectVideoPlayer" Grid.Row="0" Grid.RowSpan="2" IsVisible="False"
-                                           VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="1"
-                                           PlayFailed="OnDirectVideoFailed"
-                                           ControllerVisibilityChanged="OnDirectControllerVisibilityChanged" />
 
             </Grid>
 
@@ -2556,7 +2552,7 @@
 
                             <!-- Loading -->
                             <HorizontalStackLayout x:Name="EpStatsLoadingRow" Spacing="8" IsVisible="False">
-                                <ActivityIndicator IsRunning="True" Color="#0066FF" WidthRequest="18" HeightRequest="18" />
+                                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" WidthRequest="18" HeightRequest="18" />
                                 <Label Text="Loading episode history..." FontFamily="Inter" FontSize="12" TextColor="#90FFFFFF"
                                        VerticalOptions="Center" />
                             </HorizontalStackLayout>

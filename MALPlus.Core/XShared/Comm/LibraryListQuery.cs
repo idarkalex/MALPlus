@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -11,7 +12,6 @@ using MALPlus.Models.Models.ApiResponses;
 using MALPlus.Models.Models.Library;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.Comm
 {
@@ -138,7 +138,7 @@ namespace MALPlus.XShared.Comm
                                                 if (!animeResponse.IsSuccessStatusCode || rawAnime.TrimStart().StartsWith("<"))
                                                     throw new HttpRequestException($"MAL returned non-JSON response ({animeResponse.StatusCode})");
 
-                                                anime = JsonConvert.DeserializeObject<Root>(rawAnime);
+                                                anime = JsonSerializer.Deserialize<Root>(rawAnime, AppJson.Options);
                                             }
                                             catch (Exception e)
                                             {
@@ -279,7 +279,7 @@ namespace MALPlus.XShared.Comm
                                                 if (!mangaResponse.IsSuccessStatusCode || rawManga.TrimStart().StartsWith("<"))
                                                     throw new HttpRequestException($"MAL returned non-JSON response ({mangaResponse.StatusCode})");
 
-                                                manga = JsonConvert.DeserializeObject<Root>(rawManga);
+                                                manga = JsonSerializer.Deserialize<Root>(rawManga, AppJson.Options);
                                             }
                                             catch (Exception e)
                                             {
@@ -403,7 +403,7 @@ namespace MALPlus.XShared.Comm
                                     if (string.IsNullOrEmpty(rawAnime))
                                         return await DataCache.RetrieveDataForUser(_source, _mode) ?? output;
 
-                                    var anime = JsonConvert.DeserializeObject<List<RootObject>>(rawAnime);
+                                    var anime = JsonSerializer.Deserialize<List<RootObject>>(rawAnime, AppJson.Options);
                                     offset += anime.Count;
 
                                     if (anime.Count < 300)
@@ -520,7 +520,7 @@ namespace MALPlus.XShared.Comm
                                         return await DataCache.RetrieveDataForUser(_source, _mode) ?? output;
 
 
-                                    var manga = JsonConvert.DeserializeObject<List<MangaRootObject>>(rawManga);
+                                    var manga = JsonSerializer.Deserialize<List<MangaRootObject>>(rawManga, AppJson.Options);
 
                                     offset += manga.Count;
 

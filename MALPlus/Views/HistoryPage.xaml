@@ -13,7 +13,7 @@
     <Grid>
         <Grid IsVisible="{Binding LoadingVisibility}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                    WidthRequest="36" HeightRequest="36" />
                 <Label Text="Loading history..." FontFamily="Inter" FontSize="13"
                        TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
@@ -95,7 +95,7 @@
                                             </Label>
                                         </Border>
                                     </Grid>
-                                    <Label Grid.Row="1" FontFamily="InterSemiBold" FontSize="12" TextColor="{StaticResource EmAccent}">
+                                    <Label Grid.Row="1" FontFamily="InterSemiBold" FontSize="12" TextColor="{DynamicResource EmAccent}">
                                         <Label.Text>
                                             <MultiBinding StringFormat="{}{0} {1}">
                                                 <Binding Path="Value.Item2[0].ShowUnit" />
@@ -115,7 +115,7 @@
                 <CollectionView.Footer>
                     <VerticalStackLayout Spacing="8" Padding="16,12,16,36" HorizontalOptions="Center">
                         <!-- Loading spinner when reading another page -->
-                        <ActivityIndicator IsRunning="{Binding LoadingMore}" Color="{StaticResource EmAccent}"
+                        <ActivityIndicator IsRunning="{Binding LoadingMore}" Color="{DynamicResource EmAccent}"
                                            WidthRequest="24" HeightRequest="24" Margin="0,4"
                                            IsVisible="{Binding LoadingMore}" />
 

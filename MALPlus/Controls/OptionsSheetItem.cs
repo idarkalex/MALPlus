@@ -15,7 +15,9 @@ public class OptionsSheetItem
         public OptionsSheetItem(string label, string icon, ICommand command = null,
             object commandParameter = null, string value = null, bool destructive = false, bool showChevron = false,
             Func<OptionsSheet, bool> submenu = null, Action action = null, bool hideChevron = false,
-            string description = null, string previewUrl = null)
+            string description = null, string previewUrl = null,
+            Microsoft.Maui.Graphics.Color swatchPrimary = null,
+            Microsoft.Maui.Graphics.Color swatchSecondary = null)
         {
             Label = label;
             Icon = icon;
@@ -29,12 +31,20 @@ public class OptionsSheetItem
             HideChevron = hideChevron;
             Description = description;
             PreviewUrl = previewUrl;
+            SwatchPrimary = swatchPrimary;
+            SwatchSecondary = swatchSecondary;
         }
 
         public string Label { get; }
 
         /// <summary>Optional preview image thumbnail URL displayed in the row.</summary>
         public string PreviewUrl { get; }
+
+        /// <summary>Optional two-color swatch displayed in the leading slot.</summary>
+        public Microsoft.Maui.Graphics.Color SwatchPrimary { get; }
+
+        /// <summary>Optional secondary/accent color for the two-color swatch.</summary>
+        public Microsoft.Maui.Graphics.Color SwatchSecondary { get; }
 
         /// <summary>Optional subtitle or description displayed below the label.</summary>
         public string Description { get; }

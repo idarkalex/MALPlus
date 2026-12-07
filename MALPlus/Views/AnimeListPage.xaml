@@ -210,7 +210,7 @@
         <VerticalStackLayout IsVisible="{Binding LoadErrorVisibility}" Grid.Row="2"
                              HorizontalOptions="Center" VerticalOptions="Center" Spacing="10">
             <Label Text="{Binding LoadError}" FontFamily="InterSemiBold" FontSize="15"
-                   TextColor="{StaticResource EmAccent}" HorizontalOptions="Center" />
+                   TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
             <Label Text="Pull down to retry" FontFamily="Inter" FontSize="12"
                    TextColor="#B3FFFFFF" HorizontalOptions="Center" />
         </VerticalStackLayout>

@@ -979,14 +979,15 @@ public partial class DiscoverHomeTestPage : ContentPage
             ColumnSpacing = 10,
             VerticalOptions = LayoutOptions.Center
         };
-        headerLeft.Add(new BoxView
+        var sectionBar = new BoxView
         {
             WidthRequest = 3,
             HeightRequest = 18,
             CornerRadius = 2,
-            Color = accent,
             VerticalOptions = LayoutOptions.Center
-        }, 0, 0);
+        };
+        sectionBar.SetDynamicResource(BoxView.ColorProperty, "EmAccent");
+        headerLeft.Add(sectionBar, 0, 0);
         headerLeft.Add(titleLabel, 1, 0);
 
         var root = new VerticalStackLayout
@@ -1046,14 +1047,15 @@ public partial class DiscoverHomeTestPage : ContentPage
             ColumnSpacing = 10,
             VerticalOptions = LayoutOptions.Center
         };
-        headerLeft.Add(new BoxView
+        var sectionBar = new BoxView
         {
             WidthRequest = 3,
             HeightRequest = 18,
             CornerRadius = 2,
-            Color = accent,
             VerticalOptions = LayoutOptions.Center
-        }, 0, 0);
+        };
+        sectionBar.SetDynamicResource(BoxView.ColorProperty, "EmAccent");
+        headerLeft.Add(sectionBar, 0, 0);
         headerLeft.Add(titleLabel, 1, 0);
 
         var root = new VerticalStackLayout

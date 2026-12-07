@@ -8,7 +8,7 @@ namespace MALPlus.Controls;
 
 public partial class DesktopNavBar : ContentView
 {
-    private static readonly Color SelectedBgColor = Color.FromArgb("#0066FF");
+    private static Color SelectedBgColor => Services.ThemeService.CurrentAccent;
     private static readonly Color UnselectedBgColor = Colors.Transparent;
     private static readonly Color SelectedTextColor = Colors.White;
     private static readonly Color UnselectedTextColor = Color.FromArgb("#A0FFFFFF");

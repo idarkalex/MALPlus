@@ -15,9 +15,9 @@ public partial class BottomNavBar : ContentView
     // list page) used to arrive a visible beat late because of it.
     public event Action<string> SectionChanging;
 
-    private static readonly Color SelectedColor = Color.FromArgb("#0066FF");
+    private static Color SelectedColor => Services.ThemeService.CurrentAccent;
     private static readonly Color UnselectedColor = Color.FromArgb("#A0FFFFFF");
-    private static readonly Color SelectedButtonColor = Color.FromArgb("#1F0066FF");
+    private static Color SelectedButtonColor => Services.ThemeService.CurrentAccentSoft;
     private static readonly Color TransparentButtonColor = Color.FromArgb("#00000000");
     private static readonly string[] Sections = { "discover", "anime", "manga", "more" };
     private Shell _subscribedShell;
@@ -50,6 +50,7 @@ public partial class BottomNavBar : ContentView
         foreach (var bar in bars)
         {
             bar.BackgroundColor = sheetColor;
+            bar.RefreshSelection(force: true);
         }
     }
 
@@ -191,7 +192,9 @@ public partial class BottomNavBar : ContentView
         RefreshSelection();
     }
 
-    public void RefreshSelection()
+    public void RefreshSelection() => RefreshSelection(false);
+
+    public void RefreshSelection(bool force)
     {
         try
         {
@@ -199,10 +202,10 @@ public partial class BottomNavBar : ContentView
             // Shell.Navigated fires on every navigation anywhere, and there are 4
             // BottomNavBar instances alive (one per root page). Re-writing the 20
             // bindable properties each time dirtied 4 buttons for no visual change.
-            if (string.Equals(section, _appliedSection, StringComparison.Ordinal))
+            if (!force && string.Equals(section, _appliedSection, StringComparison.Ordinal))
                 return;
             _appliedSection = section;
-            SetSelectedSection(section);
+            SetSelectedSection(section, force);
         }
         catch { }
     }
@@ -246,16 +249,16 @@ public partial class BottomNavBar : ContentView
     private static readonly ImageSource s_moreNormal = ImageSource.FromFile("more_dots");
     private static readonly ImageSource s_moreAccent = ImageSource.FromFile("more_dots_accent");
 
-    private void SetSelectedSection(string section)
+    private void SetSelectedSection(string section, bool force = false)
     {
         SetSelected(DiscoverButton, DiscoverIcon, DiscoverLabel, s_discoverNormal, s_discoverAccent,
-            string.Equals(section, "discover", StringComparison.OrdinalIgnoreCase));
+            string.Equals(section, "discover", StringComparison.OrdinalIgnoreCase), force);
         SetSelected(AnimeButton, AnimeIcon, AnimeLabel, s_animeNormal, s_animeAccent,
-            string.Equals(section, "anime", StringComparison.OrdinalIgnoreCase));
+            string.Equals(section, "anime", StringComparison.OrdinalIgnoreCase), force);
         SetSelected(MangaButton, MangaIcon, MangaLabel, s_mangaNormal, s_mangaAccent,
-            string.Equals(section, "manga", StringComparison.OrdinalIgnoreCase));
+            string.Equals(section, "manga", StringComparison.OrdinalIgnoreCase), force);
         SetSelected(MoreButton, MoreIcon, MoreLabel, s_moreNormal, s_moreAccent,
-            string.Equals(section, "more", StringComparison.OrdinalIgnoreCase));
+            string.Equals(section, "more", StringComparison.OrdinalIgnoreCase), force);
     }
 
     /// <summary>
@@ -268,21 +271,61 @@ public partial class BottomNavBar : ContentView
     ///     dots are gone now, moved to the status bar on the list page, so a pill could be brought
     ///     back if the tint ever stops being enough.
     /// </summary>
-    private static void SetSelected(Button button, Image icon, Label label, ImageSource normalSource, ImageSource accentSource, bool selected)
+    private static void SetSelected(Button button, Image icon, Label label, ImageSource normalSource, ImageSource accentSource, bool selected, bool force = false)
     {
         try
         {
             var targetOpacity = selected ? 1.0 : 0.55;
-            if (Math.Abs(icon.Opacity - targetOpacity) < 0.05 && (selected ? icon.Source == accentSource : icon.Source == normalSource))
+            if (!force && Math.Abs(icon.Opacity - targetOpacity) < 0.05 && (selected ? icon.Source == accentSource : icon.Source == normalSource))
                 return;
 
             button.BackgroundColor = TransparentButtonColor;
             label.TextColor = selected ? SelectedColor : UnselectedColor;
+#if ANDROID
+            icon.Source = normalSource;
+            ApplyAndroidIconTint(icon, selected);
+#else
             icon.Source = selected ? accentSource : normalSource;
+#endif
             icon.Opacity = targetOpacity;
         }
         catch { }
     }
+
+#if ANDROID
+    private static void ApplyAndroidIconTint(Image icon, bool selected)
+    {
+        void Apply(global::Android.Widget.ImageView iv)
+        {
+            if (selected)
+            {
+                var c = SelectedColor;
+                var androidColor = new global::Android.Graphics.Color(
+                    (int)(c.Red * 255), (int)(c.Green * 255), (int)(c.Blue * 255), 255);
+                iv.SetColorFilter(androidColor, global::Android.Graphics.PorterDuff.Mode.SrcIn);
+            }
+            else
+            {
+                iv.ClearColorFilter();
+            }
+        }
+
+        if (icon.Handler?.PlatformView is global::Android.Widget.ImageView imageView)
+        {
+            Apply(imageView);
+        }
+        else
+        {
+            void OnHandlerChanged(object s, EventArgs e)
+            {
+                icon.HandlerChanged -= OnHandlerChanged;
+                if (icon.Handler?.PlatformView is global::Android.Widget.ImageView iv)
+                    Apply(iv);
+            }
+            icon.HandlerChanged += OnHandlerChanged;
+        }
+    }
+#endif
 
     private void OnDiscoverTapped(object sender, EventArgs e)
         => NavigateToSection("discover");

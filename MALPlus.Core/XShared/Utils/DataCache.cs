@@ -13,7 +13,6 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.Models.Models.Misc;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 //Okay it's big copy paste... feel free to laugh
 

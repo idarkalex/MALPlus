@@ -3,21 +3,21 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace MALPlus.Models.Models.AnimeScrapped
 {
     public class AnimePersonalizedRecommendationData
     {
-        [JsonProperty("id")]
+        [JsonPropertyName("id")]
         public int Id { get; set; }
-        [JsonProperty("title")]
+        [JsonPropertyName("title")]
         public string Title { get; set; }
-        [JsonProperty("path")]
+        [JsonPropertyName("path")]
         public string Url { get; set; }
-        [JsonProperty("image")]
+        [JsonPropertyName("image")]
         public string ImgUrl { get; set; }
-        [JsonProperty("bundle")]
+        [JsonPropertyName("bundle")]
         public string Bundle { get; set; }
     }
 }

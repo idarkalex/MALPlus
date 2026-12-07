@@ -16,7 +16,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
     <Grid>
         <!-- Loading -->
         <Grid IsVisible="{Binding LoadingVisibility}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -29,7 +29,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
             <Grid Grid.Row="0" BackgroundColor="{DynamicResource EmSheet}" Padding="12,12" ColumnDefinitions="Auto,*,Auto">
                 <Button Grid.Column="0" Text="←" Clicked="OnBackToList"
                         FontFamily="InterBold" FontSize="18" BackgroundColor="Transparent"
-                        TextColor="{StaticResource EmAccent}" Padding="8,0" />
+                        TextColor="{DynamicResource EmAccent}" Padding="8,0" />
                 <Label Grid.Column="1" Text="{Binding PendingArticle.Title}"
                        FontFamily="InterBold" FontSize="14" TextColor="{StaticResource BrushText}"
                        VerticalOptions="Center" MaxLines="2" LineBreakMode="TailTruncation"
@@ -37,7 +37,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                 <Button Grid.Column="2" Text="↗" Clicked="OnShareClicked"
                         CommandParameter="{Binding PendingArticle}"
                         FontFamily="InterBold" FontSize="18" BackgroundColor="Transparent"
-                        TextColor="{StaticResource EmAccent}" Padding="8,0" />
+                        TextColor="{DynamicResource EmAccent}" Padding="8,0" />
             </Grid>
             <WebView Grid.Row="1" x:Name="ArticleWebView" />
         </Grid>
@@ -98,7 +98,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                                LineBreakMode="TailTruncation" />
                                         <HorizontalStackLayout Spacing="6">
                                             <Label Text="{Binding Source}" FontFamily="Inter" FontSize="10"
-                                                   TextColor="{StaticResource EmAccent}" />
+                                                   TextColor="{DynamicResource EmAccent}" />
                                             <!-- The editor name was often blank or just said "ANN" here,
                                                  so the slot carries the publication date instead and
                                                  disappears when there is none. -->

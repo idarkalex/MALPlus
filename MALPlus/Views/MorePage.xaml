@@ -14,7 +14,7 @@
             <Style x:Key="SectionAccent" TargetType="BoxView">
                 <Setter Property="WidthRequest" Value="3" />
                 <Setter Property="HeightRequest" Value="14" />
-                <Setter Property="Color" Value="{StaticResource EmAccent}" />
+                <Setter Property="Color" Value="{DynamicResource EmAccent}" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
             <Style x:Key="SectionLabel" TargetType="Label">
@@ -45,7 +45,7 @@
             <Style x:Key="RowFaIcon" TargetType="Label">
                 <Setter Property="FontFamily" Value="FontAwesome" />
                 <Setter Property="FontSize" Value="15" />
-                <Setter Property="TextColor" Value="{StaticResource EmAccent}" />
+                <Setter Property="TextColor" Value="{DynamicResource EmAccent}" />
                 <Setter Property="HorizontalOptions" Value="Center" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>

@@ -123,7 +123,7 @@
         </CollectionView>
 
             <!-- Over the list, centred, so neither of them ever takes space away from it. -->
-            <ActivityIndicator x:Name="Busy" IsRunning="False" Color="#0066FF"
+            <ActivityIndicator x:Name="Busy" IsRunning="False" Color="{DynamicResource EmAccent}"
                                VerticalOptions="Center" HorizontalOptions="Center" />
             <Label x:Name="EmptyLabel" Text="Nothing for this season." IsVisible="False"
                    FontFamily="Inter" FontSize="13" TextColor="#80FFFFFF"
@@ -145,11 +145,6 @@
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer />
             </Grid.GestureRecognizers>
-            <controls:NativeVideoView x:Name="DirectVideoPlayer"
-                                      VerticalOptions="Fill" HorizontalOptions="Fill"
-                                      IsVisible="False" PlayFailed="OnDirectVideoFailed"
-                                      ControllerVisibilityChanged="OnDirectControllerVisibilityChanged"
-                                      ZIndex="1" />
             <HorizontalStackLayout x:Name="OverlayControls" HorizontalOptions="Start" VerticalOptions="Start" Margin="12,24,0,0"
                                    Spacing="8" ZIndex="50">
                 <Grid x:Name="CloseButton" WidthRequest="40" HeightRequest="40"

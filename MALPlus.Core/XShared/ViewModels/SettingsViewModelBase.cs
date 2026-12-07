@@ -14,7 +14,6 @@ using MALPlus.XShared.Comm;
 using MALPlus.XShared.Comm.Profile;
 using MALPlus.XShared.Delegates;
 using MALPlus.XShared.Utils;
-using Newtonsoft.Json;
 using Settings = MALPlus.XShared.Utils.Settings;
 
 namespace MALPlus.XShared.ViewModels
@@ -1064,7 +1063,15 @@ protected ICommand _requestNavigationCommand;
         {
             "Midnight Blue",
             "Dark AMOLED",
-            "Real Dark AMOLED"
+            "Real Dark AMOLED",
+            "AMOLED Crimson",
+            "Crimson Night",
+            "Emerald Forest",
+            "Violet Dusk",
+            "Sakura Night",
+            "Amber Obsidian",
+            "Cyber Cyan",
+            "Nordic Slate"
         };
 
         public int AppThemeIndex

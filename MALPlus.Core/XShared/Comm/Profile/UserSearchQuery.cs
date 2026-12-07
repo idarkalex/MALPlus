@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 using HtmlAgilityPack;
 using MALPlus.Models.Models.ApiResponses;
 using MALPlus.Models.Models.MalSpecific;
-using Newtonsoft.Json;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.Comm.Profile
 {
@@ -185,7 +186,7 @@ namespace MALPlus.XShared.Comm.Profile
                 if (string.IsNullOrWhiteSpace(json))
                     return list;
 
-                var resp = JsonConvert.DeserializeObject<SearchEverywhereResponse>(json);
+                var resp = JsonSerializer.Deserialize<SearchEverywhereResponse>(json, AppJson.Options);
                 var items = resp?.Categories?.FirstOrDefault()?.Items;
                 if (items == null)
                     return list;

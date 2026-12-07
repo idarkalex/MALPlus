@@ -53,7 +53,7 @@
         <Grid Grid.Row="2" Grid.RowSpan="2" IsVisible="{Binding CalendarBuildingVisibility}"
               BackgroundColor="{DynamicResource EmBackground}" VerticalOptions="Fill" HorizontalOptions="Fill">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                    WidthRequest="36" HeightRequest="36" />
                 <Label Text="Building calendar..." FontFamily="Inter" FontSize="13"
                        TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />

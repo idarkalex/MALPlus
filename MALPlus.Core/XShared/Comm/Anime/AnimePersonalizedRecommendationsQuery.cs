@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -9,7 +10,6 @@ using MALPlus.Models.Models.AnimeScrapped;
 using MALPlus.XShared.Comm.MagicalRawQueries;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.Comm.Anime
 {
@@ -84,7 +84,7 @@ namespace MALPlus.XShared.Comm.Anime
                 await (await client.GetAsync(
                         $"https://myanimelist.net/auto_recommendation/personalized_suggestions.json?placement={(_anime ? _animePlacement : _mangaPlacement)}"))
                     .Content.ReadAsStringAsync();
-            var data =  JsonConvert.DeserializeObject<List<AnimePersonalizedRecommendationData>>(raw) ?? new List<AnimePersonalizedRecommendationData>();
+            var data =  JsonSerializer.Deserialize<List<AnimePersonalizedRecommendationData>>(raw, AppJson.Options) ?? new List<AnimePersonalizedRecommendationData>();
 
             await DataCache.SaveData(data, "personalized_suggestions", _anime ? "Anime" : "Manga");
 

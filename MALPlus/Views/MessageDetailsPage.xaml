@@ -13,7 +13,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
 
     <Grid>
         <Grid IsVisible="{Binding LoadingVisibility}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -50,7 +50,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                 <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
                                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <Label Grid.Column="0" Text="{Binding Sender}" FontFamily="InterBold" FontSize="13"
-                                               TextColor="{StaticResource EmAccent}" />
+                                               TextColor="{DynamicResource EmAccent}" />
                                         <Label Grid.Column="1" Text="{Binding Date}" FontFamily="Inter" FontSize="11"
                                                TextColor="#80FFFFFF" />
                                     </Grid>
@@ -91,7 +91,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                     <Button Grid.Row="1" Text="Send" Command="{Binding SendMessageCommand}"
                             HorizontalOptions="End" Margin="0,8,0,0"
                             FontFamily="InterSemiBold" FontSize="12"
-                            BackgroundColor="#0066FF" TextColor="White"
+                            BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                             CornerRadius="8" HeightRequest="32" Padding="12,0" />
                 </Grid>
             </Grid>

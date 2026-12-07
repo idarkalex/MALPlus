@@ -68,7 +68,6 @@ namespace MALPlus.Models.Models.AnimeScrapped
             return false;
         }
 
-        [Newtonsoft.Json.JsonIgnore]
         [JsonIgnore]
         public bool IsExpanded
         {
@@ -84,15 +83,12 @@ namespace MALPlus.Models.Models.AnimeScrapped
             }
         }
 
-        [Newtonsoft.Json.JsonIgnore]
         [JsonIgnore]
         public int ReviewMaxLines => IsExpanded ? 10000 : ReviewCollapsedLines;
 
-        [Newtonsoft.Json.JsonIgnore]
         [JsonIgnore]
         public string ReviewToggleText => IsExpanded ? "Show less" : "Show more";
 
-        [Newtonsoft.Json.JsonIgnore]
         [JsonIgnore]
         public bool ReviewToggleVisible => ShouldShowReviewToggle(Review);
 

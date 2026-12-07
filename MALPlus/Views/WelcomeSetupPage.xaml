@@ -15,7 +15,7 @@
             <Style x:Key="SetupSectionAccent" TargetType="BoxView">
                 <Setter Property="WidthRequest" Value="3" />
                 <Setter Property="HeightRequest" Value="13" />
-                <Setter Property="Color" Value="{StaticResource EmAccent}" />
+                <Setter Property="Color" Value="{DynamicResource EmAccent}" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
             <Style x:Key="SetupSectionLabel" TargetType="Label">
@@ -45,7 +45,7 @@
                 <Setter Property="Margin" Value="16,0" />
             </Style>
             <Style TargetType="Switch">
-                <Setter Property="OnColor" Value="{StaticResource EmAccent}" />
+                <Setter Property="OnColor" Value="{DynamicResource EmAccent}" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
         </ResourceDictionary>

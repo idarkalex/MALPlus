@@ -56,7 +56,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("history", typeof(HistoryPage));
         Routing.RegisterRoute("feeds", typeof(FeedsPage));
         Routing.RegisterRoute("friends", typeof(FriendsPage));
-        Routing.RegisterRoute("wallpapers", typeof(WallpapersPage));
         Routing.RegisterRoute("messaging", typeof(MessagingPage));
         Routing.RegisterRoute("messagedetails", typeof(MessageDetailsPage));
         Routing.RegisterRoute("clubs", typeof(ClubsIndexPage));

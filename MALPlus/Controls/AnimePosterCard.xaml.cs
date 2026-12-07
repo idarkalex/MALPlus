@@ -13,8 +13,8 @@ namespace MALPlus.Controls;
 public partial class AnimePosterCard : ContentView
 {
     private static readonly StringToImageSourceConverter PosterImageConverter = new();
-    private static readonly Color QuickPlusBgColor = Color.FromArgb("#0066FF");
-    private static readonly Color QuickMinusBgColor = Color.FromArgb("#15293D");
+    private static Color QuickPlusBgColor => Services.ThemeService.CurrentAccent;
+    private static Color QuickMinusBgColor => Services.ThemeService.CurrentChipBg;
     private static readonly CornerRadius QuickTopLeftCorner = new(8, 0, 0, 0);
     private static readonly CornerRadius QuickZeroCorner = new(0);
 

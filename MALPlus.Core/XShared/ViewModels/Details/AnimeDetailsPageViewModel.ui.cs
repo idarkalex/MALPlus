@@ -898,14 +898,6 @@ set
                    LoadingVideosVisibility = false;
                }));
 
-        private ICommand _navigateWallpapersPage;
-
-        public ICommand NavigateWallpapersPage
-            => _navigateWallpapersPage ?? (_navigateWallpapersPage = new RelayCommand(() =>
-               {
-                   ViewModelLocator.GeneralMain.Navigate(PageIndex.PageWallpapers,new WallpaperPageNavigationArgs {Query = _animeItemReference.Title});
-               }));
-
         private ICommand _setRewatchingCountCommand;
 
         public ICommand SetRewatchingCountCommand

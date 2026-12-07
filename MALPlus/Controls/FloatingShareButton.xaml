@@ -6,7 +6,7 @@
              Opacity="0"
              InputTransparent="False">
     <Border StrokeShape="RoundRectangle 20"
-            BackgroundColor="#0066FF"
+            BackgroundColor="{DynamicResource EmAccent}"
             Stroke="Transparent"
             Padding="0"
             HeightRequest="40"
@@ -18,7 +18,7 @@
         </Border.Shadow>
         <Grid ColumnDefinitions="Auto,1,Auto" VerticalOptions="Center" InputTransparent="False">
             <HorizontalStackLayout Grid.Column="0" Spacing="8" VerticalOptions="Center"
-                                   Padding="14,0,10,0" HeightRequest="40" BackgroundColor="#0066FF" InputTransparent="False">
+                                   Padding="14,0,10,0" HeightRequest="40" BackgroundColor="{DynamicResource EmAccent}" InputTransparent="False">
                 <HorizontalStackLayout.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnShareTapped" />
                 </HorizontalStackLayout.GestureRecognizers>
@@ -32,7 +32,7 @@
                      VerticalOptions="Center" Margin="2,0" InputTransparent="True" />
 
             <Border Grid.Column="2" WidthRequest="36" HeightRequest="40" StrokeShape="RoundRectangle 0 20 20 0"
-                    BackgroundColor="#0066FF" Stroke="Transparent" Padding="0" VerticalOptions="Center" InputTransparent="False">
+                    BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent" Padding="0" VerticalOptions="Center" InputTransparent="False">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnDismissTapped" />
                 </Border.GestureRecognizers>

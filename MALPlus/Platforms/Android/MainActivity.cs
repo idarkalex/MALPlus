@@ -8,7 +8,7 @@ using Microsoft.Maui;
 
 namespace MALPlus;
 
-[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = false, Exported = true, LaunchMode = LaunchMode.SingleTop,
+[Activity(Theme = "@style/Maui.SplashTheme.Midnight", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop,
     ScreenOrientation = ScreenOrientation.Portrait,
     WindowSoftInputMode = SoftInput.AdjustNothing,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
@@ -149,7 +149,7 @@ public class MainActivity : MauiAppCompatActivity
             {
                 var idx = rawTheme.IndexOf(':');
                 var val = idx >= 0 ? rawTheme.Substring(idx + 1) : rawTheme;
-                if (int.TryParse(val, out var themeId) && (themeId == 1 || themeId == 2))
+                if (int.TryParse(val, out var themeId) && (themeId == 1 || themeId == 2 || themeId == 3))
                     return true;
             }
             var rawAmoled = global::Microsoft.Maui.Storage.Preferences.Default.Get("DarkThemeAmoled", (string)null);
@@ -169,46 +169,26 @@ public class MainActivity : MauiAppCompatActivity
 
     private static global::Android.Graphics.Color ResolveSavedBackgroundColor()
     {
+        try
+        {
+            var rawTheme = global::Microsoft.Maui.Storage.Preferences.Default.Get("AppTheme", (string)null);
+            if (!string.IsNullOrEmpty(rawTheme))
+            {
+                var idx = rawTheme.IndexOf(':');
+                var val = idx >= 0 ? rawTheme.Substring(idx + 1) : rawTheme;
+                if (int.TryParse(val, out var themeId))
+                {
+                    var bg = MALPlus.Services.ThemeService.GetPalette(themeId).Background;
+                    return new global::Android.Graphics.Color(
+                        (int)(bg.Red * 255), (int)(bg.Green * 255), (int)(bg.Blue * 255), (int)(bg.Alpha * 255));
+                }
+            }
+        }
+        catch { }
+
         return IsSavedThemeBlack()
             ? new global::Android.Graphics.Color(0, 0, 0, 255)
             : new global::Android.Graphics.Color(5, 21, 34, 255);
-    }
-
-    internal static void SyncLauncherSplashActivity(global::Android.Content.Context context, bool isBlack)
-    {
-        try
-        {
-            var pm = context?.PackageManager;
-            var pkg = context?.PackageName;
-            if (pm == null || string.IsNullOrEmpty(pkg))
-                return;
-
-            var midnight = new ComponentName(pkg, pkg + ".SplashMidnightActivity");
-            var amoled = new ComponentName(pkg, pkg + ".SplashAmoledActivity");
-
-            var wantMidnight = isBlack ? ComponentEnabledState.Disabled : ComponentEnabledState.Enabled;
-            var wantAmoled = isBlack ? ComponentEnabledState.Enabled : ComponentEnabledState.Disabled;
-
-            // Enable target activity first so the package never has zero LAUNCHER components.
-            if (isBlack)
-            {
-                if (pm.GetComponentEnabledSetting(amoled) != wantAmoled)
-                    pm.SetComponentEnabledSetting(amoled, wantAmoled, ComponentEnableOption.DontKillApp);
-                if (pm.GetComponentEnabledSetting(midnight) != wantMidnight)
-                    pm.SetComponentEnabledSetting(midnight, wantMidnight, ComponentEnableOption.DontKillApp);
-            }
-            else
-            {
-                if (pm.GetComponentEnabledSetting(midnight) != wantMidnight)
-                    pm.SetComponentEnabledSetting(midnight, wantMidnight, ComponentEnableOption.DontKillApp);
-                if (pm.GetComponentEnabledSetting(amoled) != wantAmoled)
-                    pm.SetComponentEnabledSetting(amoled, wantAmoled, ComponentEnableOption.DontKillApp);
-            }
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPLUS", "SyncLauncherSplashActivity failed: " + ex.Message);
-        }
     }
 
     protected override void OnCreate(Bundle savedInstanceState)
@@ -226,7 +206,6 @@ public class MainActivity : MauiAppCompatActivity
         catch { }
         base.OnCreate(savedInstanceState);
         Instance = this;
-        SyncLauncherSplashActivity(this, isBlack);
         try
         {
             Window?.DecorView?.SetBackgroundColor(initialBg);
@@ -373,7 +352,6 @@ public class MainActivity : MauiAppCompatActivity
                 (int)(bg.Red * 255), (int)(bg.Green * 255), (int)(bg.Blue * 255), (int)(bg.Alpha * 255));
             Instance?.Window?.SetNavigationBarColor(navColor);
             Instance?.Window?.DecorView?.SetBackgroundColor(bgColor);
-            SyncLauncherSplashActivity(Instance ?? global::Android.App.Application.Context, isAmoled);
         }
         catch (Exception ex)
         {
@@ -721,31 +699,3 @@ public override void HandleOnBackPressed()
             });
         }
     }
-
-[Activity(
-    Name = "com.idarkalex.malplus.SplashMidnightActivity",
-    Theme = "@style/Maui.SplashTheme.Midnight",
-    MainLauncher = true,
-    Enabled = true,
-    Exported = true,
-    LaunchMode = LaunchMode.SingleTop,
-    ScreenOrientation = ScreenOrientation.Portrait,
-    WindowSoftInputMode = SoftInput.AdjustNothing,
-    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
-public class SplashMidnightActivity : MainActivity
-{
-}
-
-[Activity(
-    Name = "com.idarkalex.malplus.SplashAmoledActivity",
-    Theme = "@style/Maui.SplashTheme.Amoled",
-    MainLauncher = true,
-    Enabled = false,
-    Exported = true,
-    LaunchMode = LaunchMode.SingleTop,
-    ScreenOrientation = ScreenOrientation.Portrait,
-    WindowSoftInputMode = SoftInput.AdjustNothing,
-    ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
-public class SplashAmoledActivity : MainActivity
-{
-}

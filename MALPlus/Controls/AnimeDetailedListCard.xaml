@@ -66,7 +66,7 @@
                     <Border Padding="7,2"
                             Margin="0,0,5,3"
                             StrokeShape="RoundRectangle 6"
-                            BackgroundColor="#0066FF"
+                            BackgroundColor="{DynamicResource EmAccent}"
                             Stroke="Transparent"
                             IsVisible="{Binding HasAnyScore}">
                         <HorizontalStackLayout Spacing="5" VerticalOptions="Center">
@@ -178,7 +178,7 @@
                         </HorizontalStackLayout>
                     </Border>
 
-                    <Border BackgroundColor="#0066FF"
+                    <Border BackgroundColor="{DynamicResource EmAccent}"
                             Stroke="Transparent"
                             StrokeThickness="0"
                             StrokeShape="RoundRectangle 7"
@@ -246,7 +246,7 @@
                         WidthRequest="44"
                         HeightRequest="44"
                         Padding="0"
-                        BackgroundColor="#0066FF"
+                        BackgroundColor="{DynamicResource EmAccent}"
                         StrokeThickness="0"
                         HorizontalOptions="End">
                     <Border.StrokeShape>

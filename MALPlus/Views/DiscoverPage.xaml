@@ -357,7 +357,7 @@
         </ScrollView>
 
         <!-- Floating ActivityIndicator in top-right corner, non-blocking touch target -->
-        <ActivityIndicator x:Name="HeaderSpinner" Color="{StaticResource EmAccent}"
+        <ActivityIndicator x:Name="HeaderSpinner" Color="{DynamicResource EmAccent}"
                            WidthRequest="22" HeightRequest="22" IsRunning="False"
                            HorizontalOptions="End" VerticalOptions="Start"
                            Margin="0,8,16,0" ZIndex="10" InputTransparent="True" />

@@ -45,7 +45,7 @@
         <Grid IsVisible="{Binding LoadingVisibility}" BackgroundColor="{DynamicResource EmBackground}"
               VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                    WidthRequest="36" HeightRequest="36" />
                 <Label Text="Loading profile..." FontFamily="Inter" FontSize="13"
                        TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
@@ -56,7 +56,7 @@
         <VerticalStackLayout IsVisible="{Binding LoadErrorVisibility}" ZIndex="98"
                              HorizontalOptions="Center" VerticalOptions="Center" Spacing="10" Padding="32">
             <Label Text="Could not load this profile" FontFamily="InterBold" FontSize="17"
-                   TextColor="{StaticResource EmAccent}" HorizontalOptions="Center" />
+                   TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
             <Label Text="The user may not exist, or their profile is private." FontFamily="Inter"
                    FontSize="13" TextColor="#B3FFFFFF" HorizontalOptions="Center" HorizontalTextAlignment="Center" />
             <Button Text="Go back" Clicked="OnBackClicked" Margin="0,12,0,0"
@@ -78,7 +78,7 @@
                             <!-- Avatar -->
                             <Border Grid.Column="0" WidthRequest="72" HeightRequest="72"
                                     StrokeShape="RoundRectangle 36"
-                                    Stroke="{StaticResource EmAccent}" StrokeThickness="2"
+                                    Stroke="{DynamicResource EmAccent}" StrokeThickness="2"
                                     BackgroundColor="{DynamicResource EmBackground}">
                                 <!-- Default accounts have no image URL, so the glyph underneath
                                      is what makes the avatar read as a person instead of a hole. -->
@@ -101,7 +101,7 @@
                                             StrokeShape="RoundRectangle 6" Padding="8,3"
                                             IsVisible="{Binding CurrentData.AnimeCompleted, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                                         <Label Text="{Binding CurrentData.AnimeCompleted, StringFormat='{0} anime'}"
-                                               FontFamily="InterSemiBold" FontSize="11" TextColor="{StaticResource EmAccent}" />
+                                               FontFamily="InterSemiBold" FontSize="11" TextColor="{DynamicResource EmAccent}" />
                                     </Border>
                                     <Border BackgroundColor="{DynamicResource TabChipInactiveBg}" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 6" Padding="8,3"
@@ -141,7 +141,7 @@
                             </VerticalStackLayout>
                             <Button Grid.Column="1" Text="Add friend" Clicked="OnAddFriendClicked"
                                     FontFamily="InterSemiBold" FontSize="13"
-                                    BackgroundColor="{StaticResource EmAccent}" TextColor="White"
+                                    BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                                     BorderWidth="0" CornerRadius="10" Padding="14,8" />
                         </Grid>
                     </Border>
@@ -518,7 +518,7 @@
                                         <Border Grid.Column="1" BackgroundColor="{DynamicResource TabChipInactiveBg}" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 6" Padding="8,2">
                                             <Label Text="{Binding CurrentData.AnimeTotal, StringFormat='{0} total'}"
-                                                   FontFamily="InterSemiBold" FontSize="11" TextColor="{StaticResource EmAccent}" />
+                                                   FontFamily="InterSemiBold" FontSize="11" TextColor="{DynamicResource EmAccent}" />
                                         </Border>
                                     </Grid>
 
@@ -618,7 +618,7 @@
                                                 StrokeShape="RoundRectangle 8" Padding="12">
                                             <VerticalStackLayout Spacing="2">
                                                 <Label Text="{Binding CurrentData.AnimeMeanShort, FallbackValue='0.0'}"
-                                                       FontFamily="InterBold" FontSize="20" TextColor="{StaticResource EmAccent}" />
+                                                       FontFamily="InterBold" FontSize="20" TextColor="{DynamicResource EmAccent}" />
                                                 <Label Text="Mean anime score" FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}" />
                                             </VerticalStackLayout>
                                         </Border>

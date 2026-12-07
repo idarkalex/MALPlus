@@ -14,6 +14,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
     private string _itemsJson;
     private string _headerText;
     private WebView _videoWebView;
+    private VideoOverlayController _player;
     private DiscoveryItem _heroItem;
 
     public ObservableCollection<DiscoveryItem> Results { get; } = new();
@@ -56,6 +57,8 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
         // poster with no TV chip and no "on your list" state, because that item carries neither.
         ResultsList.ItemsSource = Cards;
         BindingContext = this;
+        _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls);
+        _player.Attach();
     }
 
     /// <summary>
@@ -201,31 +204,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
         }
     }
 
-    private void PlayTheme(string url)
-    {
-        try
-        {
-            var webView = EnsureVideoWebView();
-            VideoOverlay.IsVisible = true;
-            VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
-            VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
-            OrientationPolicy.SetVideoActive(true);
-            VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
-            // Opening in portrait too: the bars are visible and reserve space of their own.
-            VideoOverlayInsets.Apply(OverlayControls, null);
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            VideoWebViewHelper.LoadSource(webView, url);
-VideoWebViewHelper.BackHandler = OnVideoBackPressed;
-              // Registered here rather than once at startup: OnBackPressedDispatcher runs the most
-              // recently added callback first and the Shell adds its own after
-              // MainActivity.OnCreate, so a callback added back then never sees the press.
-              MainActivity.ArmVideoBackCallback();
-          }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Discover", "theme play: " + ex.GetType().Name);
-        }
-    }
+    private void PlayTheme(string url) => _player.Play(url);
 
     private WebView EnsureVideoWebView()
     {
@@ -258,46 +237,19 @@ VideoWebViewHelper.BackHandler = OnVideoBackPressed;
     }
 
 
-    private void OnCloseVideo(object sender, EventArgs e)
-    {
-        try
-        {
-            if (FullscreenVideo.IsActive)
-            {
-                if (VideoWebViewHelper.TryExitCustomView())
-                    return;
-                FullscreenVideo.Exit();
-                return;
-            }
-
-            OrientationPolicy.SetVideoActive(false);
-            VideoWebViewHelper.ActivePlatformWebView = null;
-            // Leaving full screen belongs to closing: an overlay that went away while the activity
-            // was still landscape left the whole app sideways.
-            FullscreenVideo.Exit();
-            VideoWebViewHelper.BackHandler = null;
-              MainActivity.DisarmVideoBackCallback();
-              // Source = null on its own leaves the media element running, so the overlay went away
-              // and the audio carried on.
-              if (_videoWebView != null)
-                  VideoWebViewHelper.StopMediaAndClear(_videoWebView);
-            VideoOverlay.IsVisible = false;
-        }
-        catch
-        {
-        }
-    }
+    private void OnCloseVideo(object sender, EventArgs e) => _player.Close();
 
     /// <summary>
     ///     Back gesture while the overlay is up: it closes the video and stays on the results list
     ///     instead of popping the page.
     /// </summary>
-    private bool OnVideoBackPressed()
+    private bool OnVideoBackPressed() => _player.HandleBack();
+
+    protected override void OnDisappearing()
     {
-        if (VideoOverlay == null || !VideoOverlay.IsVisible)
-            return false;
-        OnCloseVideo(this, EventArgs.Empty);
-        return true;
+        base.OnDisappearing();
+        _player.Stop();
+        _player.Dispose();
     }
 
     private async void OnClose(object sender, EventArgs e)

@@ -16,7 +16,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
 
     <Grid>
         <Grid IsVisible="{Binding LoadingVisibility, FallbackValue=false}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -27,7 +27,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                        TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                 <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
                 <Button Grid.Column="2" Text="✚" Clicked="OnComposeClicked"
-                        FontFamily="InterBold" FontSize="20" BackgroundColor="#0066FF" TextColor="White"
+                        FontFamily="InterBold" FontSize="20" BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                         CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
             </Grid>
 
@@ -70,7 +70,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                                TextColor="#80FFFFFF" />
                                     </Grid>
                                     <Label Grid.Row="1" Text="{Binding Target, StringFormat='From: {0}'}" FontFamily="Inter" FontSize="12"
-                                           TextColor="{StaticResource EmAccent}" />
+                                           TextColor="{DynamicResource EmAccent}" />
                                     <Label Grid.Row="2" Text="{Binding Content}" FontFamily="Inter" FontSize="12"
                                            TextColor="#C0FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
                                 </Grid>
@@ -106,7 +106,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                                TextColor="#80FFFFFF" />
                                     </Grid>
                                     <Label Grid.Row="1" Text="{Binding Target, StringFormat='To: {0}'}" FontFamily="Inter" FontSize="12"
-                                           TextColor="{StaticResource EmAccent}" />
+                                           TextColor="{DynamicResource EmAccent}" />
                                     <Label Grid.Row="2" Text="{Binding Content}" FontFamily="Inter" FontSize="12"
                                            TextColor="#C0FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
                                 </Grid>

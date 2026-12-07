@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
@@ -12,7 +12,7 @@
 
     <Grid>
         <Grid IsVisible="{Binding LoadingTopic}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -52,7 +52,7 @@
                         IsEnabled="{Binding CanReply}"
                         Clicked="OnOpenReplyPageTapped"
                         FontFamily="InterSemiBold" FontSize="14"
-                        BackgroundColor="#0066FF" TextColor="White"
+                        BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                         CornerRadius="8" HeightRequest="42" />
 
                 <HorizontalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
@@ -74,7 +74,7 @@
                         </Border.GestureRecognizers>
                         <Label Text="{Binding PageText}" FontFamily="InterSemiBold" FontSize="12"
                                InputTransparent="True"
-                               TextColor="{StaticResource EmAccent}" VerticalOptions="Center" HorizontalOptions="Center" />
+                               TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" HorizontalOptions="Center" />
                     </Border>
 
                     <Border StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"
@@ -112,11 +112,11 @@
                             <Button Text="List" Clicked="OnInsertListTapped" Margin="2" />
                             <Button Text="Color" Clicked="OnInsertColorTapped" Margin="2" />
                         </FlexLayout>
-                        <Button Text="Preview" Clicked="OnReplyOverlayPreviewTapped" BackgroundColor="Transparent" TextColor="{StaticResource EmAccent}" />
+                        <Button Text="Preview" Clicked="OnReplyOverlayPreviewTapped" BackgroundColor="Transparent" TextColor="{DynamicResource EmAccent}" />
                         <WebView x:Name="ReplyOverlayPreview" HeightRequest="180" IsVisible="False" BackgroundColor="Transparent" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Text="Cancel" Clicked="OnHideReplyOverlayTapped" BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="{StaticResource BrushText}" />
-                            <Button Grid.Column="1" Text="Post Reply" Clicked="OnSendReplyOverlayTapped" BackgroundColor="#0066FF" TextColor="White" />
+                            <Button Grid.Column="1" Text="Post Reply" Clicked="OnSendReplyOverlayTapped" BackgroundColor="{DynamicResource EmAccent}" TextColor="White" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>

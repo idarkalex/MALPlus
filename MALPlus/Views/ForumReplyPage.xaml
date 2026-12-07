@@ -13,7 +13,7 @@
         <ScrollView Grid.Row="1" Padding="16,12,16,18">
             <VerticalStackLayout Spacing="12">
                 <Label Text="{Binding CurrentTopicData.Title}" FontFamily="InterSemiBold"
-                       FontSize="13" TextColor="{StaticResource EmAccent}" />
+                       FontSize="13" TextColor="{DynamicResource EmAccent}" />
                 <Editor Text="{Binding ReplyMessage, Mode=TwoWay}"
                         Placeholder="Write a reply (BBCode supported)..."
                         FontFamily="Inter" FontSize="13" HeightRequest="220"
@@ -21,7 +21,7 @@
                         PlaceholderColor="#80FFFFFF" AutoSize="Disabled" />
                 <Button Text="Post Reply" Clicked="OnPostReplyTapped"
                         FontFamily="InterSemiBold" FontSize="14"
-                        BackgroundColor="#0066FF" TextColor="White"
+                        BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                         CornerRadius="8" HeightRequest="42" />
             </VerticalStackLayout>
         </ScrollView>

@@ -90,7 +90,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                     </Grid>
 
                                     <Label Grid.Row="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="14"
-                                           TextColor="{StaticResource EmAccent}" MaxLines="2"
+                                           TextColor="{DynamicResource EmAccent}" MaxLines="2"
                                            LineBreakMode="TailTruncation" />
 
                                     <Label Grid.Row="2" Text="{Binding Description}" FontFamily="Inter" FontSize="12"

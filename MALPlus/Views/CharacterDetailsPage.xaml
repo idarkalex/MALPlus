@@ -62,7 +62,7 @@
                                             StrokeShape="RoundRectangle 6">
                                         <Border.Triggers>
                                             <DataTrigger TargetType="Border" Binding="{Binding Kind}" Value="1">
-                                                <Setter Property="BackgroundColor" Value="#0066FF" />
+                                                <Setter Property="BackgroundColor" Value="{DynamicResource EmAccent}" />
                                                 <Setter Property="StrokeThickness" Value="0" />
                                             </DataTrigger>
                                         </Border.Triggers>
@@ -99,7 +99,7 @@
 
         <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                    WidthRequest="40" HeightRequest="40" />
                 <Label Text="Loading..." FontFamily="Inter" FontSize="12"
                        TextColor="{StaticResource BrushText}" HorizontalOptions="Center" />
@@ -134,7 +134,7 @@
                         <Label Text="{Binding Data.Name}" FontFamily="InterBold" FontSize="22"
                                TextColor="{StaticResource BrushText}" MaxLines="3" LineBreakMode="TailTruncation" />
                         <HorizontalStackLayout Spacing="7">
-                            <Border Padding="7,2" BackgroundColor="#0066FF" StrokeThickness="0" StrokeShape="RoundRectangle 6">
+                            <Border Padding="7,2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" StrokeShape="RoundRectangle 6">
                                 <Label Text="CHARACTER" FontFamily="InterBold" FontSize="10" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
                             <Border Padding="7,2" BackgroundColor="{DynamicResource TabChipInactiveBg}"
@@ -169,7 +169,7 @@
                                 IsVisible="{Binding HasAboutContent}">
                             <VerticalStackLayout Spacing="8">
                                 <Button Text="{Binding AboutToggleText}" Command="{Binding ToggleAboutCommand}"
-                                        FontFamily="InterSemiBold" FontSize="12" TextColor="#60A5FA"
+                                        FontFamily="InterSemiBold" FontSize="12" TextColor="{DynamicResource EmAccentLight}"
                                         BackgroundColor="Transparent" Padding="0" HorizontalOptions="Start" />
                                 <controls:SpoilerTextView Text="{Binding Data.Content}"
                                                            TextColor="{StaticResource BrushText}"
@@ -183,7 +183,7 @@
                                 IsVisible="{Binding SpoilerButtonVisibility}">
                             <VerticalStackLayout Spacing="8">
                                 <Button Text="{Binding SpoilerToggleText}" Command="{Binding ToggleSpoilerCommand}"
-                                        FontFamily="InterSemiBold" FontSize="12" TextColor="#60A5FA"
+                                        FontFamily="InterSemiBold" FontSize="12" TextColor="{DynamicResource EmAccentLight}"
                                         BackgroundColor="Transparent" Padding="0" HorizontalOptions="Start" />
                                 <Label Text="{Binding Data.SpoilerContent}" IsVisible="{Binding IsSpoilerExpanded}"
                                        FontFamily="Inter" FontSize="13" TextColor="{StaticResource BrushText}"

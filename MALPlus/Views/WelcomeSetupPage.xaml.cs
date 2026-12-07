@@ -404,7 +404,7 @@ public partial class WelcomeSetupPage : ContentPage
             chips.Children.Add(new Border
             {
                 Padding = new Thickness(5, 1),
-                BackgroundColor = Color.FromArgb("#0066FF"),
+                BackgroundColor = ThemeService.CurrentAccent,
                 StrokeThickness = 0,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
                 Content = scoreStack
@@ -497,7 +497,7 @@ public partial class WelcomeSetupPage : ContentPage
                 {
                     WidthRequest = 28,
                     HeightRequest = 28,
-                    BackgroundColor = Color.FromArgb("#0066FF"),
+                    BackgroundColor = ThemeService.CurrentAccent,
                     StrokeThickness = 0,
                     HorizontalOptions = LayoutOptions.End,
                     StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(7, 0, 0, 10) },
@@ -620,7 +620,7 @@ public partial class WelcomeSetupPage : ContentPage
     {
         var theme = Settings.AppTheme;
         var cards = new[] { ThemeCard0, ThemeCard1, ThemeCard2 };
-        var accent = Color.FromArgb("#0066FF");
+        var accent = ThemeService.CurrentAccent;
         var normalBorder = ThemeService.CurrentBorder;
 
         for (int i = 0; i < cards.Length; i++)

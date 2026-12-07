@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.Serialization;
 using System.Threading.Tasks;
 using MALPlus.Models.Models.Favourites;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace MALPlus.Models.Models
 {

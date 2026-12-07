@@ -106,7 +106,7 @@
                 <Button Text="Post Topic" Command="{Binding CreateTopicCommand}"
                         IsEnabled="{Binding IsSendButtonEnabled}"
                         FontFamily="InterSemiBold" FontSize="14"
-                        BackgroundColor="#0066FF" TextColor="White"
+                        BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                         CornerRadius="12" HeightRequest="44" />
             </VerticalStackLayout>
         </ScrollView>

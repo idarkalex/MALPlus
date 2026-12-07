@@ -62,7 +62,7 @@
                 </Border.GestureRecognizers>
                 <Border.Triggers>
                     <DataTrigger TargetType="Border" Binding="{Binding .Selected}" Value="True">
-                        <Setter Property="BackgroundColor" Value="#0066FF" />
+                        <Setter Property="BackgroundColor" Value="{DynamicResource EmAccent}" />
                     </DataTrigger>
                 </Border.Triggers>
                 <Label Text="{Binding .Label}" FontFamily="InterBold" FontSize="11">
@@ -83,7 +83,7 @@
         <DataTemplate x:Key="CategoryHeaderTemplate" x:DataType="search:SearchCategoryItem">
             <HorizontalStackLayout Spacing="8" Margin="0,16,0,4" VerticalOptions="Center">
                 <BoxView WidthRequest="3" HeightRequest="16" CornerRadius="2"
-                         Color="{StaticResource EmAccent}" VerticalOptions="Center" />
+                         Color="{DynamicResource EmAccent}" VerticalOptions="Center" />
                 <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="17"
                        TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
             </HorizontalStackLayout>
@@ -273,7 +273,7 @@
                     </Border>
                     <ImageButton Grid.Column="1" Source="search.png"
                                  Clicked="OnAllSearchClicked"
-                                 BackgroundColor="{StaticResource EmAccent}"
+                                 BackgroundColor="{DynamicResource EmAccent}"
                                  CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
 
@@ -307,7 +307,7 @@
                      staining the results while a search ran. -->
                 <Grid Grid.Row="1" IsVisible="{Binding EverywhereVm.Loading, Source={x:Reference Page}}"
                       VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
-                    <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                    <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                        WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Grid>
             </Grid>
@@ -357,7 +357,7 @@
                     </Border>
                     <ImageButton Grid.Column="1" Source="search.png"
                                  Command="{Binding SearchCommand}"
-                                 BackgroundColor="{StaticResource EmAccent}"
+                                 BackgroundColor="{DynamicResource EmAccent}"
                                  CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
                 <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
@@ -416,7 +416,7 @@
                         <Grid Grid.Row="0" IsVisible="{Binding HasMoreCatalogue, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
                               HeightRequest="40" BackgroundColor="{DynamicResource EmSheet}">
                             <ActivityIndicator IsRunning="{Binding IsLoadingMoreCatalogue}"
-                                               Color="{StaticResource EmAccent}" HorizontalOptions="Center" VerticalOptions="Center" />
+                                               Color="{DynamicResource EmAccent}" HorizontalOptions="Center" VerticalOptions="Center" />
                             <Label Text="Loading more..."
                                    FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
                                    HorizontalOptions="Center" VerticalOptions="Center"
@@ -525,7 +525,7 @@
                     </Border>
                     <ImageButton Grid.Column="1" Source="search.png"
                                  Clicked="OnCharacterSearchClicked"
-                                 BackgroundColor="{StaticResource EmAccent}"
+                                 BackgroundColor="{DynamicResource EmAccent}"
                                  CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
                 <CollectionView Grid.Row="1" ItemsSource="{Binding CharacterResults, Source={x:Reference Page}}"
@@ -744,7 +744,7 @@
                     </Border>
                     <ImageButton Grid.Column="1" Source="search.png"
                                  Clicked="OnUserSearchClicked"
-                                 BackgroundColor="{StaticResource EmAccent}"
+                                 BackgroundColor="{DynamicResource EmAccent}"
                                  CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                 </Grid>
 
@@ -804,7 +804,7 @@
 
                 <Grid Grid.Row="1" IsVisible="{Binding UsersLoading}"
                       VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
-                    <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                    <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                        WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Grid>
             </Grid>
@@ -814,7 +814,7 @@
              the grid in a dark blue box. -->
         <Grid IsVisible="{Binding Loading}"
               Grid.Row="1" VerticalOptions="Fill" HorizontalOptions="Fill" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
     </Grid>

@@ -18,7 +18,7 @@
             <Style x:Key="SectionAccent" TargetType="BoxView">
                 <Setter Property="WidthRequest" Value="3" />
                 <Setter Property="HeightRequest" Value="14" />
-                <Setter Property="Color" Value="{StaticResource EmAccent}" />
+                <Setter Property="Color" Value="{DynamicResource EmAccent}" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
             <Style x:Key="SectionLabel" TargetType="Label">
@@ -98,7 +98,7 @@
 
             <!-- Interruptores -->
             <Style TargetType="Switch">
-                <Setter Property="OnColor" Value="{StaticResource EmAccent}" />
+                <Setter Property="OnColor" Value="{DynamicResource EmAccent}" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
 
@@ -130,17 +130,17 @@
 
                 <!-- Featured Quick Visual Customizer Card -->
                 <Border BackgroundColor="{DynamicResource EmSheet}"
-                        Stroke="#660066FF" StrokeThickness="1.5"
+                        Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1.5"
                         StrokeShape="RoundRectangle 14" Padding="14,12" Margin="0,0,0,14">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnOpenVisualSetupClicked" />
                     </Border.GestureRecognizers>
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" InputTransparent="True">
                         <Border Grid.Column="0" WidthRequest="42" HeightRequest="42"
-                                BackgroundColor="#1F0066FF" Stroke="#4D0066FF" StrokeThickness="1"
+                                BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
                                 StrokeShape="RoundRectangle 11" VerticalOptions="Center">
                             <Label Text="&#xf06e;" FontFamily="FontAwesome" FontSize="17"
-                                   TextColor="#60A5FA"
+                                   TextColor="{DynamicResource EmAccentLight}"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -148,9 +148,9 @@
                                 <Label Text="Visual Setup" FontFamily="InterBold" FontSize="15"
                                        TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                                 <Border Padding="6,1" StrokeShape="RoundRectangle 5"
-                                        BackgroundColor="#1F0066FF" StrokeThickness="0" VerticalOptions="Center">
+                                        BackgroundColor="{DynamicResource EmAccentSoft}" StrokeThickness="0" VerticalOptions="Center">
                                     <Label Text="LIVE PREVIEW" FontFamily="InterBold" FontSize="8"
-                                           CharacterSpacing="0.8" TextColor="#60A5FA" />
+                                           CharacterSpacing="0.8" TextColor="{DynamicResource EmAccentLight}" />
                                 </Border>
                             </HorizontalStackLayout>
                             <Label Text="Customize theme, layout, details hero &amp; poster badges live"
@@ -158,7 +158,7 @@
                                    TextColor="{DynamicResource TabChipInactiveText}"
                                    MaxLines="2" LineBreakMode="TailTruncation" />
                         </VerticalStackLayout>
-                        <Border Grid.Column="2" BackgroundColor="#0066FF" StrokeThickness="0"
+                        <Border Grid.Column="2" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
                                 StrokeShape="RoundRectangle 8" HeightRequest="30" Padding="11,0"
                                 VerticalOptions="Center">
                             <Label Text="Open" FontFamily="InterSemiBold" FontSize="12"
@@ -181,7 +181,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf1fc;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -203,7 +203,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf02b;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -225,7 +225,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf02d;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -247,7 +247,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf073;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -269,7 +269,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf1e0;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -291,7 +291,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -319,7 +319,7 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
                                 <Label Text="&#xf05a;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{StaticResource EmAccent}"
+                                       TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -353,10 +353,10 @@
                                 </Border.GestureRecognizers>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" InputTransparent="True">
                                     <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
-                                            BackgroundColor="#1A0066FF" Stroke="#330066FF" StrokeThickness="1"
+                                            BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 8" VerticalOptions="Center">
                                         <Label Text="&#xf022;" FontFamily="FontAwesome" FontSize="14"
-                                               TextColor="{StaticResource EmAccent}"
+                                               TextColor="{DynamicResource EmAccent}"
                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
@@ -428,10 +428,10 @@
                                 </Border.GestureRecognizers>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" InputTransparent="True">
                                     <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
-                                            BackgroundColor="#1A0066FF" Stroke="#330066FF" StrokeThickness="1"
+                                            BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 8" VerticalOptions="Center">
                                         <Label Text="&#xf0e0;" FontFamily="FontAwesome" FontSize="14"
-                                               TextColor="{StaticResource EmAccent}"
+                                               TextColor="{DynamicResource EmAccent}"
                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
@@ -459,7 +459,7 @@
                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                 StrokeShape="RoundRectangle 19" VerticalOptions="Center">
                             <Label Text="&#xf007;" FontFamily="FontAwesome" FontSize="16"
-                                   TextColor="{StaticResource EmAccent}"
+                                   TextColor="{DynamicResource EmAccent}"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
@@ -507,7 +507,7 @@
                         </Border.GestureRecognizers>
                         <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
                             <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="12"
-                                   TextColor="{StaticResource EmAccent}" VerticalOptions="Center" />
+                                   TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
                             <Label Text="Settings" FontFamily="InterSemiBold" FontSize="13"
                                    TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                         </HorizontalStackLayout>

@@ -86,7 +86,7 @@ namespace MALPlus.XShared.Utils
             set
             {
                 ApplicationDataService[nameof(AppTheme)] = value;
-                DarkThemeAmoled = value != 0;
+                DarkThemeAmoled = value == 1 || value == 2 || value == 3;
                 DarkThemeAmoledRealDark = value == 2;
             }
         }
@@ -1009,33 +1009,6 @@ namespace MALPlus.XShared.Utils
         }
 
         #endregion Ads
-
-        #region Wallpapers
-
-        public static List<WallpaperSources> EnabledWallpaperSources
-        {
-            get
-            {
-                var str = ApplicationDataService[nameof(EnabledWallpaperSources)] as string;
-                if (string.IsNullOrEmpty(str))
-                    str = "0;1;2;3;4;5;6";
-
-                return str.Split(new[] { ";" }, StringSplitOptions.RemoveEmptyEntries).Select(source => (WallpaperSources)int.Parse(source)).ToList();
-            }
-            set
-            {
-                ApplicationDataService[nameof(EnabledWallpaperSources)] = string.Join(";",
-                    value.Select(source => ((int)source).ToString()));
-            }
-        }
-
-        public static int WallpapersBaseAmount
-        {
-            get => (int)(ApplicationDataService[nameof(WallpapersBaseAmount)] ?? (ViewModelLocator.Mobile ? 2 : 4));
-            set => ApplicationDataService[nameof(WallpapersBaseAmount)] = value;
-        }
-
-        #endregion Wallpapers
 
         #region PopUpsPrompts
 

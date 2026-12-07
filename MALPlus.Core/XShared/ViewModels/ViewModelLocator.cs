@@ -43,7 +43,6 @@ namespace MALPlus.XShared.ViewModels
             AppServices.Services.AddSingleton<CharacterSearchViewModel>();
             AppServices.Services.AddSingleton<ProfilePageViewModel>();
             AppServices.Services.AddSingleton<LogInViewModel>();
-            AppServices.Services.AddSingleton<WallpapersViewModel>();
             AppServices.Services.AddSingleton<PopularVideosViewModel>();
             AppServices.Services.AddSingleton<FriendsFeedsViewModel>();
             AppServices.Services.AddSingleton<NotificationsHubViewModel>();
@@ -109,9 +108,6 @@ namespace MALPlus.XShared.ViewModels
 
         public static SettingsViewModelBase Settings
             => AppServices.Get<SettingsViewModelBase>();
-
-        public static WallpapersViewModel Wallpapers
-            => AppServices.Get<WallpapersViewModel>();
 
         public static PopularVideosViewModel PopularVideos
             => AppServices.Get<PopularVideosViewModel>();

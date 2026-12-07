@@ -44,6 +44,9 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
     {
         InitializeComponent();
         BindingContext = this;
+        _overlayPlayer = new VideoOverlayController(() => ThemeVideo, VideoFrame, null, FallbackNotice, isOverlay: false,
+            onClosed: () => { _ = Shell.Current.GoToAsync(".."); },
+            onGiveUp: () => { if (!_openedExternalSearch && VideoFailed != null) VideoFailed.IsVisible = true; _openedExternalSearch = false; });
 #if WINDOWS
         HookWindowsWheelBridge();
 #endif
@@ -178,8 +181,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
             AnimeThemesHelper.BuildOpEdSearchQuery(SongLine),
             AnimeThemesHelper.ExtractOpEdSong(SongLine),
             SongLine);
-        _themeFallbackAttempted = false;
-        HideFallbackNotice();
+        _overlayPlayer.Attach();
         PlayMediaUrl(Url);
     }
 
@@ -191,43 +193,15 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
             return;
         }
 
-        _currentVideoUrl = url;
         VideoFrame.IsVisible = true;
         VideoFailed.IsVisible = false;
-
-        CancelPendingRetries();
-        VideoWebViewHelper.BackHandler = OnVideoBackPressed;
-        MainActivity.ArmVideoBackCallback();
-
-        StopDirectMedia();
-        ThemeVideo.IsVisible = true;
-        _player ??= new VideoPlayerSession(ThemeVideo, OnVideoBackPressed);
-        _player.Attach();
-        _player.OnPlaybackError(OnVideoPlaybackError);
-        _player.OnPlaybackStarted(OnVideoPlaybackStarted);
-        _player.Open(url);
+        _overlayPlayer.Play(url,
+            (failed, reason) => FallbackPlaybackAsync(_currentThemeRequest, failed, reason));
     }
 
-    private void StopDirectMedia()
-    {
-        if (DirectVideoPlayer != null)
-        {
-            DirectVideoPlayer.Source = null;
-            DirectVideoPlayer.IsVisible = false;
-        }
-    }
-
-    private void OnDirectVideoFailed(object sender, string reason)
-    {
-        MALPlus.Services.AppLog.Warn("Themes", $"direct playback failed malId={(_currentThemeRequest?.MalId ?? 0)} reason={reason}");
-        StopDirectMedia();
-        _ = FallbackToYouTubeAsync($"direct:{reason}");
-    }
-
-    private VideoPlayerSession _player;
+    private VideoOverlayController _overlayPlayer;
+    private bool _openedExternalSearch;
     private ThemeRequest _currentThemeRequest;
-    private bool _themeFallbackAttempted;
-    private CancellationTokenSource _fallbackNoticeCts;
 
     /// <summary>
     ///     Keeps the player box at 16:9, which is the shape of every one of these files.
@@ -258,176 +232,30 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
     ///     Back gesture while a theme is playing: it closes the video and stays on the page instead of
     ///     leaving it.
     /// </summary>
-    private bool OnVideoBackPressed()
+    private bool OnVideoBackPressed() => _overlayPlayer.HandleBack();
+
+
+
+    private async Task<(string Url, bool ShowNotice)> FallbackPlaybackAsync(ThemeRequest request, string failedUrl, string reason)
     {
-        if (VideoFrame == null || !VideoFrame.IsVisible)
-            return false;
-        OnCloseTapped(this, EventArgs.Empty);
-        return true;
-    }
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={request?.MalId ?? 0} reason={reason}");
 
-    private string _currentVideoUrl;
-
-    private readonly VideoRetryPolicy _videoRetry = new();
-
-    private void ShowFallbackNotice(ThemeSource source)
-    {
-        if (FallbackNotice == null)
-            return;
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = new CancellationTokenSource();
-        var token = _fallbackNoticeCts.Token;
-        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
-            ? "AnimeThemes is unavailable. Showing YouTube search results."
-            : "AnimeThemes is unavailable. Using YouTube instead.";
-        FallbackNotice.IsVisible = true;
-        _ = HideFallbackNoticeAfterDelayAsync(token);
-    }
-
-    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(5000, token);
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                if (!token.IsCancellationRequested && FallbackNotice != null)
-                    FallbackNotice.IsVisible = false;
-            });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private void HideFallbackNotice()
-    {
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = null;
-        if (FallbackNotice != null)
-            FallbackNotice.IsVisible = false;
-    }
-
-    private async Task FallbackToYouTubeAsync(string reason)
-    {
-        if (_themeFallbackAttempted || _currentThemeRequest == null)
-            return;
-        _themeFallbackAttempted = true;
-        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
-
-        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
         if (!string.IsNullOrEmpty(alternative.Url))
         {
-            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
-            PlayMediaUrl(alternative.Url);
-            return;
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={request?.MalId ?? 0} reason={alternative.Reason}");
+            return (alternative.Url, false);
         }
 
-        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
         if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
         {
+            _openedExternalSearch = true;
             await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
-            return;
+            return (null, false);
         }
 
-        if (!string.IsNullOrEmpty(resolution.Url))
-        {
-            if (resolution.IsFallback)
-                ShowFallbackNotice(resolution.Source);
-            PlayMediaUrl(resolution.Url);
-            return;
-        }
-
-        VideoFailed.IsVisible = true;
-    }
-
-    /// <summary>
-    ///     A theme was refused. Asked for again after a wait, so a temporary refusal from the origin
-    ///     resolves itself instead of leaving an empty frame behind a random theme.
-    /// </summary>
-    private void OnVideoPlaybackError(string url)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(url))
-                url = _currentVideoUrl;
-            if (string.IsNullOrWhiteSpace(url) || url != _currentVideoUrl)
-                return;
-
-            _videoRetry.NoteFailed(url);
-            var delay = _videoRetry.DelayFor(url);
-            if (!delay.HasValue)
-            {
-                if (VideoWebViewHelper.IsDirectMedia(url))
-                {
-                    _ = FallbackToYouTubeAsync($"webview:{url}");
-                    return;
-                }
-
-                VideoFailed.IsVisible = true;
-                return;
-            }
-
-            global::Android.Util.Log.Warn("MALPlus Video",
-                $"refused, retrying in {delay.Value.TotalSeconds}s: {url}");
-            CancelPendingRetries();
-            _retryTokenSource = new CancellationTokenSource();
-            var token = _retryTokenSource.Token;
-            _ = RetryVideoAsync(url, delay.Value, token);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Video", "OnVideoPlaybackError: " + ex.GetType().Name);
-        }
-    }
-
-    /// <summary>
-    ///     Stops a retry that has not fired yet, which otherwise wakes up after the page was closed and
-    ///     puts the theme back on screen.
-    /// </summary>
-    private void CancelPendingRetries()
-    {
-        try
-        {
-            _retryTokenSource?.Cancel();
-            _retryTokenSource?.Dispose();
-        }
-        catch
-        {
-        }
-
-        _retryTokenSource = null;
-    }
-
-    private CancellationTokenSource _retryTokenSource;
-
-    private void OnVideoPlaybackStarted(string url)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(url) && url == _currentVideoUrl)
-                _videoRetry.NotePlaying(url);
-        }
-        catch
-        {
-        }
-    }
-
-    private async Task RetryVideoAsync(string url, TimeSpan delay, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(delay, token);
-            // The page may have been closed or moved on while this waited.
-            if (token.IsCancellationRequested || _currentVideoUrl != url || VideoFrame == null ||
-                !VideoFrame.IsVisible)
-                return;
-            _player?.Open(url);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus Video", "RetryVideo: " + ex.GetType().Name);
-        }
+        return (resolution.Url, resolution.IsFallback);
     }
 
     private async Task LoadAnimeAsync()
@@ -496,8 +324,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
                 AnimeThemesHelper.ExtractOpEdSong(SongLine),
                 SongLine);
             _currentThemeRequest = request;
-            _themeFallbackAttempted = false;
-            HideFallbackNotice();
+            _overlayPlayer.HideFallbackNotice();
 
             var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
             if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
@@ -509,9 +336,9 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
 
             if (!string.IsNullOrEmpty(resolution.Url))
             {
-                if (resolution.IsFallback)
-                    ShowFallbackNotice(resolution.Source);
                 PlayMediaUrl(resolution.Url);
+                if (resolution.IsFallback)
+                    _overlayPlayer.ShowFallbackNotice(resolution.Source);
                 return;
             }
 
@@ -533,8 +360,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
                 return;
             // The player stops with the page: a WebView left decoding behind a popped page keeps
             // spending on a surface nobody is looking at, and its audio keeps playing.
-            StopDirectMedia();
-            _player?.Close();
+            _overlayPlayer.Stop();
             _ = Shell.Current.GoToAsync(
                 $"animedetails?id={MalId}&title={Uri.EscapeDataString(AnimeName ?? string.Empty)}");
         }
@@ -564,12 +390,11 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
             if (RerollGlyph != null)
                 RerollGlyph.IsVisible = false;
 
-            CancelPendingRetries();
-            StopDirectMedia();
-            _player?.Close();
+            _overlayPlayer.Stop();
+            _overlayPlayer.Stop();
             if (VideoFailed != null)
                 VideoFailed.IsVisible = false;
-            HideFallbackNotice();
+            _overlayPlayer.HideFallbackNotice();
 
             var theme = await AnimeThemesHelper.GetRandomThemeAsync();
             if (string.IsNullOrEmpty(theme?.Url))
@@ -605,7 +430,6 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
                 AnimeThemesHelper.BuildOpEdSearchQuery(SongLine),
                 AnimeThemesHelper.ExtractOpEdSong(SongLine),
                 SongLine);
-            _themeFallbackAttempted = false;
             PlayMediaUrl(Url);
         }
         catch (Exception ex)
@@ -625,25 +449,6 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         }
     }
 
-    private void OnCloseTapped(object sender, EventArgs e)
-    {
-        if (FullscreenVideo.IsActive)
-        {
-            if (VideoWebViewHelper.TryExitCustomView())
-                return;
-            FullscreenVideo.Exit();
-            return;
-        }
-
-        // Leaving the page ends any retry still waiting, or it would wake up afterwards and reopen the
-        // theme the reader just closed.
-        CancelPendingRetries();
-        StopDirectMedia();
-        _player?.Close();
-        HideFallbackNotice();
-        _ = Shell.Current.GoToAsync("..");
-    }
-
     /// <summary>
     ///     Releases the player when the page goes away without its close button having been used.
     /// </summary>
@@ -659,12 +464,21 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
         base.OnDisappearing();
         if (FullscreenVideo.IsActive)
             FullscreenVideo.Exit();
-        CancelPendingRetries();
         VideoWebViewHelper.BackHandler = null;
         MainActivity.DisarmVideoBackCallback();
-        StopDirectMedia();
-        _player?.Close();
-        _player?.Dispose();
-        HideFallbackNotice();
+        _overlayPlayer.Stop();
+        _overlayPlayer.Dispose();
+        _overlayPlayer.HideFallbackNotice();
+    }
+
+
+    private void OnCloseTapped(object sender, EventArgs e)
+    {
+        if (_overlayPlayer.IsOpen)
+        {
+            _overlayPlayer.Close();
+            return;
+        }
+        _ = Shell.Current.GoToAsync("..");
     }
 }

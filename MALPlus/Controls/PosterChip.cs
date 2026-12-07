@@ -32,7 +32,7 @@ public sealed class PosterChip : Border
 
     public PosterChip()
     {
-        BackgroundColor = Color.FromArgb("#0066FF");
+        SetDynamicResource(BackgroundColorProperty, "EmAccent");
         Stroke = Colors.Transparent;
         StrokeThickness = 0;
         StrokeShape = new RoundRectangle { CornerRadius = 6 };

@@ -25,9 +25,9 @@ public partial class DesktopSidebar : ContentView
 {
     public const double ExpandedWidth = 220d;
 
-    private static readonly Color ActiveFill = Color.FromArgb("#0066FF");
-    private static readonly Color ParentFill = Color.FromArgb("#280066FF");
-    private static readonly Color ParentStroke = Color.FromArgb("#800066FF");
+    private static Color ActiveFill => ThemeService.CurrentAccent;
+    private static Color ParentFill => ThemeService.CurrentAccent.WithAlpha(0.16f);
+    private static Color ParentStroke => ThemeService.CurrentAccent.WithAlpha(0.50f);
     private static readonly Color DefaultLabelColor = Color.FromArgb("#C8D6E5");
 
     private static string _cachedUserName;

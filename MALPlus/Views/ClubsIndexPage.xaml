@@ -15,7 +15,7 @@
 
     <Grid>
         <Grid IsVisible="{Binding Loading, FallbackValue=false}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -68,7 +68,7 @@
                                PlaceholderColor="#80FFFFFF"
                                ReturnType="Search" Completed="OnSearchCompleted" />
                         <Border Grid.Column="1" WidthRequest="48" HeightRequest="48"
-                                StrokeShape="RoundRectangle 8" BackgroundColor="#0066FF" StrokeThickness="0"
+                                StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
                                 VerticalOptions="Center" HorizontalOptions="Center">
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnSearchButtonTapped" />
@@ -133,7 +133,7 @@
                                                    Aspect="AspectFill" />
                                         </Border>
                                         <Label Grid.Column="1" Text="{Binding ClubName}" FontFamily="InterBold" FontSize="11"
-                                               TextColor="{StaticResource EmAccent}" VerticalOptions="Center" />
+                                               TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
                                         <Label Grid.Column="2" Text="{Binding PostDate}" FontFamily="Inter" FontSize="11"
                                                TextColor="#80FFFFFF" VerticalOptions="Center" />
                                     </Grid>
@@ -153,7 +153,7 @@
             <!-- Bottom loading indicator -->
             <Grid Grid.Row="2" HeightRequest="48" IsVisible="{Binding Loading, FallbackValue=false}"
                   VerticalOptions="End">
-                <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                    WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center" />
             </Grid>
         </Grid>

@@ -16,14 +16,14 @@
 
     <Grid>
         <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
         <VerticalStackLayout IsVisible="{Binding LoadErrorVisibility}" ZIndex="98"
                              HorizontalOptions="Center" VerticalOptions="Center" Spacing="10">
             <Label Text="Could not load this club" FontFamily="InterSemiBold" FontSize="16"
-                   TextColor="{StaticResource EmAccent}" HorizontalOptions="Center" />
+                   TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
             <Label Text="It may have been removed, or is no longer public." FontFamily="Inter"
                    FontSize="12" TextColor="#B3FFFFFF" HorizontalOptions="Center" />
         </VerticalStackLayout>
@@ -52,7 +52,7 @@
                     <Button Grid.Column="0" Text="Join club" Command="{Binding JoinClubCommand}"
                             IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
                             FontFamily="InterSemiBold" FontSize="14"
-                            BackgroundColor="#0066FF" TextColor="White"
+                            BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
                             BorderWidth="0" CornerRadius="8" HeightRequest="44" />
                     <Button Grid.Column="0" Text="Leave club" Command="{Binding LeaveClubCommand}"
                             IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}}"
@@ -60,7 +60,7 @@
                             BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="#FF6B6B"
                             BorderColor="{DynamicResource EmBorder}" BorderWidth="1" CornerRadius="8" HeightRequest="44" />
                     <Label Grid.Column="1" Text="Joined" VerticalOptions="Center"
-                           FontFamily="InterSemiBold" FontSize="13" TextColor="{StaticResource EmAccent}"
+                           FontFamily="InterSemiBold" FontSize="13" TextColor="{DynamicResource EmAccent}"
                            IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}}" />
                 </Grid>
 

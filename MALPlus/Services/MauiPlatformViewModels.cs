@@ -227,14 +227,6 @@ public class MauiMainViewModel : MainViewModelBase
                 if (args is FriendsPageNavArgs fa && fa.TargetUser?.Name != null)
                     query = $"?user={Uri.EscapeDataString(fa.TargetUser.Name)}";
                 break;
-            case PageIndex.PageWallpapers:
-                route = "wallpapers";
-                if (args is WallpaperPageNavigationArgs wp)
-                {
-                    var q = Uri.EscapeDataString(wp.Query ?? "");
-                    query = $"?url={q}&title={q}";
-                }
-                break;
             case PageIndex.PageMessanging:
                 route = "messaging";
                 break;
@@ -485,9 +477,9 @@ public class MauiHamburgerViewModel : IHamburgerViewModel
 
 public class MauiCssManager : MALPlus.XShared.Utils.CssManagerBase
 {
-    protected override string AccentColour => "#0066FF";
-    protected override string AccentColourLight => "#4D94FF";
-    protected override string AccentColourDark => "#0047B3";
+    protected override string AccentColour => ThemeService.CurrentAccent.ToArgbHex();
+    protected override string AccentColourLight => ThemeService.CurrentAccent.WithAlpha(0.85f).ToArgbHex();
+    protected override string AccentColourDark => ThemeService.CurrentAccentPressed.ToArgbHex();
     protected override string NotifyFunction => "function notify(msg){}";
     protected override string ShadowsDefinition => "";
 }

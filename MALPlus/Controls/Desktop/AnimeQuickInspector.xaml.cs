@@ -322,9 +322,9 @@ public partial class AnimeQuickInspector : ContentView
             var chip = new Border
             {
                 BackgroundColor = active
-                    ? Color.FromArgb("#0066FF")
-                    : (Application.Current?.Resources["TabChipInactiveBg"] as Color ?? Color.FromArgb("#141D2B")),
-                Stroke = Application.Current?.Resources["EmBorderBrush"] as Brush ?? new SolidColorBrush(Color.FromArgb("#1E3A52")),
+                    ? Services.ThemeService.CurrentAccent
+                    : Services.ThemeService.CurrentChipBg,
+                Stroke = new SolidColorBrush(Services.ThemeService.CurrentBorder),
                 StrokeThickness = active ? 0 : 1,
                 StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(7) },
                 Padding = new Thickness(9, 5),
@@ -368,9 +368,9 @@ public partial class AnimeQuickInspector : ContentView
             var chip = new Border
             {
                 BackgroundColor = active
-                    ? Color.FromArgb("#0066FF")
-                    : (Application.Current?.Resources["TabChipInactiveBg"] as Color ?? Color.FromArgb("#141D2B")),
-                Stroke = Application.Current?.Resources["EmBorderBrush"] as Brush ?? new SolidColorBrush(Color.FromArgb("#1E3A52")),
+                    ? Services.ThemeService.CurrentAccent
+                    : Services.ThemeService.CurrentChipBg,
+                Stroke = new SolidColorBrush(Services.ThemeService.CurrentBorder),
                 StrokeThickness = active ? 0 : 1,
                 StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(6) },
                 Padding = new Thickness(8, 4),

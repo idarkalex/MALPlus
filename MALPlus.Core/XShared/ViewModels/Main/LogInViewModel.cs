@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -12,7 +13,6 @@ using MALPlus.XShared.Comm;
 using MALPlus.XShared.Interfaces;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.Utils;
-using Newtonsoft.Json;
 
 namespace MALPlus.XShared.ViewModels.Main
 {
@@ -335,7 +335,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 {
                     try
                     {
-                        tokens = JsonConvert.DeserializeObject<TokenResponse>(rawBody);
+                        tokens = JsonSerializer.Deserialize<TokenResponse>(rawBody, AppJson.Options);
                     }
                     catch (JsonException)
                     {
@@ -381,7 +381,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
 
                 var profileJson = await client.GetStringAsync("https://api.myanimelist.net/v2/users/@me");
-                var profileData = JsonConvert.DeserializeObject<AccountResponse>(profileJson);
+                var profileData = JsonSerializer.Deserialize<AccountResponse>(profileJson, AppJson.Options);
                 if (profileData == null || string.IsNullOrWhiteSpace(profileData.name))
                 {
                     ResetFailedSignInState();

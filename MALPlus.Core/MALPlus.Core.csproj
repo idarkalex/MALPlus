@@ -14,7 +14,6 @@
     <PackageReference Include="HtmlAgilityPack" Version="1.11.28" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <!-- System.Text.Json ships in the net11.0 framework; the explicit 8.0.5 reference only
          pinned it downwards and does not exist for this version. -->
   </ItemGroup>

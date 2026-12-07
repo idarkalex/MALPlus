@@ -1,35 +1,34 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace MALPlus.Models.Models.ApiResponses
 {
 
     public class SearchEverywhereResponse
     {
-        [JsonProperty("categories")] public List<Category> Categories { get; set; }
+        [JsonPropertyName("categories")] public List<Category> Categories { get; set; }
     }
 
     public class Payload
     {
-        [JsonProperty("media_type")] public string MediaType { get; set; }
-        [JsonProperty("start_year")] public int StartYear { get; set; }
+        [JsonPropertyName("media_type")] public string MediaType { get; set; }
+        [JsonPropertyName("start_year")] public int StartYear { get; set; }
         private string _aired;
-        [JsonProperty("aired")]
+        [JsonPropertyName("aired")]
         public string Aired
         {
             get => _aired;
             set => _aired = SanitizeDate(value);
         }
-        [JsonProperty("score")] public string Score { get; set; }
-        [JsonProperty("status")] public string Status { get; set; }
-        [JsonProperty("published")] public string Published { get; set; }
-        [JsonProperty("related_works")] public List<string> RelatedWorks { get; set; }
-        [JsonProperty("favorites")] public int Favorites { get; set; }
-        [JsonProperty("alternative_name")] public string AlternativeName { get; set; }
-        [JsonProperty("birthday")] public string Birthday { get; set; }
+        [JsonPropertyName("score")] public string Score { get; set; }
+        [JsonPropertyName("status")] public string Status { get; set; }
+        [JsonPropertyName("published")] public string Published { get; set; }
+        [JsonPropertyName("related_works")] public List<string> RelatedWorks { get; set; }
+        [JsonPropertyName("favorites")] public int Favorites { get; set; }
+        [JsonPropertyName("alternative_name")] public string AlternativeName { get; set; }
+        [JsonPropertyName("birthday")] public string Birthday { get; set; }
 
         private static string SanitizeDate(string date)
         {
@@ -42,14 +41,14 @@ namespace MALPlus.Models.Models.ApiResponses
 
     public class Item
     {
-        [JsonProperty("id")] public int Id { get; set; }
-        [JsonProperty("type")] public string Type { get; set; }
-        [JsonProperty("name")] public string Name { get; set; }
-        [JsonProperty("url")] public string Url { get; set; }
-        [JsonProperty("image_url")] public string ImageUrl { get; set; }
-        [JsonProperty("thumbnail_url")] public string ThumbnailUrl { get; set; }
-        [JsonProperty("payload")] public Payload Payload { get; set; }
-        [JsonProperty("es_score")] public double EsScore { get; set; }
+        [JsonPropertyName("id")] public int Id { get; set; }
+        [JsonPropertyName("type")] public string Type { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; }
+        [JsonPropertyName("url")] public string Url { get; set; }
+        [JsonPropertyName("image_url")] public string ImageUrl { get; set; }
+        [JsonPropertyName("thumbnail_url")] public string ThumbnailUrl { get; set; }
+        [JsonPropertyName("payload")] public Payload Payload { get; set; }
+        [JsonPropertyName("es_score")] public double EsScore { get; set; }
     }
 
     public class Category

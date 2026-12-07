@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -13,8 +14,6 @@ using MALPlus.XShared.Comm.MagicalRawQueries;
 using MALPlus.XShared.Interfaces;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace MALPlus.XShared.BL
 {
@@ -125,7 +124,7 @@ public void SetCookies(string cookies)
                         var response = await tokenClient.PostAsync("https://myanimelist.net/v1/oauth2/token", content);
                         response.EnsureSuccessStatusCode();
                         var json = await response.Content.ReadAsStringAsync();
-                        var tokens = JsonConvert.DeserializeObject<TokenResponse>(json);
+                        var tokens = JsonSerializer.Deserialize<TokenResponse>(json, AppJson.Options);
                         if (tokens == null || string.IsNullOrEmpty(tokens.access_token))
                             throw new HttpRequestException("Empty token response from MAL OAuth.");
 
@@ -137,7 +136,7 @@ public void SetCookies(string cookies)
                         await Task.Delay(TimeSpan.FromMilliseconds(250));
                         //try
                         //{
-                        //    var jwtData = JsonConvert.DeserializeObject<Root>(Encoding.UTF8.GetString(Convert.FromBase64String(tokens.access_token.Split('.')[1])));
+                        //    var jwtData = JsonSerializer.Deserialize<Root>(Encoding.UTF8.GetString(Convert.FromBase64String(tokens.access_token.Split('.')[1])), AppJson.Options);
                         //    var diff = DateTimeOffset.FromUnixTimeSeconds(jwtData.nbf) - DateTimeOffset.UtcNow;
                         //    ResourceLocator.MessageDialogProvider.ShowMessageDialog(diff.TotalSeconds.ToString(), "");
                         //    //if (diff > TimeSpan.Zero)

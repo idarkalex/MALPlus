@@ -2073,8 +2073,8 @@ Season? routeSeason = null, int? routeYear = null)
     /// </summary>
     private void AddDropdownRow(string label, bool selected, Action onTapped)
     {
-        var sheetColor = Application.Current?.Resources.TryGetValue("EmSheet", out var sv) == true && sv is Color sc ? sc : Color.FromArgb("#0A1F2E");
-        var accent = Color.FromArgb("#0066FF");
+        var sheetColor = Services.ThemeService.CurrentSheet;
+        var accent = Services.ThemeService.CurrentAccent;
         var row = new Grid
         {
             BackgroundColor = sheetColor,
@@ -2970,61 +2970,54 @@ case AnimeListWorkModes.SeasonalAnime:
     }
 
     private WebView _trailerWebView;
+    private VideoOverlayController _player;
+
+    private VideoOverlayController EnsureTrailerPlayer()
+    {
+        _player ??= new VideoOverlayController(
+            () => _trailerWebView ??= CreateTrailerWebView(),
+            TrailerOverlay, TrailerOverlayControls,
+            onWebViewClosed: wv =>
+            {
+                TrailerOverlay.Remove(wv);
+                wv.Handler?.DisconnectHandler();
+                if (_trailerWebView == wv)
+                    _trailerWebView = null;
+            });
+        return _player;
+    }
+
+    private WebView CreateTrailerWebView()
+    {
+        var webView = new WebView
+        {
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Fill,
+            BackgroundColor = Colors.Black
+        };
+        Grid.SetRow(webView, 1);
+#if WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(webView);
+#endif
+        TrailerOverlay.Add(webView);
+        return webView;
+    }
 
     private void ShowTrailerOverlay(string url)
     {
         if (TrailerOverlay == null || string.IsNullOrWhiteSpace(url))
             return;
-        if (_trailerWebView == null)
-        {
-            _trailerWebView = new WebView
-            {
-                HorizontalOptions = LayoutOptions.Fill,
-                VerticalOptions = LayoutOptions.Fill,
-                BackgroundColor = Colors.Black
-            };
-            Grid.SetRow(_trailerWebView, 1);
-#if WINDOWS
-            VideoWebViewHelper.AttachWindowsMediaBehavior(_trailerWebView);
-#endif
-            TrailerOverlay.Add(_trailerWebView);
-        }
-        TrailerOverlay.IsVisible = true;
-        _trailerWebView.IsVisible = true;
-        VideoWebViewHelper.AttachDesktopAutoHideControls(TrailerOverlay, TrailerOverlayControls, _trailerWebView);
-        VideoWebViewHelper.ShowDesktopControlsTemporarily(TrailerOverlayControls);
-        VideoWebViewHelper.LoadSource(_trailerWebView, url);
-        VideoWebViewHelper.BackHandler = CloseTrailerOverlayIfOpen;
+        var player = EnsureTrailerPlayer();
+        player.Attach();
+        player.Play(url);
     }
 
-    internal bool CloseTrailerOverlayIfOpen()
-    {
-        if (TrailerOverlay != null && TrailerOverlay.IsVisible)
-        {
-            CloseTrailerOverlay();
-            return true;
-        }
-        return false;
-    }
+    internal bool CloseTrailerOverlayIfOpen() =>
+        _player != null && TrailerOverlay?.IsVisible == true && _player.HandleBack();
 
-    private void CloseTrailerOverlay()
-    {
-        if (TrailerOverlay == null || !TrailerOverlay.IsVisible)
-            return;
-        if (_trailerWebView != null)
-        {
-            VideoWebViewHelper.StopMediaAndClear(_trailerWebView);
-            _trailerWebView.IsVisible = false;
-            TrailerOverlay.Remove(_trailerWebView);
-            _trailerWebView.Handler?.DisconnectHandler();
-            _trailerWebView = null;
-        }
-        TrailerOverlay.IsVisible = false;
-        if (ReferenceEquals(VideoWebViewHelper.BackHandler, (Func<bool>)CloseTrailerOverlayIfOpen))
-            VideoWebViewHelper.BackHandler = null;
-    }
+    private void CloseTrailerOverlay() => _player?.Stop();
 
-    private void OnCloseTrailerOverlayTapped(object sender, TappedEventArgs e) => CloseTrailerOverlay();
+    private void OnCloseTrailerOverlayTapped(object sender, TappedEventArgs e) => _player?.Close();
 
     private void WireDesktopInspector()
     {
@@ -3060,10 +3053,6 @@ case AnimeListWorkModes.SeasonalAnime:
 
             var pill = new Border
             {
-                BackgroundColor = active
-                    ? Color.FromArgb("#0066FF")
-                    : (Application.Current?.Resources["TabChipInactiveBg"] as Color ?? Color.FromArgb("#141D2B")),
-                Stroke = Application.Current?.Resources["EmBorderBrush"] as Brush ?? new SolidColorBrush(Color.FromArgb("#1E3A52")),
                 StrokeThickness = active ? 0 : 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(8) },
                 Padding = new Thickness(11, 0),
@@ -3080,6 +3069,8 @@ case AnimeListWorkModes.SeasonalAnime:
                     VerticalOptions = LayoutOptions.Center
                 }
             };
+            pill.SetDynamicResource(Border.BackgroundColorProperty, active ? "EmAccent" : "TabChipInactiveBg");
+            pill.SetDynamicResource(Border.StrokeProperty, "EmBorderBrush");
             var tap = new TapGestureRecognizer();
             tap.Tapped += (_, _) => OnStatusTabClicked(captured);
             pill.GestureRecognizers.Add(tap);

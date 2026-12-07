@@ -16,7 +16,7 @@
     <Grid>
         <!-- Loading spinner overlay -->
         <Grid IsVisible="{Binding LoadingTopics}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{StaticResource EmAccent}"
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
@@ -58,11 +58,11 @@
                     <Label Text="⚠️" FontSize="22" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Border>
                 <Label Text="Could not load this board" FontFamily="InterSemiBold" FontSize="16"
-                       TextColor="{StaticResource EmAccent}" HorizontalOptions="Center" />
+                       TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
                 <Label Text="MyAnimeList did not return the topic list. Check your connection or retry."
                        FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
                        HorizontalOptions="Center" HorizontalTextAlignment="Center" />
-                <Border StrokeShape="RoundRectangle 8" BackgroundColor="{StaticResource EmAccent}"
+                <Border StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource EmAccent}"
                         Padding="20,10" HorizontalOptions="Center" Margin="0,8,0,0">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnRetryTapped" />
@@ -92,7 +92,7 @@
                                     <!-- Metadata Row -->
                                     <HorizontalStackLayout Grid.Row="1" Spacing="8">
                                         <Label Text="{Binding Data.Op}" FontFamily="Inter" FontSize="11"
-                                               TextColor="{StaticResource EmAccent}" />
+                                               TextColor="{DynamicResource EmAccent}" />
                                         <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF" />
                                         <Label Text="{Binding Data.Replies}" FontFamily="Inter" FontSize="11"
                                                TextColor="#80FFFFFF" />
@@ -131,7 +131,7 @@
                         </Border.GestureRecognizers>
                         <Label Text="{Binding PageText}" FontFamily="InterSemiBold" FontSize="12"
                                InputTransparent="True"
-                               TextColor="{StaticResource EmAccent}" VerticalOptions="Center" HorizontalOptions="Center" />
+                               TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" HorizontalOptions="Center" />
                     </Border>
 
                     <Border StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"

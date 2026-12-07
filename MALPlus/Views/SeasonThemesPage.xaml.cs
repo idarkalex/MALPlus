@@ -38,10 +38,9 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     private bool _loading;
     private bool _enrichingFallbacks;
     private WebView _videoWebView;
+    private VideoOverlayController _player;
     private ICommand _themeRowCommand;
     private ThemeRequest _currentThemeRequest;
-    private bool _themeFallbackAttempted;
-    private CancellationTokenSource _fallbackNoticeCts;
 
     public static SeasonThemesPage Instance { get; private set; }
 
@@ -51,6 +50,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         Instance = this;
         BindingContext = this;
         RowsList.ItemsSource = Rows;
+        _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice);
     }
 
     public ObservableCollection<SeasonThemeRow> Rows { get; } = new ObservableCollection<SeasonThemeRow>();
@@ -69,8 +69,8 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        VideoWebViewHelper.PlaybackError -= OnVideoPlaybackError;
-        VideoWebViewHelper.PlaybackStarted -= OnVideoPlaybackStarted;
+        _player.Stop();
+        _player.Dispose();
         // Armed when the page appeared, so it has to be released when it goes: a callback left
         // registered would keep answering presses for a page nobody is looking at.
         MainActivity.DisarmMenuBackCallback();
@@ -80,9 +80,6 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         FullscreenVideo.Exit();
         OrientationPolicy.SetVideoActive(false);
         VideoWebViewHelper.ActivePlatformWebView = null;
-        StopDirectMedia();
-        HideFallbackNotice();
-        VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
     }
 
     /// <summary>
@@ -102,8 +99,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         base.OnAppearing();
         // Static events, so attached here and released on disappearing: a page that subscribed once
         // would go on answering for every overlay opened after it.
-        VideoWebViewHelper.PlaybackError += OnVideoPlaybackError;
-        VideoWebViewHelper.PlaybackStarted += OnVideoPlaybackStarted;
+        _player.Attach();
 
         if (_loading || _routeApplied)
             return;
@@ -292,12 +288,11 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
                 AnimeThemesHelper.ExtractOpEdSong(theme.Text),
                 theme.Text);
             _currentThemeRequest = request;
-            _themeFallbackAttempted = false;
-            HideFallbackNotice();
+            _player.HideFallbackNotice();
 
             if (!string.IsNullOrEmpty(theme.VideoUrl) && !ThemeVideoResolver.ForceYouTubeFallback)
             {
-                ShowVideo(theme.VideoUrl);
+                _player.Play(theme.VideoUrl, (failed, reason) => FallbackPlaybackAsync(request, failed, reason));
                 return;
             }
 
@@ -311,9 +306,9 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
 
             if (!string.IsNullOrEmpty(resolution.Url))
             {
+                _player.Play(resolution.Url, (failed, reason) => FallbackPlaybackAsync(request, failed, reason));
                 if (resolution.IsFallback)
-                    ShowFallbackNotice(resolution.Source);
-                ShowVideo(resolution.Url);
+                    _player.ShowFallbackNotice(resolution.Source);
                 return;
             }
 
@@ -326,234 +321,31 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         }
     }
 
-    private void ShowVideo(string url)
+    private async Task<(string Url, bool ShowNotice)> FallbackPlaybackAsync(ThemeRequest request, string failedUrl, string reason)
     {
-        if (VideoOverlay == null || string.IsNullOrWhiteSpace(url))
-            return;
+        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={request.MalId} reason={reason}");
 
-        VideoOverlay.IsVisible = true;
-        VideoOverlayInsets.ExtendUnderBars(VideoOverlay);
-        VideoOverlayInsets.Apply(OverlayControls, null);
-        VideoWebViewHelper.BackHandler = OnVideoBackPressed;
-        MainActivity.ArmVideoBackCallback();
-        OrientationPolicy.SetVideoActive(true);
-
-        StopDirectMedia();
-        var webView = EnsureVideoWebView();
-        webView.IsVisible = true;
-        VideoWebViewHelper.AttachDesktopAutoHideControls(VideoOverlay, OverlayControls, webView);
-        VideoWebViewHelper.ShowDesktopControlsTemporarily(OverlayControls);
-        VideoWebViewHelper.ActivePlatformWebView = webView.Handler?.PlatformView as global::Android.Webkit.WebView;
-        VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-
-        // Only when this theme follows another one closely, which is what flipping down the list
-        // looks like. Opening a single theme is never delayed.
-        var delay = VideoWebViewHelper.BurstDelay();
-        _currentVideoUrl = url;
-        if (delay <= TimeSpan.Zero)
-        {
-            VideoWebViewHelper.LoadSource(webView, url);
-            return;
-        }
-
-        _ = PlayAfterBurstAsync(url, delay);
-    }
-
-    private async Task PlayAfterBurstAsync(string url, TimeSpan delay)
-    {
-        try
-        {
-            await Task.Delay(delay);
-            if (VideoOverlay == null || !VideoOverlay.IsVisible || _currentVideoUrl != url)
-                return;
-            var webView = EnsureVideoWebView();
-            webView.IsVisible = true;
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            VideoWebViewHelper.LoadSource(webView, url);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus SeasonThemes", "PlayAfterBurst: " + ex.GetType().Name);
-        }
-    }
-
-    private void ShowFallbackNotice(ThemeSource source)
-    {
-        if (FallbackNotice == null)
-            return;
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = new CancellationTokenSource();
-        var token = _fallbackNoticeCts.Token;
-        FallbackNotice.Text = source == ThemeSource.YouTubeSearch
-            ? "AnimeThemes is unavailable. Showing YouTube search results."
-            : "AnimeThemes is unavailable. Using YouTube instead.";
-        FallbackNotice.IsVisible = true;
-        _ = HideFallbackNoticeAfterDelayAsync(token);
-    }
-
-    private async Task HideFallbackNoticeAfterDelayAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(5000, token);
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                if (!token.IsCancellationRequested && FallbackNotice != null)
-                    FallbackNotice.IsVisible = false;
-            });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private void HideFallbackNotice()
-    {
-        try { _fallbackNoticeCts?.Cancel(); _fallbackNoticeCts?.Dispose(); } catch { }
-        _fallbackNoticeCts = null;
-        if (FallbackNotice != null)
-            FallbackNotice.IsVisible = false;
-    }
-
-    private async Task FallbackToYouTubeAsync(string reason)
-    {
-        if (_themeFallbackAttempted || _currentThemeRequest == null)
-            return;
-        _themeFallbackAttempted = true;
-        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={_currentThemeRequest.MalId} reason={reason}");
-
-        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(_currentThemeRequest, _currentVideoUrl);
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
         if (!string.IsNullOrEmpty(alternative.Url))
         {
-            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={_currentThemeRequest.MalId} reason={alternative.Reason}");
-            ShowVideo(alternative.Url);
-            return;
+            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={request.MalId} reason={alternative.Reason}");
+            return (alternative.Url, false);
         }
 
-        var resolution = await ThemeVideoResolver.ResolveAsync(_currentThemeRequest, skipAnimeThemes: true);
+        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
         if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
         {
-            OnCloseVideoTapped(this, EventArgs.Empty);
+            _player.Close();
             await Launcher.Default.OpenAsync(new Uri(resolution.Url));
-            return;
+            return (null, false);
         }
 
-        if (!string.IsNullOrEmpty(resolution.Url))
-        {
-            if (resolution.IsFallback)
-                ShowFallbackNotice(resolution.Source);
-            ShowVideo(resolution.Url);
-            return;
-        }
-
-        await Launcher.Default.OpenAsync(new Uri("https://www.youtube.com/results?search_query=" +
-                                                 System.Net.WebUtility.UrlEncode(_currentThemeRequest.Query)));
-    }
-
-    /// <summary>
-    ///     A theme was refused. Asked for again after a wait instead of being left dead on screen.
-    /// </summary>
-    private void OnVideoPlaybackError(string url)
-    {
-        try
-        {
-            if (string.IsNullOrWhiteSpace(url))
-                url = _currentVideoUrl;
-            if (string.IsNullOrWhiteSpace(url) || url != _currentVideoUrl)
-                return;
-
-            _videoRetry.NoteFailed(url);
-            var delay = _videoRetry.DelayFor(url);
-            if (!delay.HasValue)
-            {
-                if (VideoWebViewHelper.IsDirectMedia(url))
-                {
-                    _ = FallbackToYouTubeAsync($"webview:{url}");
-                    return;
-                }
-
-                global::Android.Util.Log.Warn("MALPlus SeasonThemes", "giving up on " + url);
-                OnCloseVideoTapped(this, EventArgs.Empty);
-                return;
-            }
-
-            global::Android.Util.Log.Warn("MALPlus SeasonThemes",
-                $"refused, retrying in {delay.Value.TotalSeconds}s: {url}");
-            CancelPendingRetries();
-            _retryTokenSource = new CancellationTokenSource();
-            var token = _retryTokenSource.Token;
-            _ = RetryVideoAsync(url, delay.Value, token);
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus SeasonThemes", "OnVideoPlaybackError: " + ex.GetType().Name);
-        }
-    }
-
-    /// <summary>
-    ///     Stops a retry that has not fired yet.
-    /// </summary>
-    /// <remarks>
-    ///     Without this a retry scheduled for a theme the reader already left survives the close, waits
-    ///     out its delay and then puts that theme back on screen by itself.
-    /// </remarks>
-    private void CancelPendingRetries()
-    {
-        try
-        {
-            _retryTokenSource?.Cancel();
-            _retryTokenSource?.Dispose();
-        }
-        catch
-        {
-        }
-
-        _retryTokenSource = null;
-    }
-
-    private CancellationTokenSource _retryTokenSource;
-
-    private void OnVideoPlaybackStarted(string url)
-    {
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(url) && url == _currentVideoUrl)
-                _videoRetry.NotePlaying(url);
-        }
-        catch
-        {
-        }
-    }
-
-    private async Task RetryVideoAsync(string url, TimeSpan delay, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(delay, token);
-            // The reader may have closed the overlay, moved to another theme or left the page while
-            // this was waiting, so all of it has to still hold for the retry to be wanted.
-            if (token.IsCancellationRequested || VideoOverlay == null || !VideoOverlay.IsVisible ||
-                _currentVideoUrl != url)
-                return;
-            var webView = EnsureVideoWebView();
-            webView.IsVisible = true;
-            VideoWebViewHelper.Resume(webView.Handler?.PlatformView as global::Android.Views.View);
-            VideoWebViewHelper.LoadSource(webView, url);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            global::Android.Util.Log.Warn("MALPlus SeasonThemes", "RetryVideo: " + ex.GetType().Name);
-        }
+        return (resolution.Url, resolution.IsFallback);
     }
 
     private string _currentVideoUrl;
 
-    private readonly VideoRetryPolicy _videoRetry = new();
 
-    private string _directMediaUrl;
 
     private WebView EnsureVideoWebView()
     {
@@ -595,128 +387,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         return _videoWebView;
     }
 
-    private void StopDirectMedia()
-    {
-        // Closing ends any retry still waiting its turn, and forgets what was playing. A retry that
-        // survived the close would wake up later and put that theme back on screen by itself, which is
-        // what left the overlay showing again after the reader had already dismissed it.
-        CancelPendingRetries();
-        _currentVideoUrl = null;
-        if (OverlayControls != null)
-        {
-            OverlayControls.InputTransparent = false;
-            OverlayControls.Opacity = 1;
-        }
-        try
-        {
-            if (DirectVideoPlayer != null)
-            {
-                DirectVideoPlayer.Source = null;
-                DirectVideoPlayer.IsVisible = false;
-            }
-            if (_videoWebView != null)
-                _videoWebView.IsVisible = false;
-        }
-        catch
-        {
-        }
-    }
-
-    /// <summary>
-    ///     ExoPlayer could not play the file. Asks the source again before treating it as final,
-    ///     because the refusals here are a moment and not a verdict.
-    /// </summary>
-    /// <remarks>
-    ///     The waits are seconds, not the 700/1400ms this first used: a refusal means the origin's
-    ///     budget is spent, and an early retry spends it again.
-    /// </remarks>
-    private void OnDirectVideoFailed(object sender, string reason)
-    {
-        var url = _directMediaUrl;
-        if (string.IsNullOrWhiteSpace(url))
-            return;
-
-        MALPlus.Services.AppLog.Warn("Themes", $"direct playback failed malId={(_currentThemeRequest?.MalId ?? 0)} reason={reason}");
-
-        if (reason.IndexOf("BAD_HTTP_STATUS", StringComparison.Ordinal) >= 0 && RetryDirectMedia(url))
-            return;
-
-        _directMediaUrl = null;
-        _ = FallbackToYouTubeAsync($"direct:{reason}");
-    }
-
-    private readonly Dictionary<string, int> _directMediaRetries = new();
-
-    /// <summary>
-    ///     The URL a retry is waiting to serve. Kept apart from <c>_directMediaUrl</c> because stopping
-    ///     the player clears that one, and the pending retry has to outlive the stop or it would cancel
-    ///     itself before it ever fired.
-    /// </summary>
-    private string _pendingRetryUrl;
-
-    private bool RetryDirectMedia(string url)
-    {
-        var attempts = _directMediaRetries.TryGetValue(url, out var seen) ? seen : 0;
-        if (attempts >= 2)
-            return false;
-        _directMediaRetries[url] = attempts + 1;
-
-        // Seconds, not the 700/1400ms this started with: a refusal means the origin's budget is spent,
-        // and asking again inside that window spends it again.
-        var wait = TimeSpan.FromSeconds(2 + 2 * attempts);
-        _pendingRetryUrl = url;
-        global::Android.Util.Log.Warn("MALPlus SeasonThemes",
-            $"direct media retry {attempts + 1} in {wait.TotalSeconds}s: {url}");
-        StopDirectMedia();
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            await Task.Delay(wait);
-            if (VideoOverlay == null || !VideoOverlay.IsVisible || _pendingRetryUrl != url)
-                return;
-            _pendingRetryUrl = null;
-            _directMediaUrl = url;
-            DirectVideoPlayer.IsVisible = true;
-            DirectVideoPlayer.Source = url;
-        });
-        return true;
-    }
-
-
-    private void OnDirectControllerVisibilityChanged(object sender, bool visible)
-    {
-        if (OverlayControls == null)
-            return;
-        OverlayControls.InputTransparent = !visible;
-        OverlayControls.Opacity = visible ? 1 : 0;
-    }
-
-    private void OnCloseVideoTapped(object sender, EventArgs e)
-    {
-        if (FullscreenVideo.IsActive)
-        {
-            if (VideoWebViewHelper.TryExitCustomView())
-                return;
-            FullscreenVideo.Exit();
-            return;
-        }
-
-        // Leaving full screen belongs to closing: an overlay that went away while the activity was
-        // still landscape left the whole app sideways.
-        FullscreenVideo.Exit();
-        OrientationPolicy.SetVideoActive(false);
-        VideoWebViewHelper.ActivePlatformWebView = null;
-        StopDirectMedia();
-        // Source = null on its own leaves the media element running, so the overlay went away and the
-        // audio carried on. StopMediaAndClear pauses it and navigates the WebView away.
-        if (_videoWebView != null)
-            VideoWebViewHelper.StopMediaAndClear(_videoWebView);
-        VideoOverlay.IsVisible = false;
-        VideoWebViewHelper.BackHandler = null;
-        MainActivity.DisarmVideoBackCallback();
-        HideFallbackNotice();
-        VideoOverlayInsets.RestoreUnderBars(VideoOverlay);
-    }
-
+    private void OnCloseVideoTapped(object sender, EventArgs e) => _player.Close();
 
     /// <summary>
     ///     The back gesture while a video is up: it closes the video, and only the video.
@@ -726,13 +397,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     ///     leave and dropped the reader out of the season instead of out of the video they were
     ///     watching. Returning true says the press was handled here and stops there.
     /// </remarks>
-    private bool OnVideoBackPressed()
-    {
-        if (VideoOverlay == null || !VideoOverlay.IsVisible)
-            return false;
-        OnCloseVideoTapped(this, EventArgs.Empty);
-        return true;
-    }
+    private bool OnVideoBackPressed() => _player.HandleBack();
 
     private void OnCloseTapped(object sender, EventArgs e)
     {
