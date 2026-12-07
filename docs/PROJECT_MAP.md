@@ -73,7 +73,7 @@ This document maps the current structure of **MAL+** across `MALPlus` (MAUI UI &
 
 - `MALPlus/Views/` (+ `Desktop/`): XAML pages and code-behind partials.
 - `MALPlus/Controls/` (+ `Desktop/`): Reusable cards, grids (`AnimePosterGrid`, `AnimePosterCard`), `OptionsSheet` / `OptionsSheetHost`, `BottomNavBar`, `DesktopSidebar`, `AnimeQuickInspector`, `BlurHeroView`, `RecycledPosterImage`.
-- `MALPlus/Services/`: Platform adapters (`MauiAdapters.cs`), platform VMs (`MauiPlatformViewModels.cs`), `AppLog`, `AppUpdateService`, `ShareCardGenerator`, `ThemeService`, `VideoOverlayController`, `VideoWebViewHelper*`, `DebugSmokeRunner` (`#if DEBUG`).
+- `MALPlus/Services/`: Platform adapters (`MauiAdapters.cs`, `MauiAdapters.Ui.cs`, `MauiAdapters.Storage.cs`, `MauiDataCache.cs`), platform VMs (`MauiPlatformViewModels.cs`), `AppLog`, `AppUpdateService`, `ShareCardGenerator`, `ThemeService`, `VideoOverlayController`, `VideoWebViewHelper*`, `DebugSmokeRunner` (`#if DEBUG`).
 - `MALPlus/Platforms/Android/` & `Platforms/Windows/`: Platform hosts (`MainActivity.cs`, `App.xaml.cs`), input/swipe observers, unpackaged WinUI image service (`WindowsFileImageSourceService`).
 - `MALPlus.Core/XShared/BL/`: `InitializationRoutines`, `AiringInfoProvider`, `AiringDatumRepository`, `AnimeLibraryDataStorage`, `EnglishTitlesProvider`, `HandyDataStorage`, `MalHttpContextProviderBase`, `ShareManager`.
 - `MALPlus.Core/XShared/Comm/`: `TenraiClient`, `Query`, `LibraryListQuery`, `AuthQuery`, `Anime/`, `Manga/`, `Discovery/`, `MagicalRawQueries/`, `Forums/`, `Articles/`, `Details/`, `Profile/`, `Search/`, `MalSpecific/`.
