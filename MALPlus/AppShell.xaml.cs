@@ -342,12 +342,6 @@ public partial class AppShell : Shell
         return null;
     }
 
-    /// <summary>
-    /// Feature toggle for the experimental Option-A Netflix/Crunchyroll Discover Home on branch discover-test.
-    /// Set to false to restore classic DiscoverPage immediately.
-    /// </summary>
-    public static bool UseDiscoverHomeTest { get; set; } = true;
-
     private void BuildSections()
     {
 #if WINDOWS
@@ -355,7 +349,7 @@ public partial class AppShell : Shell
         var contents = new List<ShellContent>();
         foreach (var (route, title, pageType) in new (string, string, Type)[]
         {
-            ("discover", "Discover", UseDiscoverHomeTest ? typeof(Views.DiscoverHomeTestPage) : typeof(Views.DiscoverPage)),
+            ("discover", "Discover", typeof(Views.DiscoverHomeTestPage)),
             ("anime", "Anime", typeof(Views.AnimeListPage)),
             ("manga", "Manga", typeof(Views.AnimeListPage)),
             ("more", "More", typeof(Views.MorePage))

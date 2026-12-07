@@ -162,7 +162,7 @@ MALPlus/
 │
 └── MALPlus/                  # MAUI Application (Android presentation)
     ├── Controls/             # Custom UI controls (PosterCard, PosterGrid, BottomNavBar)
-    ├── Views/                # XAML Pages (DiscoverPage, AnimeListPage, CalendarPage, etc.)
+    ├── Views/                # XAML Pages (DiscoverHomeTestPage, AnimeListPage, CalendarPage, etc.)
     ├── Services/             # ThemeService, ExoPlayer handlers, popups
     └── Platforms/Android/    # Android Manifest, MainActivity, native ViewPager adapters
 ```

@@ -99,7 +99,7 @@ public static class DebugSmokeRunner
                 {
                     var p = GetActivePage();
                     if (route == "more") return p is MorePage;
-                    if (route == "discover") return p is DiscoverPage || p is DiscoverHomeTestPage;
+                    if (route == "discover") return p is DiscoverHomeTestPage;
                     if (p is AnimeListPage lp)
                         return string.Equals(lp.RootRoute, route, StringComparison.OrdinalIgnoreCase);
                     return false;

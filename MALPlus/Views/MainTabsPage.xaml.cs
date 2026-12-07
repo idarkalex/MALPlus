@@ -40,7 +40,7 @@ public partial class MainTabsPage : ContentPage
             ["discover"] = new TabSlot
             {
                 Section = "discover",
-                Factory = () => AppShell.UseDiscoverHomeTest ? new DiscoverHomeTestPage() : new DiscoverPage()
+                Factory = () => new DiscoverHomeTestPage()
             },
             ["anime"] = new TabSlot
             {
@@ -160,12 +160,9 @@ public partial class MainTabsPage : ContentPage
                     // without building hidden rail cards while IsVisible=false (which Android defers to first tab open).
                     await MainThread.InvokeOnMainThreadAsync(() =>
                         EnsureSlotMounted("discover", makeVisible: false)).ConfigureAwait(false);
-                    if (AppShell.UseDiscoverHomeTest)
-                    {
-                        var animeLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
-                        var mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
-                        _ = MALPlus.XShared.Comm.Discovery.HomeDiscoveryService.WarmFeedCacheAsync(animeLib, mangaLib);
-                    }
+                    var animeLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
+                    var mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
+                    _ = MALPlus.XShared.Comm.Discovery.HomeDiscoveryService.WarmFeedCacheAsync(animeLib, mangaLib);
                 }
             }
             catch (Exception ex)
@@ -300,9 +297,6 @@ public partial class MainTabsPage : ContentPage
             case DiscoverHomeTestPage discoverHome:
                 discoverHome.HandleHostAppearing();
                 break;
-            case DiscoverPage discoverPage:
-                discoverPage.HandleHostAppearing();
-                break;
             case MorePage morePage:
                 morePage.HandleHostAppearing();
                 break;
@@ -318,9 +312,6 @@ public partial class MainTabsPage : ContentPage
                 break;
             case DiscoverHomeTestPage discoverHome:
                 discoverHome.HandleHostDisappearing();
-                break;
-            case DiscoverPage discoverPage:
-                discoverPage.HandleHostDisappearing();
                 break;
             case MorePage morePage:
                 morePage.HandleHostDisappearing();
