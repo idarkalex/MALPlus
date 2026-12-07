@@ -43,7 +43,7 @@
   <ItemGroup>
     <MauiFont Include="Resources\Fonts\*" />
     <MauiImage Include="Resources\Images\*" />
-    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg;Resources\Raw\brand_wordmark_primary.png;Resources\Raw\studios.zip;Resources\Raw\producers.json" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg;Resources\Raw\brand_wordmark_primary.png" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\Raw\brand_wordmark_primary.png" />
     <EmbeddedResource Include="Resources\Raw\inter_*.ttf" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
     <EmbeddedResource Include="Resources\Raw\welcome_poster_*.jpg" />
@@ -59,11 +59,6 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="3.119.1" />
-  </ItemGroup>
-
-  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
-    <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.4.1" />
-    <PackageReference Include="Xamarin.AndroidX.Media3.UI" Version="1.4.1" />
   </ItemGroup>
 
   <Target Name="CopyAssetsForWindowsUnpackaged" AfterTargets="Build" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">

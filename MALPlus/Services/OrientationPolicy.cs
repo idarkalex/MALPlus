@@ -200,7 +200,7 @@ public static class OrientationPolicy
                         }
                         else
                         {
-                            global::Android.Util.Log.Info("MALPlus Video", "Rotation entering ExoPlayer fullscreen");
+                            global::Android.Util.Log.Info("MALPlus Video", "Rotation entering fullscreen");
                             FullscreenVideo.Enter();
                         }
                     }

@@ -4095,7 +4095,7 @@ RaisePropertyChanged(() => ProducersVisible);
         private RelayCommand _openTrailerCommand;
 
         /// <summary>More menu (â‹®) â€” opens a quick-action sheet mirroring v2's AnimeDetailsPageMoreFlyoutBuilder.
-        /// The XAML code-behind (AnimeDetailsPage.xaml.cs) hooks this to a real MAUI DisplayActionSheet
+        /// The XAML code-behind (AnimeDetailsPage.xaml.cs) hooks this to the options sheet
         /// by subscribing to ShowMoreRequested; this command just fires the event.</summary>
         public event Action ShowMoreRequested;
 
