@@ -14,7 +14,7 @@ namespace MALPlus.XShared.Comm.Forums
         public ForumTopicMessageCountQuery(string id)
         {
             Request =
-                new Uri(Uri.EscapeUriString($"https://myanimelist.net/forum/?topicid={id}&goto=lastpost"));
+                new Uri($"https://myanimelist.net/forum/?topicid={id}&goto=lastpost");
         }
 
         public async Task<int?> GetMessageCount(bool failIfLastMessageIsMine)

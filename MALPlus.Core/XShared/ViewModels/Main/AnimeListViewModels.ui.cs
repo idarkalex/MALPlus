@@ -594,7 +594,8 @@ namespace MALPlus.XShared.ViewModels.Main
                             "Winter" => Season.Winter,
                             "Spring" => Season.Spring,
                             "Summer" => Season.Summer,
-                            "Fall" => Season.Fall
+                            "Fall" => Season.Fall,
+                            _ => Season.Unknown
                         },
                     };
                     SeasonSelection.Add(CurrentSeason);

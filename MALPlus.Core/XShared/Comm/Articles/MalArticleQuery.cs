@@ -18,7 +18,7 @@ namespace MALPlus.XShared.Comm.Articles
             _type = type;
             _title = title;
             Request =
-                new Uri(Uri.EscapeUriString(url));
+                new UriBuilder(url).Uri;
         }
 
         public async Task<string> GetArticleHtml()

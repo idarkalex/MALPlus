@@ -19,8 +19,8 @@ namespace MALPlus.XShared.Comm.Anime
             _id = id;
             Request =
                 new Uri(
-                    Uri.EscapeUriString(
-                        $"https://myanimelist.net/anime/{id}/whatever/video"));
+                    
+                        $"https://myanimelist.net/anime/{id}/whatever/video");
         }
 
         public async Task<List<AnimeVideoData>> GetVideos(bool force)

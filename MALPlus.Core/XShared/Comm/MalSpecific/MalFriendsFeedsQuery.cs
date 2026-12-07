@@ -26,8 +26,8 @@ namespace MALPlus.XShared.Comm.MalSpecific
             {
                 Request =
                     new Uri(
-                        Uri.EscapeUriString(
-                            $"https://myanimelist.net/rss.php?type={type}&u={username}"));
+                        
+                            $"https://myanimelist.net/rss.php?type={type}&u={Uri.EscapeDataString(username ?? string.Empty)}");
             }
         }
 

@@ -14,7 +14,7 @@ namespace MALPlus.XShared.Comm.Forums
         public ForumBoardIndexContentQuery()
         {
             Request =
-                new Uri(Uri.EscapeUriString("https://myanimelist.net/forum/"));
+                new Uri("https://myanimelist.net/forum/");
         }
 
         public async Task<ForumIndexContent> GetPeekPosts()

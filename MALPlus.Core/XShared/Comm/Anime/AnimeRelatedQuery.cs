@@ -22,7 +22,7 @@ namespace MALPlus.XShared.Comm.Anime
         public AnimeRelatedQuery(int id, bool anime = true)
         {
             Request =
-                new Uri(Uri.EscapeUriString($"https://myanimelist.net/{(anime ? "anime" : "manga")}/{id}/"));
+                new Uri($"https://myanimelist.net/{(anime ? "anime" : "manga")}/{id}/");
             _animeId = id;
             _animeMode = anime;
         }

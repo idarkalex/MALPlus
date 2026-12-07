@@ -17,7 +17,7 @@ namespace MALPlus.XShared.Comm.Anime
             title = title.Replace('+', ' ');
             Request =
                 new Uri(
-                    Uri.EscapeUriString($"http://cdn.animenewsnetwork.com/encyclopedia/api.xml?title=~{title}"));
+                    $"http://cdn.animenewsnetwork.com/encyclopedia/api.xml?title=~{Uri.EscapeDataString(title ?? string.Empty)}");
             _id = id;
             _rootTitle = rootTitle;
         }

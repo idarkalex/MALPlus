@@ -24,7 +24,7 @@ namespace MALPlus.XShared.Comm.Details
             _id = id;
             Request =
                 new Uri(
-                    Uri.EscapeUriString($"https://myanimelist.net/people/{id}"));
+                    $"https://myanimelist.net/people/{id}");
         }
 
         public async Task<StaffDetailsData> GetStaffDetails(bool force)

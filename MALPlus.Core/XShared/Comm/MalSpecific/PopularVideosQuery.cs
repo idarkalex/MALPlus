@@ -19,9 +19,9 @@ namespace MALPlus.XShared.Comm.MalSpecific
             _page = Math.Max(page, 1);
             Request =
                 new Uri(
-                    Uri.EscapeUriString(
+                    
                         "https://myanimelist.net/watch/promotion" +
-                        (page < 2 ? "" : "?p=" + page)));
+                        (page < 2 ? "" : "?p=" + page));
         }
 
         public async Task<List<AnimeVideoData>> GetVideos()

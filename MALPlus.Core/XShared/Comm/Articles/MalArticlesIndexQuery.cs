@@ -23,9 +23,9 @@ namespace MALPlus.XShared.Comm.Articles
             _mode = mode;
             Request =
                 new Uri(
-                    Uri.EscapeUriString(mode == ArticlePageWorkMode.Articles
+                    mode == ArticlePageWorkMode.Articles
                         ? "https://myanimelist.net/featured"
-                        : "https://myanimelist.net/news"));
+                        : "https://myanimelist.net/news");
         }
 
         /// <summary>

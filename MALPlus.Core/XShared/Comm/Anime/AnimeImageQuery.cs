@@ -154,7 +154,7 @@ namespace MALPlus.XShared.Comm.Anime
             {
                 Request =
                     new Uri(
-                        Uri.EscapeUriString($"https://myanimelist.net/{(_anime ? "anime" : "manga")}/{_id}/what/pics"));
+                        $"https://myanimelist.net/{(_anime ? "anime" : "manga")}/{_id}/what/pics");
 
                 var raw = await GetRequestResponse();
                 var doc = new HtmlDocument();

@@ -35,8 +35,8 @@ namespace MALPlus.XShared.Comm.Profile
                 var client = await ResourceLocator.MalHttpContextProvider.GetHttpContextAsync();
                 var typePart = string.IsNullOrEmpty(_type) ? "" : "/" + _type.ToLowerInvariant();
                 var offsetPart = _offset < 1 ? "" : "?offset=" + _offset;
-                var url = $"https://myanimelist.net/history/{_source}{typePart}{offsetPart}";
-                var raw = await (await client.GetAsync(Uri.EscapeUriString(url))).Content.ReadAsStringAsync();
+                var url = $"https://myanimelist.net/history/{Uri.EscapeDataString(_source ?? string.Empty)}{typePart}{offsetPart}";
+                var raw = await (await client.GetAsync(url)).Content.ReadAsStringAsync();
                 if (string.IsNullOrEmpty(raw))
                     return null;
                 var doc = new HtmlDocument();

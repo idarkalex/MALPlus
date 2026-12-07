@@ -43,8 +43,8 @@ namespace MALPlus.XShared.Comm.Anime
         {
             Request =
                 new Uri(
-                    Uri.EscapeUriString(
-                        $"https://myanimelist.net/{(anime ? "anime" : "manga")}/{id}/whatever/characters"));
+                    
+                        $"https://myanimelist.net/{(anime ? "anime" : "manga")}/{id}/whatever/characters");
             _animeId = id;
             _animeMode = anime;
         }

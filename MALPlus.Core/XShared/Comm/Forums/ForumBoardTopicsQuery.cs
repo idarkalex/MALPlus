@@ -34,7 +34,7 @@ namespace MALPlus.XShared.Comm.Forums
         public ForumBoardTopicsQuery(ForumBoards board,int page)
         {
             Request =
-                new Uri(Uri.EscapeUriString($"https://myanimelist.net/forum/{GetEndpoint(board)}&show={page*50}"));
+                new Uri($"https://myanimelist.net/forum/{GetEndpoint(board)}&show={page*50}");
             _board = board;
             _page = page;
         }
@@ -47,7 +47,7 @@ namespace MALPlus.XShared.Comm.Forums
         public ForumBoardTopicsQuery(int animeId,int page,bool anime)
         {
             Request =
-                new Uri(Uri.EscapeUriString($"https://myanimelist.net/forum/?{(anime ? "anime" : "manga")}id={animeId}&show={page*50}"));
+                new Uri($"https://myanimelist.net/forum/?{(anime ? "anime" : "manga")}id={animeId}&show={page*50}");
             _animeId = animeId;
             _page = page;
         }
@@ -55,7 +55,7 @@ namespace MALPlus.XShared.Comm.Forums
         public ForumBoardTopicsQuery(string clubId,int page)
         {
             Request =
-                new Uri(Uri.EscapeUriString($"https://myanimelist.net/forum/?clubid={clubId}&show={page*50}"));
+                new Uri($"https://myanimelist.net/forum/?clubid={clubId}&show={page*50}");
             _clubId = clubId;
             _page = page;
         }

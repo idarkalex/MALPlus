@@ -20,7 +20,7 @@ namespace MALPlus.XShared.Comm.Anime
             _anime = anime;
             _top = top;
             Request =
-                new Uri(Uri.EscapeUriString($"https://myanimelist.net/recommendations.php?{(_top ? "" : "s=recentrecs&")}t={(anime ? "anime" : "manga")}"));
+                new Uri($"https://myanimelist.net/recommendations.php?{(_top ? "" : "s=recentrecs&")}t={(anime ? "anime" : "manga")}");
         }
 
         public async Task<List<RecommendationData>> GetRecomendationsData()

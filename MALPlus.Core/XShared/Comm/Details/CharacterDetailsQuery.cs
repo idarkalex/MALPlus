@@ -22,7 +22,7 @@ namespace MALPlus.XShared.Comm.Details
             _id = id;
             Request =
                 new Uri(
-                    Uri.EscapeUriString($"https://myanimelist.net/character/{id}"));
+                    $"https://myanimelist.net/character/{id}");
         }
 
         public async Task<CharacterDetailsData> GetCharacterDetails(bool force = false)
