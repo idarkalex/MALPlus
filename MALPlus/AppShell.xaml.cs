@@ -388,11 +388,7 @@ public partial class AppShell : Shell
             section.Items.Add(content);
         }
 
-        var currentItemProperty = typeof(ShellSection).GetProperty("CurrentItem",
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
-            System.Reflection.BindingFlags.Instance);
-        if (currentItemProperty != null && currentItemProperty.CanWrite)
-            currentItemProperty.SetValue(section, contents[1]);
+        section.CurrentItem = contents[1];
 
         var item = new ShellItem();
         item.Items.Add(section);
@@ -422,32 +418,7 @@ public partial class AppShell : Shell
             Route = route
         };
 
-        var templateProperty = typeof(ShellContent).GetProperty("ContentTemplate",
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
-            System.Reflection.BindingFlags.Instance);
-
-        if (templateProperty != null && templateProperty.CanWrite)
-        {
-            templateProperty.SetValue(content, new DataTemplate(() =>
-            {
-                var page = (Page)Activator.CreateInstance(pageType);
-                if (page is Views.AnimeListPage listPage)
-                {
-                    listPage.RootRoute = route;
-                    listPage.SetLiveLibrary(true);
-                }
-
-                onCreated?.Invoke(page);
-                return page;
-            }));
-            return content;
-        }
-
-        var contentProperty = typeof(ShellContent).GetProperty("Content",
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
-            System.Reflection.BindingFlags.Instance);
-
-        if (contentProperty != null && contentProperty.CanWrite)
+        content.ContentTemplate = new DataTemplate(() =>
         {
             var page = (Page)Activator.CreateInstance(pageType);
             if (page is Views.AnimeListPage listPage)
@@ -457,11 +428,9 @@ public partial class AppShell : Shell
             }
 
             onCreated?.Invoke(page);
-            contentProperty.SetValue(content, page);
-            return content;
-        }
-
-        throw new InvalidOperationException("ShellContent exposes neither ContentTemplate nor Content");
+            return page;
+        });
+        return content;
     }
 #endif
 }

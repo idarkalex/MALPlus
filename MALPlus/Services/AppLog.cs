@@ -15,7 +15,7 @@ namespace MALPlus.Services;
 /// Provides a 100% local, privacy-first rolling file logger and diagnostic exporter.
 /// Zero data is transmitted to external telemetry servers.
 /// </summary>
-public static class AppLog
+public static partial class AppLog
 {
     private const string Tag = "MALPLUS";
     private const long MaxLogFileSizeBytes = 2 * 1024 * 1024; // 2 MB
@@ -33,9 +33,8 @@ public static class AppLog
     private static string RolledLogPath => Path.Combine(LogsDirectory, "malplus.log.1");
     private static string CrashLogPath => Path.Combine(FileSystem.CacheDirectory, "crash_log.txt");
 
-    private static readonly Regex TokenMaskRegex = new(
-        @"(Bearer\s+[A-Za-z0-9\-._~+/]+=*)|(token[""':\s]+[A-Za-z0-9\-._~+/]{8,})|(password[""':\s]+[^""'\s,]+)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"(Bearer\s+[A-Za-z0-9\-._~+/]+=*)|(token[""':\s]+[A-Za-z0-9\-._~+/]{8,})|(password[""':\s]+[^""'\s,]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex TokenMaskRegex();
 
     public static IDisposable Measure(string operation, long slowThresholdMs = 400)
     {
@@ -197,7 +196,7 @@ public static class AppLog
     {
         if (string.IsNullOrEmpty(input))
             return string.Empty;
-        return TokenMaskRegex.Replace(input, "***REDACTED***");
+        return TokenMaskRegex().Replace(input, "***REDACTED***");
     }
 
     public static string GetLogSizeSummary()

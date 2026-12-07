@@ -6,13 +6,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>MALPlus.Core</AssemblyName>
     <RootNamespace>MALPlus.Core</RootNamespace>
-    <!-- Suppress benign compiler noise in legacy codebase (unused catch vars, obsolete Uri escaping, unawaited fire-and-forget, unused fields) -->
-    <NoWarn>$(NoWarn)</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="HtmlAgilityPack" Version="1.11.28" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
     <!-- System.Text.Json ships in the net11.0 framework; the explicit 8.0.5 reference only
          pinned it downwards and does not exist for this version. -->

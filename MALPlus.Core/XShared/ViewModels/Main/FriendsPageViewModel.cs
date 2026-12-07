@@ -159,7 +159,8 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         }
 
-        public ICommand RefreshPendingCommand => new RelayCommand(async () =>
+        private ICommand _refreshPendingCommand;
+        public ICommand RefreshPendingCommand => _refreshPendingCommand ??= new AsyncRelayCommand(async () =>
         {
             LoadingPending = true;
             try
@@ -178,7 +179,8 @@ namespace MALPlus.XShared.ViewModels.Main
             RequestsEmptyNoticeVisibility = !Requests.Any();
         });
 
-        public ICommand RefreshFriendsCommand => new RelayCommand(async () =>
+        private ICommand _refreshFriendsCommand;
+        public ICommand RefreshFriendsCommand => _refreshFriendsCommand ??= new AsyncRelayCommand(async () =>
         {
             Loading = true;
             try

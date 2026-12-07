@@ -1,5 +1,4 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MALPlus.XShared.ViewModels.Main
 {
@@ -16,7 +15,7 @@ namespace MALPlus.XShared.ViewModels.Main
     ///     which is why the notification matters less than it looks: it keeps the state honest if
     ///     the row is ever bound to something long lived.
     /// </remarks>
-    public class SearchTypeFilterChip : INotifyPropertyChanged
+    public class SearchTypeFilterChip : ObservableObject
     {
         private bool _selected;
 
@@ -28,18 +27,7 @@ namespace MALPlus.XShared.ViewModels.Main
         public bool Selected
         {
             get => _selected;
-            set
-            {
-                if (_selected == value)
-                    return;
-                _selected = value;
-                OnPropertyChanged();
-            }
+            set => SetProperty(ref _selected, value);
         }
-
-        public event PropertyChangedEventHandler PropertyChanged;
-
-        private void OnPropertyChanged([CallerMemberName] string propertyName = null)
-            => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

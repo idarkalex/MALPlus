@@ -204,7 +204,8 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         }
 
-        public ICommand NavigateDetailsCommand => new RelayCommand<ComparisonItemViewModel>(viewModel =>
+        private ICommand _navigateDetailsCommand;
+        public ICommand NavigateDetailsCommand => _navigateDetailsCommand ??= new RelayCommand<ComparisonItemViewModel>(viewModel =>
         {
             if (viewModel.MyEntry != null)
             {

@@ -894,16 +894,33 @@ namespace MALPlus.XShared.Comm.Discovery
             if (dashIdx > 0)
                 t = t.Substring(0, dashIdx);
 
-            t = Regex.Replace(t, @"\s*[\(\[]\s*(?:19|20)\d{2}\s*[\)\]]", "");
-            t = Regex.Replace(t, @"(?i)\s+(?:part|season|s|cour)\s*\d+.*$", "");
-            t = Regex.Replace(t, @"(?i)\s+\d+(?:st|nd|rd|th)?\s+season.*$", "");
-            t = Regex.Replace(t, @"(?i)\s+(?:2nd|3rd|4th|5th|6th|7th|8th|9th|10th|final|kanketsu).*$", "");
+            t = YearTagRegex().Replace(t, "");
+            t = PartSeasonRegex().Replace(t, "");
+            t = OrdinalSeasonRegex().Replace(t, "");
+            t = SuffixMarkerRegex().Replace(t, "");
             // Roman instalment markers ("Mushoku Tensei II", "Overlord IV") belong to the
             // instalment, not to the franchise name.
-            t = Regex.Replace(t, @"\s+(?:VIII|VII|III|II|IX|IV|VI|V|X)$", "",
-                RegexOptions.IgnoreCase);
-            t = Regex.Replace(t, @"\s+\d+$", "");
+            t = RomanNumeralEndRegex().Replace(t, "");
+            t = TrailingNumberRegex().Replace(t, "");
             return t.Trim().ToLowerInvariant();
         }
+
+        [GeneratedRegex(@"\s*[\(\[]\s*(?:19|20)\d{2}\s*[\)\]]")]
+        private static partial Regex YearTagRegex();
+
+        [GeneratedRegex(@"\s+(?:part|season|s|cour)\s*\d+.*$", RegexOptions.IgnoreCase)]
+        private static partial Regex PartSeasonRegex();
+
+        [GeneratedRegex(@"\s+\d+(?:st|nd|rd|th)?\s+season.*$", RegexOptions.IgnoreCase)]
+        private static partial Regex OrdinalSeasonRegex();
+
+        [GeneratedRegex(@"\s+(?:2nd|3rd|4th|5th|6th|7th|8th|9th|10th|final|kanketsu).*$", RegexOptions.IgnoreCase)]
+        private static partial Regex SuffixMarkerRegex();
+
+        [GeneratedRegex(@"\s+(?:VIII|VII|III|II|IX|IV|VI|V|X)$", RegexOptions.IgnoreCase)]
+        private static partial Regex RomanNumeralEndRegex();
+
+        [GeneratedRegex(@"\s+\d+$")]
+        private static partial Regex TrailingNumberRegex();
     }
 }

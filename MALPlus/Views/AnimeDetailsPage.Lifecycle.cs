@@ -30,7 +30,9 @@ public partial class AnimeDetailsPage
     {
         base.OnAppearing();
         using var perf = MALPlus.Services.AppLog.Measure("details-appearing", 200);
+#if DEBUG
         MALPlus.Services.UiWatchdog.Start();
+#endif
         BackgroundColor = MALPlus.Services.ThemeService.CurrentBackground;
         if (RandomFloatingControls != null)
             RandomFloatingControls.IsVisible = IsRandomMode;

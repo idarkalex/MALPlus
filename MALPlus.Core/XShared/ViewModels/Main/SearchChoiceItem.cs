@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
+using CommunityToolkit.Mvvm.ComponentModel;
 using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.ViewModels.Main
@@ -19,7 +17,7 @@ namespace MALPlus.XShared.ViewModels.Main
     ///     preloading all 618 studios: that would be 25 pages of list requests before the tab
     ///     showed anything.
     /// </remarks>
-    public class SearchChoiceItem : INotifyPropertyChanged
+    public class SearchChoiceItem : ObservableObject
     {
         private string _iconUrl;
 
@@ -54,18 +52,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 return _iconUrl;
             }
-            set
-            {
-                if (_iconUrl == value)
-                    return;
-                _iconUrl = value;
-                OnPropertyChanged();
-            }
+            set => SetProperty(ref _iconUrl, value);
         }
-
-        public event PropertyChangedEventHandler PropertyChanged;
-
-        private void OnPropertyChanged([CallerMemberName] string propertyName = null)
-            => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

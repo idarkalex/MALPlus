@@ -29,9 +29,10 @@ namespace MALPlus.XShared.Utils
         ///         and nothing said why. They now all come here.
         ///     </para>
         /// </remarks>
-    public static class MalImageUrl
+    public static partial class MalImageUrl
     {
-        private static readonly Regex ResizeSegment = new Regex(@"/r/\d+x\d+/?", RegexOptions.Compiled);
+        [GeneratedRegex(@"/r/\d+x\d+/?")]
+        private static partial Regex ResizeSegment();
 
         /// <summary>
         ///     The size letters MAL puts at the end of a cover's file name, longest first so m is not
@@ -48,7 +49,7 @@ namespace MALPlus.XShared.Utils
             if (string.IsNullOrWhiteSpace(url))
                 return url;
 
-            url = ResizeSegment.Replace(url, "/");
+            url = ResizeSegment().Replace(url, "/");
 
             var query = url.IndexOf('?');
             if (query > 0)
