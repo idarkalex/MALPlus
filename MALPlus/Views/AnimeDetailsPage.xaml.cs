@@ -427,8 +427,27 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             }
         }
 
-        public Brush BackgroundBrush => IsSelected ? new SolidColorBrush(Services.ThemeService.CurrentAccent) : new SolidColorBrush(MALPlus.Controls.TabChipHelper.InactiveBackground);
-        public Brush StrokeBrush => IsSelected ? new SolidColorBrush(Services.ThemeService.CurrentAccent) : new SolidColorBrush(MALPlus.Controls.TabChipHelper.InactiveBorder);
+        private Color _cachedAccentColor;
+        private SolidColorBrush _cachedAccentBrush;
+        private static readonly SolidColorBrush InactiveBgBrush = new(MALPlus.Controls.TabChipHelper.InactiveBackground);
+        private static readonly SolidColorBrush InactiveBorderBrush = new(MALPlus.Controls.TabChipHelper.InactiveBorder);
+
+        private SolidColorBrush AccentBrush
+        {
+            get
+            {
+                var current = Services.ThemeService.CurrentAccent;
+                if (_cachedAccentBrush == null || _cachedAccentColor != current)
+                {
+                    _cachedAccentColor = current;
+                    _cachedAccentBrush = new SolidColorBrush(current);
+                }
+                return _cachedAccentBrush;
+            }
+        }
+
+        public Brush BackgroundBrush => IsSelected ? AccentBrush : InactiveBgBrush;
+        public Brush StrokeBrush => IsSelected ? AccentBrush : InactiveBorderBrush;
         public Color BackgroundColor => IsSelected ? Services.ThemeService.CurrentAccent : MALPlus.Controls.TabChipHelper.InactiveBackground;
         public Color StrokeColor => IsSelected ? Services.ThemeService.CurrentAccent : MALPlus.Controls.TabChipHelper.InactiveBorder;
         public Color TextColor => IsSelected ? Colors.White : MALPlus.Controls.TabChipHelper.InactiveText;

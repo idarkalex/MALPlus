@@ -177,17 +177,22 @@ namespace MALPlus.XShared.ViewModels.Main
                 await _animeLibraryDataStorage.EnsureOthersLibraryLoadedAsync(_navArgs.CompareWith.Name);
                 var otherItems = _animeLibraryDataStorage.OthersAbstractions[_navArgs.CompareWith.Name].Item1;
 
+                _allSharedItems.Clear();
+                _allMyItems.Clear();
+                var otherById = new Dictionary<int, AnimeItemAbstraction>(otherItems.Count);
+                foreach (var other in otherItems)
+                    otherById.TryAdd(other.Id, other);
+
+                var usedIds = new HashSet<int>();
                 foreach (var myItem in _animeLibraryDataStorage.AllLoadedAuthAnimeItems)
                 {
-                    var sharedItem = otherItems.FirstOrDefault(abstraction => abstraction.Id == myItem.Id);
-
-                    if (sharedItem != null)
+                    usedIds.Add(myItem.Id);
+                    if (otherById.TryGetValue(myItem.Id, out var sharedItem))
                         _allSharedItems.Add(new ComparisonItemViewModel(myItem.ViewModel, sharedItem.ViewModel));
                     else
                         _allMyItems.Add(new ComparisonItemViewModel(myItem.ViewModel, null));
                 }
-                var usedIds = _allSharedItems.Concat(_allMyItems).Select(model => model.MyEntry.Id);
-                _allOtherItems = otherItems.Where(other => !usedIds.Any(i => i == other.Id))
+                _allOtherItems = otherItems.Where(other => !usedIds.Contains(other.Id))
                     .Select(abstraction => new ComparisonItemViewModel(null, abstraction.ViewModel)).ToList();
 
                 RefreshList();
@@ -287,8 +292,7 @@ namespace MALPlus.XShared.ViewModels.Main
             if (SortAscending)
                 source.Reverse();
 
-            CurrentItems.Clear();
-            CurrentItems.AddRange(source);
+            CurrentItems.ReplaceRange(source);
             EmptyNoticeVisibility = !CurrentItems.Any();
 
         }

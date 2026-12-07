@@ -387,9 +387,9 @@
                                              into "ABC Ani mation"; stacked, both get the full cell
                                              width and the logos read at their natural shape. -->
                                         <VerticalStackLayout Spacing="8">
-                                            <Image Aspect="AspectFit" HeightRequest="56"
+                                            <controls:RecycledPosterImage ImageAspect="AspectFit" HeightRequest="56"
                                                    IsVisible="{Binding IconUrl, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}"
-                                                   Source="{Binding IconUrl, Converter={StaticResource ImageConverter}}" />
+                                                   ImageUrl="{Binding IconUrl}" />
                                             <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13"
                                                    TextColor="{StaticResource BrushText}"
                                                    MaxLines="2" LineBreakMode="TailTruncation"
@@ -543,8 +543,8 @@
                                     <Border Grid.Column="0" WidthRequest="52" HeightRequest="76"
                                             StrokeShape="RoundRectangle 6"
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                                        <Image Source="{Binding Data.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                               Aspect="AspectFill" />
+                                        <controls:RecycledPosterImage ImageUrl="{Binding Data.ImgUrl}"
+                                               ImageAspect="AspectFill" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding Data.Name}" FontFamily="InterBold" FontSize="14"
