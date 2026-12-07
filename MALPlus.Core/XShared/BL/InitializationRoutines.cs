@@ -20,7 +20,8 @@ namespace MALPlus.XShared.BL
     /// </summary>
     public static class InitializationRoutines
     {
-        public static TaskCompletionSource<bool> AwaitableCompletion { get; } = new TaskCompletionSource<bool>();
+        public static TaskCompletionSource<bool> AwaitableCompletion { get; } =
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         public static TaskCompletionSource<bool> PrimaryTabReady { get; } =
             new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -136,7 +137,7 @@ namespace MALPlus.XShared.BL
                 ResourceLocator.SchdeuledJobsManger.StartJob(ScheduledJob.FetchNotifications, 5,
                     () => { ResourceLocator.NotificationsTaskManager.CallTask(BgTasks.Notifications); });
             ResourceLocator.HandyDataStorage.Init();
-            AwaitableCompletion.SetResult(true);
+            AwaitableCompletion.TrySetResult(true);
         }
 
         public static void InitPostUpdate()

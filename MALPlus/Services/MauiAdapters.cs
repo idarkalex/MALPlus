@@ -375,6 +375,8 @@ public class MauiSnackbarProvider : ISnackbarProvider
 
 public class MauiImageDownloaderService : IImageDownloaderService
 {
+    private static readonly HttpClient SharedClient = new();
+
     public void DownloadImage(string url, string suggestedFilename, bool animeConver)
     {
         DownloadImageDefault(url, suggestedFilename, animeConver);
@@ -382,12 +384,18 @@ public class MauiImageDownloaderService : IImageDownloaderService
 
     public void DownloadImageDefault(string url, string suggestedFilename, bool animeCover)
     {
-        Task.Run(async () =>
+        _ = Task.Run(async () =>
         {
-            using var client = new HttpClient();
-            var bytes = await client.GetByteArrayAsync(url);
-            var path = Path.Combine(FileSystem.CacheDirectory, suggestedFilename ?? "image.jpg");
-            await File.WriteAllBytesAsync(path, bytes);
+            try
+            {
+                var bytes = await SharedClient.GetByteArrayAsync(url).ConfigureAwait(false);
+                var path = Path.Combine(FileSystem.CacheDirectory, suggestedFilename ?? "image.jpg");
+                await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("ImageDownloader", "Download failed: " + ex.GetType().Name);
+            }
         });
     }
 }
@@ -1008,7 +1016,9 @@ public class MauiDataCache : IDataCache
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            await File.WriteAllTextAsync(path, json).ConfigureAwait(false);
+            var tmpPath = path + ".tmp";
+            await File.WriteAllTextAsync(tmpPath, json).ConfigureAwait(false);
+            File.Move(tmpPath, path, overwrite: true);
         }
         finally
         {

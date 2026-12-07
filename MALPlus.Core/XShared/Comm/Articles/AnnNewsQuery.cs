@@ -164,8 +164,6 @@ namespace MALPlus.XShared.Comm.Articles
                     using (var request = new System.Net.Http.HttpRequestMessage(
                         System.Net.Http.HttpMethod.Get, requestUri))
                     {
-                        request.Headers.Add("User-Agent",
-                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
                         using (var response = await AnnClient.SendAsync(request))
                         {
                             if (response.IsSuccessStatusCode)
@@ -503,8 +501,6 @@ public static async Task<Dictionary<string, string>> FetchThumbMap()
                 using (var request = new System.Net.Http.HttpRequestMessage(
                     System.Net.Http.HttpMethod.Get, "https://www.animenewsnetwork.com/news/"))
                 {
-                    request.Headers.Add("User-Agent",
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
                     using (var response = await AnnClient.SendAsync(request))
                     {
                         if (!response.IsSuccessStatusCode)

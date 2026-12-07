@@ -26,7 +26,7 @@ namespace MALPlus.XShared.Comm
         ///     JavaScript-only shell, so those screens looked empty no matter how
         ///     they were parsed. Cookies, auth and the parser were never the cause.
         /// </summary>
-        private const string DesktopUserAgent =
+        internal const string DesktopUserAgent =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
         /// <summary>
@@ -97,7 +97,7 @@ namespace MALPlus.XShared.Comm
         {
             try
             {
-                var res = await _client.GetAsync(Request);
+                using var res = await _client.GetAsync(Request);
                 // Only MAL's own anti-bot page deserves this dialog: other sources
                 // (reddit for wallpapers, ANN) 403 on their own and repeating the
                 // MAL message there just spams modals over an unreachable host.

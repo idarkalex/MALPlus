@@ -184,12 +184,12 @@ namespace MALPlus.XShared.Utils
             // Schema is part of the file name: a build that changes how the record is picked up stops
             // reading the previous build's answer at once, instead of repeating a wrong schedule for
             // as long as the TTL lasts.
-            var json = System.Text.Json.JsonSerializer.Serialize(new CachedAiringSchedule
+            var entry = new CachedAiringSchedule
             {
                 Schedule = schedule,
                 FetchedAtUtc = DateTime.UtcNow
-            });
-            await DataCacheService.SaveData(json, $"anilist_schedule_v2_{id}.json", "AiringSchedule");
+            };
+            await DataCacheService.SaveData(entry, $"anilist_schedule_v3_{id}.json", "AiringSchedule");
         }
         catch (Exception)
         {
@@ -200,11 +200,8 @@ public static async Task<AniListSchedule> RetrieveAiringSchedule(int id)
         {
         try
         {
-            var json = await DataCacheService.RetrieveData<string>($"anilist_schedule_v2_{id}.json",
-                "AiringSchedule", 0);
-            if (string.IsNullOrEmpty(json))
-                return null;
-            var cached = System.Text.Json.JsonSerializer.Deserialize<CachedAiringSchedule>(json);
+            var cached = await DataCacheService.RetrieveData<CachedAiringSchedule>(
+                $"anilist_schedule_v3_{id}.json", "AiringSchedule", 0);
             if (cached?.Schedule == null)
                 return null;
             if ((DateTime.UtcNow - cached.FetchedAtUtc).TotalHours > AiringScheduleTtlHours)

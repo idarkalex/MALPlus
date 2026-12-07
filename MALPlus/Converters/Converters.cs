@@ -16,7 +16,7 @@ public class StringToImageSourceConverter : IValueConverter
 
     // Poster variant already on disk, so the decoded copy does not have to survive the view.
     private static readonly LruCache<FileImageSource> LocalSources = new(800);
-    private static readonly ConcurrentDictionary<string, byte> DownloadStarted = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, Task> InFlightDownloads = new(StringComparer.Ordinal);
     private static readonly LruCache<string> UrlToPath = new(1500);
     private static readonly ConcurrentDictionary<string, byte> ExistingCacheFiles = new(StringComparer.OrdinalIgnoreCase);
     private static volatile bool _cacheIndexReady;
@@ -167,21 +167,6 @@ public class StringToImageSourceConverter : IValueConverter
         if (LocalSources.TryGetValue(url, out var local))
             return local;
 
-        // If download is already in flight or failed, return the cached remote source
-        // without blocking the UI thread on repeated synchronous disk stat calls.
-        if (DownloadStarted.ContainsKey(url))
-        {
-#if WINDOWS
-            if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
-                return null;
-#endif
-            return Sources.GetOrAdd(url, static key => new UriImageSource
-            {
-                Uri = new Uri(key),
-                CachingEnabled = false
-            });
-        }
-
         // If the value is already a direct local file path (e.g. seeded studio icon), return it immediately.
         // Never call File.Exists on remote HTTP/HTTPS URLs.
         var isHttp = url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
@@ -194,8 +179,8 @@ public class StringToImageSourceConverter : IValueConverter
         }
 
         // With a stable cache name the file can already be on disk from a previous
-        // session, so serve it immediately instead of going back to the network.
-        // Cache path calculation is memoized to avoid JNI calls to FileSystem and repeated SHA1 hashing.
+        // session (or evicted from the 800-entry LocalSources LRU), so serve it immediately
+        // instead of going back to the network.
         var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
         var existsOnDisk = _cacheIndexReady
             ? ExistingCacheFiles.ContainsKey(path)
@@ -208,10 +193,9 @@ public class StringToImageSourceConverter : IValueConverter
             return cached;
         }
 
-        // Start pulling the file down once per URL in the background. The binding keeps the
-        // remote source until the file lands, and later binds pick the local one up.
-        if (DownloadStarted.TryAdd(url, 0))
-            _ = DownloadToDiskAsync(url, path);
+        // Start pulling the file down once per URL in the background (deduplicated with PrewarmUrlAsync).
+        if (!InFlightDownloads.ContainsKey(url))
+            _ = GetOrStartDownloadAsync(url, path);
 
 #if WINDOWS
         if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
@@ -284,13 +268,31 @@ public class StringToImageSourceConverter : IValueConverter
             return;
 
         var path = UrlToPath.GetOrAdd(url, static u => Path.Combine(CacheDir.Value, CacheFileFor(u)));
-        if (File.Exists(path))
+        if (ExistingCacheFiles.ContainsKey(path) || File.Exists(path))
         {
+            ExistingCacheFiles.TryAdd(path, 0);
             LocalSources.Set(url, new FileImageSource { File = path });
             return;
         }
 
-        await DownloadToDiskAsync(url, path).ConfigureAwait(false);
+        await GetOrStartDownloadAsync(url, path).ConfigureAwait(false);
+    }
+
+    private static Task GetOrStartDownloadAsync(string url, string path)
+    {
+        return InFlightDownloads.GetOrAdd(url, static (key, state) => DownloadAndCleanupAsync(key, state), path);
+    }
+
+    private static async Task DownloadAndCleanupAsync(string url, string path)
+    {
+        try
+        {
+            await DownloadToDiskAsync(url, path).ConfigureAwait(false);
+        }
+        finally
+        {
+            InFlightDownloads.TryRemove(url, out _);
+        }
     }
 
     private static bool LooksLikeHtml(byte[] bytes)
@@ -327,7 +329,9 @@ public class StringToImageSourceConverter : IValueConverter
                         var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                         if (bytes == null || bytes.Length == 0 || LooksLikeHtml(bytes))
                             return;
-                        await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                        var tmpPath = path + ".tmp";
+                        await File.WriteAllBytesAsync(tmpPath, bytes).ConfigureAwait(false);
+                        File.Move(tmpPath, path, overwrite: true);
                         ExistingCacheFiles.TryAdd(path, 0);
                         downloadedNow = true;
                     }
@@ -339,9 +343,13 @@ public class StringToImageSourceConverter : IValueConverter
             }
             if (File.Exists(path))
             {
+                ExistingCacheFiles.TryAdd(path, 0);
                 LocalSources.Set(url, new FileImageSource { File = path });
-                if (downloadedNow)
-                    ImageDownloaded?.Invoke(url);
+                if (downloadedNow && ImageDownloaded != null)
+                {
+                    var handler = ImageDownloaded;
+                    MainThread.BeginInvokeOnMainThread(() => handler.Invoke(url));
+                }
             }
         }
         catch
@@ -388,9 +396,9 @@ public class TabColorConverter : IValueConverter
     {
         if (value is int currentTab && parameter is string tabParam && int.TryParse(tabParam, out int tabIndex))
         {
-            return currentTab == tabIndex ? "#FF6B00" : "#FFFFFF";
+            return currentTab == tabIndex ? Color.FromArgb("#FF6B00") : Colors.White;
         }
-        return "#FFFFFF";
+        return Colors.White;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

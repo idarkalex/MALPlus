@@ -26,21 +26,27 @@ namespace MALPlus.XShared.BL
             _atomicObjects = atomicObjects;
             StoredItems = new ObservableCollection<T>();
             LoadData();
-
-            StoredItems.CollectionChanged += StoredItemsOnCollectionChanged;
         }
 
         private void StoredItemsOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs notifyCollectionChangedEventArgs)
         {
             if (!_atomicObjects)
             {
-                foreach (INotifyPropertyChanged newItem in notifyCollectionChangedEventArgs.NewItems)
+                if (notifyCollectionChangedEventArgs.NewItems != null)
                 {
-                    newItem.PropertyChanged += NotifyOnPropertyChanged;
+                    foreach (var obj in notifyCollectionChangedEventArgs.NewItems)
+                    {
+                        if (obj is INotifyPropertyChanged newItem)
+                            newItem.PropertyChanged += NotifyOnPropertyChanged;
+                    }
                 }
-                foreach (INotifyPropertyChanged newItem in notifyCollectionChangedEventArgs.OldItems)
+                if (notifyCollectionChangedEventArgs.OldItems != null)
                 {
-                    newItem.PropertyChanged -= NotifyOnPropertyChanged;
+                    foreach (var obj in notifyCollectionChangedEventArgs.OldItems)
+                    {
+                        if (obj is INotifyPropertyChanged oldItem)
+                            oldItem.PropertyChanged -= NotifyOnPropertyChanged;
+                    }
                 }
             }
             if(!Batch)
@@ -49,6 +55,9 @@ namespace MALPlus.XShared.BL
 
         public void LoadData()
         {
+            if (StoredItems != null)
+                StoredItems.CollectionChanged -= StoredItemsOnCollectionChanged;
+
             var data = ResourceLocator.ApplicationDataService[_key] as string;
             if (data != null)
                 StoredItems = new ObservableCollection<T>(JsonSerializer.Deserialize<List<T>>(data, AppJson.Options) ?? new List<T>());

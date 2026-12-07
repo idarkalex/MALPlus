@@ -194,9 +194,10 @@ public static class AppUpdateService
             using var response = await httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
 
+            var tmpPath = apkPath + ".tmp";
             var totalBytes = response.Content.Headers.ContentLength;
             await using (var stream = await response.Content.ReadAsStreamAsync())
-            await using (var fileStream = new FileStream(apkPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            await using (var fileStream = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 var buffer = new byte[81920];
                 long totalRead = 0;
@@ -226,6 +227,8 @@ public static class AppUpdateService
                     }
                 }
             }
+
+            File.Move(tmpPath, apkPath, overwrite: true);
 
             AppLog.Info("Update", $"Download completed successfully ({new FileInfo(apkPath).Length:N0} bytes).");
             onProgress?.Invoke(1.0, "Download finished. Starting installer...");

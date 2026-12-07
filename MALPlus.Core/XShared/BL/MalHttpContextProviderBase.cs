@@ -79,6 +79,7 @@ public void SetCookies(string cookies)
             {
                 Timeout = TimeSpan.FromSeconds(25)
             };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", MALPlus.XShared.Comm.Query.DesktopUserAgent);
             if (!string.IsNullOrEmpty(bearerToken))
                 client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
             return client;

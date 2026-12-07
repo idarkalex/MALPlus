@@ -27,7 +27,10 @@ namespace MALPlus.XShared.Utils
         private static readonly ConcurrentDictionary<int, VolatileDataCache> _volatileDataCache =
             new ConcurrentDictionary<int, VolatileDataCache>();
 
-        private static async void LoadVolatileData()
+        private static System.Threading.CancellationTokenSource _volatileSaveCts;
+        private static readonly object _volatileSaveLock = new object();
+
+        private static async Task LoadVolatileData()
         {
             try
             {
@@ -36,15 +39,42 @@ namespace MALPlus.XShared.Utils
                 // invisible for the whole TTL, and every old entry is a lie the app keeps
                 // repeating with total confidence.
                 var loaded = await DataCacheService.RetrieveData<Dictionary<int, VolatileDataCache>>(
-                    "volatile_data_v2.json", "", 0);
+                    "volatile_data_v2.json", "", 0).ConfigureAwait(false);
                 if (loaded == null)
                     return;
                 foreach (var kvp in loaded)
-                    _volatileDataCache[kvp.Key] = kvp.Value;
+                    _volatileDataCache.TryAdd(kvp.Key, kvp.Value);
             }
             catch (Exception)
             {
             }
+        }
+
+        private static void ScheduleSaveVolatileData()
+        {
+            System.Threading.CancellationToken token;
+            lock (_volatileSaveLock)
+            {
+                _volatileSaveCts?.Cancel();
+                _volatileSaveCts?.Dispose();
+                _volatileSaveCts = new System.Threading.CancellationTokenSource();
+                token = _volatileSaveCts.Token;
+            }
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(2000, token).ConfigureAwait(false);
+                    if (!token.IsCancellationRequested)
+                        await SaveVolatileData().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception)
+                {
+                }
+            }, token);
         }
 
         public static async Task SaveVolatileData()
@@ -77,14 +107,22 @@ namespace MALPlus.XShared.Utils
             }
             else
                 _volatileDataCache[id] = data;
+
+            if (_volatileDataCache.Count > 2000)
+            {
+                foreach (var key in _volatileDataCache.Keys.Take(_volatileDataCache.Count - 2000))
+                    _volatileDataCache.TryRemove(key, out _);
+            }
+            ScheduleSaveVolatileData();
         }
 
         public static void UpdateVolatileDataWithExactDate(int id, ExactAiringTimeData data)
         {
-            if (_volatileDataCache.ContainsKey(id))
+            if (_volatileDataCache.TryGetValue(id, out var existing))
             {
-                _volatileDataCache[id].ExactAiringTime = data;
-                _volatileDataCache[id].LastFailedAiringTimeFetchAttempt = null;
+                existing.ExactAiringTime = data;
+                existing.LastFailedAiringTimeFetchAttempt = null;
+                ScheduleSaveVolatileData();
             }
         }
 

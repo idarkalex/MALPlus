@@ -9,6 +9,7 @@ public partial class LogInPage
 {
     private static void Probe(string text)
     {
+#if DEBUG
         try
         {
             File.AppendAllText(Path.Combine(FileSystem.CacheDirectory, "maui_login_probe.txt"),
@@ -28,6 +29,7 @@ public partial class LogInPage
         catch
         {
         }
+#endif
 #endif
     }
 

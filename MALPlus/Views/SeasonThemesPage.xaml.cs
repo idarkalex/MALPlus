@@ -50,7 +50,16 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         Instance = this;
         BindingContext = this;
         RowsList.ItemsSource = Rows;
-        _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice);
+        _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice,
+            onWebViewClosed: wv =>
+            {
+                if (_videoWebView != null)
+                {
+                    VideoOverlay.Remove(_videoWebView);
+                    _videoWebView.Handler?.DisconnectHandler();
+                    _videoWebView = null;
+                }
+            });
     }
 
     public ObservableCollection<SeasonThemeRow> Rows { get; } = new ObservableCollection<SeasonThemeRow>();
@@ -69,6 +78,8 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        if (ReferenceEquals(Instance, this))
+            Instance = null;
         _player.Stop();
         _player.Dispose();
         // Armed when the page appeared, so it has to be released when it goes: a callback left

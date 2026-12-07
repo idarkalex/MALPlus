@@ -43,7 +43,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
             {
                 return base.GetAsync(uri);
             }
-            return  new Task<HttpResponseMessage>(() => new HttpResponseMessage(HttpStatusCode.Forbidden));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
         }
 
         public new Task<HttpResponseMessage> PostAsync(string uri,HttpContent content)
@@ -52,13 +52,13 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
             {
                 return base.PostAsync(uri,content);
             }
-            return new Task<HttpResponseMessage>(() => new HttpResponseMessage(HttpStatusCode.Forbidden));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
         }
 
         public async Task GetToken()
         {
 
-            var raw = await GetAsync("https://myanimelist.net/");
+            using var raw = await GetAsync("https://myanimelist.net/");
 
             if (!ParseTokenFromHtml(await raw.Content.ReadAsStringAsync()))
             {

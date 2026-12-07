@@ -158,15 +158,22 @@ namespace MALPlus.XShared.Comm.Anime
         {
             try
             {
-                var stored = await MALPlus.XShared.Utils.DataCache.RetrieveAiringSchedule(malId);
-                if (stored != null)
-                    return stored;
+                try
+                {
+                    var stored = await MALPlus.XShared.Utils.DataCache.RetrieveAiringSchedule(malId);
+                    if (stored != null)
+                        return stored;
+                }
+                catch (Exception)
+                {
+                    // A cache that cannot be read is a cache miss, not a failure.
+                }
+                return await FetchAsync(malId);
             }
-            catch (Exception)
+            finally
             {
-                // A cache that cannot be read is a cache miss, not a failure.
+                InFlight.TryRemove(malId, out _);
             }
-            return await FetchAsync(malId);
         }
 
         private static async Task<AniListSchedule> FetchAsync(int malId)
@@ -425,7 +432,7 @@ namespace MALPlus.XShared.Comm.Anime
         {
             await WaitForTokenAsync();
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
-            var response = await Client.PostAsync(Endpoint, content);
+            using var response = await Client.PostAsync(Endpoint, content);
             if (!response.IsSuccessStatusCode)
                 return null;
             var text = await response.Content.ReadAsStringAsync();

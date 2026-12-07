@@ -22,11 +22,10 @@ namespace MALPlus.XShared.Comm.Forums
                 {
                     var client = await ResourceLocator.MalHttpContextProvider.GetHttpContextAsync();
 
-                    var resp = await client.GetAsync($"https://myanimelist.net/forum/search?q={query}&u=&uloc=1&loc={scope}");
+                    using var resp = await client.GetAsync($"https://myanimelist.net/forum/search?q={query}&u=&uloc=1&loc={scope}");
 
                     var doc = new HtmlDocument();
                     doc.LoadHtml(await resp.Content.ReadAsStringAsync());
-                    var s = await resp.Content.ReadAsStringAsync();
                     var topicContainer =
                         doc.DocumentNode.Descendants("table")
                             .First(

@@ -578,7 +578,7 @@ namespace MALPlus.XShared.ViewModels
             }
         }
 
-        public List<string> SearchHints { get; set; }
+        public List<string> SearchHints { get; set; } = new List<string>();
 
         private List<string> _currentHintSet;
 

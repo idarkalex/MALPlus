@@ -138,7 +138,19 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         try
         {
             InitializeComponent();
-            _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice);
+            _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice,
+                onWebViewClosed: wv =>
+                {
+                    if (_videoWebView != null)
+                    {
+#if ANDROID
+                        _videoWebView.HandlerChanged -= OnVideoWebViewHandlerChanged;
+#endif
+                        VideoOverlay.Remove(_videoWebView);
+                        _videoWebView.Handler?.DisconnectHandler();
+                        _videoWebView = null;
+                    }
+                });
 #if WINDOWS
             if (DesktopBackButton != null)
                 DesktopBackButton.IsVisible = true;
@@ -208,8 +220,8 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 #if ANDROID
         if (_videoHandlerSubscribed)
         {
-            if (VideoWebView != null)
-                VideoWebView.HandlerChanged -= OnVideoWebViewHandlerChanged;
+            if (_videoWebView != null)
+                _videoWebView.HandlerChanged -= OnVideoWebViewHandlerChanged;
             _videoHandlerSubscribed = false;
         }
 #endif

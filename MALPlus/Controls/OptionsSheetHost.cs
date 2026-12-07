@@ -318,13 +318,15 @@ public static class OptionsSheetHost
                     try
                     {
                         var ok = await onPerformUpdate(report);
-                        answered.TrySetResult(ok);
-                        _ = PopAsync(page);
+                        if (ok)
+                        {
+                            answered.TrySetResult(true);
+                            MainThread.BeginInvokeOnMainThread(() => _ = PopAsync(page));
+                        }
                         return ok;
                     }
                     catch
                     {
-                        answered.TrySetResult(false);
                         throw;
                     }
                 } : null,

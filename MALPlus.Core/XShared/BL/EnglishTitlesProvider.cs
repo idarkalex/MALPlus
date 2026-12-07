@@ -78,7 +78,18 @@ namespace MALPlus.XShared.BL
                 snapshot = new Dictionary<string, string>(_englishTitles);
                 _hasSomethingChanged = false;
             }
-            await _cache.SaveData(snapshot, StorageFile, null);
+            try
+            {
+                await _cache.SaveData(snapshot, StorageFile, null).ConfigureAwait(false);
+            }
+            catch
+            {
+                lock (_gate)
+                {
+                    _hasSomethingChanged = true;
+                }
+                throw;
+            }
         }
 
         private async Task LoadData()

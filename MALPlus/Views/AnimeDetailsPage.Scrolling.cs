@@ -300,8 +300,8 @@ public partial class AnimeDetailsPage
     private void SetTabError(int tabIndex, Exception exception)
     {
         var message = exception == null ? string.Empty : EmptyStateText(string.Empty, "Unable to load this section.");
-        _detailsError = tabIndex == 1 ? message : _detailsError;
-        _episodesError = tabIndex == 2 ? message : _episodesError;
+        _detailsError = tabIndex == 0 ? message : _detailsError;
+        _episodesError = tabIndex == 1 ? message : _episodesError;
         _reviewsError = tabIndex == 3 ? message : _reviewsError;
         _recommendationsError = tabIndex == 4 ? message : _recommendationsError;
         _relatedError = tabIndex == 5 ? message : _relatedError;

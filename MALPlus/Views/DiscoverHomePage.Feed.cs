@@ -92,10 +92,10 @@ public partial class DiscoverHomePage
                     if (continueRail.Items.Count > 0 && !ct.IsCancellationRequested)
                         MainThread.BeginInvokeOnMainThread(() => EnqueueRail(continueRail));
 
-                    if ((string.Equals(_dailyPickItem?.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase) ||
+                    if (!ct.IsCancellationRequested &&
+                        (string.Equals(_dailyPickItem?.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase) ||
                          _dailyPickItem == null ||
-                         !await HomeDiscoveryService.HasFreshDailyPickAsync().ConfigureAwait(false)) &&
-                        !ct.IsCancellationRequested)
+                         !await HomeDiscoveryService.HasFreshDailyPickAsync().ConfigureAwait(false)))
                     {
                         await HomeDiscoveryService.LoadHomeFeedAsync(
                             loadedLib,
@@ -288,15 +288,12 @@ public partial class DiscoverHomePage
 
     // ── Hero ────────────────────────────────────────────────────────────────
 
+    private static readonly MALPlus.Converters.StringToImageSourceConverter SharedImageConverter = new();
+
     private static ImageSource BuildRemoteImageSource(string url)
     {
-        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        if (string.IsNullOrWhiteSpace(url))
             return null;
-        return new UriImageSource
-        {
-            Uri = uri,
-            CachingEnabled = true,
-            CacheValidity = TimeSpan.FromDays(3)
-        };
+        return SharedImageConverter.Convert(url, typeof(ImageSource), null, System.Globalization.CultureInfo.InvariantCulture) as ImageSource;
     }
 }

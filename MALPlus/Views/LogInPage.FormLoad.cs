@@ -64,7 +64,9 @@ public partial class LogInPage
             var platform = AuthWebView?.Handler?.PlatformView as global::Android.Webkit.WebView;
             if (platform == null)
                 return;
+#if DEBUG
             global::Android.Webkit.WebView.SetWebContentsDebuggingEnabled(true);
+#endif
             var settings = platform.Settings;
             if (settings != null && settings.UserAgentString != DesktopUserAgent)
                 settings.UserAgentString = DesktopUserAgent;

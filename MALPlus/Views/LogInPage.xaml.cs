@@ -70,20 +70,9 @@ public partial class LogInPage : ContentPage
     {
         InitializeComponent();
         BindingContext = ViewModelLocator.LogIn;
-
-        // Signing out from anywhere has to land back here. The view model cannot navigate itself
-        // (Core is platform independent), so it raises the request and this page, which is already
-        // the login page, just needs to be there to receive it.
-        Vm.LogOutRequested += OnLogOutRequested;
 #if ANDROID || WINDOWS
         AuthWebView.HandlerChanged += OnAuthWebViewHandlerChanged;
 #endif
-    }
-
-    private async void OnLogOutRequested(object sender, EventArgs e)
-    {
-        // Already on the login page: nothing to navigate to, and popping here would leave the app.
-        await Task.CompletedTask;
     }
 
     private void OnEntryHandlerChanged(object sender, EventArgs e)

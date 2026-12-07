@@ -575,7 +575,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 WasPreviousQuery &&
                 !string.IsNullOrEmpty(_prevQuery) &&
                 query.Length > _prevQuery.Length &&
-                query.Substring(0, _prevQuery.Length-1) == _prevQuery) //use previous results if query is more detailed
+                query.StartsWith(_prevQuery, StringComparison.Ordinal)) //use previous results if query is more detailed
                 items = _animeItemsSet.Union(AnimeItems.Select(model => model.ParentAbstraction));
             else
                 switch (WorkMode)
