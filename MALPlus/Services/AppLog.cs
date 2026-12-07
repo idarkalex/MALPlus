@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
@@ -18,6 +20,13 @@ public static class AppLog
     private const string Tag = "MALPLUS";
     private const long MaxLogFileSizeBytes = 2 * 1024 * 1024; // 2 MB
     private static readonly object WriteLock = new();
+
+    // One background writer drains the queue in batches. The previous shape spawned a task
+    // per line and stat'ed + opened + closed the file for every single entry.
+    private static readonly ConcurrentQueue<object> PendingLines = new();
+    private static readonly SemaphoreSlim PendingSignal = new(0);
+    private static long _currentFileBytes = -1;
+    private static readonly Task WriterTask = Task.Run(WriterLoopAsync);
 
     private static string LogsDirectory => Path.Combine(FileSystem.AppDataDirectory, "logs");
     private static string CurrentLogPath => Path.Combine(LogsDirectory, "malplus.log");
@@ -92,32 +101,96 @@ public static class AppLog
         Console.WriteLine($"{Tag}: {line}");
 #endif
 
-        Task.Run(() =>
+        EnqueueLine(line);
+    }
+
+    private static void EnqueueLine(string line)
+    {
+        PendingLines.Enqueue(line);
+        PendingSignal.Release();
+    }
+
+    /// <summary>
+    ///     Blocks until every line queued so far has been written. Export and size reads
+    ///     call this first (never under WriteLock, which the writer takes per batch).
+    /// </summary>
+    public static void FlushPending()
+    {
+        var marker = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        PendingLines.Enqueue(marker);
+        PendingSignal.Release();
+        try { marker.Task.Wait(TimeSpan.FromSeconds(5)); } catch { }
+    }
+
+    private static async Task WriterLoopAsync()
+    {
+        while (true)
         {
-            lock (WriteLock)
+            try
             {
-                try
+                await PendingSignal.WaitAsync().ConfigureAwait(false);
+                var batch = new List<string>();
+                var flushMarkers = new List<TaskCompletionSource<bool>>();
+                while (batch.Count < 512 && PendingLines.TryDequeue(out var item))
                 {
-                    if (!Directory.Exists(LogsDirectory))
-                        Directory.CreateDirectory(LogsDirectory);
-
-                    var fileInfo = new FileInfo(CurrentLogPath);
-                    if (fileInfo.Exists && fileInfo.Length >= MaxLogFileSizeBytes)
-                    {
-                        if (File.Exists(RolledLogPath))
-                            File.Delete(RolledLogPath);
-                        File.Move(CurrentLogPath, RolledLogPath);
-                    }
-
-                    using var writer = File.AppendText(CurrentLogPath);
-                    writer.WriteLine(line);
+                    if (item is TaskCompletionSource<bool> marker)
+                        flushMarkers.Add(marker);
+                    else if (item is string queuedLine)
+                        batch.Add(queuedLine);
                 }
-                catch
+
+                if (batch.Count > 0)
                 {
-                    // Logging should never throw or crash the app.
+                    try { WriteBatch(batch); } catch { }
                 }
+                foreach (var marker in flushMarkers)
+                    marker.TrySetResult(true);
             }
-        });
+            catch
+            {
+                // Logging must never take the app down; a dropped batch beats a crash.
+                await Task.Delay(50).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static void WriteBatch(List<string> batch)
+    {
+        lock (WriteLock)
+        {
+            try
+            {
+                if (!Directory.Exists(LogsDirectory))
+                    Directory.CreateDirectory(LogsDirectory);
+
+                // The size is tracked in memory after the first stat, instead of stat'ing
+                // the file before every line.
+                if (_currentFileBytes < 0)
+                    _currentFileBytes = File.Exists(CurrentLogPath) ? new FileInfo(CurrentLogPath).Length : 0L;
+
+                if (_currentFileBytes >= MaxLogFileSizeBytes && File.Exists(CurrentLogPath))
+                {
+                    if (File.Exists(RolledLogPath))
+                        File.Delete(RolledLogPath);
+                    File.Move(CurrentLogPath, RolledLogPath);
+                    _currentFileBytes = 0;
+                }
+
+                var sb = new StringBuilder();
+                long batchBytes = 0;
+                foreach (var line in batch)
+                {
+                    sb.AppendLine(line);
+                    batchBytes += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                }
+                File.AppendAllText(CurrentLogPath, sb.ToString());
+                _currentFileBytes += batchBytes;
+            }
+            catch
+            {
+                // Logging should never throw or crash the app.
+            }
+        }
     }
 
     private static string Sanitize(string input)
@@ -129,6 +202,7 @@ public static class AppLog
 
     public static string GetLogSizeSummary()
     {
+        FlushPending();
         lock (WriteLock)
         {
             try
@@ -159,6 +233,7 @@ public static class AppLog
 
     public static void ClearLogs()
     {
+        FlushPending();
         lock (WriteLock)
         {
             try
@@ -169,6 +244,7 @@ public static class AppLog
                     File.Delete(RolledLogPath);
                 if (File.Exists(CrashLogPath))
                     File.Delete(CrashLogPath);
+                _currentFileBytes = 0;
             }
             catch { }
         }
@@ -180,6 +256,7 @@ public static class AppLog
         string exportFile = null;
         try
         {
+            FlushPending();
             var sb = new StringBuilder();
             sb.AppendLine("==================================================");
             sb.AppendLine("           MAL+ DIAGNOSTIC REPORT (100% LOCAL)     ");
