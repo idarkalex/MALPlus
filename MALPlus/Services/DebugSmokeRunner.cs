@@ -160,6 +160,138 @@ public static class DebugSmokeRunner
                 return $"page={page?.GetType().Name ?? "null"} items={count}";
             }
 
+            case "discover_check":
+            {
+                var page = GetActivePage();
+                var count = await WaitForPagePopulatedAsync(page, 3000);
+                return $"page={page?.GetType().Name ?? "null"} items={count}";
+            }
+
+            case "top_range":
+            {
+                if (GetActivePage() is not AnimeListPage listPage)
+                    throw new InvalidOperationException($"Expected AnimeListPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+
+                listPage.ApplyRouteFromShell($"///{listPage.RootRoute}?range={arg}");
+                await Task.Delay(150);
+                var count = await WaitForAnimeListPopulatedAsync(listPage, DefaultTimeoutMs, allowEmptyAfterDelay: true);
+                return $"range={arg} items={count}";
+            }
+
+            case "details_scroll":
+            {
+                if (GetActivePage() is not AnimeDetailsPage detailsPage)
+                    throw new InvalidOperationException($"Expected AnimeDetailsPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+
+                var scroll = detailsPage.FindByName<ScrollView>("PageScroll");
+                if (scroll == null)
+                    throw new InvalidOperationException("PageScroll not found");
+                await scroll.ScrollToAsync(0, 600, false);
+                await Task.Delay(500);
+                return $"scrollY={scroll.ScrollY:0}";
+            }
+
+            case "details_tab":
+            {
+                if (GetActivePage() is not AnimeDetailsPage detailsPage ||
+                    detailsPage.BindingContext is not AnimeDetailsPageViewModel detailsVm)
+                    throw new InvalidOperationException($"Expected AnimeDetailsPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+
+                var tab = int.TryParse(arg, out var parsedTab) ? parsedTab : 0;
+                detailsVm.DetailsPivotSelectedIndex = tab;
+                await Task.Delay(900);
+                return $"tab={detailsVm.DetailsPivotSelectedIndex} page={detailsPage.GetType().Name}";
+            }
+
+            case "search_query":
+            {
+                await Shell.Current.GoToAsync($"search?query={Uri.EscapeDataString(arg)}");
+                await WaitUntilAsync(() => Shell.Current?.CurrentPage is SearchPage, DefaultTimeoutMs, "SearchPage did not open");
+                var page = (SearchPage)Shell.Current.CurrentPage;
+                await Task.Delay(500);
+                try
+                {
+                    await WaitUntilAsync(() => GetFirstCollectionCount(page.EverywhereVm) > 0, 8000, "Search results did not populate");
+                }
+                catch (TimeoutException)
+                {
+                    // Empty results are a valid answer for some queries; the command itself worked.
+                }
+                return $"query={Sanitize(arg)} items={GetFirstCollectionCount(page.EverywhereVm)}";
+            }
+
+            case "calendar_mode":
+            {
+                var modeArg = (arg ?? "mine").Trim().ToLowerInvariant();
+                if (modeArg == "current")
+                    modeArg = Settings.CalendarShowAllAiring ? "global" : "mine";
+                if (modeArg != "mine" && modeArg != "global")
+                    throw new ArgumentException($"Unknown calendar mode '{arg}' (expected mine/global/current)");
+                var allAiring = modeArg == "global";
+
+                var wasOpen = GetActivePage() is CalendarPage;
+                CalendarPage calPage;
+                if (wasOpen)
+                {
+                    calPage = (CalendarPage)GetActivePage();
+                }
+                else
+                {
+                    await Shell.Current.GoToAsync($"calendar?mode={modeArg}");
+                    await WaitUntilAsync(() => Shell.Current?.CurrentPage is CalendarPage, DefaultTimeoutMs, "CalendarPage did not open");
+                    calPage = (CalendarPage)Shell.Current.CurrentPage;
+                }
+
+                if (calPage.BindingContext is not CalendarPageViewModel vm)
+                    throw new InvalidOperationException("CalendarPage has no CalendarPageViewModel");
+
+                if (wasOpen)
+                {
+                    // Same entry point as the Broadcast/My Schedule chip on the page.
+                    var setMode = calPage.GetType().GetMethod("SetCalendarMode", BindingFlags.NonPublic | BindingFlags.Instance);
+                    if (setMode == null)
+                        throw new InvalidOperationException("CalendarPage.SetCalendarMode not found");
+                    setMode.Invoke(calPage, new object[] { allAiring });
+                }
+
+                var snap = await WaitForCalendarReadyAsync(calPage, vm, allAiring, 60000);
+                if (allAiring && snap.Total == 0)
+                    throw new InvalidOperationException($"Global calendar built empty (days={snap.Days} summary={snap.Summary} error={Sanitize(snap.Error)})");
+                return $"mode={modeArg} allAiring={allAiring} days={snap.Days} total={snap.Total} summary={snap.Summary} pivot={snap.Pivot} header={Sanitize(snap.Header)} pivotItems={snap.PivotItems} error={Sanitize(snap.Error)}";
+            }
+
+            case "calendar_day":
+            {
+                if (GetActivePage() is not CalendarPage calPage)
+                    throw new InvalidOperationException($"Expected CalendarPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+                if (calPage.BindingContext is not CalendarPageViewModel vm)
+                    throw new InvalidOperationException("CalendarPage has no CalendarPageViewModel");
+                if (vm.CalendarData == null || vm.CalendarData.Count == 0)
+                    throw new InvalidOperationException("Calendar has no day pages to switch to");
+
+                var dayArg = (arg ?? string.Empty).Trim().ToLowerInvariant();
+                int idx;
+                if (dayArg == "summary")
+                    idx = vm.CalendarData.Count - 1;
+                else if (dayArg == "next")
+                    idx = (vm.CalendarPivotIndex + 1) % vm.CalendarData.Count;
+                else if (int.TryParse(dayArg, out var parsedIdx))
+                    idx = parsedIdx;
+                else
+                    throw new ArgumentException($"Unknown calendar day '{arg}' (expected index/summary/next)");
+
+                if (idx < 0 || idx >= vm.CalendarData.Count)
+                    throw new ArgumentOutOfRangeException(nameof(arg), $"Day index {idx} out of range 0..{vm.CalendarData.Count - 1}");
+
+                var from = vm.CalendarPivotIndex;
+                vm.CalendarPivotIndex = idx;
+                await WaitUntilAsync(() => CalendarDayGridSynced(calPage, vm), 8000, $"DayGrid did not sync to day index {idx}");
+                await Task.Delay(250);
+                var header = vm.CalendarData[idx].Header ?? string.Empty;
+                var items = vm.CalendarData[idx].Items?.Count ?? 0;
+                return $"allAiring={vm.CalendarBuiltForAllAiring} from={from} to={idx} header={Sanitize(header)} items={items} synced=true";
+            }
+
             case "pop_check":
             {
                 var stack = Shell.Current?.Navigation?.NavigationStack;
@@ -234,6 +366,122 @@ public static class DebugSmokeRunner
         if (finalCount == 0 && !allowEmptyAfterDelay)
             throw new TimeoutException("AnimeListPage remained empty");
         return finalCount;
+    }
+
+    private sealed class CalendarSnapshot
+    {
+        public bool Building;
+        public bool Visible;
+        public bool BuiltForExpected;
+        public bool KeyMatches;
+        public bool Synced;
+        public int Days;
+        public int Total;
+        public int Summary;
+        public int Pivot;
+        public int PivotItems;
+        public string Header = string.Empty;
+        public string Error = string.Empty;
+    }
+
+    private static CalendarSnapshot SnapshotCalendar(CalendarPage page, CalendarPageViewModel vm, bool expectedAllAiring)
+    {
+        var snap = new CalendarSnapshot
+        {
+            Building = vm.CalendarBuildingVisibility,
+            Visible = vm.CalendarVisibility,
+            BuiltForExpected = vm.CalendarBuiltForAllAiring == expectedAllAiring,
+            Error = vm.BuildError ?? string.Empty,
+            Days = vm.CalendarData?.Count ?? 0
+        };
+        try
+        {
+            snap.KeyMatches = string.Equals(vm.CalendarBuiltKey, CalendarPageViewModel.CurrentSettingsKey(), StringComparison.Ordinal);
+        }
+        catch
+        {
+            snap.KeyMatches = false;
+        }
+
+        if (vm.CalendarData != null)
+        {
+            foreach (var p in vm.CalendarData)
+            {
+                if (p is CalendarSummaryPivotPage)
+                    snap.Summary = p.Items?.Count ?? 0;
+                else
+                    snap.Total += p.Items?.Count ?? 0;
+            }
+        }
+
+        if (snap.Days > 0)
+        {
+            var idx = vm.CalendarPivotIndex;
+            if (idx < 0 || idx >= snap.Days)
+                idx = 0;
+            snap.Pivot = idx;
+            snap.Header = vm.CalendarData[idx].Header ?? string.Empty;
+            snap.PivotItems = vm.CalendarData[idx].Items?.Count ?? 0;
+        }
+
+        snap.Synced = CalendarDayGridSynced(page, vm);
+        return snap;
+    }
+
+    private static bool CalendarDayGridSynced(CalendarPage page, CalendarPageViewModel vm)
+    {
+        try
+        {
+            if (page == null || vm?.CalendarData == null || vm.CalendarData.Count == 0)
+                return false;
+            var idx = vm.CalendarPivotIndex;
+            if (idx < 0 || idx >= vm.CalendarData.Count)
+                return false;
+            var field = page.GetType().GetField("DayGrid", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+            var grid = field?.GetValue(page);
+            if (grid == null)
+                return false;
+            var source = grid.GetType().GetProperty("ItemsSource")?.GetValue(grid);
+            return ReferenceEquals(source, vm.CalendarData[idx].Items);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static async Task<CalendarSnapshot> WaitForCalendarReadyAsync(CalendarPage page, CalendarPageViewModel vm, bool expectedAllAiring, int timeoutMs)
+    {
+        var deadline = Environment.TickCount64 + timeoutMs;
+        long errorSince = -1;
+        while (true)
+        {
+            var snap = SnapshotCalendar(page, vm, expectedAllAiring);
+            var ready = !snap.Building && snap.Visible && snap.BuiltForExpected && snap.KeyMatches && snap.Days > 0 && snap.Synced;
+            if (ready)
+            {
+                if (!string.IsNullOrWhiteSpace(snap.Error))
+                    throw new InvalidOperationException($"Calendar build error: {Sanitize(snap.Error)} days={snap.Days} total={snap.Total}");
+                return snap;
+            }
+
+            if (!snap.Building && !string.IsNullOrWhiteSpace(snap.Error))
+            {
+                if (errorSince < 0)
+                    errorSince = Environment.TickCount64;
+                else if (Environment.TickCount64 - errorSince > 1500)
+                    throw new InvalidOperationException($"Calendar build error: {Sanitize(snap.Error)} days={snap.Days} total={snap.Total} synced={snap.Synced}");
+            }
+            else
+            {
+                errorSince = -1;
+            }
+
+            if (Environment.TickCount64 >= deadline)
+                throw new TimeoutException($"Calendar ({(expectedAllAiring ? "global" : "mine")}) not ready building={snap.Building} visible={snap.Visible} builtForExpected={snap.BuiltForExpected} keyMatch={snap.KeyMatches} days={snap.Days} total={snap.Total} synced={snap.Synced} pivot={snap.Pivot} error={Sanitize(snap.Error)}");
+
+            await Task.Delay(PollIntervalMs);
+        }
     }
 
     private static bool GetBoolProp(object obj, string name)

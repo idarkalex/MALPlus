@@ -14,7 +14,7 @@ public static class VideoWebViewHelper
     private const string PlaybackBaseUrl = "https://myanimelist.net";
 
     private const string ChromeUserAgent =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private static readonly HttpClient SearchClient = new HttpClient(
         new HttpClientHandler
@@ -949,37 +949,53 @@ public static class VideoWebViewHelper
         if (ForceSearchFailure) return null;
         if (string.IsNullOrWhiteSpace(query)) return null;
 
-        var encoded = System.Net.WebUtility.UrlEncode(query);
-        var urls = new[]
+        var variants = new System.Collections.Generic.List<string> { query.Trim() };
+        var stripped = Regex.Replace(
+            query.Trim(), @"\s+(?:OP|ED)\s*\d+\s*$", "", RegexOptions.IgnoreCase).Trim();
+        if (stripped.Length > 0 &&
+            !string.Equals(stripped, variants[0], StringComparison.OrdinalIgnoreCase))
         {
-            "https://www.youtube.com/results?search_query=" + encoded + "&hl=en&gl=US",
-            "https://m.youtube.com/results?search_query=" + encoded + "&hl=en&gl=US"
-        };
+            variants.Add(stripped);
+        }
 
-        foreach (var url in urls)
+        foreach (var variant in variants)
         {
-            try
+            var encoded = System.Net.WebUtility.UrlEncode(variant);
+            var urls = new[]
             {
-                var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
-                request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
-                // EU consent wall: without this YouTube answers a consent page with no video ids.
-                request.Headers.TryAddWithoutValidation("Cookie", "CONSENT=YES+; SOCS=CAI");
-                using var response = await SearchClient.SendAsync(request);
-                if (!response.IsSuccessStatusCode)
-                    continue;
-                var html = await response.Content.ReadAsStringAsync();
-                if (string.IsNullOrEmpty(html)) continue;
-                var match = Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_\\-]{11})\"");
-                if (match.Success)
-                    return match.Groups[1].Value;
-                match = Regex.Match(html, "(?:/watch\\?v=|watch\\?v%3D|\\\\u0026v=)([A-Za-z0-9_\\-]{11})");
-                if (match.Success)
-                    return match.Groups[1].Value;
-            }
-            catch (Exception ex)
+                "https://www.youtube.com/results?search_query=" + encoded + "&hl=en&gl=US",
+                "https://m.youtube.com/results?search_query=" + encoded + "&hl=en&gl=US"
+            };
+
+            foreach (var url in urls)
             {
-                global::Android.Util.Log.Warn("MALPlus Video", "YouTube search failed: " + ex.GetType().Name);
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    var request = new HttpRequestMessage(HttpMethod.Get, url);
+                    request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
+                    request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
+                    // EU consent wall: without this YouTube answers a consent page with no video ids.
+                    request.Headers.TryAddWithoutValidation("Cookie", "CONSENT=YES+cb.1501384868; SOCS=CAI");
+                    using var response = await SearchClient.SendAsync(request, cts.Token);
+                    if (!response.IsSuccessStatusCode)
+                        continue;
+                    var html = await response.Content.ReadAsStringAsync(cts.Token);
+                    if (string.IsNullOrEmpty(html)) continue;
+                    var match = Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_\\-]{11})\"");
+                    if (match.Success)
+                        return match.Groups[1].Value;
+                    match = Regex.Match(html, "(?:/watch\\?v=|watch\\?v%3D|\\\\u0026v=)([A-Za-z0-9_\\-]{11})");
+                    if (match.Success)
+                        return match.Groups[1].Value;
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    global::Android.Util.Log.Warn("MALPlus Video", "YouTube search failed: " + ex.GetType().Name);
+                }
             }
         }
         return null;

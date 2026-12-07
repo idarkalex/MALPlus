@@ -591,7 +591,8 @@ public override void HandleOnBackPressed()
         if (string.IsNullOrWhiteSpace(cmd))
             return;
         var arg = intent.GetStringExtra("smoke_arg") ?? "30";
-        MALPlus.Services.DebugSmokeRunner.Execute(cmd, arg, "intent");
+        var seq = intent.GetStringExtra("smoke_seq") ?? "intent";
+        MALPlus.Services.DebugSmokeRunner.Execute(cmd, arg, seq);
     }
 #endif
 
