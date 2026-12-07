@@ -226,20 +226,7 @@ RaisePropertyChanged(() => GeneralSeason);
                 Status5Label = "Plan to watch";
                 WatchedEpsLabel = "EPISODES";
                 UpdateEpsUpperLabel = "EPISODES";
-                if (_animeItemReference is AnimeItemViewModel vm)
-                {
-                    if (!vm.Auth || !vm.Airing || vm.AllEpisodes <= 0)
-                    {
-                        AiringNotificationsButtonVisibility = AreAirNotificationsEnabled = false;
-                    }
-                    else
-                    {
-                        AiringNotificationsButtonVisibility = true;
-                        AreAirNotificationsEnabled = _airingNotificationsAdapter.AreNotificationRegistered(Id.ToString());
-                    }
-                }
-                else
-                    AiringNotificationsButtonVisibility = AreAirNotificationsEnabled = false;
+                AiringNotificationsButtonVisibility = false;
             }
             else
             {

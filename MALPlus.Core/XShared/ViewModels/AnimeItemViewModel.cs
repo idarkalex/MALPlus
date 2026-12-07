@@ -949,28 +949,6 @@ private string _title;
 
         public ICommand AddAnimeCommand => _addAnimeCommand ?? (_addAnimeCommand = new RelayCommand(AddThisToMyList));
 
-        private ICommand _pinTileCustomCommand;
-
-        public ICommand PinTileCustomCommand
-        {
-            get
-            {
-                return _pinTileCustomCommand ??
-                       (_pinTileCustomCommand =
-                           new RelayCommand(() =>
-                           {
-                               try
-                               {
-                                   AppServices.Get<IPinTileService>().Load(this);
-                               }
-                               catch (Exception)
-                               {
-                                   //not windows
-                               }
-                           }));
-            }
-        }
-
         private ICommand _copyLinkToClipboardCommand;
 
         public ICommand CopyLinkToClipboardCommand

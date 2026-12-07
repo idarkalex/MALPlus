@@ -33,8 +33,6 @@ namespace MALPlus.XShared.ViewModels.Details
         private readonly IClipboardProvider _clipboardProvider;
         private readonly ISystemControlsLauncherService _systemControlsLauncherService;
         private readonly IAnimeLibraryDataStorage _animeLibraryDataStorage;
-
-        private readonly IAiringNotificationsAdapter _airingNotificationsAdapter;
         private string _timeTillNextAirCache;
         private AnimeItemViewModel _airItem;
         private System.ComponentModel.PropertyChangedEventHandler _airItemHandler;
@@ -127,12 +125,11 @@ namespace MALPlus.XShared.ViewModels.Details
         private string _broadcast = "";
 
         public AnimeDetailsPageViewModel(IClipboardProvider clipboardProvider,
-            ISystemControlsLauncherService systemControlsLauncherService, IAnimeLibraryDataStorage animeLibraryDataStorage, IAiringNotificationsAdapter airingNotificationsAdapter)
+            ISystemControlsLauncherService systemControlsLauncherService, IAnimeLibraryDataStorage animeLibraryDataStorage)
         {
             _clipboardProvider = clipboardProvider;
             _systemControlsLauncherService = systemControlsLauncherService;
             _animeLibraryDataStorage = animeLibraryDataStorage;
-            _airingNotificationsAdapter = airingNotificationsAdapter;
             UpdateScoreFlyoutChoices();
         }
 

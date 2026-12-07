@@ -42,14 +42,6 @@ namespace MALPlus.XShared.Comm.Anime
             : this(item.Id, item.MyEpisodes, (int)item.MyStatus, item.MyScore, item.StartDate, item.EndDate, item.Notes,item.IsRewatching)
         {
             _item = item;
-            try
-            {
-                ResourceLocator.LiveTilesManager.UpdateTile(item);
-            }
-            catch (Exception)
-            {
-                //not windows
-            }
         }
 
 

@@ -130,23 +130,6 @@ namespace MALPlus.XShared.ViewModels.Main
         public ICommand RefreshCalendarCommand
             => _refreshCalendarCommand ?? (_refreshCalendarCommand = new RelayCommand(() => Init(true)));
 
-
-        private ICommand _exportToCalendarCommand;
-
-        public ICommand ExportToCalendarCommand
-            => _exportToCalendarCommand ?? (_exportToCalendarCommand = new RelayCommand<AnimeItemViewModel>(entry =>
-               {
-                   try
-                   {
-                       AppServices.Get<ICalendarExportProvider>().ExportToCalendar(entry);
-                   }
-                   catch (Exception)
-                   {
-                       //no calendar on platofirm
-                   }
-               }));
-
-
         private static List<CalendarPivotPage> CreatePages()
         {
             return new List<CalendarPivotPage>

@@ -40,12 +40,8 @@ public static class MauiViewModelLocator
         services.AddSingleton<ISnackbarProvider, MauiSnackbarProvider>();
         services.AddSingleton<IConnectionInfoProvider, MauiConnectionInfoProvider>();
         services.AddSingleton<IDispatcherAdapter, MauiDispatcherAdapter>();
-        services.AddSingleton<IAiringNotificationsAdapter, MauiAiringNotificationsAdapter>();
         services.AddSingleton<IDialogsProvider, MauiDialogsProvider>();
         services.AddSingleton<IShareProvider, MauiShareProvider>();
-        services.AddSingleton<ILiveTilesManager, MauiLiveTilesManager>();
-        services.AddSingleton<IPinTileService, MauiPinTileService>();
-        services.AddSingleton<ICalendarExportProvider, MauiCalendarExportProvider>();
 
         // The manga list is the same view model type as the anime list, under a key. This is what
         // SimpleIoc's GetInstance<T>("manga") used to express. The constructor dependency is

@@ -29,8 +29,6 @@ namespace MALPlus.XShared.ViewModels
 
         public static ISystemControlsLauncherService SystemControlsLauncherService  => AppServices.Get<ISystemControlsLauncherService>();
 
-        public static ILiveTilesManager LiveTilesManager  => AppServices.Get<ILiveTilesManager>();
-
         public static IImageDownloaderService ImageDownloaderService  => AppServices.Get<IImageDownloaderService>();
 
         public static ILocalDiagnosticsProvider LocalDiagnostics => AppServices.Get<ILocalDiagnosticsProvider>();

@@ -309,30 +309,6 @@ namespace MALPlus.XShared.ViewModels.Details
             }
         }
 
-        private ICommand _toggleAirNotificationsCommand;
-
-        public ICommand ToggleAirNotificationsCommand =>
-            _toggleAirNotificationsCommand ?? (_toggleAirNotificationsCommand = new RelayCommand(async () =>
-            {
-                if (AreAirNotificationsEnabled)
-                {
-                    AreAirNotificationsEnabled = false;
-                    _airingNotificationsAdapter.RemoveToasts(Id.ToString());
-                }
-                else
-                {
-                    AreAirNotificationsEnabled = true;
-                    var vm = (_animeItemReference as AnimeItemViewModel);
-                    _airingNotificationsAdapter.ScheduleToast(new AiringShowNotificationEntry
-                    {
-                        EpisodeCount = AllEpisodes,
-                        Id = Id.ToString(),
-                        ImageUrl = DetailImage,
-                        Title = Title
-                    });
-                }
-            }));
-
         private string _detailImage;
 
         public string DetailImage
@@ -376,17 +352,6 @@ namespace MALPlus.XShared.ViewModels.Details
             {
                 _noEpisodesDataVisibility = value;
                 RaisePropertyChanged(() => NoEpisodesDataVisibility);
-            }
-        }
-
-
-        public bool AreAirNotificationsEnabled
-        {
-            get { return _areAirNotificationsEnabled; }
-            set
-            {
-                _areAirNotificationsEnabled = value;
-                RaisePropertyChanged();
             }
         }
 
@@ -625,7 +590,6 @@ namespace MALPlus.XShared.ViewModels.Details
         }
 
         private bool _isRemoveAnimeButtonEnabled = true;
-        private bool _areAirNotificationsEnabled;
         private bool _airingNotificationsButtonVisibility;
 
         public bool IsRemoveAnimeButtonEnabled

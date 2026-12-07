@@ -857,22 +857,6 @@ public class MauiSystemControlsLauncher : ISystemControlsLauncherService
     }
 }
 
-public class MauiAiringNotificationsAdapter : MALPlus.XShared.Interfaces.IAiringNotificationsAdapter
-{
-    public void ScheduleToast(AiringShowNotificationEntry entry)
-    {
-    }
-
-    public void RemoveToasts(string id)
-    {
-    }
-
-    public bool AreNotificationRegistered(string id)
-    {
-        return false;
-    }
-}
-
 public class MauiDialogsProvider : MALPlus.XShared.Interfaces.IDialogsProvider
 {
     /// <summary>
@@ -918,27 +902,6 @@ public void ShowScoreDialog(MALPlus.XShared.ViewModels.AnimeItemViewModel vm)
             // ChangeScore reads the value as a string, so it is passed as text on purpose.
             vm.ChangeScore(parsed.ToString(System.Globalization.CultureInfo.InvariantCulture));
         });
-    }
-}
-
-public class MauiLiveTilesManager : ILiveTilesManager
-{
-    public void UpdateTile(MALPlus.Models.Models.Library.IAnimeData item)
-    {
-    }
-}
-
-public class MauiPinTileService : IPinTileService
-{
-    public void Load(object data)
-    {
-    }
-}
-
-public class MauiCalendarExportProvider : ICalendarExportProvider
-{
-    public void ExportToCalendar(object animeItemViewModel)
-    {
     }
 }
 
