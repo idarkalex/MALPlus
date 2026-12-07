@@ -34,7 +34,7 @@ public partial class DiscoveryResultsPage : ContentPage, INotifyPropertyChanged
 
     public string HeroImgUrl => _heroItem?.ImgUrl ?? "";
 
-    public event PropertyChangedEventHandler PropertyChanged;
+    public new event PropertyChangedEventHandler PropertyChanged;
 
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 

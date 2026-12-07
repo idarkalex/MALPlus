@@ -33,7 +33,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         _ = LoadTopicIfReadyAsync();
     }
 
-    public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+    public new event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
 
     /// <summary>
     ///     The new-topic composer could preview its BBCode, the reply box could not. Same

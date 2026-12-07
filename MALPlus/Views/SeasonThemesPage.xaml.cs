@@ -31,7 +31,7 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
     ///     BindableProperty. The list loaded its rows, the count went up, and the CollectionView stayed
     ///     invisible because the one binding that mattered was never notified of anything.
     /// </remarks>
-    public event PropertyChangedEventHandler PropertyChanged;
+    public new event PropertyChangedEventHandler PropertyChanged;
 
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 

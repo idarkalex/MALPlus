@@ -23,7 +23,7 @@ public partial class ForumsBoardPage : ContentPage, IQueryAttributable, System.C
     private string _lastLoadedKey;
     private bool _navigating;
 
-    public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+    public new event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
 
     public string BoardId { get; set; }
     public string AnimeId { get; set; }

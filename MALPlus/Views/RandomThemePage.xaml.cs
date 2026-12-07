@@ -34,7 +34,7 @@ public partial class RandomThemePage : ContentPage, INotifyPropertyChanged
     ///     the entry's details arrived, the poster URL was set, and the hero never repainted because the
     ///     binding was never told.
     /// </remarks>
-    public event PropertyChangedEventHandler PropertyChanged;
+    public new event PropertyChangedEventHandler PropertyChanged;
 
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 

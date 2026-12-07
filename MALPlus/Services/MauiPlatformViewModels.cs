@@ -347,7 +347,7 @@ public class MauiMainViewModel : MainViewModelBase
         });
     }
 
-    private bool _navigating;
+    private new bool _navigating;
 
     private static bool IsListRootPage(PageIndex index)
         => index is PageIndex.PageAnimeList or PageIndex.PageSeasonal or PageIndex.PageTopAnime
