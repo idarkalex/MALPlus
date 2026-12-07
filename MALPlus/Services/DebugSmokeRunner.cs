@@ -292,6 +292,30 @@ public static class DebugSmokeRunner
                 return $"allAiring={vm.CalendarBuiltForAllAiring} from={from} to={idx} header={Sanitize(header)} items={items} synced=true";
             }
 
+            case "ytsearch":
+            {
+                // Underscores stand in for spaces: --es args lose grouping through adb shell.
+                var query = (arg ?? string.Empty).Replace('_', ' ').Trim();
+                if (string.IsNullOrWhiteSpace(query))
+                    throw new ArgumentException("ytsearch needs a query (underscores for spaces)");
+
+                var prevForce = VideoWebViewHelper.ForceSearchFailure;
+                VideoWebViewHelper.ForceSearchFailure = false;
+                string videoId;
+                try
+                {
+                    videoId = await VideoWebViewHelper.SearchYouTubeVideoId(query);
+                }
+                finally
+                {
+                    VideoWebViewHelper.ForceSearchFailure = prevForce;
+                }
+
+                if (string.IsNullOrEmpty(videoId))
+                    throw new InvalidOperationException($"No video id found for query '{Sanitize(query)}'");
+                return $"query={Sanitize(query)} videoId={videoId}";
+            }
+
             case "pop_check":
             {
                 var stack = Shell.Current?.Navigation?.NavigationStack;
