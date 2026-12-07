@@ -90,10 +90,6 @@ public partial class AnimeDetailsPage
 
         // FramedPoster and TopBanner reuse C's hero (chips on top, big action row, progress line);
         // Compact uses its own split layout.
-        if (HeroVariantA != null)
-            HeroVariantA.IsVisible = false;
-        if (HeroVariantB != null)
-            HeroVariantB.IsVisible = false;
         if (HeroVariantC != null)
             HeroVariantC.IsVisible = !isCompact;
         if (HeroVariantCompact != null)
@@ -105,24 +101,6 @@ public partial class AnimeDetailsPage
             HeroRowG.IsVisible = true;
         if (HeroProgressHostC != null)
             HeroProgressHostC.IsVisible = true;
-
-        if (HeroRowB != null)
-            HeroRowB.IsVisible = false;
-        if (HeroRowD != null)
-            HeroRowD.IsVisible = false;
-        if (HeroRowE != null)
-            HeroRowE.IsVisible = false;
-        if (HeroRowF != null)
-            HeroRowF.IsVisible = false;
-
-        if (HeroTrailerHostB != null)
-            HeroTrailerHostB.IsVisible = false;
-        if (HeroTrailerGlyphD != null)
-            HeroTrailerGlyphD.IsVisible = false;
-        if (HeroTrailerGlyphE != null)
-            HeroTrailerGlyphE.IsVisible = false;
-        if (HeroTrailerGlyphF != null)
-            HeroTrailerGlyphF.IsVisible = false;
 
         ApplyHeroPosterSize(variant);
         ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar);
@@ -177,18 +155,8 @@ public partial class AnimeDetailsPage
         if (PosterTapTarget != null)
             PosterTapTarget.Margin = new Thickness(0, 56 + inset, 0, 0);
 
-        var bInset = 0d;
-        // A and B bleed, so their pinned chips carry the status-bar inset; C/D/E keep the old inset.
         var cInset = HeroLayout.BleedsUnderStatusBar ? inset : 0;
 
-        if (HeroTopActionsA != null)
-            HeroTopActionsA.Margin = new Thickness(0, 12 + cInset, 12, 0);
-        if (HeroChipsB != null)
-            HeroChipsB.Padding = new Thickness(20, 12 + bInset, 20, 0);
-        if (HeroMoreB != null)
-            HeroMoreB.Margin = new Thickness(0, -2 + bInset, 8, 0);
-        if (HeroTrailerHostB != null)
-            HeroTrailerHostB.Margin = new Thickness(8, -2 + bInset, 0, 0);
         if (HeroChipsC != null)
             HeroChipsC.Padding = new Thickness(20, 12 + cInset, 20, 0);
         if (HeroMoreC != null)
@@ -424,21 +392,8 @@ public partial class AnimeDetailsPage
 
     private void UpdateHeroTopActionsTranslation(double offset)
     {
-        if (HeroTopActionsA != null)
-            HeroTopActionsA.TranslationY = offset;
-        // B and C pin the chip row to the top of the header, so it stays visible in the
-        // collapsed hero exactly like A's chips do. The more/play buttons sit on that same
-        // row, so they get the same translation and stay visible with the chips instead of
-        // scrolling away. A's chips and buttons are already part of the bottom content stack
-        // and must not be translated twice.
-        if (HeroChipsB != null)
-            HeroChipsB.TranslationY = offset;
         if (HeroChipsC != null)
             HeroChipsC.TranslationY = offset;
-        if (HeroMoreB != null)
-            HeroMoreB.TranslationY = offset;
-        if (HeroTrailerHostB != null)
-            HeroTrailerHostB.TranslationY = offset;
         if (HeroMoreC != null)
             HeroMoreC.TranslationY = offset;
         if (HeroPlayLeftC != null)

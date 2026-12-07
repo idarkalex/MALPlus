@@ -52,7 +52,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("forumboard", typeof(ForumsBoardPage));
         Routing.RegisterRoute("forumtopic", typeof(ForumsTopicPage));
         Routing.RegisterRoute("forumnewtopic", typeof(ForumNewTopicPage));
-        Routing.RegisterRoute("forumreply", typeof(ForumReplyPage));
         Routing.RegisterRoute("history", typeof(HistoryPage));
         Routing.RegisterRoute("feeds", typeof(FeedsPage));
         Routing.RegisterRoute("friends", typeof(FriendsPage));
@@ -65,7 +64,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute("recommendations", typeof(RecommendationsPage));
         Routing.RegisterRoute("character", typeof(CharacterDetailsPage));
         Routing.RegisterRoute("staff", typeof(StaffDetailsPage));
-        Routing.RegisterRoute("discoveryresults", typeof(DiscoveryResultsPage));
         Routing.RegisterRoute("seasonthemes", typeof(SeasonThemesPage));
         Routing.RegisterRoute("randomtheme", typeof(RandomThemePage));
         Routing.RegisterRoute("welcomesetup", typeof(WelcomeSetupPage));

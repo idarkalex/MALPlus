@@ -133,36 +133,6 @@ namespace MALPlus.XShared.Utils
 
         #endregion
 
-        #region MalToHum
-
-        public static async Task SaveHumMalIdDictionary()
-        {
-            try
-            {
-                //await DataCacheService.SaveData(AnimeDetailsHummingbirdQuery.MalToHumId, "mal_to_hum.json", "");
-            }
-            catch (Exception)
-            {
-                //ignored
-            }
-        }
-
-        public static async void RetrieveHumMalIdDictionary()
-        {
-            var result = new Dictionary<int, int>();
-            try
-            {
-                result = await DataCacheService.RetrieveData<Dictionary<int, int>>("mal_to_hum.json", "", 0);
-            }
-            catch (Exception)
-            {
-                result = new Dictionary<int, int>();
-            }
-            //AnimeDetailsHummingbirdQuery.MalToHumId = result ?? new Dictionary<int, int>();
-        }
-
-        #endregion
-
         #region ProfileData
 
         public static async void SaveProfileData(string user, ProfileData data)

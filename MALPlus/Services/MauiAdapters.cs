@@ -320,32 +320,11 @@ public class MauiMessageDialogProvider : IMessageDialogProvider
             });
         }
 
-    public void ShowLoadingPopup(string title, string content)
-    {
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            if (Shell.Current != null)
-                await Shell.Current.Navigation.PushModalAsync(new LoadingPopupPage(title, content), false);
-        });
-    }
+    public void ShowLoadingPopup(string title, string content) { }
 
-    public void HideLoadingDialog()
-    {
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            if (Shell.Current?.Navigation?.ModalStack?.LastOrDefault() is LoadingPopupPage)
-                await Shell.Current.Navigation.PopModalAsync(false);
-        });
-    }
+    public void HideLoadingDialog() { }
 
-    public void UpdateLoadingPopup(string title, string content)
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            if (Shell.Current?.Navigation?.ModalStack?.LastOrDefault() is LoadingPopupPage page)
-                page.Update(title, content);
-        });
-    }
+    public void UpdateLoadingPopup(string title, string content) { }
 }
 
 public class MauiSnackbarProvider : ISnackbarProvider

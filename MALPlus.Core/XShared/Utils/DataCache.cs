@@ -46,8 +46,7 @@ namespace MALPlus.XShared.Utils
             DataCacheService = ResourceLocator.DataCacheService;
             ApplicationDataService = ResourceLocator.ApplicationDataService;
             ConnectionInfoProvider = ResourceLocator.ConnectionInfoProvider;
-            LoadVolatileData();
-            RetrieveHumMalIdDictionary();
+            _ = LoadVolatileData();
         }
 
         public static async Task ClearApiRelatedCache()

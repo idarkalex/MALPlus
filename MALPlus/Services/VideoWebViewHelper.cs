@@ -617,22 +617,4 @@ public static partial class VideoWebViewHelper
     ///     The object the player page posts to. Exists so a media element's error or its first playback
     ///     crosses into the app, which is the only way a refused file can be asked for again by itself.
     /// </summary>
-    /// <remarks>
-    ///     Android.Java.Interop's annotation interface is required here and is not available in this
-    ///     assembly, so the members are plain public methods taking string. That is exactly the shape the
-    ///     WebView's JavaScript bridge expects, and it is why the page posts strings rather than an
-    ///     object: anything it cannot marshal is silently dropped.
-    /// </remarks>
-    private sealed class PlaybackBridge
-    {
-        /// <summary>
-        ///     Called from the page when its video element fails. The URL comes back with it so the
-        ///     caller knows which attempt failed rather than assuming the one it started with is still
-        ///     the one on screen.
-        /// </summary>
-        public void Post(string payload)
-        {
-            Report(payload);
-        }
-    }
 }

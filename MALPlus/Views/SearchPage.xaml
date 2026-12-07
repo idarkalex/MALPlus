@@ -12,8 +12,6 @@
         <converters:StringToImageSourceConverter x:Key="ImageConverter" />
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
         <converters:IntEqualityConverter x:Key="IntEq" />
-        <converters:BoolTabColorConverter x:Key="BoolTab" />
-        <converters:TabColorConverter x:Key="TabColorConverter" />
 
         <!-- One row of the recent searches dropdown. A Border with a tap rather than a
              CollectionView cell, because the results grid below is already a CollectionView

@@ -32,9 +32,6 @@
             <SolidColorBrush x:Key="EmSunkenBorderBrush" Color="#162E44" />
             <Color x:Key="BrushText">#FFFFFF</Color>
             <Color x:Key="BrushTextSecondary">#99FFFFFF</Color>
-            <x:Double x:Key="EmTitleMd">18</x:Double>
-            <x:Double x:Key="EmBodyMd">16</x:Double>
-            <x:Double x:Key="EmLabelCaps">12</x:Double>
 
             <Color x:Key="TabChipInactiveBg">#141D2B</Color>
             <Color x:Key="TabChipInactiveText">#8FA8C0</Color>
@@ -68,25 +65,6 @@
                 <Setter Property="Stroke" Value="{DynamicResource EmBorderBrush}" />
                 <Setter Property="StrokeThickness" Value="1" />
                 <Setter Property="StrokeShape" Value="RoundRectangle 14" />
-            </Style>
-
-            <!-- Exact chip style shared between AnimePosterCard and Discover Hero -->
-            <Style x:Key="PosterChipBorderStyle" TargetType="Border">
-                <Setter Property="BackgroundColor" Value="{DynamicResource EmAccent}" />
-                <Setter Property="Stroke" Value="Transparent" />
-                <Setter Property="StrokeThickness" Value="0" />
-                <Setter Property="StrokeShape" Value="RoundRectangle 6" />
-                <Setter Property="Padding" Value="6,2" />
-                <Setter Property="HorizontalOptions" Value="Start" />
-                <Setter Property="VerticalOptions" Value="Center" />
-            </Style>
-
-            <Style x:Key="PosterChipLabelStyle" TargetType="Label">
-                <Setter Property="FontFamily" Value="InterBold" />
-                <Setter Property="FontSize" Value="9" />
-                <Setter Property="TextColor" Value="White" />
-                <Setter Property="MaxLines" Value="1" />
-                <Setter Property="LineBreakMode" Value="NoWrap" />
             </Style>
 
             <Style x:Key="SectionLabelStyle" TargetType="Label">

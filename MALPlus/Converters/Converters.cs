@@ -390,23 +390,6 @@ public class BoolToColorConverter : IValueConverter
     }
 }
 
-public class TabColorConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is int currentTab && parameter is string tabParam && int.TryParse(tabParam, out int tabIndex))
-        {
-            return currentTab == tabIndex ? Color.FromArgb("#FF6B00") : Colors.White;
-        }
-        return Colors.White;
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        throw new NotSupportedException();
-    }
-}
-
 public class BoolToVisibilityConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -489,23 +472,6 @@ public class IntEqualityConverter : IValueConverter
     }
 }
 
-public class BoolTabColorConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is bool current && parameter is string param && bool.TryParse(param, out bool target))
-        {
-            return current == target ? "#FF6B00" : "#FFFFFF";
-        }
-        return "#FFFFFF";
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        throw new NotSupportedException();
-    }
-}
-
 public class HtmlSourceConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -544,45 +510,6 @@ public class MultiAndConverter : IMultiValueConverter
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
-    {
-        throw new NotSupportedException();
-    }
-}
-
-public class RelationTypeToBadgeConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is RelatedItemType rt)
-        {
-            return rt switch
-            {
-                RelatedItemType.Manga => "Manga",
-                RelatedItemType.Anime => "",
-                _ => ""
-            };
-        }
-        if (value is string rel && !string.IsNullOrWhiteSpace(rel))
-        {
-            var lower = rel.ToLowerInvariant();
-            return lower switch
-            {
-                "prequel" => "Prequel",
-                "sequel" => "Sequel",
-                "parent story" => "Parent Story",
-                "side story" => "Side Story",
-                "alternative version" => "Alternative Version",
-                "alternative setting" => "Alternative Setting",
-                "full story" => "Full Story",
-                "summary" => "Summary",
-                "other" => "Other",
-                _ => rel
-            };
-        }
-        return "";
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
         throw new NotSupportedException();
     }
