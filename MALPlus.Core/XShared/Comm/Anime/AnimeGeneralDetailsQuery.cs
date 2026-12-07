@@ -18,7 +18,7 @@ namespace MALPlus.XShared.Comm.Anime
         public async Task<AnimeGeneralDetailsData> GetAnimeDetails(bool force, string id, string title, bool animeMode,
             ApiType? apiOverride = null)
         {
-            var output = force ? null : await DataCache.RetrieveAnimeSearchResultsData(id, animeMode);
+            var output = force ? null : await DataCache.RetrieveAnimeSearchResultsData(id, animeMode).ConfigureAwait(false);
             if (output != null)
             {
                 Console.WriteLine($"MALPLUS EpSource id={id} source=search-cache eps={output.AllEpisodes}");
@@ -27,12 +27,12 @@ namespace MALPlus.XShared.Comm.Anime
 
             try
             {
-                var data = await TenraiClient.GetDataAsync($"{(animeMode ? "anime" : "manga")}/{id}/full");
+                var data = await TenraiClient.GetDataAsync($"{(animeMode ? "anime" : "manga")}/{id}/full").ConfigureAwait(false);
 
                 output = BuildFromFullData(data, animeMode, int.Parse(id));
                 Console.WriteLine($"MALPLUS EpSource id={id} source=tenrai-full eps={output.AllEpisodes}");
 
-                await DataCache.SaveGeneralDetailsByStatus(id, output, animeMode);
+                await DataCache.SaveGeneralDetailsByStatus(id, output, animeMode).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -42,7 +42,7 @@ namespace MALPlus.XShared.Comm.Anime
             // (not re-saved, so the next open still retries the network first)
             if (output == null)
             {
-                output = await DataCache.RetrieveAnimeSearchResultsDataStale(id, animeMode);
+                output = await DataCache.RetrieveAnimeSearchResultsDataStale(id, animeMode).ConfigureAwait(false);
                 if (output != null)
                     Console.WriteLine($"MALPLUS EpSource id={id} source=stale-cache eps={output.AllEpisodes}");
             }

@@ -6,6 +6,7 @@ using MALPlus.Adapters;
 using MALPlus.Adapters.Credentials;
 using MALPlus.Models.AdapterModels;
 using MALPlus.Models.Enums;
+using MALPlus.Models.Models.Anime;
 using MALPlus.Models.Models.Notifications;
 
 namespace MALPlus.Services;
@@ -962,6 +963,15 @@ public class MauiDataCache : IDataCache
             PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate
         };
 
+    // AnimeGeneralDetailsData has only settable properties (verified against its definition),
+    // so the Populate creation handling buys it nothing and only slows the reflection path
+    // on the hottest cache read in the app (every details open). Everything else keeps the
+    // Populate options ProfileData.Friends depends on.
+    private static readonly JsonSerializerOptions FastCacheOptions = new();
+
+    private static JsonSerializerOptions OptionsFor<T>() =>
+        typeof(T) == typeof(AnimeGeneralDetailsData) ? FastCacheOptions : CacheSerializerOptions;
+
     private static string Root => FileSystem.AppDataDirectory;
     private static readonly HashSet<string> EnsuredDirs = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> FileLocks = new(StringComparer.OrdinalIgnoreCase);
@@ -985,7 +995,7 @@ public class MauiDataCache : IDataCache
     public async Task SaveData<T>(T data, string filename, string targetFolder)
     {
         var path = Resolve(filename, targetFolder);
-        var json = JsonSerializer.Serialize(data, CacheSerializerOptions);
+        var json = JsonSerializer.Serialize(data, OptionsFor<T>());
         var gate = GetFileLock(path);
         await gate.WaitAsync().ConfigureAwait(false);
         try
@@ -1017,7 +1027,7 @@ public class MauiDataCache : IDataCache
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var json = await File.ReadAllTextAsync(path).ConfigureAwait(false);
             var readMs = sw.ElapsedMilliseconds;
-            var result = JsonSerializer.Deserialize<T>(json, CacheSerializerOptions);
+            var result = JsonSerializer.Deserialize<T>(json, OptionsFor<T>());
             var totalMs = sw.ElapsedMilliseconds;
             if (totalMs > 80)
                 AppLog.Warn("Perf", $"cache-retrieve {filename} read={readMs}ms deser={totalMs - readMs}ms jsonKB={json.Length / 1024} type={typeof(T).Name}");
