@@ -153,6 +153,25 @@ public static class VideoWebViewHelper
 #endif
     }
 
+    /// <summary>
+    ///     The player WebView every overlay/inline host starts from: full-bleed black surface
+    ///     with Windows media behaviour attached. Placement (grid row/span, container) stays
+    ///     with the host page, as does Android handler wiring, which differs per page.
+    /// </summary>
+    public static global::Microsoft.Maui.Controls.WebView CreatePlayerWebView()
+    {
+        var webView = new global::Microsoft.Maui.Controls.WebView
+        {
+            HorizontalOptions = global::Microsoft.Maui.Controls.LayoutOptions.Fill,
+            VerticalOptions = global::Microsoft.Maui.Controls.LayoutOptions.Fill,
+            BackgroundColor = global::Microsoft.Maui.Graphics.Colors.Black
+        };
+#if WINDOWS
+        AttachWindowsMediaBehavior(webView);
+#endif
+        return webView;
+    }
+
 #if WINDOWS
     private const string PlayerVirtualUrlPrefix = "https://myanimelist.net/__malplus_player__";
     private static int _winPlayerSeq;
@@ -468,6 +487,7 @@ public static class VideoWebViewHelper
                 state.EnsuredWv2 = null;
         }
     }
+
 
     public static void AttachWindowsMediaBehavior(global::Microsoft.Maui.Controls.WebView webView)
     {

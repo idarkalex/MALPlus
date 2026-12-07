@@ -2943,7 +2943,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
 
             if (!string.IsNullOrEmpty(resolution.Url))
             {
-                _player.Play(resolution.Url, (failed, reason) => FallbackPlaybackAsync(request, failed, reason));
+                _player.Play(resolution.Url, (failed, reason) => _player.ResolveFallbackAsync(request, failed, reason));
                 if (resolution.IsFallback)
                     _player.ShowFallbackNotice(resolution.Source);
                 return;
@@ -3142,21 +3142,13 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         if (_videoWebView != null)
             return _videoWebView;
 
-            _videoWebView = new WebView
-            {
-                HorizontalOptions = LayoutOptions.Fill,
-                VerticalOptions = LayoutOptions.Fill,
-                BackgroundColor = Colors.Black
-            };
+            _videoWebView = VideoWebViewHelper.CreatePlayerWebView();
             // Spans rows 0 and 1, so it covers the WHOLE overlay instead of only the area below
             // the button row. Row 0 is left empty precisely so the buttons can float over the
             // video; sizing the video to row 1 left a dead band across the top of the picture.
             Grid.SetRow(_videoWebView, 0);
             Grid.SetRowSpan(_videoWebView, 2);
             _videoWebView.ZIndex = 1;
-#if WINDOWS
-            VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
-#endif
             VideoOverlay.Add(_videoWebView);
 #if ANDROID
         _videoWebView.HandlerChanged += OnVideoWebViewHandlerChanged;
@@ -3185,27 +3177,6 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
     /// </summary>
     private void ShowVideoOverlay(string url) => _player.Play(url);
 
-    private async Task<(string Url, bool ShowNotice)> FallbackPlaybackAsync(ThemeRequest request, string failedUrl, string reason)
-    {
-        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={request.MalId} reason={reason}");
-
-        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
-        if (!string.IsNullOrEmpty(alternative.Url))
-        {
-            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={request.MalId} reason={alternative.Reason}");
-            return (alternative.Url, false);
-        }
-
-        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
-        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
-        {
-            _player.Stop();
-            await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
-            return (null, false);
-        }
-
-        return (resolution.Url, resolution.IsFallback);
-    }
 
     private void OnDirectControllerVisibilityChanged(object sender, bool visible)
     {

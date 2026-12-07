@@ -1099,7 +1099,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
             if (!string.IsNullOrEmpty(resolution.Url))
             {
-                _player.Play(resolution.Url, (failed, reason) => FallbackPlaybackAsync(request, failed, reason));
+                _player.Play(resolution.Url, (failed, reason) => _player.ResolveFallbackAsync(request, failed, reason));
                 if (resolution.IsFallback)
                     _player.ShowFallbackNotice(resolution.Source);
                 return;
@@ -1115,44 +1115,15 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         }
     }
 
-    private async Task<(string Url, bool ShowNotice)> FallbackPlaybackAsync(ThemeRequest request, string failedUrl, string reason)
-    {
-        MALPlus.Services.AppLog.Warn("Themes", $"fallback malId={request.MalId} reason={reason}");
-
-        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
-        if (!string.IsNullOrEmpty(alternative.Url))
-        {
-            MALPlus.Services.AppLog.Warn("Themes", $"alternative malId={request.MalId} reason={alternative.Reason}");
-            return (alternative.Url, false);
-        }
-
-        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
-        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
-        {
-            _player.Stop();
-            await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
-            return (null, false);
-        }
-
-        return (resolution.Url, resolution.IsFallback);
-    }
 
     private WebView EnsureVideoWebView()
     {
         if (_videoWebView != null)
             return _videoWebView;
-        _videoWebView = new WebView
-        {
-            HorizontalOptions = LayoutOptions.Fill,
-            VerticalOptions = LayoutOptions.Fill,
-            BackgroundColor = Colors.Black
-        };
+        _videoWebView = VideoWebViewHelper.CreatePlayerWebView();
         Grid.SetRow(_videoWebView, 0);
         Grid.SetRowSpan(_videoWebView, 2);
         _videoWebView.ZIndex = 1;
-#if WINDOWS
-        VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
-#endif
         VideoOverlay.Add(_videoWebView);
         return _videoWebView;
     }

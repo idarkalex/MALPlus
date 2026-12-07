@@ -5,8 +5,9 @@ namespace MALPlus.Services;
 ///     retry policy, fallback notice, back handling, system bars and teardown.
 /// </summary>
 /// <remarks>
-///     Pages keep only what differs: creating their WebView, building the theme request and
-///     deciding the fallback (alternative AnimeThemes file, then YouTube) through
+///     Pages keep only what differs: creating their WebView and building the theme request.
+///     The fallback itself (alternative AnimeThemes file, then YouTube) is shared through
+///     <see cref="ResolveFallbackAsync" /> and passed to
 ///     <see cref="Play(string, Func{string, string, Task{ValueTuple{string, bool}}})" />.
 /// </remarks>
 public sealed class VideoOverlayController : IDisposable
@@ -56,6 +57,33 @@ public sealed class VideoOverlayController : IDisposable
 
     public bool IsOpen =>
         _container != null && _container.IsVisible && !string.IsNullOrEmpty(_currentUrl);
+
+    /// <summary>
+    ///     Shared theme fallback: another AnimeThemes file for the same slot first, then the
+    ///     YouTube resolution with AnimeThemes skipped. A bare search-results URL cannot be
+    ///     embedded, so it is handed to the system browser and playback stops here.
+    /// </summary>
+    public async Task<(string Url, bool ShowNotice)> ResolveFallbackAsync(ThemeRequest request, string failedUrl, string reason)
+    {
+        AppLog.Warn("Themes", $"fallback malId={request.MalId} reason={reason}");
+
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
+        if (!string.IsNullOrEmpty(alternative.Url))
+        {
+            AppLog.Warn("Themes", $"alternative malId={request.MalId} reason={alternative.Reason}");
+            return (alternative.Url, false);
+        }
+
+        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
+        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
+        {
+            Stop();
+            await global::Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync(new Uri(resolution.Url));
+            return (null, false);
+        }
+
+        return (resolution.Url, resolution.IsFallback);
+    }
 
     public void Attach()
     {
