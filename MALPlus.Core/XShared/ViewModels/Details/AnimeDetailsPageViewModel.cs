@@ -2592,6 +2592,7 @@ RaisePropertyChanged(() => GeneralSeason);
 
         private void ExtractData(AnimeGeneralDetailsData data, bool clearEnrichment = true)
         {
+            var swx = System.Diagnostics.Stopwatch.StartNew();
             Title = _animeItemReference?.Title ?? data.Title;
             Type = NormalizeMediaType(data.Type);
             Status = data.Status;
@@ -2624,6 +2625,7 @@ RaisePropertyChanged(() => GeneralSeason);
             // NOTE panel visible but blank.
             RaisePropertyChanged(() => MoreInfoText);
             RaisePropertyChanged(() => MoreInfoFullText);
+            var fieldsMs = swx.ElapsedMilliseconds;
             _authorDetails = data.AuthorDetails != null && data.AuthorDetails.Count > 0
                 ? data.AuthorDetails
                 : (data.Authors ?? new List<string>())
@@ -2667,11 +2669,13 @@ RaisePropertyChanged(() => GeneralSeason);
             RaisePropertyChanged(() => GeneralFavorites);
             RaisePropertyChanged(() => GeneralMembers);
             RaisePropertyChanged(() => GeneralSeason);
+            var chipsMs = swx.ElapsedMilliseconds - fieldsMs;
 
             _synonyms = data.Synonyms;
             _synonyms = _synonyms.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             for (var i = 0; i < _synonyms.Count; i++)
                 _synonyms[i] = Regex.Replace(_synonyms[i], @" ?\(.*?\)", string.Empty);
+            var synMs = swx.ElapsedMilliseconds - fieldsMs - chipsMs;
             //removes string from brackets (sthsth) lol ->  lol
             AllEpisodes = data.AllEpisodes;
             if (!AnimeMode)
@@ -2686,7 +2690,12 @@ RaisePropertyChanged(() => GeneralSeason);
 
 
 
+            var populateSw = System.Diagnostics.Stopwatch.StartNew();
             PopulateData(clearEnrichment);
+            var populateMs = populateSw.ElapsedMilliseconds;
+            var totalMs = swx.ElapsedMilliseconds;
+            if (totalMs > 80)
+                CoreLog.Warn("Perf", $"details-extract fields={fieldsMs}ms chips={chipsMs}ms synon={synMs}ms populate={populateMs}ms total={totalMs}ms id={Id}");
         }
 
         private async Task FetchData(bool force = false, PageIndex? sourcePage = null, bool clearEnrichment = true)
