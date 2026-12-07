@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using MALPlus.Adapters;
+using MALPlus.Models.Enums;
+using MALPlus.Models.Models;
+using MALPlus.Models.Models.Anime;
+using MALPlus.Models.Models.AnimeScrapped;
+using MALPlus.Models.Models.Library;
+using MALPlus.Models.Models.MalSpecific;
+using MALPlus.Models.Models.Misc;
+using MALPlus.XShared.Comm.Anime;
+using MALPlus.XShared.ViewModels;
+
+namespace MALPlus.XShared.Utils
+{
+    public static partial class DataCache
+    {
+        #region AnimeDetailsData
+
+        public static async void SaveAnimeDetails(int id, AnimeDetailsData data, bool anime = true)
+        {
+            try
+            {
+
+                await Task.Run(async () =>
+                {
+                    await
+                        DataCacheService.SaveData(data, $"{data.Source}_{id}.json",
+                            anime ? "AnimeDetails" : "MangaDetails");
+                });
+            }
+            catch (Exception)
+            {
+                //probably failed to create folder #windowsmagic
+            }
+        }
+
+        public static async Task<AnimeDetailsData> RetrieveAnimeGeneralDetailsData(int id, DataSource source,
+            bool anime = true)
+        {
+            try
+            {
+                var final = await DataCacheService.RetrieveData<AnimeDetailsData>($"{source}_final_{id}.json",
+                    anime ? "AnimeDetails" : "MangaDetails", 0);
+                if (final != null)
+                    return final;
+                return await DataCacheService.RetrieveData<AnimeDetailsData>($"{source}_{id}.json",
+                    anime ? "AnimeDetails" : "MangaDetails", 1);
+            }
+            catch (Exception)
+            {
+                //No file
+            }
+            return null;
+        }
+
+        #endregion
+
+        #region Episodes
+
+        public static async Task SaveAnimeEpisodes(int id, List<AnimeEpisode> data)
+        {
+            try
+            {
+                await Task.Run(async () =>
+                {
+                    await DataCacheService.SaveData(data, $"episodes_{id}.json", "AnimeDetails");
+                });
+            }
+            catch (Exception)
+            {
+                //magic
+            }
+        }
+
+        public static async Task<List<AnimeEpisode>> RetrieveAnimeEpisodes(int id, bool airing)
+        {
+            try
+            {
+                return await DataCacheService.RetrieveData<List<AnimeEpisode>>($"episodes_{id}.json", "AnimeDetails",
+                    airing ? 1 : 0);
+            }
+            catch (Exception)
+            {
+                //No file
+            }
+            return null;
+        }
+
+        public static async Task<List<AnimeEpisode>> RetrieveAnimeEpisodesStale(int id)
+        {
+            try
+            {
+                return await DataCacheService.RetrieveData<List<AnimeEpisode>>($"episodes_{id}.json", "AnimeDetails", 0);
+            }
+            catch (Exception)
+            {
+                //No file
+            }
+            return null;
+        }
+
+        #endregion
+
+        #region DetailsScrapped
+
+        public static async void SaveAnimeDetailsScrappedByStatus(int id, AnimeScrappedDetails data, bool airing)
+        {
+            try
+            {
+                await Task.Run(async () =>
+                {
+                    await DataCacheService.SaveData(data, airing ? $"{id}.json" : $"{id}_final.json",
+                        "anime_details_scrapped");
+                });
+            }
+            catch (Exception)
+            {
+                //magic
+            }
+        }
+
+        public static async Task<AnimeScrappedDetails> RetrieveAnimeDetailsScrapped(int id, bool airing)
+        {
+            try
+            {
+                var final = await DataCacheService.RetrieveData<AnimeScrappedDetails>($"{id}_final.json",
+                    "anime_details_scrapped", 0);
+                if (final != null)
+                    return final;
+                return await DataCacheService.RetrieveData<AnimeScrappedDetails>($"{id}.json",
+                    "anime_details_scrapped", airing ? 1 : 0);
+            }
+            catch (Exception)
+            {
+                //No file
+            }
+            return null;
+        }
+
+        public static async Task<AnimeScrappedDetails> RetrieveAnimeDetailsScrappedStale(int id)
+        {
+            try
+            {
+                return await DataCacheService.RetrieveData<AnimeScrappedDetails>($"{id}.json",
+                    "anime_details_scrapped", 0);
+            }
+            catch (Exception)
+            {
+                //No file
+            }
+            return null;
+        }
+
+        #endregion
+    }
+}
