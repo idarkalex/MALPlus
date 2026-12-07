@@ -94,7 +94,6 @@ namespace MALPlus.XShared.ViewModels
             set
             {
                 Settings.AdsEnable = value;
-                ViewModelLocator.GeneralHamburger.UpdateBottomMargin();
                 OnAdsMinutesPerDayChanged?.Invoke();
             }
         }

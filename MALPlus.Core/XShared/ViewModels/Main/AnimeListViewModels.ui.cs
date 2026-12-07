@@ -294,7 +294,6 @@ namespace MALPlus.XShared.ViewModels.Main
                     return;
                 _statusSelectorSelectedIndex = value;
                 RaisePropertyChanged(() => StatusSelectorSelectedIndex);
-                ViewModelLocator.GeneralHamburger.UpdateAnimeFiltersSelectedIndex();
                 _canLoadMoreFilterLock = HasStatusFilter && GetDesiredStatus() != AnimeStatus.AllOrAiring;//we cannot laod more when filters are active
                 RaisePropertyChanged(() => CanLoadMore);
                 SetDisplayMode((AnimeStatus)GetDesiredStatus());

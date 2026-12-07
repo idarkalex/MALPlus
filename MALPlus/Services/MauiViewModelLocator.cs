@@ -20,7 +20,6 @@ public static class MauiViewModelLocator
 
         services.AddSingleton<MauiMainViewModel>();
         services.AddSingleton<MainViewModelBase>(sp => sp.GetRequiredService<MauiMainViewModel>());
-        services.AddSingleton<IHamburgerViewModel, MauiHamburgerViewModel>();
         services.AddSingleton<INavMgr, MauiNavMgr>();
 
         services.AddSingleton<IDataCache, MauiDataCache>();

@@ -350,7 +350,6 @@ namespace MALPlus.XShared.ViewModels
             {
                 _adsContainerVisibility = value;
                 RaisePropertyChanged(() => AdsContainerVisibility);
-                ViewModelLocator.GeneralHamburger.UpdateBottomMargin();
             }
         }
 

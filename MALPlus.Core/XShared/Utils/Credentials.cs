@@ -227,7 +227,6 @@ namespace MALPlus.XShared.Utils
         {
             Authenticated = status;
             ApplicationDataService["Auth"] = status.ToString();
-            ViewModelLocator.GeneralHamburger.UpdateLogInLabel();
         }
 
         public static void SetId(int id)

@@ -324,7 +324,6 @@ namespace MALPlus.XShared.ViewModels
             get => Settings.HamburgerHideMangaSection;
             set
             {
-                ViewModelLocator.GeneralHamburger.MangaSectionVisbility = !value;
                 Settings.HamburgerHideMangaSection = value;
             }
         }

@@ -109,7 +109,6 @@ namespace MALPlus.XShared.ViewModels.Main
             ResourceLocator.MalHttpContextProvider.Invalidate();
             ResourceLocator.DataCacheService.ClearAnimeListData();
             ViewModelLocator.GeneralMain.CurrentOffStatus = "Log In";
-            ViewModelLocator.GeneralHamburger.UpdateLogInLabel();
             LogOutButtonVisibility = false;
 
             // Signing out has to leave the app, not just drop the tokens. The Shell is not
@@ -263,15 +262,6 @@ namespace MALPlus.XShared.ViewModels.Main
 
             try
             {
-                await ViewModelLocator.GeneralHamburger.UpdateProfileImg();
-            }
-            catch (Exception)
-            {
-                //
-            }
-
-            try
-            {
                 ViewModelLocator.GeneralMain.HideOffContentCommand.Execute(null);
                 await DataCache.ClearApiRelatedCache();
                 SettingsViewModelBase.InvalidateSettings(resetData: true);
@@ -396,15 +386,6 @@ namespace MALPlus.XShared.ViewModels.Main
                 Credentials.SetAuthStatus(true);
                 ResourceLocator.LocalDiagnostics.TrackEvent(DiagnosticsEvent.LoggedInMyAnimeList);
 
-                try
-                {
-                    await ViewModelLocator.GeneralHamburger.UpdateProfileImg();
-                }
-                catch (Exception)
-                {
-                    // Non-fatal: profile avatar can load later.
-                }
-
                 ResourceLocator.AnimeLibraryDataStorage.Reset();
                 _ = ResourceLocator.DataCacheService.ClearAnimeListData();
                 ViewModelLocator.AnimeList.ResetData();
@@ -468,15 +449,12 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 case "manga":
                     ViewModelLocator.GeneralMain.Navigate(PageIndex.PageMangaList);
-                    ViewModelLocator.GeneralHamburger.SetActiveButton(HamburgerButtons.MangaList);
                     break;
                 case "discover":
                     ViewModelLocator.GeneralMain.Navigate(PageIndex.PageDiscover);
-                    ViewModelLocator.GeneralHamburger.SetActiveButton(HamburgerButtons.Discover);
                     break;
                 default:
                     ViewModelLocator.GeneralMain.Navigate(PageIndex.PageAnimeList);
-                    ViewModelLocator.GeneralHamburger.SetActiveButton(HamburgerButtons.AnimeList);
                     break;
             }
         }

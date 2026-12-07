@@ -40,7 +40,6 @@ namespace MALPlus.XShared.Utils
                 Query.CurrentApiType = value;
                 ViewModelLocator.AnimeDetails.UpdateScoreFlyoutChoices();
                 AnimeItemViewModel.UpdateScoreFlyoutChoices();
-                ViewModelLocator.GeneralHamburger.UpdateApiDependentButtons();
                 if (AnimeSortOrder == SortOptions.SortLastWatched)
                     AnimeSortOrder = SortOptions.SortTitle;
             }

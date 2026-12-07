@@ -59,8 +59,6 @@ namespace MALPlus.XShared.ViewModels
 
         public static MainViewModelBase GeneralMain => AppServices.Get<MainViewModelBase>();
 
-        public static IHamburgerViewModel GeneralHamburger => AppServices.Get<IHamburgerViewModel>();
-
         public static INavMgr NavMgr => AppServices.Get<INavMgr>();
 
         public static AnimeDetailsPageViewModel AnimeDetails => AppServices.Get<AnimeDetailsPageViewModel>();

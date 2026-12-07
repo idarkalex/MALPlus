@@ -304,7 +304,6 @@ public sealed partial class ProfilePageViewModel : ViewModelBase
                         ResourceLocator.HandyDataStorage.PinnedUsers.StoredItems.First(
                             user => user.Name.Equals(CurrentData.User.Name,
                                 StringComparison.CurrentCultureIgnoreCase)));
-                ViewModelLocator.GeneralHamburger.UpdatePinnedProfiles();
                 RaisePropertyChanged(() => IsPinned);
             }
         }

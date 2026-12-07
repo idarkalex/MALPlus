@@ -323,7 +323,6 @@ namespace MALPlus.XShared.ViewModels.Main
                         // meaningful on the tabs that ARE the ranking and this setter compares the
                         // two to decide whether to raise CanLoadMore.
                         TopRangeIndex = ResolveRangeIndex(args.TopRangeIndex);
-                        ViewModelLocator.GeneralHamburger.SetActiveButton(args.TopWorkMode); //we have to have it
                     }
                     else if (WorkMode == AnimeListWorkModes.TopManga)
                     {
@@ -374,7 +373,6 @@ namespace MALPlus.XShared.ViewModels.Main
                     ListSource = Credentials.UserName;
                 }
 
-                ViewModelLocator.GeneralHamburger.UpdateAnimeFiltersSelectedIndex();
                 RaisePropertyChanged(() => CurrentlySelectedDisplayMode);
                 ResetForInit();
                 switch (WorkMode)

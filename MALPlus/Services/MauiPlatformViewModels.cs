@@ -437,44 +437,6 @@ public class MauiMainViewModel : MainViewModelBase
     }
 }
 
-public class MauiHamburgerViewModel : IHamburgerViewModel
-{
-    public Task UpdateProfileImg(bool dl = true)
-    {
-        return Task.CompletedTask;
-    }
-
-    public void SetActiveButton(HamburgerButtons val)
-    {
-    }
-
-    public void UpdateApiDependentButtons()
-    {
-    }
-
-    public void UpdateAnimeFiltersSelectedIndex()
-    {
-    }
-
-    public void UpdateLogInLabel()
-    {
-    }
-
-    public bool MangaSectionVisbility { get; set; }
-
-    public void SetActiveButton(TopAnimeType topType)
-    {
-    }
-
-    public void UpdatePinnedProfiles()
-    {
-    }
-
-    public void UpdateBottomMargin()
-    {
-    }
-}
-
 public class MauiCssManager : MALPlus.XShared.Utils.CssManagerBase
 {
     protected override string AccentColour => ThemeService.CurrentAccent.ToArgbHex();
