@@ -31,8 +31,6 @@ namespace MALPlus.XShared.ViewModels
         public object CurrentPageNavArgs => _currentPageNavArgs;
 
         public virtual event OffContentPaneStateChanged OffContentPaneStateChanged;
-        public virtual event NavigationRequest MainNavigationRequested;
-        public virtual event NavigationRequest OffNavigationRequested;
         public virtual event SearchQuerySubmitted OnSearchQuerySubmitted;
         public virtual event SearchDelayedQuerySubmitted OnSearchDelayedQuerySubmitted;
         public event EmptyEventHander MediaElementCollapsed;

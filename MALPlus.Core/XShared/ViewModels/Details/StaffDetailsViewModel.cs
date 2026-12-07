@@ -24,7 +24,6 @@ namespace MALPlus.XShared.ViewModels.Details
         private bool _isNoVoiceActingRolesNoticeVisible = true;
         private bool _isNoProductionRolesNoticeVisible = true;
 
-        public event PivotItemSelectionRequest OnPivotItemSelectionRequest;
 
         public StaffDetailsData Data
         {

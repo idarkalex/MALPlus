@@ -17,7 +17,9 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
     System.ComponentModel.INotifyPropertyChanged
 {
     private string _lastLoadedKey;
+#pragma warning disable CS0169 // Used only in Android code paths; unused on Windows.
     private bool _handlerAttached;
+#pragma warning restore CS0169
     private bool _replyPreviewVisible;
     public string TopicId { get; set; }
     public string InitialPage { get; set; }

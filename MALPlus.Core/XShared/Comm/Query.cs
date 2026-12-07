@@ -15,7 +15,6 @@ namespace MALPlus.XShared.Comm
     {
 
         protected Uri Request;
-        private bool _retry = true;
         public static ApiType CurrentApiType { get; set; } = Settings.SelectedApiType;
 
         protected static HttpClient _client;

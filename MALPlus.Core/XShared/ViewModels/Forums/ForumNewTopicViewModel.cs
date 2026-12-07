@@ -156,7 +156,6 @@ namespace MALPlus.XShared.ViewModels.Forums
                    }));
 
         private bool _messageQueued;
-        private bool _previewAvailable;
         private string _title;
 
         private async void SubmitMessageForDelayedPreview()

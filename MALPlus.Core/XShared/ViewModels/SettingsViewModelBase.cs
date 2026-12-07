@@ -1565,7 +1565,6 @@ protected ICommand _requestNavigationCommand;
         }
 
         private bool _isSyncFavsButtonEnabled = true;
-        private bool _squeezeOneMoreGridItem;
 
         public bool IsSyncFavsButtonEnabled
         {

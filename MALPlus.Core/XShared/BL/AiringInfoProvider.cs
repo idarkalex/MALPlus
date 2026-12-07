@@ -21,7 +21,6 @@ namespace MALPlus.XShared.BL
 
         private readonly IDataCache _dataCache;
         private readonly IApplicationDataService _applicationDataService;
-        private readonly IMessageDialogProvider _dialogProvider;
 
         private List<AiringData> _airingData;
         private Task _initTask;

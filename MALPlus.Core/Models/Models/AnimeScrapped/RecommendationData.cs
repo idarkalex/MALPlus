@@ -7,7 +7,6 @@ namespace MALPlus.Models.Models.AnimeScrapped
 {
     public class RecommendationData
     {
-        private bool _loaded;
         //Keys
         public string DependentTitle { get; set; }
         public int DependentId { get; set; }

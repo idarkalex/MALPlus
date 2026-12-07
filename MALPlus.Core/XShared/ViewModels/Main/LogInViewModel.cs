@@ -29,7 +29,6 @@ namespace MALPlus.XShared.ViewModels.Main
         private ICommand _logOutCommand;
         private ICommand _logInCommand;
 		private ICommand _problemsCommand;
-        private ICommand _navigateRegister;
         private bool _authenticating;
         private bool _logOutButtonVisibility;
         private ApiType _currentApiType;

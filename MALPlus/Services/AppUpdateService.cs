@@ -14,7 +14,9 @@ public static class AppUpdateService
 {
     private static DateTime? _lastStartupCheckUtc;
     private static readonly SemaphoreSlim _downloadLock = new(1, 1);
+#pragma warning disable CS0169 // Used only in Android code paths; unused on Windows.
     private static string _pendingInstallApkPath;
+#pragma warning restore CS0169
 
     public static async Task CheckStartupUpdateAsync()
     {

@@ -21,7 +21,6 @@ namespace MALPlus.XShared.Delegates
 
     public delegate void WebViewNavigationRequest(string content, bool arg);
 
-    public delegate void PivotItemSelectionRequest(int index);
 
     public delegate void EmptyEventHander();
 

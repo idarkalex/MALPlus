@@ -14,7 +14,6 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
 {
     private bool _initialized;
     private int _loadedId = -1;
-    private StaffDetailsViewModel _subscribedVm;
     private int _selectedTab;
     private readonly List<int> _visibleTabs = new() { 0 };
 
@@ -35,7 +34,6 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
         var vm = Vm;
         if (vm == null)
             return;
-        SubscribePivot(vm);
         int.TryParse(StaffId, out int id);
         if (!_initialized || _loadedId != id)
         {
@@ -59,33 +57,11 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
 
     protected override void OnDisappearing()
     {
-        UnsubscribePivot();
         base.OnDisappearing();
     }
 
-    private void SubscribePivot(StaffDetailsViewModel vm)
-    {
-        if (_subscribedVm == vm)
-            return;
-        UnsubscribePivot();
-        vm.OnPivotItemSelectionRequest += OnPivotItemSelectionRequest;
-        _subscribedVm = vm;
-    }
 
-    private void UnsubscribePivot()
-    {
-        if (_subscribedVm == null)
-            return;
-        _subscribedVm.OnPivotItemSelectionRequest -= OnPivotItemSelectionRequest;
-        _subscribedVm = null;
-    }
 
-    private void OnPivotItemSelectionRequest(int index)
-    {
-        if (index < 0 || index > 2 || !_visibleTabs.Contains(index))
-            return;
-        _ = SelectTabAsync(index, true);
-    }
 
     private void ApplyTabsAndLanding(bool resetToFirstTab)
     {

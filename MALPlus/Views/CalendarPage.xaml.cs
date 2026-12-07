@@ -120,7 +120,9 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
 
     // ---------- back gesture ----------
 
+#pragma warning disable CS0414 // Used only in Android code paths; unused on Windows.
     private bool _backArmed;
+#pragma warning restore CS0414
 
     /// <summary>
     ///     The way back from this page and from the details page it opens. A literal pop names the

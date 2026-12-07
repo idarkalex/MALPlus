@@ -25,7 +25,6 @@ namespace MALPlus.XShared.ViewModels.Main
         private bool _queryHandler;
         private bool _loading;
         private bool _isEmptyNoticeVisible;
-        private ICommand _navigateCharacterDetailsCommand;
         private bool _isFirstVisitGridVisible = true;
         private string _prevQuery;
 

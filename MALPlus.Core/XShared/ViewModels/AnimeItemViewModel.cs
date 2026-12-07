@@ -325,7 +325,7 @@ namespace MALPlus.XShared.ViewModels
                     RefreshTimeTillNextAirInBackground();
                 return;
             }
-            if (string.IsNullOrEmpty(_airDayTillBind) && (Airing || brush == true))
+            if ((Airing || brush == true))
                 RefreshTimeTillNextAirInBackground();
         }
 
@@ -396,14 +396,11 @@ namespace MALPlus.XShared.ViewModels
             RaisePropertyChanged(() => DetailedAirTag);
         }
 
-        private string _airDayTillBind;
 
         public string AirDayTillBind
         {
             get
             {
-                if (!string.IsNullOrEmpty(_airDayTillBind))
-                    return _airDayTillBind;
                 return TimeTillNextAirCache;
             }
         }

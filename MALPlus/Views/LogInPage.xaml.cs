@@ -502,8 +502,12 @@ public partial class LogInPage : ContentPage
     }
 #endif
 
+#pragma warning disable CS0414 // Used only in Android code paths; unused on Windows.
     private string _lastAppliedUserAgent;
+#pragma warning restore CS0414
+#pragma warning disable CS0169 // Used only in Android code paths; unused on Windows.
     private bool _webViewReady;
+#pragma warning restore CS0169
 
     /// <summary>
     /// MAL+ signs in with the username and password the user typed, so the MAL session in
@@ -1655,7 +1659,9 @@ public partial class LogInPage : ContentPage
     }
 
     private string _cookies;
+#pragma warning disable CS0169 // Used only in Android code paths; unused on Windows.
     private bool _reportedEmptyJar;
+#pragma warning restore CS0169
 
     /// <summary>
     /// Reads the MAL session cookies and keeps the longest blob seen. Only the length is logged,

@@ -343,7 +343,6 @@ public partial class SeasonThemesPage : ContentPage, INotifyPropertyChanged
         return (resolution.Url, resolution.IsFallback);
     }
 
-    private string _currentVideoUrl;
 
 
 

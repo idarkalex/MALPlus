@@ -79,10 +79,6 @@ public partial class WelcomeSetupPage : ContentPage
     private readonly bool _fromSettings;
     private bool _finished;
     private double _lastGridHostWidth = -1;
-    private int _lastLayoutCols = -1;
-    private double _lastLayoutSpacing = -1;
-    private double _lastCardWidth = -1;
-    private double _lastCardHeight = -1;
 
     private SettingsViewModelBase Vm => BindingContext as SettingsViewModelBase;
 

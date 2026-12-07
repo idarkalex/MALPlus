@@ -146,9 +146,6 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
                string.Equals(segments[0], rootRoute, StringComparison.OrdinalIgnoreCase);
     }
 
-    private bool _authedAtLoad;
-    private string _userAtLoad;
-    private bool _refreshArmed;
     private bool _applied;
     private int _appliedMode = -1;
     private int _appliedStatus = -1;
@@ -889,7 +886,6 @@ Season? routeSeason = null, int? routeYear = null)
                 _shownYear = routeYear.Value;
                 await LoadSeasonAsync(ComposeSeason(_shownSeason, _shownYear));
             }
-            _refreshArmed = true;
         }
         catch (Exception ex)
         {
@@ -2323,7 +2319,6 @@ case AnimeListWorkModes.SeasonalAnime:
             }
 
             // Always arm refresh when user manually initiates a pull-to-refresh
-            _refreshArmed = true;
 
             // Make sure this page is marked live and connected
             SetLiveLibrary(true);

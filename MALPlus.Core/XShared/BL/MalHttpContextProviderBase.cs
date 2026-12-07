@@ -22,7 +22,6 @@ namespace MALPlus.XShared.BL
         public const string MalBaseUrl = "https://myanimelist.net";
         protected CsrfHttpClient _httpClient;
         private HttpClient _apiHttpClient;
-        private bool _skippedFirstError;
         protected DateTime? _contextExpirationTime;
         private SemaphoreSlim _semaphoreSlim = new SemaphoreSlim(1);
         private DateTime _lastRefresh = DateTime.MinValue;
@@ -249,7 +248,6 @@ public void SetCookies(string cookies)
                     System.Diagnostics.Debug.WriteLine("MALPLUS website auth check failed: " + e.Message);
                 }
 
-                _skippedFirstError = false;
                 return new CsrfHttpClient(ResourceLocator.MalHttpContextProvider.GetHandler())
                 {
                     Token = "None"

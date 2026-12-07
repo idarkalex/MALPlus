@@ -19,7 +19,6 @@ public partial class SearchPage : ContentPage, ITabSwipeHost
 {
     private bool _initialized;
     private int _searchTabIndex;
-    private bool _catalogueModeIsGenre = true;
 
     public string InitialQuery { get; set; }
     public string InitialMode { get; set; }
@@ -198,12 +197,10 @@ protected override void OnDisappearing()
                     CharVm.Init(new SearchPageNavArgsBase());
                 break;
             case 4:
-                _catalogueModeIsGenre = true;
                 MainVm.EnsureGenresLoaded();
                 RestoreListScroll(GenreList, _genreListScrollIndex);
                 break;
             case 5:
-                _catalogueModeIsGenre = false;
                 MainVm.Init(new SearchPageNavigationArgs { ByStudio = true, Anime = true, IsCatalogue = true });
                 var studioIds = MainVm.AllStudioChoices
                     .Where(choice => choice.MalId > 0)
@@ -560,8 +557,6 @@ protected override void OnDisappearing()
     /// </summary>
     private bool _catalogueOpen;
 
-    /// <summary>Which of the two search tabs we were on before the catalogue took over.</summary>
-    private int _tabBeforeCatalogue;
 
     /// <summary>
     ///     Where the search grid was scrolled to, remembered so back returns there. The view model
@@ -596,7 +591,7 @@ protected override void OnDisappearing()
     private void CloseCatalogue()
     {
         _catalogueOpen = false;
-        SearchTabIndex = _tabBeforeCatalogue;
+        SearchTabIndex = 0;
         // Clears the catalogue and recomputes the empty state in one go. Setting the mode instead
         // would repopulate from the search lists while the grid still held the catalogue, which is
         // how results and No results found ended up on screen together.

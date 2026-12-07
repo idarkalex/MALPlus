@@ -74,7 +74,6 @@ namespace MALPlus.XShared.ViewModels.Details
         //additional fields
         private int _allEpisodes;
         private int _allVolumes;
-        private string _alternateImgUrl;
         private IAnimeData _animeItemReference; //our connection with everything
         public IAnimeData AnimeItemReference => _animeItemReference;
 
@@ -119,7 +118,6 @@ namespace MALPlus.XShared.ViewModels.Details
         public bool RelatedLoaded => _loadedRelated;
         public bool CharactersLoaded => _loadedCharacters;
 
-        private bool _loadingAlternate;
 
         private List<FavouriteViewModel> _mangaCharacterData;
 
@@ -1085,7 +1083,6 @@ private static string FormatCompact(int value)
                 await Task.Delay(5);
             ViewModelLocator.GeneralMain.IsCurrentStatusSelectable = true;
 
-            _loadingAlternate = false;
 
             //details reset - only for a DIFFERENT entry; back-nav to the same entry keeps loaded data
             var sameEntry = Id > 0 && Id == param.Id && AnimeMode == param.AnimeMode;
@@ -1137,7 +1134,6 @@ private static string FormatCompact(int value)
                 RaisePropertyChanged(() => StudiosSectionTitle);
                 _imgUrl = "";
                 _detailImage = "";
-                _alternateImgUrl = null;
                 _broadcast = "";
                 _synonyms.Clear();
                 Episodes.Clear();
@@ -1253,7 +1249,6 @@ RaisePropertyChanged(() => GeneralSeason);
             MyDetailsVisibility = false;
             StartDateValid = false;
             EndDateValid = false;
-            _alternateImgUrl = null;
 
             if (AnimeMode)
             {
