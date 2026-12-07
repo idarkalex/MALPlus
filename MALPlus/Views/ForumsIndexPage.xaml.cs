@@ -3,6 +3,7 @@ using MALPlus.Controls;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Forums;
 using MALPlus.XShared.ViewModels.Forums.Items;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -168,7 +169,7 @@ public partial class ForumsIndexPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            global::System.Diagnostics.Debug.WriteLine($"MALPLUS OnBoardTapped navigation failed: {ex}");
+            AppLog.Warn("ForumsIndexPage", $"MALPLUS OnBoardTapped navigation failed: {ex}");
         }
         finally
         {
@@ -193,7 +194,7 @@ public partial class ForumsIndexPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            global::System.Diagnostics.Debug.WriteLine($"MALPLUS OnRecentPostTapped navigation failed: {ex}");
+            AppLog.Warn("ForumsIndexPage", $"MALPLUS OnRecentPostTapped navigation failed: {ex}");
         }
         finally
         {

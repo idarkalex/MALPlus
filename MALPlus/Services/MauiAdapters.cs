@@ -258,7 +258,7 @@ public class MauiShareProvider : IShareProvider
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS Native Share with image failed: " + ex.Message);
+                AppLog.Warn("MauiAdapters", "MALPLUS Native Share with image failed: " + ex.Message);
             }
 #endif
             if (!string.IsNullOrEmpty(imagePath) && File.Exists(imagePath))
@@ -426,7 +426,7 @@ public class MauiPasswordVault : IPasswordVault
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS vault write attempt " + attempt + " failed: " + ex.GetType().Name);
+                    AppLog.Warn("MauiAdapters", "MALPLUS vault write attempt " + attempt + " failed: " + ex.GetType().Name);
                     await Task.Delay(400);
                 }
             }
@@ -615,7 +615,7 @@ public class MauiPasswordVault : IPasswordVault
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS vault fallback write failed: " + ex.GetType().Name);
+            AppLog.Warn("MauiAdapters", "MALPLUS vault fallback write failed: " + ex.GetType().Name);
         }
     }
 
@@ -644,7 +644,7 @@ public class MauiPasswordVault : IPasswordVault
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS vault fallback read failed: " + ex.GetType().Name);
+            AppLog.Warn("MauiAdapters", "MALPLUS vault fallback read failed: " + ex.GetType().Name);
             return null;
         }
     }
@@ -666,7 +666,7 @@ public class MauiPasswordVault : IPasswordVault
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS vault fallback delete failed: " + ex.GetType().Name);
+            AppLog.Warn("MauiAdapters", "MALPLUS vault fallback delete failed: " + ex.GetType().Name);
         }
     }
 
@@ -711,7 +711,7 @@ public class MauiPasswordVault : IPasswordVault
             // Most likely AEADBadTagException/KeyStoreException after a reinstall: the
             // stored ciphertext can never be decrypted again. Drop it so the next login
             // starts from a clean store instead of failing forever.
-            Console.WriteLine("MALPLUS vault read failed for " + domain + ": " + ex.GetType().Name);
+            AppLog.Warn("MauiAdapters", "MALPLUS vault read failed for " + domain + ": " + ex.GetType().Name);
             TryResetBrokenStore();
             return null;
         }
@@ -730,7 +730,7 @@ public class MauiPasswordVault : IPasswordVault
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS vault reset failed: " + ex.GetType().Name);
+                AppLog.Warn("MauiAdapters", "MALPLUS vault reset failed: " + ex.GetType().Name);
             }
         });
     }
@@ -754,7 +754,7 @@ public class MauiPasswordVault : IPasswordVault
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS vault reset attempt " + attempt + " failed: " + ex.GetType().Name);
+                    AppLog.Warn("MauiAdapters", "MALPLUS vault reset attempt " + attempt + " failed: " + ex.GetType().Name);
                     await Task.Delay(400);
                 }
             }
@@ -1110,7 +1110,7 @@ public Task ClearApiRelatedCache()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS cache delete failed for " + dir + ": " + ex.Message);
+            AppLog.Warn("MauiAdapters", "MALPLUS cache delete failed for " + dir + ": " + ex.Message);
         }
     }
 }

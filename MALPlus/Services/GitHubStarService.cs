@@ -60,7 +60,7 @@ public static class GitHubStarService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS GitHubStar startup check failed: " + ex.Message);
+            AppLog.Warn("GitHubStarService", "MALPLUS GitHubStar startup check failed: " + ex.Message);
         }
     }
 
@@ -107,7 +107,7 @@ public static class GitHubStarService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS GitHubStar prompt failed: " + ex.Message);
+            AppLog.Warn("GitHubStarService", "MALPLUS GitHubStar prompt failed: " + ex.Message);
         }
     }
 
@@ -121,7 +121,7 @@ public static class GitHubStarService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS open github star failed: " + ex.Message);
+            AppLog.Warn("GitHubStarService", "MALPLUS open github star failed: " + ex.Message);
         }
     }
 
@@ -160,7 +160,7 @@ public static class GitHubStarService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS open github issues failed: " + ex.Message);
+            AppLog.Warn("GitHubStarService", "MALPLUS open github issues failed: " + ex.Message);
         }
     }
 
@@ -184,7 +184,7 @@ public static class GitHubStarService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS send feedback failed: " + ex.Message);
+            AppLog.Warn("GitHubStarService", "MALPLUS send feedback failed: " + ex.Message);
             await OptionsSheetHost.ConfirmAsync("Send feedback",
                 "Could not open an email app. You can write directly to malplus-app@proton.me.",
                 "OK");

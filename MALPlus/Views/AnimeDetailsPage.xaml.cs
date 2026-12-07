@@ -1226,7 +1226,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnShowMoreRequested failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnShowMoreRequested failed: " + ex.GetType().Name);
         }
     }
 
@@ -1249,7 +1249,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenShareSubmenu failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS OpenShareSubmenu failed: " + ex.Message);
             return false;
         }
     }
@@ -1352,7 +1352,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenShareMenuSubmenu failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS OpenShareMenuSubmenu failed: " + ex.Message);
             return false;
         }
     }
@@ -1467,7 +1467,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS EditNote failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS EditNote failed: " + ex.GetType().Name);
         }
     }
 
@@ -1488,7 +1488,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS EditTags failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS EditTags failed: " + ex.GetType().Name);
         }
     }
 
@@ -1516,7 +1516,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS forum board navigation failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS forum board navigation failed: " + ex.Message);
         }
     }
 
@@ -1807,7 +1807,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         {
             _generalError = "Unable to open this title.";
             NotifyStateProperties();
-            System.Diagnostics.Debug.WriteLine("MALPLUS Details Init failed: " + ex);
+            AppLog.Warn("AnimeDetails", "MALPLUS Details Init failed: " + ex);
         }
     }
 
@@ -1854,7 +1854,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         {
             _generalError = "Unable to load this title.";
             NotifyStateProperties();
-            System.Diagnostics.Debug.WriteLine("MALPLUS Details Init failed: " + ex);
+            AppLog.Warn("AnimeDetails", "MALPLUS Details Init failed: " + ex);
         }
     }
 
@@ -1878,7 +1878,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SafeScrollToAsync] Scroll failed: {ex.Message}");
+            AppLog.Warn("AnimeDetails", $"[SafeScrollToAsync] Scroll failed: {ex.Message}");
         }
     }
 
@@ -2177,11 +2177,10 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             bindSw.Stop();
             _lastCharStaffBindMs = bindSw.ElapsedMilliseconds;
 #endif
-            Console.WriteLine($"MALPlusTabs rows pairs={pairs?.Count ?? 0}/{DisplayedCharacters.Count} manga={mangaCharacters?.Count ?? 0}/{DisplayedMangaCharacters.Count} staff={staff?.Count ?? 0}/{DisplayedStaff.Count} related={Vm.RelatedAnime.Count}/{DisplayedRelated.Count} tabListH={TabListHeight}");
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS char/staff binding failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS char/staff binding failed: " + ex.Message);
         }
     }
 
@@ -2346,7 +2345,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
                 ResetTabLoadedFlags();
                 SetTabError(tabIndex, ex);
             }
-            System.Diagnostics.Debug.WriteLine("MALPLUS LoadTabData failed: " + ex);
+            AppLog.Warn("AnimeDetails", "MALPLUS LoadTabData failed: " + ex);
         }
         finally
         {
@@ -2500,7 +2499,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenEpisodeForumAsync failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OpenEpisodeForumAsync failed: " + ex.GetType().Name);
         }
     }
 
@@ -2898,7 +2897,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnRecommendationTapped failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnRecommendationTapped failed: " + ex.GetType().Name);
         }
     }
 
@@ -2915,7 +2914,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnReviewMoreClicked failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnReviewMoreClicked failed: " + ex.GetType().Name);
         }
     }
 
@@ -2996,7 +2995,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnStatusClicked failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnStatusClicked failed: " + ex.GetType().Name);
         }
     }
 
@@ -3024,7 +3023,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnScoreClicked failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnScoreClicked failed: " + ex.GetType().Name);
         }
     }
 
@@ -3084,7 +3083,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus OnEpisodesCounterTapped failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPlus OnEpisodesCounterTapped failed: " + ex.GetType().Name);
         }
     }
 
@@ -3098,7 +3097,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnTrailerClicked failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnTrailerClicked failed: " + ex.GetType().Name);
         }
     }
 
@@ -3136,7 +3135,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnExternalLinkTapped failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnExternalLinkTapped failed: " + ex.GetType().Name);
         }
     }
 
@@ -3274,7 +3273,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus OnJapaneseVoiceClicked failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPlus OnJapaneseVoiceClicked failed: " + ex.Message);
         }
     }
 
@@ -3326,7 +3325,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus character nav failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPlus character nav failed: " + ex.Message);
         }
     }
 
@@ -3338,7 +3337,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus staff nav failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPlus staff nav failed: " + ex.Message);
         }
     }
 
@@ -3362,7 +3361,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus author work nav failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPlus author work nav failed: " + ex.Message);
         }
     }
 
@@ -3474,7 +3473,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS RandomFilters failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS RandomFilters failed: " + ex.Message);
         }
         finally
         {
@@ -3511,7 +3510,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         {
             if (Vm != null)
                 Vm.LoadingGlobal = false;
-            Console.WriteLine("MALPLUS RandomReroll failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS RandomReroll failed: " + ex.Message);
         }
         finally
         {
@@ -3564,7 +3563,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnChipTapped failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS OnChipTapped failed: " + ex.Message);
         }
     }
 
@@ -3841,7 +3840,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS swipe preview failed: " + ex.Message);
+            AppLog.Warn("AnimeDetails", "MALPLUS swipe preview failed: " + ex.Message);
         }
         finally
         {
@@ -3968,7 +3967,6 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
                 return;
             if (!fillCompletely && IsTabContentScrollable())
             {
-                Console.WriteLine($"MALPlusTabs topup tab={tabIndex} pass={pass} scrollable viewport={PageScroll?.Height} content={PageScroll?.ContentSize.Height}");
                 return;
             }
             var before = DisplayedCountFor(tabIndex);
@@ -4586,7 +4584,7 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("Related grow failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeDetails", "Related grow failed: " + ex.GetType().Name);
         }
     }
 
@@ -4604,7 +4602,6 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         for (var index = target.Count; index < next; index++)
             target.Add(factory(source[index]));
         shown = next;
-        Console.WriteLine($"MALPlusTabs grow rows={target.Count} of {source.Count} (shown={shown})");
     }
 
     private static AnimeCharacterCard MakeCharacterCard(

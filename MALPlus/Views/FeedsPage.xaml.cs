@@ -4,6 +4,7 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -35,7 +36,7 @@ public partial class FeedsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS FeedsPage Init failed: " + ex.Message);
+            AppLog.Warn("Feeds", "MALPLUS FeedsPage Init failed: " + ex.Message);
         }
     }
 

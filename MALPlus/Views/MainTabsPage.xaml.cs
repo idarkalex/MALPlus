@@ -170,7 +170,7 @@ public partial class MainTabsPage : ContentPage
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("MALPLUS MainTabsPage preload failed: " + ex.Message);
+                AppLog.Warn("MainTabs", "MALPLUS MainTabsPage preload failed: " + ex.Message);
             }
         });
     }

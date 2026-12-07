@@ -1,6 +1,7 @@
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -41,7 +42,7 @@ public partial class LogInPage : ContentPage
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS login back nav failed: " + ex.Message);
+                    AppLog.Warn("LogIn", "MALPLUS login back nav failed: " + ex.Message);
                 }
             });
         }

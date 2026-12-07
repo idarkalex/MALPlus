@@ -338,7 +338,7 @@ public class MauiMainViewModel : MainViewModelBase
             catch (Exception ex)
             {
                 Views.AnimeListPage.ClearPendingRootRoute(final);
-                Console.WriteLine($"MALPLUS Navigate failed for '{final}': {ex.GetType().Name} {ex.Message}");
+                AppLog.Warn("MauiPlatformViewModels", $"MALPLUS Navigate failed for '{final}': {ex.GetType().Name} {ex.Message}");
             }
             finally
             {

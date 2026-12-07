@@ -7,6 +7,7 @@ using MALPlus.Models.Enums;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using Microsoft.Maui.Controls.Shapes;
+using MALPlus.Services;
 
 namespace MALPlus.Controls;
 
@@ -1267,7 +1268,7 @@ public partial class AnimePosterCard : ContentView
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS poster long press failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimePosterCard", "MALPLUS poster long press failed: " + ex.GetType().Name);
         }
     }
 

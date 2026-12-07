@@ -13,6 +13,7 @@ using MALPlus.XShared.ViewModels.Main;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Layouts;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -323,7 +324,7 @@ public partial class MorePage : ContentPage
             // from here lands exactly like signing out from Settings.
             ViewModelLocator.LogIn.LogOutCommand.Execute(null);
         }
-        catch (Exception ex) { Console.WriteLine("MALPLUS logout failed: " + ex); }
+        catch (Exception ex) { AppLog.Warn("More", "MALPLUS logout failed: " + ex); }
     }
 
     private void NavigateToLogin()
@@ -346,7 +347,7 @@ public partial class MorePage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS login navigation failed: " + ex);
+            AppLog.Warn("More", "MALPLUS login navigation failed: " + ex);
         }
     }
 

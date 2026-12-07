@@ -77,7 +77,7 @@ public class MauiNavMgr : INavMgr
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS NavMgr back-nav failed: " + ex.GetType().Name);
+                AppLog.Warn("MauiNavMgr", "MALPLUS NavMgr back-nav failed: " + ex.GetType().Name);
                 // Fallback: just pop Shell
                 MainThread.BeginInvokeOnMainThread(async () =>
                 {

@@ -387,7 +387,7 @@ public partial class DiscoverPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS random theme nav failed: " + ex.GetType().Name);
+            AppLog.Warn("Discover", "MALPLUS random theme nav failed: " + ex.GetType().Name);
         }
         finally { Release(); }
     }

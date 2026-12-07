@@ -280,7 +280,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS UpdateSelectorLabels failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS UpdateSelectorLabels failed: " + ex.Message);
         }
     }
 
@@ -312,7 +312,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickThemeClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickThemeClicked failed: " + ex.Message);
         }
     }
 
@@ -338,7 +338,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickScoreChipClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickScoreChipClicked failed: " + ex.Message);
         }
     }
 
@@ -371,7 +371,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickListLayoutModeClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickListLayoutModeClicked failed: " + ex.Message);
         }
     }
 
@@ -397,7 +397,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickQuickStepModeClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickQuickStepModeClicked failed: " + ex.Message);
         }
     }
 
@@ -423,7 +423,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickGridColumnsClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickGridColumnsClicked failed: " + ex.Message);
         }
     }
 
@@ -449,7 +449,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickPosterGridSpacingClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickPosterGridSpacingClicked failed: " + ex.Message);
         }
     }
 
@@ -483,7 +483,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickLibrarySortClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickLibrarySortClicked failed: " + ex.Message);
         }
     }
 
@@ -498,7 +498,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnResetPerListSortsClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnResetPerListSortsClicked failed: " + ex.Message);
         }
     }
 
@@ -523,7 +523,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickStartPageClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickStartPageClicked failed: " + ex.Message);
         }
     }
 
@@ -557,7 +557,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickContentFilterClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickContentFilterClicked failed: " + ex.Message);
         }
     }
 
@@ -583,7 +583,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickHeroLayoutClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickHeroLayoutClicked failed: " + ex.Message);
         }
     }
 
@@ -609,7 +609,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickCalendarWeekStartClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickCalendarWeekStartClicked failed: " + ex.Message);
         }
     }
 
@@ -644,7 +644,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickCalendarTimeZoneClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickCalendarTimeZoneClicked failed: " + ex.Message);
         }
     }
 
@@ -672,7 +672,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnPickShareDurationClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnPickShareDurationClicked failed: " + ex.Message);
         }
     }
 
@@ -687,7 +687,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnResetShareTemplatesClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnResetShareTemplatesClicked failed: " + ex.Message);
         }
     }
 
@@ -700,7 +700,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnOpenVisualSetupClicked failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS OnOpenVisualSetupClicked failed: " + ex.Message);
         }
     }
 
@@ -801,7 +801,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS logout failed: " + ex.GetType().Name);
+            AppLog.Warn("Settings", "MALPLUS logout failed: " + ex.GetType().Name);
         }
     }
 
@@ -825,7 +825,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS clear caches failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS clear caches failed: " + ex.Message);
         }
     }
 
@@ -860,7 +860,7 @@ public partial class SettingsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS clear logs failed: " + ex.Message);
+            AppLog.Warn("Settings", "MALPLUS clear logs failed: " + ex.Message);
         }
     }
 

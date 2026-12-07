@@ -47,7 +47,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS StaffDetails Init failed: " + ex);
+                AppLog.Warn("StaffDetails", "MALPLUS StaffDetails Init failed: " + ex);
             }
             ApplyTabsAndLanding(resetToFirstTab: true);
         }
@@ -141,7 +141,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS StaffDetails Back failed: " + ex.Message);
+            AppLog.Warn("StaffDetails", "MALPLUS StaffDetails Back failed: " + ex.Message);
         }
     }
 
@@ -247,7 +247,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnVoiceRoleCharacterTapped failed: " + ex.GetType().Name);
+            AppLog.Warn("StaffDetails", "MALPLUS OnVoiceRoleCharacterTapped failed: " + ex.GetType().Name);
         }
     }
 
@@ -280,7 +280,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS StaffDetails media navigation failed: " + ex.GetType().Name);
+            AppLog.Warn("StaffDetails", "MALPLUS StaffDetails media navigation failed: " + ex.GetType().Name);
         }
     }
 }

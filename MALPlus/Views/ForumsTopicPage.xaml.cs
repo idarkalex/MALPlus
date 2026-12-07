@@ -6,6 +6,7 @@ using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Forums;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -114,7 +115,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS reply preview failed: " + ex.GetType().Name);
+            AppLog.Warn("ForumsTopic", "MALPLUS reply preview failed: " + ex.GetType().Name);
         }
     }
 
@@ -180,7 +181,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ForumsTopicPage Init failed: " + ex.Message);
+            AppLog.Warn("ForumsTopic", "MALPLUS ForumsTopicPage Init failed: " + ex.Message);
         }
     }
 
@@ -215,7 +216,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ForumsTopicPage refresh failed: " + ex.Message);
+            AppLog.Warn("ForumsTopic", "MALPLUS ForumsTopicPage refresh failed: " + ex.Message);
         }
         finally
         {
@@ -304,7 +305,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ForumsTopicPage: reply open failed: " + ex.GetType().Name);
+            AppLog.Warn("ForumsTopic", "MALPLUS ForumsTopicPage: reply open failed: " + ex.GetType().Name);
         }
     }
 
@@ -493,7 +494,7 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS reply preview failed: " + ex.GetType().Name);
+            AppLog.Warn("ForumsTopic", "MALPLUS reply preview failed: " + ex.GetType().Name);
         }
         ReplyOverlayPreview.IsVisible = true;
     }

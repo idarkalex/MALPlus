@@ -2,6 +2,7 @@ using MALPlus.Models.Enums;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Forums;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -61,7 +62,7 @@ protected override void OnAppearing()
           }
           catch (Exception ex)
           {
-              Console.WriteLine("MALPLUS ForumNewTopicPage Init failed: " + ex.Message);
+              AppLog.Warn("ForumNewTopic", "MALPLUS ForumNewTopicPage Init failed: " + ex.Message);
           }
       }
 }

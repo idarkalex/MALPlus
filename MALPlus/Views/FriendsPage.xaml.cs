@@ -3,6 +3,7 @@ using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
 using MALPlus.XShared.Utils;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -37,7 +38,7 @@ public partial class FriendsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS FriendsPage Init failed: " + ex.Message);
+            AppLog.Warn("Friends", "MALPLUS FriendsPage Init failed: " + ex.Message);
         }
     }
 

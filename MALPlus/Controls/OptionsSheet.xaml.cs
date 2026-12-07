@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using Microsoft.Maui.Controls.Shapes;
+using MALPlus.Services;
 
 namespace MALPlus.Controls;
 
@@ -259,7 +260,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options sheet prompt failed: " + ex.Message);
+            AppLog.Warn("OptionsSheet", "MALPLUS options sheet prompt failed: " + ex.Message);
         }
     }
 
@@ -326,7 +327,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("MALPLUS card generation preview failed: " + ex.Message);
+                    AppLog.Warn("OptionsSheet", "MALPLUS card generation preview failed: " + ex.Message);
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
                         spinner.IsRunning = false;
@@ -455,7 +456,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenSharePreview failed: " + ex.Message);
+            AppLog.Warn("OptionsSheet", "MALPLUS OpenSharePreview failed: " + ex.Message);
         }
     }
 
@@ -616,7 +617,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options sheet confirm failed: " + ex.Message);
+            AppLog.Warn("OptionsSheet", "MALPLUS options sheet confirm failed: " + ex.Message);
         }
     }
 
@@ -775,7 +776,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenGitHubStar failed: " + ex.Message);
+            AppLog.Warn("OptionsSheet", "MALPLUS OpenGitHubStar failed: " + ex.Message);
         }
     }
 
@@ -1029,7 +1030,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("MALPLUS OpenUpdate download transition failed: " + ex.Message);
+                        AppLog.Warn("OptionsSheet", "MALPLUS OpenUpdate download transition failed: " + ex.Message);
                     }
                 }
                 else
@@ -1073,7 +1074,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenUpdate failed: " + ex.Message);
+            AppLog.Warn("OptionsSheet", "MALPLUS OpenUpdate failed: " + ex.Message);
         }
     }
 
@@ -1334,7 +1335,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options sheet open failed: " + ex.Message);
+            AppLog.Warn("OptionsSheet", "MALPLUS options sheet open failed: " + ex.Message);
         }
     }
 
@@ -1646,7 +1647,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS options submenu failed: " + ex.GetType().Name);
+                AppLog.Warn("OptionsSheet", "MALPLUS options submenu failed: " + ex.GetType().Name);
                 Dismiss();
                 return;
             }

@@ -40,7 +40,7 @@ public class MalWebSessionCleaner : IMalWebSessionCleaner
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS cookie jar clear failed: " + ex.GetType().Name);
+            AppLog.Warn("MalWebSessionCleaner", "MALPLUS cookie jar clear failed: " + ex.GetType().Name);
         }
 #endif
     }
@@ -70,7 +70,7 @@ public class MalWebSessionCleaner : IMalWebSessionCleaner
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS login blocker clear failed: " + ex.GetType().Name);
+            AppLog.Warn("MalWebSessionCleaner", "MALPLUS login blocker clear failed: " + ex.GetType().Name);
         }
 #endif
     }
@@ -91,7 +91,7 @@ public class MalWebSessionCleaner : IMalWebSessionCleaner
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS cookie purge failed: " + ex.GetType().Name);
+            AppLog.Warn("MalWebSessionCleaner", "MALPLUS cookie purge failed: " + ex.GetType().Name);
         }
 #endif
     }

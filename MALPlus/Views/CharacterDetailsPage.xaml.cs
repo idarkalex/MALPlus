@@ -45,7 +45,7 @@ public partial class CharacterDetailsPage : ContentPage, ITabSwipeHost
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS CharacterDetails Init failed: " + ex);
+                AppLog.Warn("CharacterDetails", "MALPLUS CharacterDetails Init failed: " + ex);
             }
             ApplyTabsAndLanding(resetToFirstTab: true);
         }
@@ -97,7 +97,7 @@ public partial class CharacterDetailsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS CharacterDetails Back failed: " + ex.Message);
+            AppLog.Warn("CharacterDetails", "MALPLUS CharacterDetails Back failed: " + ex.Message);
         }
     }
 
@@ -188,7 +188,7 @@ public partial class CharacterDetailsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnVoiceActorTapped failed: " + ex.GetType().Name);
+            AppLog.Warn("CharacterDetails", "MALPLUS OnVoiceActorTapped failed: " + ex.GetType().Name);
         }
     }
 
@@ -216,7 +216,7 @@ public partial class CharacterDetailsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnAnimeographyTapped failed: " + ex.GetType().Name);
+            AppLog.Warn("CharacterDetails", "MALPLUS OnAnimeographyTapped failed: " + ex.GetType().Name);
         }
     }
 }

@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows.Input;
 using MALPlus.XShared.ViewModels;
+using MALPlus.Services;
 
 namespace MALPlus.Controls;
 
@@ -763,7 +764,7 @@ public partial class AnimePosterGrid : ContentView
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine($"[AnimePosterGrid] RV detailed update failed: {ex.Message}");
+                            AppLog.Warn("AnimePosterGrid", $"[AnimePosterGrid] RV detailed update failed: {ex.Message}");
                         }
                     });
                 }
@@ -889,7 +890,7 @@ public partial class AnimePosterGrid : ContentView
             if (existingGrid.Span != span)
             {
                 try { existingGrid.Span = span; }
-                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[AnimePosterGrid] Span update failed: {ex.Message}"); }
+                catch (Exception ex) { AppLog.Warn("AnimePosterGrid", $"[AnimePosterGrid] Span update failed: {ex.Message}"); }
             }
             if (Math.Abs(existingGrid.HorizontalItemSpacing - gap) > 0.1)
                 existingGrid.HorizontalItemSpacing = gap;
@@ -923,7 +924,7 @@ public partial class AnimePosterGrid : ContentView
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[AnimePosterGrid] RV update failed: {ex.Message}");
+                        AppLog.Warn("AnimePosterGrid", $"[AnimePosterGrid] RV update failed: {ex.Message}");
                     }
                 });
             }

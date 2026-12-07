@@ -62,7 +62,7 @@ public static class ImageSaveService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS save failed: " + ex);
+            AppLog.Warn("ImageSaveService", "MALPLUS save failed: " + ex);
             return null;
         }
     }
@@ -88,7 +88,7 @@ public static class ImageSaveService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS share failed: " + ex);
+            AppLog.Warn("ImageSaveService", "MALPLUS share failed: " + ex);
             return null;
         }
     }
@@ -111,7 +111,7 @@ public static class ImageSaveService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS fetch failed: " + ex);
+            AppLog.Warn("ImageSaveService", "MALPLUS fetch failed: " + ex);
             return null;
         }
     }
@@ -228,7 +228,7 @@ public static class ImageSaveService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS save android failed: " + ex);
+            AppLog.Warn("ImageSaveService", "MALPLUS save android failed: " + ex);
             return null;
         }
     }
@@ -247,7 +247,7 @@ public static class ImageSaveService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS save path query failed: " + ex);
+            AppLog.Warn("ImageSaveService", "MALPLUS save path query failed: " + ex);
         }
         return null;
     }
@@ -275,7 +275,7 @@ public static class ImageSaveService
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS save scan failed: " + ex);
+            AppLog.Warn("ImageSaveService", "MALPLUS save scan failed: " + ex);
         }
     }
 #endif

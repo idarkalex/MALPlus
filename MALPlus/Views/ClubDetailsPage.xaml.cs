@@ -1,6 +1,7 @@
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Clubs;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -34,7 +35,7 @@ public partial class ClubDetailsPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ClubDetailsPage Init failed: " + ex.Message);
+            AppLog.Warn("ClubDetails", "MALPLUS ClubDetailsPage Init failed: " + ex.Message);
         }
     }
 }

@@ -6,6 +6,7 @@ using MALPlus.Controls;
 using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -49,7 +50,7 @@ public partial class MessagingPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS MessagingPage Init failed: " + ex);
+            AppLog.Warn("Messaging", "MALPLUS MessagingPage Init failed: " + ex);
         }
     }
 
@@ -101,7 +102,7 @@ public partial class MessagingPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS compose failed: " + ex.Message);
+            AppLog.Warn("Messaging", "MALPLUS compose failed: " + ex.Message);
         }
     }
 
@@ -125,7 +126,7 @@ public partial class MessagingPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS message nav failed: " + ex.Message);
+            AppLog.Warn("Messaging", "MALPLUS message nav failed: " + ex.Message);
         }
     }
 }

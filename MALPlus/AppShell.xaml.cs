@@ -84,7 +84,7 @@ public partial class AppShell : Shell
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS sign-out navigation failed: " + ex.Message);
+            AppLog.Warn("AppShell", "MALPLUS sign-out navigation failed: " + ex.Message);
         }
     }
 
@@ -197,7 +197,7 @@ public partial class AppShell : Shell
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS SwitchRootTab PopToRoot failed: " + ex.Message);
+                AppLog.Warn("AppShell", "MALPLUS SwitchRootTab PopToRoot failed: " + ex.Message);
             }
         }
 
@@ -316,7 +316,7 @@ public partial class AppShell : Shell
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS root route apply failed: " + ex.GetType().Name);
+            AppLog.Warn("AppShell", "MALPLUS root route apply failed: " + ex.GetType().Name);
         }
 #endif
     }

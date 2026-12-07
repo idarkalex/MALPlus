@@ -488,7 +488,7 @@ public partial class DesktopSidebar : ContentView
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"MALPLUS DesktopSidebar route '{route}' failed: {ex.Message}");
+            AppLog.Warn("DesktopSidebar", $"MALPLUS DesktopSidebar route '{route}' failed: {ex.Message}");
         }
         finally
         {
@@ -523,7 +523,7 @@ public partial class DesktopSidebar : ContentView
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"MALPLUS DesktopSidebar nav '{page}' failed: {ex.Message}");
+                AppLog.Warn("DesktopSidebar", $"MALPLUS DesktopSidebar nav '{page}' failed: {ex.Message}");
             }
             finally
             {
@@ -549,7 +549,7 @@ public partial class DesktopSidebar : ContentView
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"MALPLUS DesktopSidebar relative route '{route}' failed: {ex.Message}");
+            AppLog.Warn("DesktopSidebar", $"MALPLUS DesktopSidebar relative route '{route}' failed: {ex.Message}");
         }
     }
 

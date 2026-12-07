@@ -3,6 +3,7 @@ using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
 using MALPlus.XShared.Utils;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -44,7 +45,7 @@ public partial class ListComparisonPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ListComparisonPage Init failed: " + ex.Message);
+            AppLog.Warn("ListComparison", "MALPLUS ListComparisonPage Init failed: " + ex.Message);
         }
     }
 

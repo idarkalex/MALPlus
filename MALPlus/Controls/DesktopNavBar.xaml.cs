@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
+using MALPlus.Services;
 
 namespace MALPlus.Controls;
 
@@ -227,7 +228,7 @@ public partial class DesktopNavBar : ContentView
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"MALPLUS DesktopNavBar navigation to '{route}' failed: {ex.Message}");
+            AppLog.Warn("DesktopNavBar", $"MALPLUS DesktopNavBar navigation to '{route}' failed: {ex.Message}");
         }
         finally
         {

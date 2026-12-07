@@ -78,7 +78,7 @@ public static class ShareCardGenerator
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ShareCardGenerator EnsureAssetsLoaded failed: " + ex.Message);
+            AppLog.Warn("ShareCardGenerator", "MALPLUS ShareCardGenerator EnsureAssetsLoaded failed: " + ex.Message);
         }
         finally
         {
@@ -245,7 +245,7 @@ public static class ShareCardGenerator
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS ShareCardGenerator cover fetch failed (" + candidate + "): " + ex.Message);
+                AppLog.Warn("ShareCardGenerator", "MALPLUS ShareCardGenerator cover fetch failed (" + candidate + "): " + ex.Message);
             }
         }
 

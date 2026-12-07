@@ -6,6 +6,7 @@ using MALPlus.Controls;
 using Microsoft.Maui.Controls;
 using MALPlus.Views;
 using MALPlus.XShared.Utils;
+using MALPlus.Services;
 
 namespace MALPlus;
 
@@ -54,7 +55,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options host failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS options host failed: " + ex.Message);
             await PopAsync(page);
             return null;
         }
@@ -101,7 +102,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options confirm failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS options confirm failed: " + ex.Message);
             await PopAsync(page);
             return false;
         }
@@ -152,7 +153,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ShowGitHubStarAsync failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS ShowGitHubStarAsync failed: " + ex.Message);
             await PopAsync(page);
             return Services.GitHubStarChoice.Later;
         }
@@ -231,7 +232,7 @@ public static class OptionsSheetHost
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS in-page ShowSharePreviewAsync failed: " + ex.Message);
+                AppLog.Warn("OptionsSheetHost", "MALPLUS in-page ShowSharePreviewAsync failed: " + ex.Message);
                 return;
             }
             finally
@@ -280,7 +281,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ShowSharePreviewAsync failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS ShowSharePreviewAsync failed: " + ex.Message);
             await SafePopAsync();
         }
         finally
@@ -343,7 +344,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ShowUpdateAsync failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS ShowUpdateAsync failed: " + ex.Message);
             await PopAsync(page);
             return false;
         }
@@ -382,7 +383,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ShowChangelogAsync failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS ShowChangelogAsync failed: " + ex.Message);
             await PopAsync(page);
         }
         finally
@@ -417,7 +418,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options prompt failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS options prompt failed: " + ex.Message);
             await PopAsync(page);
             return null;
         }
@@ -454,7 +455,7 @@ public static class OptionsSheetHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS options host failed: " + ex.Message);
+            AppLog.Warn("OptionsSheetHost", "MALPLUS options host failed: " + ex.Message);
             await PopAsync(page);
             return null;
         }

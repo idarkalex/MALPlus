@@ -10,6 +10,7 @@ using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
 using MALPlus.XShared.Utils;
 using AnimeItemViewModel = MALPlus.XShared.ViewModels.AnimeItemViewModel;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -68,7 +69,7 @@ public partial class HistoryPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS HistoryPage Init failed: " + ex.Message);
+            AppLog.Warn("History", "MALPLUS HistoryPage Init failed: " + ex.Message);
         }
 
         // Outside the try, on purpose: a failure part way through must still leave whatever did arrive
@@ -94,7 +95,7 @@ public partial class HistoryPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS HistoryPage rebuild failed: " + ex.Message);
+            AppLog.Warn("History", "MALPLUS HistoryPage rebuild failed: " + ex.Message);
         }
     }
 
@@ -246,7 +247,7 @@ public partial class HistoryPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS HistoryPage tab switch failed: " + ex.Message);
+            AppLog.Warn("History", "MALPLUS HistoryPage tab switch failed: " + ex.Message);
         }
     }
 
@@ -300,7 +301,7 @@ public partial class HistoryPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS HistoryPage open failed: " + ex.Message);
+            AppLog.Warn("History", "MALPLUS HistoryPage open failed: " + ex.Message);
         }
     }
 
@@ -324,7 +325,7 @@ public partial class HistoryPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS HistoryPage select open failed: " + ex.Message);
+            AppLog.Warn("History", "MALPLUS HistoryPage select open failed: " + ex.Message);
         }
     }
 

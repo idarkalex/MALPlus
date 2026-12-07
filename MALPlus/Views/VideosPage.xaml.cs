@@ -73,7 +73,7 @@ public partial class VideosPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS VideosPage Init failed: " + ex.Message);
+            AppLog.Warn("Videos", "MALPLUS VideosPage Init failed: " + ex.Message);
         }
     }
 
@@ -122,7 +122,7 @@ public partial class VideosPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS video play failed: " + ex.Message);
+            AppLog.Warn("Videos", "MALPLUS video play failed: " + ex.Message);
         }
     }
 

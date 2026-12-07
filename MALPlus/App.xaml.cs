@@ -323,7 +323,7 @@ base.OnStart();
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("MALPLUS start tab nav failed: " + ex.Message);
+                        AppLog.Warn("App", "MALPLUS start tab nav failed: " + ex.Message);
                     }
                     try
                     {
@@ -332,13 +332,13 @@ base.OnStart();
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("MALPLUS boot api client FAILED " + ex.GetType().Name + " " + ex.Message);
+                        AppLog.Warn("App", "MALPLUS boot api client FAILED " + ex.GetType().Name + " " + ex.Message);
                     }
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS login nav failed: " + ex.Message);
+                AppLog.Warn("App", "MALPLUS login nav failed: " + ex.Message);
             }
             await MainActivity.ApplyPendingDeepLinkAsync();
 
@@ -373,7 +373,7 @@ base.OnStart();
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS EnglishTitles save on sleep failed: " + ex.GetType().Name);
+            AppLog.Warn("App", "MALPLUS EnglishTitles save on sleep failed: " + ex.GetType().Name);
         }
     }
 }

@@ -8,6 +8,7 @@ using Microsoft.Maui;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage;
 using WImageSource = Microsoft.UI.Xaml.Media.ImageSource;
+using MALPlus.Services;
 
 namespace MALPlus.Platforms.Windows;
 
@@ -72,7 +73,7 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[WindowsFileImageSourceService] UI thread SetSourceAsync failed: {ex.Message}");
+                        AppLog.Warn("WindowsFileImageSourceService", $"[WindowsFileImageSourceService] UI thread SetSourceAsync failed: {ex.Message}");
                         return null;
                     }
                 });
@@ -94,7 +95,7 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WindowsFileImageSourceService] Failed to load '{filename}': {ex.Message}");
+            AppLog.Warn("WindowsFileImageSourceService", $"[WindowsFileImageSourceService] Failed to load '{filename}': {ex.Message}");
             return null;
         }
     }

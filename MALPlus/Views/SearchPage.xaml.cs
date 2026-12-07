@@ -143,7 +143,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage Init failed: " + ex);
+            AppLog.Warn("Search", "MALPLUS SearchPage Init failed: " + ex);
         }
     }
 
@@ -372,7 +372,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage user nav failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS SearchPage user nav failed: " + ex.Message);
         }
     }
 
@@ -388,7 +388,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage studio nav failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS SearchPage studio nav failed: " + ex.Message);
         }
     }
 
@@ -404,7 +404,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage genre nav failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS SearchPage genre nav failed: " + ex.Message);
         }
     }
 
@@ -471,7 +471,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS recent searches open failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS recent searches open failed: " + ex.Message);
         }
     }
 
@@ -506,7 +506,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS recent search remove failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS recent search remove failed: " + ex.Message);
         }
     }
 
@@ -550,7 +550,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS recent search failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS recent search failed: " + ex.Message);
         }
     }
 
@@ -677,7 +677,7 @@ protected override void OnDisappearing()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage result nav failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS SearchPage result nav failed: " + ex.Message);
         }
     }
 
@@ -727,7 +727,7 @@ private async void OnGenreStudioSelected(object sender, SelectionChangedEventArg
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage genre/studio failed: " + ex.GetType().Name);
+            AppLog.Warn("Search", "MALPLUS SearchPage genre/studio failed: " + ex.GetType().Name);
         }
     }
 
@@ -774,7 +774,7 @@ private async void OnGenreStudioSelected(object sender, SelectionChangedEventArg
         }
 catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage clear failed: " + ex.GetType().Name);
+            AppLog.Warn("Search", "MALPLUS SearchPage clear failed: " + ex.GetType().Name);
         }
     }
 
@@ -790,7 +790,7 @@ catch (Exception ex)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS Character search failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS Character search failed: " + ex.Message);
         }
     }
 
@@ -809,7 +809,7 @@ catch (Exception ex)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage character nav failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS SearchPage character nav failed: " + ex.Message);
         }
     }
 
@@ -845,7 +845,7 @@ catch (Exception ex)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS SearchPage user select failed: " + ex.Message);
+            AppLog.Warn("Search", "MALPLUS SearchPage user select failed: " + ex.Message);
         }
     }
 }

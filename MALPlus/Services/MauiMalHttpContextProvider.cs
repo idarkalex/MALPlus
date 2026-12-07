@@ -42,7 +42,7 @@ public class MauiMalHttpContextProvider : MALPlus.XShared.BL.MalHttpContextProvi
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine("MALPLUS CookieManager retrieval failed: " + ex.Message);
+                    AppLog.Warn("MauiMalHttpContextProvider", "MALPLUS CookieManager retrieval failed: " + ex.Message);
                 }
             }
 #endif
@@ -72,7 +72,7 @@ public class MauiMalHttpContextProvider : MALPlus.XShared.BL.MalHttpContextProvi
                 }
                 catch (Exception e)
                 {
-                    System.Diagnostics.Debug.WriteLine("MALPLUS session check failed: " + e.GetType().Name);
+                    AppLog.Warn("MauiMalHttpContextProvider", "MALPLUS session check failed: " + e.GetType().Name);
                     success = false;
                 }
             }

@@ -146,7 +146,7 @@ public partial class WelcomeSetupPage : ContentPage
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("MALPLUS WelcomeSetup nav failed: " + ex.Message);
+                        AppLog.Warn("WelcomeSetup", "MALPLUS WelcomeSetup nav failed: " + ex.Message);
                         tcs.TrySetResult(false);
                     }
                 });
@@ -612,7 +612,7 @@ public partial class WelcomeSetupPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS WelcomeSetup refresh failed: " + ex.Message);
+            AppLog.Warn("WelcomeSetup", "MALPLUS WelcomeSetup refresh failed: " + ex.Message);
         }
     }
 
@@ -885,7 +885,7 @@ public partial class WelcomeSetupPage : ContentPage
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS WelcomeSetup close failed: " + ex.Message);
+            AppLog.Warn("WelcomeSetup", "MALPLUS WelcomeSetup close failed: " + ex.Message);
         }
         finally
         {

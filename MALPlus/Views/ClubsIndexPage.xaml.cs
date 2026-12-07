@@ -2,6 +2,7 @@ using MALPlus.Controls;
 using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Clubs;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -39,7 +40,7 @@ public partial class ClubsIndexPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ClubsIndexPage Init failed: " + ex.Message);
+            AppLog.Warn("ClubsIndex", "MALPLUS ClubsIndexPage Init failed: " + ex.Message);
         }
     }
 
@@ -135,7 +136,7 @@ public partial class ClubsIndexPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS club search failed: " + ex.Message);
+            AppLog.Warn("ClubsIndex", "MALPLUS club search failed: " + ex.Message);
         }
     }
 
@@ -151,7 +152,7 @@ public partial class ClubsIndexPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS club nav failed: " + ex.Message);
+            AppLog.Warn("ClubsIndex", "MALPLUS club nav failed: " + ex.Message);
         }
     }
 
@@ -167,7 +168,7 @@ public partial class ClubsIndexPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS activity nav failed: " + ex.Message);
+            AppLog.Warn("ClubsIndex", "MALPLUS activity nav failed: " + ex.Message);
         }
     }
 }

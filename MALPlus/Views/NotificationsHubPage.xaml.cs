@@ -5,6 +5,7 @@ using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Notifications;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -46,7 +47,7 @@ public partial class NotificationsHubPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS NotificationsHubPage Init failed: " + ex.Message);
+            AppLog.Warn("NotificationsHub", "MALPLUS NotificationsHubPage Init failed: " + ex.Message);
         }
     }
 
@@ -116,7 +117,7 @@ public partial class NotificationsHubPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS notification tap failed: " + ex.Message);
+            AppLog.Warn("NotificationsHub", "MALPLUS notification tap failed: " + ex.Message);
         }
     }
 }

@@ -6,6 +6,7 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -136,7 +137,7 @@ public partial class MessageDetailsPage : ContentPage, IQueryAttributable
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS MessageDetailsPage ExecuteLoad failed: " + ex.Message);
+            AppLog.Warn("MessageDetails", "MALPLUS MessageDetailsPage ExecuteLoad failed: " + ex.Message);
         }
     }
 

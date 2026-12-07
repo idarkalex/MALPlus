@@ -638,7 +638,7 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS section changing failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS section changing failed: " + ex.Message);
         }
     }
 
@@ -804,7 +804,7 @@ Mode = null;
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS AnimeListPage ApplyRoute failed: " + ex);
+            AppLog.Warn("AnimeList", "MALPLUS AnimeListPage ApplyRoute failed: " + ex);
         }
     }
 
@@ -894,7 +894,7 @@ Season? routeSeason = null, int? routeYear = null)
         catch (Exception ex)
         {
             _applied = false;
-            Console.WriteLine("MALPLUS AnimeListPage Init failed: " + ex);
+            AppLog.Warn("AnimeList", "MALPLUS AnimeListPage Init failed: " + ex);
         }
         finally
         {
@@ -1030,7 +1030,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS context bars failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS context bars failed: " + ex.Message);
         }
     }
 
@@ -1133,7 +1133,7 @@ Season? routeSeason = null, int? routeYear = null)
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS panel back nav failed: " + ex.Message);
+                AppLog.Warn("AnimeList", "MALPLUS panel back nav failed: " + ex.Message);
             }
         }
 
@@ -1230,7 +1230,7 @@ Season? routeSeason = null, int? routeYear = null)
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS leave panel failed: " + ex.Message);
+                AppLog.Warn("AnimeList", "MALPLUS leave panel failed: " + ex.Message);
             }
         }
 
@@ -1327,7 +1327,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OnSortButtonTapped failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS OnSortButtonTapped failed: " + ex.Message);
         }
     }
 
@@ -1350,7 +1350,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS panel filter open failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS panel filter open failed: " + ex.Message);
         }
     }
 
@@ -1384,7 +1384,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS entry fixups failed: " + ex.GetType().Name);
+            AppLog.Warn("AnimeList", "MALPLUS entry fixups failed: " + ex.GetType().Name);
         }
 #endif
     }
@@ -1405,7 +1405,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS panel filter clear failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS panel filter clear failed: " + ex.Message);
         }
     }
 
@@ -1567,7 +1567,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS grid reset to first row failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS grid reset to first row failed: " + ex.Message);
         }
     }
 
@@ -1675,7 +1675,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS type row failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS type row failed: " + ex.Message);
         }
     }
 
@@ -1748,7 +1748,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS context menu failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS context menu failed: " + ex.Message);
             CloseStatusDropdown();
         }
     }
@@ -2058,7 +2058,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS status dropdown build failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS status dropdown build failed: " + ex.Message);
         }
     }
 
@@ -2137,7 +2137,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS panel switch failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS panel switch failed: " + ex.Message);
         }
     }
 
@@ -2193,7 +2193,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS status dropdown toggle failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS status dropdown toggle failed: " + ex.Message);
         }
     }
 
@@ -2216,7 +2216,7 @@ Season? routeSeason = null, int? routeYear = null)
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS status tab failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS status tab failed: " + ex.Message);
         }
     }
 
@@ -2353,7 +2353,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS refresh failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS refresh failed: " + ex.Message);
         }
         finally
         {
@@ -2368,7 +2368,7 @@ case AnimeListWorkModes.SeasonalAnime:
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS refresh cleanup failed: " + ex.Message);
+                AppLog.Warn("AnimeList", "MALPLUS refresh cleanup failed: " + ex.Message);
             }
         }
     }
@@ -2448,7 +2448,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS tab restore failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS tab restore failed: " + ex.Message);
         }
     }
 
@@ -2605,7 +2605,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS poster options failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS poster options failed: " + ex.Message);
         }
     }
 
@@ -2708,7 +2708,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS OpenPosterShareSubmenu failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS OpenPosterShareSubmenu failed: " + ex.Message);
             return false;
         }
     }
@@ -2877,7 +2877,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS EditNote failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS EditNote failed: " + ex.Message);
         }
     }
 
@@ -2893,7 +2893,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS EditTags failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS EditTags failed: " + ex.Message);
         }
     }
 
@@ -3106,7 +3106,7 @@ case AnimeListWorkModes.SeasonalAnime:
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS selection nav failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS selection nav failed: " + ex.Message);
         }
     }
 
@@ -3162,7 +3162,7 @@ case AnimeListWorkModes.SeasonalAnime:
             AnimeGrid?.SetInteractionEnabled(true);
             if (QuickInspector != null)
                 QuickInspector.InputTransparent = false;
-            Console.WriteLine("MALPLUS selection nav failed: " + ex.Message);
+            AppLog.Warn("AnimeList", "MALPLUS selection nav failed: " + ex.Message);
         }
         finally
         {
@@ -3196,7 +3196,7 @@ case AnimeListWorkModes.SeasonalAnime:
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS return from details failed: " + ex.GetType().Name);
+                AppLog.Warn("AnimeList", "MALPLUS return from details failed: " + ex.GetType().Name);
             }
         });
     }

@@ -5,6 +5,7 @@ using MALPlus.Models.Models.AnimeScrapped;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -32,7 +33,7 @@ public partial class RecommendationsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus RecommendationsPage Init failed: " + ex.Message);
+            AppLog.Warn("Recommendations", "MALPlus RecommendationsPage Init failed: " + ex.Message);
         }
     }
 
@@ -75,7 +76,7 @@ public partial class RecommendationsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus recommendation tap failed: " + ex.Message);
+            AppLog.Warn("Recommendations", "MALPlus recommendation tap failed: " + ex.Message);
         }
     }
 
@@ -110,7 +111,7 @@ public partial class RecommendationsPage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPlus rec mode switch failed: " + ex.Message);
+            AppLog.Warn("Recommendations", "MALPlus rec mode switch failed: " + ex.Message);
         }
     }
 

@@ -4,6 +4,7 @@ using MALPlus.Adapters;
 using MALPlus.XShared.ViewModels;
 using Microsoft.Maui.Controls;
 using MALPlus.XShared.Utils;
+using MALPlus.Services;
 
 namespace MALPlus.Controls;
 
@@ -44,7 +45,7 @@ public partial class FloatingShareButton : ContentView
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS FloatingShareButton Subscribe failed: " + ex.Message);
+            AppLog.Warn("FloatingShareButton", "MALPLUS FloatingShareButton Subscribe failed: " + ex.Message);
         }
     }
 
@@ -137,7 +138,7 @@ public partial class FloatingShareButton : ContentView
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS FloatingShareButton OnShareTapped failed: " + ex.Message);
+            AppLog.Warn("FloatingShareButton", "MALPLUS FloatingShareButton OnShareTapped failed: " + ex.Message);
         }
     }
 

@@ -3,6 +3,7 @@ using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -45,7 +46,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS Profile Init failed: " + ex);
+            AppLog.Warn("Profile", "MALPLUS Profile Init failed: " + ex);
         }
     }
 
@@ -57,7 +58,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS Profile back failed: " + ex.Message);
+            AppLog.Warn("Profile", "MALPLUS Profile back failed: " + ex.Message);
         }
     }
 
@@ -74,7 +75,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS Profile refresh failed: " + ex.Message);
+            AppLog.Warn("Profile", "MALPLUS Profile refresh failed: " + ex.Message);
         }
         finally
         {
@@ -126,7 +127,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS add friend failed: " + ex.Message);
+            AppLog.Warn("Profile", "MALPLUS add friend failed: " + ex.Message);
         }
     }
 
@@ -141,7 +142,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS History nav failed: " + ex.Message);
+            AppLog.Warn("Profile", "MALPLUS History nav failed: " + ex.Message);
         }
     }
 
@@ -153,7 +154,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("MALPLUS Open MAL failed: " + ex.Message);
+            AppLog.Warn("Profile", "MALPLUS Open MAL failed: " + ex.Message);
         }
     }
 
@@ -223,7 +224,7 @@ public partial class ProfilePage : ContentPage, ITabSwipeHost
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine("MALPLUS friend nav failed: " + ex.Message);
+                AppLog.Warn("Profile", "MALPLUS friend nav failed: " + ex.Message);
             }
         }
     }

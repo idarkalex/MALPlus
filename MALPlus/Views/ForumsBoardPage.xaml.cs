@@ -5,6 +5,7 @@ using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Forums;
 using MALPlus.XShared.ViewModels.Forums.Items;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -125,7 +126,7 @@ public partial class ForumsBoardPage : ContentPage, IQueryAttributable, System.C
         }
         catch (Exception ex)
         {
-            global::System.Diagnostics.Debug.WriteLine("MALPLUS ForumsBoardPage Init failed: " + ex.Message);
+            AppLog.Warn("ForumsBoardPage", "MALPLUS ForumsBoardPage Init failed: " + ex.Message);
         }
     }
 

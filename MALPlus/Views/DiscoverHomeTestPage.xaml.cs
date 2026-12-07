@@ -448,7 +448,7 @@ public partial class DiscoverHomeTestPage : ContentPage
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine("DiscoverHomeTest LoadFeed failed: " + ex);
+            AppLog.Warn("DiscoverHomeTest", "DiscoverHomeTest LoadFeed failed: " + ex);
         }
         finally
         {

@@ -248,7 +248,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         {
             _generalError = "Unable to load this title.";
             NotifyStateProperties();
-            Console.WriteLine("MALPLUS DesktopDetails Init failed: " + ex.Message);
+            AppLog.Warn("DesktopAnimeDetails", "MALPLUS DesktopDetails Init failed: " + ex.Message);
         }
     }
 
@@ -541,7 +541,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"MALPLUS DesktopDetails tab {tabIndex} load failed: {ex.Message}");
+            AppLog.Warn("DesktopAnimeDetails", $"MALPLUS DesktopDetails tab {tabIndex} load failed: {ex.Message}");
         }
         finally
         {

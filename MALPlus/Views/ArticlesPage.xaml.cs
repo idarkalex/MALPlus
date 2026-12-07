@@ -4,6 +4,7 @@ using MALPlus.Models.Models.MalSpecific;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using MALPlus.Services;
 
 namespace MALPlus.Views;
 
@@ -164,7 +165,7 @@ pre,code{{background:{codeBg};padding:6px 10px;border-radius:4px;font-size:12px;
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS ArticlesPage Init failed: " + ex.Message);
+            AppLog.Warn("Articles", "MALPLUS ArticlesPage Init failed: " + ex.Message);
         }
     }
 
@@ -304,7 +305,7 @@ private async void RestoreListScroll()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS article nav failed: " + ex.Message);
+            AppLog.Warn("Articles", "MALPLUS article nav failed: " + ex.Message);
         }
     }
 
@@ -383,7 +384,7 @@ private async void RestoreListScroll()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS article html load failed: " + ex.Message);
+            AppLog.Warn("Articles", "MALPLUS article html load failed: " + ex.Message);
         }
     }
 
@@ -442,7 +443,7 @@ private async void RestoreListScroll()
         }
         catch (Exception ex)
         {
-            Console.WriteLine("MALPLUS share failed: " + ex.Message);
+            AppLog.Warn("Articles", "MALPLUS share failed: " + ex.Message);
         }
     }
 
