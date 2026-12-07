@@ -109,6 +109,32 @@ namespace MALPlus.XShared.Utils
 
         public static void Invalidate() => _cachedResolved = false;
 
+        /// <summary>
+        ///     Returns the IANA time zone identifier for the active calendar zone (used by Tenrai
+        ///     <c>/schedules?time_zone=...</c>). Converts Windows local IDs to IANA when needed.
+        /// </summary>
+        public static string ResolveIanaId(string configuredId = null)
+        {
+            var id = configuredId ?? Settings.CalendarTimeZoneId;
+            if (!string.IsNullOrWhiteSpace(id))
+                return id;
+
+            try
+            {
+                var local = TimeZoneInfo.Local;
+                if (local.HasIanaId)
+                    return local.Id;
+                if (TimeZoneInfo.TryConvertWindowsIdToIanaId(local.Id, out var iana) && !string.IsNullOrEmpty(iana))
+                    return iana;
+            }
+            catch
+            {
+                // fallthrough to UTC
+            }
+
+            return "UTC";
+        }
+
         //NextAirUtc values come out of ConvertFromUnixTimestamp as Kind=Unspecified, but they are
         //UTC instants, so anything Local has to be normalised before converting.
         public static DateTime ToZone(DateTime utc, TimeZoneInfo zone)

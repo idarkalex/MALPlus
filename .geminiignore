@@ -1,0 +1,38 @@
+# Build & IDE outputs
+[Bb]in/
+[Oo]bj/
+.vs/
+.vscode/
+.idea/
+publish/
+artifacts/
+[Ll]og/
+[Ll]ogs/
+*.binlog
+*.apk
+*.aab
+*.ipa
+*.msi
+*.nupkg
+*.user
+*.suo
+project.lock.json
+project.assets.json
+*.nuget.props
+*.nuget.targets
+
+# Heavy raw data, fonts & binary/vector assets
+MALPlus/Resources/Raw/studios.zip
+MALPlus/Resources/Raw/producers.json
+MALPlus/Resources/Raw/*.jpg
+MALPlus/Resources/Raw/*.png
+MALPlus/Resources/Fonts/
+MALPlus/Resources/Images/
+MALPlus/Resources/AppIcon/
+MALPlus/Resources/Splash/
+
+# Packaging & legacy archives
+branding-old/
+packaging/
+*.kra
+*.psd

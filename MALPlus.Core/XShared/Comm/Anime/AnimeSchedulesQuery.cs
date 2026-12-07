@@ -29,7 +29,11 @@ namespace MALPlus.XShared.Comm.Anime
             var output = new List<AiringInfoProvider.AiringData>();
             try
             {
-                var suffix = string.IsNullOrWhiteSpace(extraQuery) ? "" : "&" + extraQuery.TrimStart('&', '?');
+                var tz = CalendarTimeZone.ResolveIanaId();
+                var tzPart = (extraQuery == null || !extraQuery.Contains("time_zone=", StringComparison.OrdinalIgnoreCase)) && !string.IsNullOrEmpty(tz)
+                    ? $"&time_zone={Uri.EscapeDataString(tz)}"
+                    : "";
+                var suffix = (string.IsNullOrWhiteSpace(extraQuery) ? "" : "&" + extraQuery.TrimStart('&', '?')) + tzPart;
                 var items = await TenraiClient.GetAllPagesAsync(p => ContentFilter.Query($"schedules?page={p}{suffix}"), 12);
                 var nowUtc = DateTime.UtcNow;
 

@@ -46,6 +46,7 @@ namespace MALPlus.XShared.BL
         }
 
         private const string MandatoryRefreshKey = "AiringMandatoryLastRefresh";
+        private const string ScheduleTimeZoneKey = "AiringScheduleTimeZone";
         private bool _networkRefreshedOnce;
 
         public Task Init(bool cacheOnly, bool force = false)
@@ -84,8 +85,12 @@ namespace MALPlus.XShared.BL
                 data = null;
             }
 
+            var currentZone = CalendarTimeZone.ResolveIanaId();
+            var cachedZone = _applicationDataService[ScheduleTimeZoneKey] as string;
+            var zoneChanged = !string.Equals(cachedZone, currentZone, StringComparison.Ordinal);
+
             var lastUpdate = _applicationDataService[UpdateStorakeKey];
-            var fresh = !force && lastUpdate != null &&
+            var fresh = !force && !zoneChanged && lastUpdate != null &&
                         DateTime.Now - DateTime.FromBinary((long) lastUpdate) < TimeSpan.FromHours(8);
 
             //self-heal: a cache persisted from the legacy feed only carries mal_id+episodes
@@ -122,6 +127,7 @@ namespace MALPlus.XShared.BL
                         {
                             data = schedulesData;
                             _applicationDataService[UpdateStorakeKey] = DateTime.Now.ToBinary();
+                            _applicationDataService[ScheduleTimeZoneKey] = currentZone;
                             try { _applicationDataService["AiringMandatoryLastRefresh"] = DateTime.UtcNow.ToString("O"); } catch { }
                             try { await _dataCache.SaveData(data, CacheFileName, null); } catch (Exception) { }
                         }

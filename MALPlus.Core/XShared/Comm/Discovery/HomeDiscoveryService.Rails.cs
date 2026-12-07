@@ -282,8 +282,13 @@ namespace MALPlus.XShared.Comm.Discovery
                 "min_scored_by=6000",
                 "order_by=score",
                 "sort=desc",
-                movies ? "limit=25" : "limit=40"
+                "limit=25"
             };
+            if (!movies)
+            {
+                queryParts.Add("unknown_episodes=false");
+                queryParts.Add("max_episodes=13");
+            }
             AppendExcludeParams(queryParts, profile, skipGenreId: null);
             AppendCatalogExclusions(queryParts);
 
@@ -291,7 +296,7 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 item.ReasonBadge = null;
                 item.Subtitle = null;
-            }, maxItems: 40, ct);
+            }, maxItems: 25, ct);
 
             var items = movies
                 ? fetched.Take(20).ToList()

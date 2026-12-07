@@ -147,7 +147,9 @@ Added to `/top/manga`. Ranking order unchanged:
 - `has_relations` — Filter by whether the manga has related anime/manga entries.
 - `min_reviews`, `max_reviews` — Filter by review count.
 
-#### 🆕 Top episodes parameter additions (Nov 2026)
+#### 🆕 Top episodes parameter additions (Nov–Dec 2026)
+- `premiere` — `true` returns each anime's first episode; `false` excludes first episodes.
+- `finale` — `true` returns only the final episodes; `false` excludes that episode.
 - `anime_ids` — Only episodes from the anime whose MAL IDs you choose (comma-separated).
 - `aired_after`, `aired_before` — Filter by episode air date.
 - `year`, `min_year`, `max_year` — Filter by air year.
@@ -213,8 +215,9 @@ Added to `/top/manga`. Ranking order unchanged:
   - Parameters: `filter` (`monday` ... `sunday`), `type`, `rating`, `genres`, `genres_exclude`, `exclude_ids`.
   - Replaces external third-party schedule JSON feeds.
 
-#### 🆕 Schedule endpoint additions (Nov 2026)
+#### 🆕 Schedule endpoint additions (Nov–Dec 2026)
 New parameters added to `/schedules`:
+- `time_zone` — Show broadcast days and times in an IANA zone such as `Europe/Stockholm` or `Europe/Madrid`. **MAL+ Integration:** `AnimeSchedulesQuery` passes `CalendarTimeZone.ResolveIanaId()` so fallback `BroadcastDay` / `BroadcastTime` match the user's selected calendar time zone.
 - `filter` — Now also accepts **`today`** and **`tomorrow`**, evaluated relative to midnight **Japan time (JST)**. Useful for a "today's airing" view without client-side day calculation.
 - `source`, `source_exclude` — Filter by, or exclude, selected source materials (e.g. `manga`, `light_novel`, `original`, `game`).
 - `streaming_service` — Only anime with a streaming link from any of these providers (`crunchyroll`, `netflix`, `hidive`, etc.).
@@ -245,6 +248,9 @@ New parameters added to `/schedules`:
 - `unapproved=true|false` — Include/exclude entries that MAL has not approved yet. Not enabled in MAL+ by default: unapproved entries can be unstable or incomplete.
 - `include=approved` — Explicitly include approved entries when `unapproved` is used. Documented for completeness; not used by MAL+.
 - **`/anime/ids`, `/characters/ids`, `/people/ids`, `/producers/ids`** — Batch lookup variants that accept the same `sfw`, `sfw-strict`, `mode=deleted`, and `mode=denied` filters as the main `/full` batch endpoints. Useful for cache reconciliation, not for UI rendering.
+  - **Anime ID list additions (`/anime/ids`, Dec 2026):**
+    - `id_type` — Set to `anidb`, `ann`, or `syoboi` to list the linked external IDs from that site for matching anime (each external ID appears once).
+    - `include` — Use `anidb_ids`, `ann_ids`, or `syoboi_ids` to add a list of IDs from each selected site alongside the MAL ID.
 
 ### 5. Advanced Search & Filtering Parameters
 Available on both `/anime` and `/manga`:
@@ -259,11 +265,29 @@ Available on both `/anime` and `/manga`:
 - `has_trailer=true|false` & `has_relations=true|false`.
 - Sorting extensions: `title_japanese`, `title_english`, `order_by=added` (with `sort=desc`).
 
+#### 🆕 Anime Search & Unknown Length Additions (Dec 2026)
+- **Theme song filters (`/anime`):**
+  - `theme_artist` — Only anime with an opening or ending song by this artist, as MAL writes the name on the song (e.g. `Aimer`, `ヨルシカ`). Every word must be in the artist of one song, in any order, ignoring case; Latin words match whole words (`lisa` matches *Lisa*, not *Elisa*).
+  - `theme_artist_ids` — Only anime where any of these MAL person IDs is credited with performing an opening or ending song (MAL's *Theme Song Performance* credit).
+  - `theme_type` — `opening` or `ending`. With `theme_artist` or `theme_artist_ids`, only songs of that type count; on its own, only anime with a song of that type listed.
+  - `theme_title` — Find anime by opening or ending song title.
+- **Text, external IDs & anniversary (`/anime`):**
+  - `synopsis` — Search MAL synopses for text (e.g. `time travel`).
+  - `anidb_ids`, `ann_ids`, `syoboi_ids` — Find anime by linked AniDB, Anime News Network, or Syoboi Calendar ID (e.g. `anidb_ids=9541`).
+  - `anniversary` — Find anime that began airing on a given month and day in a previous year (`MM-DD`, `today`, `tomorrow`, or `thisweek` in Japan time).
+- **Duration & runtime (`/anime`):**
+  - `min_duration`, `max_duration` — Filter by minutes per episode.
+  - `min_runtime`, `max_runtime` — Filter by total minutes across the anime (`episode length × episode count`).
+  - `order_by` — Adds `duration` (episode length) and `runtime` (total length).
+- **Unknown length filters:**
+  - `unknown_episodes` — Controls how anime with an unknown episode count are handled (`true`/`false`). Available on `/anime`, `/top/anime`, `/seasons/{year}/{season}`, `/seasons/now`, `/seasons/previous`, `/seasons/upcoming`, and `/random/anime`. **MAL+ Integration:** `HomeDiscoveryService` sends `unknown_episodes=false` on the *"Short Series to Binge (≤ 13 eps)"* Spotlight rail.
+  - `unknown_chapters`, `unknown_volumes` — Same as above for manga. Available on `/manga`, `/top/manga`, `/manga/adapted`, and `/random/manga`.
+
 ### 6. Expanded Character, People & Producer Endpoints
-- **`GET /characters`:** Search with filters: `anime`, `manga`, `role`, `role_only`, `appears_in=anime|manga|both`, `airing`, `voice_actors`, `voice_language`, `min_appearances`, `min_main_roles`.
+- **`GET /characters`:** Search with filters: `anime`, `manga`, `role`, `role_only`, `appears_in=anime|manga|both`, `airing`, `voice_actors`, `voice_language`, `min_appearances`, `min_main_roles`, `birthday` (`MM-DD`, `today`, `tomorrow`, `thisweek` in JST), `zodiac` (e.g. `leo`), `blood_type`, `min_age`, `max_age`.
   - `sfw`, `sfw-strict` on `/characters/{id}/full` — Filter out non-SFW anime and manga, and voice actors who only appear in non-SFW anime.
   - `sfw`, `sfw-strict` on `/characters/{id}/voices` — Filter out voice actors who only appear in non-SFW anime.
-- **`GET /people`:** Search voice actors and creators by `anime`, `manga`, `characters`, `credit` (`voice`, `staff`, `author`), `position`, `voice_language`, `min_voice_roles`.
+- **`GET /people`:** Search voice actors and creators by `anime`, `manga`, `characters`, `credit` (`voice`, `staff`, `author`), `position`, `voice_language`, `min_voice_roles`, `birthday` (`MM-DD`, `today`, `tomorrow`, `thisweek` in JST), `zodiac` (excludes people with only a birth year on MAL), `blood_type`, `birthplace` (falls back to `Hometown:` if `Birthplace:` is missing).
 - **`GET /producers`:** Search studios by `role` (`studio`, `producer`, `licensor`), `worked_with`, `airing`, `min_anime`, `debut_after`, `established_after`.
 - **`GET /magazines`:**
   - `sfw`, `sfw-strict` — Count only manga that pass the SFW filter.
