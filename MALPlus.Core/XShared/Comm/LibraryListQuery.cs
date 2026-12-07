@@ -657,7 +657,7 @@ namespace MALPlus.XShared.Comm
                                 // Evict potentially stale pooled sockets left over from device sleep/Doze
                                 ResourceLocator.MalHttpContextProvider.InvalidateApiContext();
                                 var delayMs = retryCount == 1 ? 1000 : 2000;
-                                Console.WriteLine($"MALPLUS library read retry {retryCount}/2 after {delayMs}ms");
+                                CoreLog.Info("LibraryList", $"library read retry {retryCount}/2 after {delayMs}ms");
                                 await Task.Delay(TimeSpan.FromMilliseconds(delayMs));
                                 client = await ResourceLocator.MalHttpContextProvider.GetApiHttpContextAsync();
                             }

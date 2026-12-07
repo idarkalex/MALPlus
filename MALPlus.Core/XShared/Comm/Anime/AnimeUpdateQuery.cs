@@ -117,7 +117,7 @@ namespace MALPlus.XShared.Comm.Anime
                     if (response.IsSuccessStatusCode)
                         result = "Updated";
 
-                    Console.WriteLine($"MALPLUS MAL update id={_item.Id} -> {(int)response.StatusCode}");
+                    CoreLog.Info("AnimeUpdate", $"MAL update id={_item.Id} -> {(int)response.StatusCode}");
                 }
                 catch (Exception e)
                 {

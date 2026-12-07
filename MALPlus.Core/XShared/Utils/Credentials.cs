@@ -360,7 +360,7 @@ namespace MALPlus.XShared.Utils
                     WebSessionCookies = credential.Password;
                     if (string.IsNullOrWhiteSpace(UserName))
                         UserName = credential.UserName;
-                    Console.WriteLine("MALPLUS web session restored");
+                    CoreLog.Info("Credentials", "web session restored");
                     return true;
                 }
             }
@@ -382,7 +382,7 @@ namespace MALPlus.XShared.Utils
                         UserName = credential.UserName;
                     WebSessionCookies = credential.Password;
                     MigrateWebSessionToOwnEntry();
-                    Console.WriteLine("MALPLUS web session migrated from " + domain);
+                    CoreLog.Info("Credentials", "web session migrated from " + domain);
                     return true;
                 }
                 catch (Exception ex)

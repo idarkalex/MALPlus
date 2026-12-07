@@ -170,7 +170,7 @@ namespace MALPlus.XShared.ViewModels
 
                 MyEpisodesFocused = watched;
                 var response = await GetAppropriateUpdateQuery().GetRequestResponse();
-                Console.WriteLine($"MALPLUS ChangeWatchedEps id={Id} watched={watched} total={_allEpisodes} input='{WatchedEpsInput}' response={response} api={Settings.SelectedApiType}");
+                CoreLog.Info("AnimeItem", $"ChangeWatchedEps id={Id} watched={watched} total={_allEpisodes} input='{WatchedEpsInput}' response={response} api={Settings.SelectedApiType}");
                 if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
                     MyEpisodesFocused = prevWatched;
                 else
@@ -270,7 +270,7 @@ namespace MALPlus.XShared.ViewModels
             ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
 
             var response = await GetAppropriateUpdateQuery(RewatchingCount).GetRequestResponse();
-            Console.WriteLine($"MALPLUS ChangeStatus id={Id} status={MyStatus} prev={myPrevStatus} response={response} api={Settings.SelectedApiType}");
+            CoreLog.Info("AnimeItem", $"ChangeStatus id={Id} status={MyStatus} prev={myPrevStatus} response={response} api={Settings.SelectedApiType}");
             if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
                 MyStatus = myPrevStatus;
             else
@@ -314,7 +314,7 @@ namespace MALPlus.XShared.ViewModels
                 MyScore = Convert.ToInt32(score as string);
             }
             var response = await GetAppropriateUpdateQuery().GetRequestResponse();
-            Console.WriteLine($"MALPLUS ChangeScore id={Id} score={MyScore} prev={myPrevScore} response={response} api={Settings.SelectedApiType}");
+            CoreLog.Info("AnimeItem", $"ChangeScore id={Id} score={MyScore} prev={myPrevScore} response={response} api={Settings.SelectedApiType}");
             if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
                 MyScore = myPrevScore;
             else

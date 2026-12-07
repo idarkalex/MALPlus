@@ -72,7 +72,7 @@ public static class SeasonCacheWarmer
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS season warmup stopped: " + ex.Message);
+                CoreLog.Warn("SeasonCache", "season warmup stopped: " + ex.Message);
             }
         });
     }

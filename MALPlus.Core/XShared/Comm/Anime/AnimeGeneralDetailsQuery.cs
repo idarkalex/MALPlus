@@ -21,7 +21,7 @@ namespace MALPlus.XShared.Comm.Anime
             var output = force ? null : await DataCache.RetrieveAnimeSearchResultsData(id, animeMode).ConfigureAwait(false);
             if (output != null)
             {
-                Console.WriteLine($"MALPLUS EpSource id={id} source=search-cache eps={output.AllEpisodes}");
+                CoreLog.Info("AnimeDetails", $"EpSource id={id} source=search-cache eps={output.AllEpisodes}");
                 return output;
             }
 
@@ -30,7 +30,7 @@ namespace MALPlus.XShared.Comm.Anime
                 var data = await TenraiClient.GetDataAsync($"{(animeMode ? "anime" : "manga")}/{id}/full").ConfigureAwait(false);
 
                 output = BuildFromFullData(data, animeMode, int.Parse(id));
-                Console.WriteLine($"MALPLUS EpSource id={id} source=tenrai-full eps={output.AllEpisodes}");
+                CoreLog.Info("AnimeDetails", $"EpSource id={id} source=tenrai-full eps={output.AllEpisodes}");
 
                 await DataCache.SaveGeneralDetailsByStatus(id, output, animeMode).ConfigureAwait(false);
             }
@@ -44,7 +44,7 @@ namespace MALPlus.XShared.Comm.Anime
             {
                 output = await DataCache.RetrieveAnimeSearchResultsDataStale(id, animeMode).ConfigureAwait(false);
                 if (output != null)
-                    Console.WriteLine($"MALPLUS EpSource id={id} source=stale-cache eps={output.AllEpisodes}");
+                    CoreLog.Info("AnimeDetails", $"EpSource id={id} source=stale-cache eps={output.AllEpisodes}");
             }
 
             return output;

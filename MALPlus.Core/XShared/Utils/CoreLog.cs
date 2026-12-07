@@ -14,6 +14,27 @@ namespace MALPlus.XShared.Utils
         /// <summary>Optional (source, message) sink, typically the app's file logger.</summary>
         public static Action<string, string> WarnSink;
 
+        /// <summary>Optional (source, message) sink for <see cref="Info" />, typically the app's file logger.</summary>
+        public static Action<string, string> InfoSink;
+
+        public static void Info(string source, string message)
+        {
+            var sink = InfoSink;
+            if (sink != null)
+            {
+                try
+                {
+                    sink(source, message);
+                    return;
+                }
+                catch
+                {
+                    // fall through to console
+                }
+            }
+            Console.WriteLine($"[{source}] {message}");
+        }
+
         public static void Warn(string source, string message)
         {
             var sink = WarnSink;

@@ -428,7 +428,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS SignInAsync error: " + ex);
+                CoreLog.Warn("LogIn", "SignInAsync error: " + ex);
                 ResetFailedSignInState();
                 return (false, "Unable to complete sign-in with MyAnimeList. Please try again.");
             }

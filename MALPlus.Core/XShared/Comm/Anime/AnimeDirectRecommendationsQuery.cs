@@ -95,7 +95,7 @@ namespace MALPlus.XShared.Comm.Anime
                 {
                 }
                 await DataCache.SaveDirectRecommendationsData(_animeId, output, _animeMode);
-                Console.WriteLine($"MALPLUS RecQuery anime={_animeId} cache yielded n={output.Count} type={output.Count(x => !string.IsNullOrEmpty(x.MediaType))} eps={output.Count(x => x.AllEpisodes > 0)}");
+                CoreLog.Info("AnimeDirectRecommendations", $"RecQuery anime={_animeId} cache yielded n={output.Count} type={output.Count(x => !string.IsNullOrEmpty(x.MediaType))} eps={output.Count(x => x.AllEpisodes > 0)}");
                 if (!completed)
                     StartBackgroundEnrichment(output);
                 return output;
@@ -555,7 +555,7 @@ namespace MALPlus.XShared.Comm.Anime
                         : ReadInt(data, "chapters");
 
                 if (string.IsNullOrEmpty(item.MediaType) && item.AllEpisodes == 0)
-                    Console.WriteLine($"MALPLUS RecEnrich id={item.Id} '{item.Title}' EMPTY type+eps from tenrai/{endpoint}");
+                    CoreLog.Warn("AnimeDirectRecommendations", $"RecEnrich id={item.Id} '{item.Title}' EMPTY type+eps from tenrai/{endpoint}");
             }
             catch (Exception ex)
             {

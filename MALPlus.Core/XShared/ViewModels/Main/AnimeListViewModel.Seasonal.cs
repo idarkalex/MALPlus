@@ -67,7 +67,7 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 LoadError = "Could not load this list. Pull down to try again.";
                 LoadErrorVisibility = true;
-                Console.WriteLine("MALPLUS season error: " + ex);
+                CoreLog.Warn("AnimeList", "season error: " + ex);
             }
             finally
             {
@@ -100,8 +100,8 @@ namespace MALPlus.XShared.ViewModels.Main
             if (season == null || WorkMode != AnimeListWorkModes.SeasonalAnime)
                 return;
 
-            Console.WriteLine(
-                $"MALPLUS season: asked for {season.Name} ({season.Season} {season.Year}) was {CurrentSeason?.Name}");
+            CoreLog.Info("AnimeList", 
+                $"season: asked for {season.Name} ({season.Season} {season.Year}) was {CurrentSeason?.Name}");
 
             CurrentSeason = season;
             if (SeasonSelection.Count == 0)
@@ -230,8 +230,8 @@ namespace MALPlus.XShared.ViewModels.Main
                 default:
                     throw new ArgumentOutOfRangeException();
             }
-            Console.WriteLine(
-                $"MALPLUS panel: fetched {data.Count} rows for {PanelName()} ({WorkMode})");
+            CoreLog.Info("AnimeList", 
+                $"panel: fetched {data.Count} rows for {PanelName()} ({WorkMode})");
                 //if we don't have any we cannot do anything I guess...
                 if (data.Count == 0)
                 {
@@ -248,15 +248,15 @@ namespace MALPlus.XShared.ViewModels.Main
                         // One of the pages came back empty after we had already populated the list.
                         // Do not blank the whole panel and do not show the error overlay: just stop
                         // asking for more. The user still sees everything we already had.
-                        Console.WriteLine($"MALPLUS could-not-extend {PanelName()} ({WorkMode}) requested page={page} current={CurrentPage} after existing={_animeItems.Count} items");
+                        CoreLog.Warn("AnimeList", $"could-not-extend {PanelName()} ({WorkMode}) requested page={page} current={CurrentPage} after existing={_animeItems.Count} items");
                         CanLoadMore = false;
                         return;
                     }
                     LoadError = $"Could not load {PanelName()}. Pull down to try again.";
                     LoadErrorVisibility = true;
                     RefreshList();
-                    Console.WriteLine(
-                        $"MALPLUS could-not-load {PanelName()} ({WorkMode}) requested page={page} (CurrentPage={CurrentPage}) after {AnimeItems.Count} items from {WorkMode} cache");
+                    CoreLog.Warn("AnimeList", 
+                        $"could-not-load {PanelName()} ({WorkMode}) requested page={page} (CurrentPage={CurrentPage}) after {AnimeItems.Count} items from {WorkMode} cache");
                     return;
                 }
                 LoadError = null;

@@ -352,7 +352,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     {
                         if (page == 1)
                         {
-                            Console.WriteLine("MALPlus SeasonThemes: animethemes GraphQL returned no body for " +
+                            CoreLog.Warn("SeasonThemes", "SeasonThemes: animethemes GraphQL returned no body for " +
                                               season + " " + year);
                             return (output, true);
                         }

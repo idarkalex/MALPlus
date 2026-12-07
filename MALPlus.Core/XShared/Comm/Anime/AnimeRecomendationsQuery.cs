@@ -302,7 +302,7 @@ namespace MALPlus.XShared.Comm.Anime
             var raw = await GetRequestResponse();
             if (string.IsNullOrEmpty(raw))
             {
-                Console.WriteLine("MALPLUS recs: sin respuesta de MAL (GetRequestResponse devolvio vacio)");
+                CoreLog.Warn("AnimeRecomendations", "recs: sin respuesta de MAL (GetRequestResponse devolvio vacio)");
                 return null;
             }
             var doc = new HtmlDocument();
@@ -314,7 +314,7 @@ namespace MALPlus.XShared.Comm.Anime
                             node.Attributes.Contains("class") &&
                             node.Attributes["class"].Value ==
                             "spaceit borderClass").Take(MaxRecommendations);
-            Console.WriteLine($"MALPLUS recs: html={raw.Length} bloques={recomNodes.Count()}");
+            CoreLog.Info("AnimeRecomendations", $"recs: html={raw.Length} bloques={recomNodes.Count()}");
 
             foreach (var recomNode in recomNodes)
             {
@@ -372,7 +372,7 @@ namespace MALPlus.XShared.Comm.Anime
                 }
             }
 
-            Console.WriteLine($"MALPLUS recs: parseados={output.Count}");
+            CoreLog.Info("AnimeRecomendations", $"recs: parseados={output.Count}");
             return output;
         }
 

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Library;
 using MALPlus.XShared.ViewModels;
+using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.Comm.Discovery
 {
@@ -120,8 +121,8 @@ namespace MALPlus.XShared.Comm.Discovery
                 // A known main prequel must be watched first.
                 var blocked = !item.PrequelIds.Any(IsWatched);
                 if (blocked)
-                    Console.WriteLine(
-                        $"MALPLUS gate: block {item.Id} '{item.Title}' prequels=[{string.Join(",", item.PrequelIds)}] watched={_watchedIds.Count}");
+                    CoreLog.Info("DiscoverySequelGate", 
+                        $"gate: block {item.Id} '{item.Title}' prequels=[{string.Join(",", item.PrequelIds)}] watched={_watchedIds.Count}");
                 return blocked;
             }
 
@@ -129,8 +130,8 @@ namespace MALPlus.XShared.Comm.Discovery
             // "Show 2nd Season" still needs the first season even when MAL only lists an OVA.
             var byTitle = IsBlockedByTitle(item.Title);
             if (byTitle)
-                Console.WriteLine(
-                    $"MALPLUS gate: block {item.Id} '{item.Title}' by title (no relations) watched={_watchedIds.Count}");
+                CoreLog.Info("DiscoverySequelGate", 
+                    $"gate: block {item.Id} '{item.Title}' by title (no relations) watched={_watchedIds.Count}");
             return byTitle;
         }
 

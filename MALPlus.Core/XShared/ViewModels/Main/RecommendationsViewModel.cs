@@ -229,7 +229,7 @@ namespace MALPlus.XShared.ViewModels.Main
             RaisePropertyChanged(nameof(CurrentRecommendation));
             RaisePropertyChanged(nameof(HasAny));
             RaisePropertyChanged(nameof(CounterText));
-            Console.WriteLine($"MALPLUS recsVM: par indice={CurrentIndex} dep={(DependentItem == null ? "null" : DependentItem.Id.ToString())} rec={(RecommendedItem == null ? "null" : RecommendedItem.Id.ToString())}");
+            CoreLog.Info("Recommendations", $"recsVM: par indice={CurrentIndex} dep={(DependentItem == null ? "null" : DependentItem.Id.ToString())} rec={(RecommendedItem == null ? "null" : RecommendedItem.Id.ToString())}");
         }
 
         /// <summary>
@@ -464,7 +464,7 @@ namespace MALPlus.XShared.ViewModels.Main
                     CurrentIndex = 0;
                     RaiseCurrentPair();
 
-                    Console.WriteLine($"MALPLUS recsVM: modo={CurrentWorkMode} pares={(CurrentItems == null ? -1 : CurrentItems.Count)}");
+                    CoreLog.Info("Recommendations", $"recsVM: modo={CurrentWorkMode} pares={(CurrentItems == null ? -1 : CurrentItems.Count)}");
                     RaisePropertyChanged(() => PivotItemIndex);
                 }
                 else

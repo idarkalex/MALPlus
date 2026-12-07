@@ -95,7 +95,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 ListSource = Credentials.UserName;
             }
 
-            Console.WriteLine($"MALPLUS fetch: source={ListSource} mode={requestedMode} force={force} auth={Credentials.Authenticated}");
+            CoreLog.Info("AnimeList", $"fetch: source={ListSource} mode={requestedMode} force={force} auth={Credentials.Authenticated}");
 
             // The status filter is part of the request, not just the source: ListSource only holds
             // the user name, so without it here every status change looked like the request that

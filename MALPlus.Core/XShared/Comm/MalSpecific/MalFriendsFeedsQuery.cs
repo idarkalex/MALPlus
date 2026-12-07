@@ -42,7 +42,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
             {
                 var friendList = _friends?.Where(f => !string.IsNullOrWhiteSpace(f?.Name)).ToList()
                                  ?? new List<MalUser>();
-                Console.WriteLine($"MALPLUS Feeds: querying {friendList.Count} friends/pinned");
+                CoreLog.Info("MalFriendsFeeds", $"Feeds: querying {friendList.Count} friends/pinned");
                 var tasks = new List<Task<List<UserFeedEntryModel>>>();
                 foreach (var friend in friendList)
                 {
@@ -83,7 +83,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
                         : allParsed.OrderByDescending(e => e.Date).Take(40).ToList();
                 }
 
-                Console.WriteLine($"MALPLUS Feeds: raw={allParsed.Count}, recent({maxAge}d)={recent.Count}, shown={combined.Count}");
+                CoreLog.Info("MalFriendsFeeds", $"Feeds: raw={allParsed.Count}, recent({maxAge}d)={recent.Count}, shown={combined.Count}");
                 await EnrichCoversAndScoresAsync(combined);
                 return combined;
             }
@@ -109,7 +109,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
                 var output = new List<UserFeedEntryModel>();
                 if (string.IsNullOrWhiteSpace(resp) || !resp.Contains("<rss", StringComparison.OrdinalIgnoreCase))
                 {
-                    Console.WriteLine($"MALPLUS Feeds empty/non-rss for {user.Name} ({rssType}): len={(resp?.Length ?? 0)}");
+                    CoreLog.Warn("MalFriendsFeeds", $"Feeds empty/non-rss for {user.Name} ({rssType}): len={(resp?.Length ?? 0)}");
                     return output;
                 }
 

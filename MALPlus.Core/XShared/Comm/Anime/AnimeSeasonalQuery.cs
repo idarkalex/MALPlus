@@ -157,7 +157,7 @@ namespace MALPlus.XShared.Comm.Anime
                 if (cached != null && cached.Count != 0 &&
                     cached.All(i => !string.IsNullOrEmpty(i.Title) && i.Id != 0))
                 {
-                    Console.WriteLine("MALPLUS season timing: " + requestedYear + " " + requestedSeason +
+                    CoreLog.Info("AnimeSeasonal", "season timing: " + requestedYear + " " + requestedSeason +
                                       " cache hit " + cached.Count + " rows in " +
                                       (DateTime.UtcNow - started).TotalMilliseconds.ToString("F0") + "ms");
                     return cached;
@@ -232,7 +232,7 @@ var result = new List<SeasonalAnimeData>();
                     // back as an empty season until the entry expired.
                     if (result.Count != 0)
                         await DataCache.SaveSeasonalData(result, cacheTag);
-                    Console.WriteLine("MALPLUS season timing: " + requestedYear + " " + requestedSeason +
+                    CoreLog.Info("AnimeSeasonal", "season timing: " + requestedYear + " " + requestedSeason +
                                       " network " + result.Count + " rows in " +
                                       (DateTime.UtcNow - started).TotalMilliseconds.ToString("F0") + "ms");
                     return result;

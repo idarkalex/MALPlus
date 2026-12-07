@@ -268,7 +268,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
             }
 
-            Console.WriteLine($"MALPLUS foryou: total items={output.Count} across {chosen.Count} anchors: " +
+            CoreLog.Info("BecauseYouLiked", $"foryou: total items={output.Count} across {chosen.Count} anchors: " +
                               string.Join(", ", chosen.Select(c => $"{c.Title} ({anchorContrib[c.MalId]})")));
 
             // Fallback: If fewer than 5 recommendations found, enrich with Tenrai top anime excluding library
@@ -454,7 +454,7 @@ namespace MALPlus.XShared.Comm.Discovery
             }
             catch (Exception ex)
             {
-                Console.WriteLine("MALPLUS enrich error: " + ex.Message);
+                CoreLog.Warn("BecauseYouLiked", "enrich error: " + ex.Message);
             }
         }
 
