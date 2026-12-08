@@ -327,7 +327,8 @@ namespace MALPlus.XShared.Comm.Discovery
             HashSet<int> excludeIds,
             DiscoverySequelGate sequelGate,
             Action<List<DiscoveryItem>> onForYouReady,
-            CancellationToken ct)
+            CancellationToken ct,
+            Action<HomeRail> onAnchorRailReady = null)
         {
             var tag = CurrentCacheTag();
             var dayKey = CurrentDayKey();
@@ -562,13 +563,6 @@ namespace MALPlus.XShared.Comm.Discovery
                     if (!perAnchorPools.TryGetValue(anchor.MalId, out var ap) || ap.Pool.Count < 3)
                         continue;
 
-                    // The first candidates may not have been part of the 25 enriched for Picked
-                    // For You. Fetch their relations before the rail is built so the gate can
-                    // judge the exact prequel instead of only the title marker.
-                    if (!ct.IsCancellationRequested)
-                        await sequelGate.PrepareAsync(
-                            ap.Pool.Take(24).Select(x => x.Item).ToList(), ct);
-
                     var anchorGenre = profile.AnchorPrimaryGenres != null &&
                                       profile.AnchorPrimaryGenres.TryGetValue(anchor.MalId, out var ag)
                         ? ag
@@ -607,6 +601,52 @@ namespace MALPlus.XShared.Comm.Discovery
                             break;
                     }
 
+                    // Paint the rail provisionally now (title gate + whatever full
+                    // metadata the Picked For You batch already brought), like the
+                    // hero pick: waiting for the relations batch and the missing-
+                    // details fetch left these rails arriving seconds after
+                    // everything else on a cold build. They are filtered again
+                    // below once relations land.
+                    sequelGate.Filter(railItems);
+                    HomeRail provisionalRail = null;
+                    if (railItems.Count >= 3)
+                    {
+                        if (!string.IsNullOrEmpty(anchorGenre))
+                            usedAnchorGenres.Add(anchorGenre);
+                        provisionalRail = new HomeRail
+                        {
+                            Id = $"anchor_{anchor.MalId}",
+                            Title = $"Because you liked {anchor.Title}",
+                            Subtitle = null,
+                            AccentHex = anchorRailsAdded == 0 ? "#EC4899" : "#06B6D4",
+                            Items = railItems
+                        };
+                        res.AnchorRails.Add(provisionalRail);
+                        onAnchorRailReady?.Invoke(provisionalRail);
+                        anchorRailsAdded++;
+                    }
+
+                    // The first candidates may not have been part of the 25 enriched for
+                    // Picked For You. Fetch their exact relations now, copy them onto the
+                    // clones already painted, and filter again: a relation that only
+                    // arrives here can still turn a provisional candidate into a blocked
+                    // sequel, which is exactly what the repaint below is for.
+                    if (!ct.IsCancellationRequested)
+                    {
+                        await sequelGate.PrepareAsync(
+                            ap.Pool.Take(24).Select(x => x.Item).ToList(), ct);
+                        var poolById = ap.Pool.ToDictionary(x => x.Item.Id, x => x.Item);
+                        foreach (var ri in railItems)
+                        {
+                            if (ri.PrequelIds == null &&
+                                poolById.TryGetValue(ri.Id, out var poolItem) &&
+                                poolItem.PrequelIds != null)
+                                ri.PrequelIds = poolItem.PrequelIds;
+                        }
+                    }
+                    var countBeforeRelations = railItems.Count;
+                    sequelGate.Filter(railItems);
+
                     if (missingRailIds.Count > 0 && !ct.IsCancellationRequested)
                     {
                         var extra = await BatchFetchFullDetailsAsync(missingRailIds.Take(20).ToList(), null);
@@ -615,26 +655,13 @@ namespace MALPlus.XShared.Comm.Discovery
                             if (extra.TryGetValue(ri.Id, out var f) && f != null)
                                 MergeFullMetadata(ri, f);
                         }
+                        // A relation that only arrived with the second batch can still
+                        // turn an accepted candidate into a blocked sequel.
+                        sequelGate.Filter(railItems);
                     }
 
-                    // A relation that only arrived with the second batch can still turn an
-                    // accepted candidate into a blocked sequel.
-                    sequelGate.Filter(railItems);
-
-                    if (railItems.Count >= 3)
-                    {
-                        if (!string.IsNullOrEmpty(anchorGenre))
-                            usedAnchorGenres.Add(anchorGenre);
-                        res.AnchorRails.Add(new HomeRail
-                        {
-                            Id = $"anchor_{anchor.MalId}",
-                            Title = $"Because you liked {anchor.Title}",
-                            Subtitle = null,
-                            AccentHex = anchorRailsAdded == 0 ? "#EC4899" : "#06B6D4",
-                            Items = railItems
-                        });
-                        anchorRailsAdded++;
-                    }
+                    if (provisionalRail != null && railItems.Count != countBeforeRelations)
+                        onAnchorRailReady?.Invoke(provisionalRail);
                 }
             }
 

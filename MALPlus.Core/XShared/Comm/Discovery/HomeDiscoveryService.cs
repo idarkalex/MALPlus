@@ -500,12 +500,15 @@ namespace MALPlus.XShared.Comm.Discovery
             // short-circuited this block, the daily pick fell through to the trending
             // fallback, and that fallback waited behind the (also daily-new) Gem.
             bool needsPersonalizedRebuild = personalized == null || persStale;
+            var emittedAnchorRailIds = new HashSet<string>();
             if (needsPersonalizedRebuild)
             {
                 if (persStale)
                     emittedPickedForYou = false; // the fresh rail replaces the stale one (same Id)
                 if (profile != null && profile.Anchors.Count > 0)
                 {
+                    var anchorRailOrders = new Dictionary<string, int>();
+                    int nextAnchorOrder = 3;
                     personalized = await BuildOrLoadPersonalizedRailsAsync(
                         profile,
                         excludeSet,
@@ -540,7 +543,45 @@ namespace MALPlus.XShared.Comm.Discovery
                                 }
                             }
                         },
-                        ct).ConfigureAwait(false);
+                        ct,
+                        anchorRail =>
+                        {
+                            // Provisional anchor rails paint as soon as their pool is
+                            // title-gate clean; the builder re-invokes this with the
+                            // same rail after the relations filter lands. First
+                            // emission deduplicates against everything already shown;
+                            // later emissions are the builder's filtered list as-is.
+                            if (ct.IsCancellationRequested || anchorRail?.Items == null || anchorRail.Items.Count == 0)
+                                return;
+                            if (emittedAnchorRailIds.Add(anchorRail.Id))
+                            {
+                                var items = DedupItems(anchorRail.Items, minCount: 4);
+                                if (items.Count < 3)
+                                    return;
+                                anchorRailOrders[anchorRail.Id] = nextAnchorOrder++;
+                                onRailReady?.Invoke(new HomeRail
+                                {
+                                    Id = anchorRail.Id,
+                                    Title = anchorRail.Title,
+                                    Subtitle = anchorRail.Subtitle,
+                                    AccentHex = anchorRail.AccentHex,
+                                    DisplayOrder = anchorRailOrders[anchorRail.Id],
+                                    Items = items
+                                });
+                            }
+                            else
+                            {
+                                onRailReady?.Invoke(new HomeRail
+                                {
+                                    Id = anchorRail.Id,
+                                    Title = anchorRail.Title,
+                                    Subtitle = anchorRail.Subtitle,
+                                    AccentHex = anchorRail.AccentHex,
+                                    DisplayOrder = anchorRailOrders.TryGetValue(anchorRail.Id, out var order) ? order : nextAnchorOrder++,
+                                    Items = anchorRail.Items
+                                });
+                            }
+                        }).ConfigureAwait(false);
                 }
                 else if (personalized == null)
                 {
@@ -571,6 +612,9 @@ namespace MALPlus.XShared.Comm.Discovery
                 {
                     foreach (var anchorRail in anchorSource ?? new List<HomeRail>())
                     {
+                        // Already painted (provisionally) by the builder callback above.
+                        if (emittedAnchorRailIds.Contains(anchorRail.Id))
+                            continue;
                         var items = DedupItems(anchorRail.Items, minCount: 4);
                         if (items.Count >= 3)
                         {
