@@ -258,7 +258,10 @@ namespace MALPlus.XShared.ViewModels.Details
                     {
                         return;
                     }
-                    AnimeStaffData = new AnimeStaffDataViewModels(data);
+                    // Map off the UI thread: building hundreds of pair view models
+                    // in the continuation after the fetch blocked the first frame
+                    // of the Characters/Staff tabs.
+                    AnimeStaffData = await Task.Run(() => new AnimeStaffDataViewModels(data));
                     MangaCharacterData = null;
                     _loadedCharacters = true;
                     var pairCount = AnimeStaffData?.AnimeCharacterPairs?.Count ?? 0;
@@ -272,9 +275,9 @@ namespace MALPlus.XShared.ViewModels.Details
                     {
                         return;
                     }
-                    MangaCharacterData = data.AnimeCharacterPairs
-                        .Select(p => new FavouriteViewModel(p.AnimeCharacter))
-                        .ToList();
+                    var mangaPairs = data.AnimeCharacterPairs;
+                    MangaCharacterData = await Task.Run(() =>
+                        mangaPairs.Select(p => new FavouriteViewModel(p.AnimeCharacter)).ToList());
                     AnimeStaffData = null;
                     _loadedCharacters = true;
                     MangaCharacterGridVisibility = true;

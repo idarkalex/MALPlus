@@ -158,8 +158,10 @@ namespace MALPlus.XShared.ViewModels.Details
                         }
                     }
 
+                    var recommIndex = 0;
                     foreach (var item in recomm)
                     {
+                        recommIndex++;
                         item.AirDayTillBind = ComputeAirCountdown(item.Id);
                         var isAnimeItem = item.Type == RelatedItemType.Anime || (item.Type != RelatedItemType.Manga && AnimeMode);
                         AnimeItemAbstraction libraryMatch = null;
@@ -205,6 +207,12 @@ namespace MALPlus.XShared.ViewModels.Details
                             var air = AnimeItemViewModel.ResolveAirCountdown(item.Id, null);
                             item.BottomAirTag = !string.IsNullOrEmpty(air) ? air : item.AirDayTillBind;
                         }
+
+                        // Yield the UI thread between enrichment batches: the whole
+                        // loop used to run as one multi-hundred-ms block when the
+                        // tab opened (an air-countdown resolution per row).
+                        if (recommIndex % 10 == 0 && recommIndex < recomm.Count)
+                            await Task.Yield();
                     }
 
                     Recommendations.ReplaceRange(recomm);
