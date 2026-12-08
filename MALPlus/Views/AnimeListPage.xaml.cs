@@ -86,6 +86,17 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         _lastShellRoute = route;
         ApplyRoute(route);
     }
+
+    /// <summary>
+    ///     Runs the poster grid's layout pass while the slot is still hidden, so the
+    ///     span/template are already applied when the tab is first opened instead of
+    ///     everything landing on that first visible frame.
+    /// </summary>
+    internal void WarmGridLayoutForPreload()
+    {
+        try { AnimeGrid?.InvalidateLayout(); }
+        catch { }
+    }
     public string SourceUser { get; set; }
     private string _appliedUser;
 

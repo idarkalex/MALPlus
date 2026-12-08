@@ -59,10 +59,10 @@ namespace MALPlus.XShared.ViewModels.Main
         {
             if (_animeItemsSet.Count > 0)
             {
-                var count = Math.Max(10, GetGridItemsToLoad());
+                var count = Math.Max(24, GetGridItemsToLoad());
                 var items = _animeItemsSet.Take(count).ToList();
                 _animeItemsSet.RemoveRange(0, items.Count);
-                AnimeItems.AddRange(items.Select(item => item.ViewModel));
+                AnimeItems.AppendRange(items.Select(item => item.ViewModel));
                 PrefetchAirTimesAsync();
                 return;
             }
@@ -164,7 +164,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 // included the rows already on screen and pointed past the end of the list, so the
                 // grid was asked to scroll into a row that does not exist and lost its position.
                 CurrentIndexPosition = skip > 0 ? -1 : _animeItemsSet.Count + AnimeItems.Count - 1;
-            minItems = minItems < 10 ? 10 : minItems;
+            minItems = minItems < 24 ? 24 : minItems;
             var minimumIndex = CurrentIndexPosition == -1
                 ? minItems
                 : CurrentIndexPosition + 1 <= minItems ? minItems : CurrentIndexPosition + 1;
@@ -280,6 +280,24 @@ namespace MALPlus.XShared.ViewModels.Main
         private int _lastOffset;
 
         /// <summary>
+        ///     Moves one screenful from the pending queue into the bound collection.
+        ///     The old scroll path appended a single row per trigger and rebuilt the
+        ///     remaining queue with Skip().ToList() on every scroll event: on the
+        ///     big ALL queue that is an O(N) copy per ~100dp travelled plus an
+        ///     adapter Reset per row, which is exactly the first-scroll stutter.
+        ///     AppendRange keeps realized cells alive instead of resetting them.
+        /// </summary>
+        private void AppendQueuedItems(int wanted)
+        {
+            if (_animeItemsSet.Count == 0 || wanted <= 0)
+                return;
+            var take = Math.Min(wanted, _animeItemsSet.Count);
+            var items = _animeItemsSet.GetRange(0, take);
+            _animeItemsSet.RemoveRange(0, take);
+            AnimeItems.AppendRange(items.Select(abstraction => abstraction.ViewModel));
+        }
+
+        /// <summary>
         ///     Event handler for event fired by one of two scroll viewrs in List and Grid view mode.
         ///     It loads more items as user is scroling further.
         /// </summary>
@@ -306,18 +324,15 @@ namespace MALPlus.XShared.ViewModels.Main
                 {
                     case AnimeListDisplayModes.IndefiniteList:
                         itemsCount = (int)DimensionsProvider.ActualWidth/200;
-                        AnimeItems.AddRange(_animeItemsSet.Take(itemsCount).Select(abstraction => abstraction.ViewModel));
-                        _animeItemsSet = _animeItemsSet.Skip(itemsCount).ToList();
+                        AppendQueuedItems(Math.Max(itemsCount, GetGridItemsToLoad()));
                         break;
                     case AnimeListDisplayModes.IndefiniteGrid:
                         itemsCount = (int)DimensionsProvider.ActualWidth / 160;
-                        AnimeItems.AddRange(_animeItemsSet.Take(itemsCount).Select(abstraction => abstraction.ViewModel));
-                        _animeItemsSet = _animeItemsSet.Skip(itemsCount).ToList();
+                        AppendQueuedItems(Math.Max(itemsCount, GetGridItemsToLoad()));
                         break;
                     case AnimeListDisplayModes.IndefiniteCompactList:
                         itemsCount = (int)DimensionsProvider.ActualHeight / 50;
-                        AnimeItems.AddRange(_animeItemsSet.Take(itemsCount).Select(abstraction => abstraction.ViewModel));
-                        _animeItemsSet = _animeItemsSet.Skip(itemsCount).ToList();
+                        AppendQueuedItems(Math.Max(itemsCount, GetGridItemsToLoad()));
                         break;
                 }
             }

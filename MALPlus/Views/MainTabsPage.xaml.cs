@@ -135,7 +135,10 @@ public partial class MainTabsPage : ContentPage
                     {
                         var mangaSlot = EnsureSlotMounted("manga", makeVisible: false);
                         if (mangaSlot?.Page is AnimeListPage mangaPage)
+                        {
                             mangaPage.PreloadRootData();
+                            mangaPage.WarmGridLayoutForPreload();
+                        }
                     }).ConfigureAwait(false);
                     await Task.Delay(100).ConfigureAwait(false);
                 }
@@ -147,6 +150,20 @@ public partial class MainTabsPage : ContentPage
                         var moreSlot = EnsureSlotMounted("more", makeVisible: false);
                         if (moreSlot?.Page is MorePage morePage)
                             morePage.Preload();
+                    }).ConfigureAwait(false);
+                    await Task.Delay(100).ConfigureAwait(false);
+                }
+
+                if (!string.Equals(ActiveSection, "anime", StringComparison.OrdinalIgnoreCase) && Credentials.Authenticated)
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        var animeSlot = EnsureSlotMounted("anime", makeVisible: false);
+                        if (animeSlot?.Page is AnimeListPage animePage)
+                        {
+                            animePage.PreloadRootData();
+                            animePage.WarmGridLayoutForPreload();
+                        }
                     }).ConfigureAwait(false);
                     await Task.Delay(100).ConfigureAwait(false);
                 }

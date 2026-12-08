@@ -175,13 +175,27 @@ public partial class AnimePosterGrid
 
     private void ScheduleApplyLayout(bool force, bool refreshAdapter = false)
     {
-#if WINDOWS
         if (force)
             _pendingLayoutForce = true;
         if (refreshAdapter)
             _pendingLayoutRefreshAdapter = true;
         if (_layoutDispatchPending)
             return;
+
+        // The first-ever layout stays synchronous: the CollectionView measures its
+        // cells from the applied span/template on the very first frame. Every later
+        // call (collection changes while scrolling, focus changes) is coalesced
+        // through one dispatch instead of running the whole core inline on the UI
+        // thread per change — that inline rerun per append during a fling was the
+        // list scroll stutter, worst on the big ALL queue.
+        if (force && !_spanApplied)
+        {
+            _pendingLayoutForce = false;
+            _pendingLayoutRefreshAdapter = false;
+            ApplyLayout(force: true, refreshAdapter: refreshAdapter);
+            return;
+        }
+
         _layoutDispatchPending = true;
         Dispatcher.Dispatch(() =>
         {
@@ -192,9 +206,6 @@ public partial class AnimePosterGrid
             _pendingLayoutRefreshAdapter = false;
             ApplyLayout(force: f, refreshAdapter: r);
         });
-#else
-        ApplyLayout(force: force, refreshAdapter: refreshAdapter);
-#endif
     }
 
     private int _appliedSpan = -1;
