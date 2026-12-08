@@ -42,6 +42,17 @@ public partial class AnimePosterCard
 
     protected override void OnBindingContextChanged()
     {
+        var bindSw = System.Diagnostics.Stopwatch.StartNew();
+        try { OnBindingContextChangedCore(); }
+        finally
+        {
+            if (bindSw.ElapsedMilliseconds > 4)
+                AppLog.Warn("Perf", $"poster-bind {bindSw.ElapsedMilliseconds}ms");
+        }
+    }
+
+    private void OnBindingContextChangedCore()
+    {
         base.OnBindingContextChanged();
 
         if (_subscribedItemVm != null)

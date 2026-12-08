@@ -214,6 +214,7 @@ public partial class AnimeListPage
     /// </remarks>
     private void OnGridScrolled(object sender, ItemsViewScrolledEventArgs e)
     {
+        MALPlus.Services.UiWatchdog.Phase("list-scroll");
         try
         {
             if (e.LastVisibleItemIndex < 0 || Vm == null)
@@ -222,7 +223,7 @@ public partial class AnimeListPage
             if (items == null)
                 return;
             var lastItemIndex = AnimeGrid?.MapVisibleIndexToItemIndex(e.LastVisibleItemIndex) ?? e.LastVisibleItemIndex;
-            if (items.Count - lastItemIndex - 1 <= 18 && Vm.CanLoadMore)
+            if (items.Count - lastItemIndex - 1 <= 36 && Vm.CanLoadMore)
                 Vm.LoadMoreCommand?.Execute(null);
         }
         catch

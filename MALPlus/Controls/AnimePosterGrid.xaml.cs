@@ -188,6 +188,17 @@ public partial class AnimePosterGrid : ContentView
     /// </summary>
     private void WarmAirTimes()
     {
+        var warmSw = System.Diagnostics.Stopwatch.StartNew();
+        try { WarmAirTimesCore(); }
+        finally
+        {
+            if (warmSw.ElapsedMilliseconds > 20)
+                AppLog.Warn("Perf", $"poster-warmair {warmSw.ElapsedMilliseconds}ms warmed={_airWarmed}");
+        }
+    }
+
+    private void WarmAirTimesCore()
+    {
         var source = _logicalItemsSource ?? ItemsView.ItemsSource;
         if (source == null)
             return;
@@ -240,6 +251,7 @@ public partial class AnimePosterGrid : ContentView
     /// </summary>
     private void OnItemsScrolled(object sender, ItemsViewScrolledEventArgs e)
     {
+        MALPlus.Services.UiWatchdog.Phase("poster-scroll");
         if (!_isResettingWinLayout && e.FirstVisibleItemIndex >= 0)
         {
             if (UseWinRowGrid)

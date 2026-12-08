@@ -59,10 +59,16 @@ namespace MALPlus.XShared.ViewModels.Main
         {
             if (_animeItemsSet.Count > 0)
             {
+                var countSw = Stopwatch.StartNew();
                 var count = Math.Max(24, GetGridItemsToLoad());
                 var items = _animeItemsSet.Take(count).ToList();
                 _animeItemsSet.RemoveRange(0, items.Count);
-                AnimeItems.AppendRange(items.Select(item => item.ViewModel));
+                var loadVmSw = Stopwatch.StartNew();
+                var loadVms = items.Select(item => item.ViewModel).ToList();
+                var loadVmMs = loadVmSw.ElapsedMilliseconds;
+                AnimeItems.AppendRange(loadVms);
+                if (countSw.ElapsedMilliseconds > 20)
+                    CoreLog.Warn("Perf", $"list-loadmore total={countSw.ElapsedMilliseconds}ms vmCreate={loadVmMs}ms take={items.Count} queueNow={_animeItemsSet.Count} mode={DisplayMode}");
                 PrefetchAirTimesAsync();
                 return;
             }
@@ -291,10 +297,16 @@ namespace MALPlus.XShared.ViewModels.Main
         {
             if (_animeItemsSet.Count == 0 || wanted <= 0)
                 return;
+            var totalSw = Stopwatch.StartNew();
             var take = Math.Min(wanted, _animeItemsSet.Count);
             var items = _animeItemsSet.GetRange(0, take);
             _animeItemsSet.RemoveRange(0, take);
-            AnimeItems.AppendRange(items.Select(abstraction => abstraction.ViewModel));
+            var vmSw = Stopwatch.StartNew();
+            var vms = items.Select(abstraction => abstraction.ViewModel).ToList();
+            var vmMs = vmSw.ElapsedMilliseconds;
+            AnimeItems.AppendRange(vms);
+            if (totalSw.ElapsedMilliseconds > 20)
+                CoreLog.Warn("Perf", $"list-append total={totalSw.ElapsedMilliseconds}ms vmCreate={vmMs}ms take={take} queueNow={_animeItemsSet.Count} mode={DisplayMode}");
         }
 
         /// <summary>

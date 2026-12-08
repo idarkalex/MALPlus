@@ -51,7 +51,7 @@ public partial class AnimePosterGrid
         if (ItemsView.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
         {
             rv.HasFixedSize = true;
-            rv.SetItemViewCacheSize(12);
+            rv.SetItemViewCacheSize(24);
             rv.SetItemAnimator(null);
             rv.OverScrollMode = Android.Views.OverScrollMode.Never;
         }
@@ -227,7 +227,7 @@ public partial class AnimePosterGrid
         try { ApplyLayoutCore(force, refreshAdapter); }
         finally
         {
-            if (sw.ElapsedMilliseconds > 120)
+            if (sw.ElapsedMilliseconds > 40)
                 MALPlus.Services.AppLog.Warn("Perf", $"postergrid-applylayout {sw.ElapsedMilliseconds}ms force={force} count={CountItems(_logicalItemsSource ?? ItemsView.ItemsSource)} span={_appliedSpan}");
         }
     }
