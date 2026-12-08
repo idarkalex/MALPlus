@@ -264,6 +264,11 @@ public partial class AppShell : Shell
                 AppLog.Warn("Performance", $"[Lag] Slow navigation to '{loc}' took {ms}ms");
             else
                 AppLog.Info("Navigation", $"Navigated to '{loc}' in {ms}ms");
+            // A stall after this navigation belongs to the destination (or to
+            // nothing yet), not to whatever a details tab was doing before: the
+            // phase label otherwise stuck to "tab-7" for the rest of the session
+            // and every later stall was misattributed to the staff tab.
+            MALPlus.Services.UiWatchdog.Phase($"nav:{loc}");
         }
         catch { }
 

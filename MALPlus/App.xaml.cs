@@ -23,6 +23,10 @@ public partial class App : Application
             Settings.HeroLayout = 6; // Immersive (TopBanner)
         }
         MauiCrashDiagnostics.Install();
+        // Start the stall watchdog at launch, not on first Details open: tab-switch
+        // and first-scroll stalls before that were invisible, and the stale phase
+        // label then stuck to everything afterwards.
+        UiWatchdog.Start();
 #if ANDROID
         // Shell-pushed pages (Settings, Profile, ...) get their top safe area from
         // MAUI's default pass, which lands a frame after the new page is attached
