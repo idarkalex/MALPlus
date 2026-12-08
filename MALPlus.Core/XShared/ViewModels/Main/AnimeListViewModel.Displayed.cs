@@ -42,7 +42,46 @@ namespace MALPlus.XShared.ViewModels.Main
         }
 
         private void OnSourceItemsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-            => RebuildDisplayedItems();
+        {
+            // Fast path for the overwhelmingly common case while scrolling a
+            // library list: no panel filter and the source only grew at the tail
+            // (the drain path appends one item at a time). Rebuilding the whole
+            // displayed list per Add re-ran the prefix scan over every row and
+            // ReplaceRange'd/Reset the grid adapter on each append — the whole
+            // visible grid repainting several times per fling. Append the new
+            // tail directly instead; anything else falls through to the rebuild.
+            //
+            // The tail is taken from the notification itself, not from a prefix
+            // comparison: once the queue is fully drained, DisplayedItems is no
+            // longer a prefix of the source (it holds every row, the source
+            // keeps growing past it), and a prefix gate sent every further append
+            // down the full-rebuild path with a ReplaceRange Reset per batch.
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add &&
+                e.NewItems != null && e.NewItems.Count > 0 &&
+                string.IsNullOrEmpty(_panelFilter) &&
+                _animeItems != null &&
+                DisplayedItems.Count <= _animeItems.Count &&
+                e.NewStartingIndex == DisplayedItems.Count)
+            {
+                var additions = new List<AnimeItemViewModel>(e.NewItems.Count);
+                foreach (var item in e.NewItems)
+                {
+                    if (item is AnimeItemViewModel vm)
+                        additions.Add(vm);
+                }
+                if (additions.Count == e.NewItems.Count)
+                {
+                    if (DisplayedItems.Count == 0)
+                        DisplayedItems.AddRange(additions);
+                    else
+                        DisplayedItems.AppendRange(additions);
+                    RaisePropertyChanged(() => PanelFilterEmpty);
+                    return;
+                }
+            }
+
+            RebuildDisplayedItems();
+        }
 
         private void RebuildDisplayedItems()
         {

@@ -46,10 +46,18 @@ public partial class AnimePosterCard
         try { OnBindingContextChangedCore(); }
         finally
         {
-            if (bindSw.ElapsedMilliseconds > 4)
-                AppLog.Warn("Perf", $"poster-bind {bindSw.ElapsedMilliseconds}ms");
+            var ms = bindSw.ElapsedMilliseconds;
+            BindCalls++;
+            BindMsTotal += ms;
+            if (ms > 4)
+                AppLog.Warn("Perf", $"poster-bind {ms}ms");
         }
     }
+
+    // Aggregate bind cost across every card instance, dumped by AnimePosterGrid's
+    // scroll-settle summary. Individual binds are <4ms; the question is the sum.
+    internal static long BindCalls;
+    internal static long BindMsTotal;
 
     private void OnBindingContextChangedCore()
     {

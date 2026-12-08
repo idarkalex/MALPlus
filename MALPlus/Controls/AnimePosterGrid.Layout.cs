@@ -227,10 +227,15 @@ public partial class AnimePosterGrid
         try { ApplyLayoutCore(force, refreshAdapter); }
         finally
         {
+            _layoutCalls++;
+            _layoutMsTotal += sw.ElapsedMilliseconds;
             if (sw.ElapsedMilliseconds > 40)
                 MALPlus.Services.AppLog.Warn("Perf", $"postergrid-applylayout {sw.ElapsedMilliseconds}ms force={force} count={CountItems(_logicalItemsSource ?? ItemsView.ItemsSource)} span={_appliedSpan}");
         }
     }
+
+    private long _layoutCalls;
+    private long _layoutMsTotal;
 
     private void ApplyLayoutCore(bool force, bool refreshAdapter = false)
     {

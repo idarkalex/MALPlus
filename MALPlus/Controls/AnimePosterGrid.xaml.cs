@@ -128,6 +128,11 @@ public partial class AnimePosterGrid : ContentView
 
     private void OnItemsSourceCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
     {
+        _ccNotifications++;
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+            _ccResets++;
+        else if (e.NewItems != null)
+            _ccItemsAdded += e.NewItems.Count;
         if (UseWinRowGrid)
         {
             if (e.Action == NotifyCollectionChangedAction.Add &&
@@ -192,9 +197,60 @@ public partial class AnimePosterGrid : ContentView
         try { WarmAirTimesCore(); }
         finally
         {
+            _warmCalls++;
+            _warmMsTotal += warmSw.ElapsedMilliseconds;
             if (warmSw.ElapsedMilliseconds > 20)
                 AppLog.Warn("Perf", $"poster-warmair {warmSw.ElapsedMilliseconds}ms warmed={_airWarmed}");
         }
+    }
+
+    private long _ccNotifications;
+    private long _ccResets;
+    private long _ccItemsAdded;
+    private long _warmCalls;
+    private long _warmMsTotal;
+    private long _lastScrollTick;
+    private bool _scrollSummaryPending;
+    private long _summaryBindCalls;
+    private long _summaryBindMs;
+    private long _summaryLayoutCalls;
+    private long _summaryLayoutMs;
+    private long _summaryCc;
+    private long _summaryCcItems;
+    private long _summaryResets;
+    private long _summaryWarmCalls;
+    private long _summaryWarmMs;
+
+    private void ScheduleScrollSummary()
+    {
+        if (_scrollSummaryPending)
+            return;
+        _scrollSummaryPending = true;
+        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), () =>
+        {
+            _scrollSummaryPending = false;
+            if (Environment.TickCount64 - _lastScrollTick < 550)
+            {
+                ScheduleScrollSummary();
+                return;
+            }
+            var bindCalls = AnimePosterCard.BindCalls;
+            var bindMs = AnimePosterCard.BindMsTotal;
+            AppLog.Warn("Perf",
+                $"scroll-summary binds={bindCalls - _summaryBindCalls} bindMs={bindMs - _summaryBindMs} " +
+                $"layouts={_layoutCalls - _summaryLayoutCalls} layoutMs={_layoutMsTotal - _summaryLayoutMs} " +
+                $"ccNotif={_ccNotifications - _summaryCc} ccItems={_ccItemsAdded - _summaryCcItems} resets={_ccResets - _summaryResets} " +
+                $"warmCalls={_warmCalls - _summaryWarmCalls} warmMs={_warmMsTotal - _summaryWarmMs}");
+            _summaryBindCalls = bindCalls;
+            _summaryBindMs = bindMs;
+            _summaryLayoutCalls = _layoutCalls;
+            _summaryLayoutMs = _layoutMsTotal;
+            _summaryCc = _ccNotifications;
+            _summaryCcItems = _ccItemsAdded;
+            _summaryResets = _ccResets;
+            _summaryWarmCalls = _warmCalls;
+            _summaryWarmMs = _warmMsTotal;
+        });
     }
 
     private void WarmAirTimesCore()
@@ -252,6 +308,8 @@ public partial class AnimePosterGrid : ContentView
     private void OnItemsScrolled(object sender, ItemsViewScrolledEventArgs e)
     {
         MALPlus.Services.UiWatchdog.Phase("poster-scroll");
+        _lastScrollTick = Environment.TickCount64;
+        ScheduleScrollSummary();
         if (!_isResettingWinLayout && e.FirstVisibleItemIndex >= 0)
         {
             if (UseWinRowGrid)
