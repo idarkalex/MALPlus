@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -11,27 +12,12 @@ namespace MALPlus.XShared.Utils
 {
     public static partial class AnimeThemesHelper
     {
-        private static readonly HttpClient Client = new HttpClient();
-
-        /// <summary>
-        ///     Where AnimeThemes maps a MAL id onto its own entries.
-        /// </summary>
-        /// <remarks>
-        ///     GraphQL rather than REST, because the REST side has no filter for an external reference:
-        ///     asking for one answers 422. This endpoint answers 200 with the slugs that share the MAL
-        ///     id, and a MAL id can own more than one of them, which is why it returns a list.
-        ///     <para>
-        ///     No token is needed despite what the docs suggest: a plain POST with a JSON body works.
-        /// </para>
-        /// </remarks>
         private const string GraphQlEndpoint = "https://graphql.animethemes.moe/";
 
         private static readonly HttpClient GraphQlClient = new HttpClient();
 
         static AnimeThemesHelper()
         {
-            Client.DefaultRequestHeaders.Add("User-Agent",
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
             GraphQlClient.DefaultRequestHeaders.Add("User-Agent",
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
         }
@@ -43,8 +29,8 @@ namespace MALPlus.XShared.Utils
                 var cleanQuery = query.Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
                 var body = "{\"query\":\"" + cleanQuery + "\"}";
                 using var cts = new CancellationTokenSource(RequestTimeout);
-                var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-                var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
+                using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
                 if (!response.IsSuccessStatusCode)
                     return null;
                 var json = await response.Content.ReadAsStringAsync();
@@ -278,11 +264,11 @@ namespace MALPlus.XShared.Utils
         /// <summary>
         ///     Themes already resolved, by MAL id, for the life of the process.
         /// </summary>
-        private static readonly Dictionary<int, List<ThemeVideo>> ThemesByMalId =
-            new Dictionary<int, List<ThemeVideo>>();
+        private static readonly ConcurrentDictionary<int, List<ThemeVideo>> ThemesByMalId =
+            new ConcurrentDictionary<int, List<ThemeVideo>>();
 
-        private static readonly Dictionary<int, DateTime> EmptyThemesUntil =
-            new Dictionary<int, DateTime>();
+        private static readonly ConcurrentDictionary<int, DateTime> EmptyThemesUntil =
+            new ConcurrentDictionary<int, DateTime>();
 
         private static readonly TimeSpan EmptyThemeCooldown = TimeSpan.FromSeconds(60);
 
@@ -481,8 +467,8 @@ namespace MALPlus.XShared.Utils
                 var body = "{\"query\":\"" + query.Replace("\"", "\\\"") + "\"}";
                 using var cts = new CancellationTokenSource(RequestTimeout);
 
-                var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-                var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
+                using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
                 if (!response.IsSuccessStatusCode)
                 {
                     _lastGraphQlFailure = $"http_{(int)response.StatusCode}";
@@ -593,8 +579,8 @@ namespace MALPlus.XShared.Utils
                 var body = "{\"query\":\"" + query.Replace("\"", "\\\"") + "\"}";
                 using var cts = new CancellationTokenSource(RequestTimeout);
 
-                var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-                var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
+                using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+                using var response = await GraphQlClient.PostAsync(GraphQlEndpoint, content, cts.Token);
                 if (!response.IsSuccessStatusCode)
                     return slugs;
 

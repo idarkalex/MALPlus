@@ -6,7 +6,6 @@
              xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
              xmlns:views="clr-namespace:MALPlus.Views"
              x:Class="MALPlus.Views.AnimeDetailsPage"
-
              x:Name="DetailsPage"
              Shell.PresentationMode="NotAnimated"
              BackgroundColor="{DynamicResource EmBackground}">

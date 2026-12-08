@@ -249,19 +249,22 @@ namespace MALPlus.XShared.BL
 
         private bool _nextAirKnown(int malId)
         {
-            if (!_nextAirEpisodeByMalId.ContainsKey(malId))
-                return false;
+            lock (_nextAirMapLock)
+            {
+                if (!_nextAirEpisodeByMalId.ContainsKey(malId))
+                    return false;
 
-            // A date that has already passed is not an answer: the episode aired, and the series'
-            // next one is a different date nobody has fetched yet.
-            if (_nextAirByMalId.TryGetValue(malId, out var known) && known > DateTime.UtcNow)
-                return true;
+                // A date that has already passed is not an answer: the episode aired, and the series'
+                // next one is a different date nobody has fetched yet.
+                if (_nextAirByMalId.TryGetValue(malId, out var known) && known > DateTime.UtcNow)
+                    return true;
 
-            // A series asked about inside the window already counts as answered, even when the
-            // answer was "nothing scheduled". Otherwise it would be re-asked on every bind.
-            return _nextAirFetchedAtUtc > DateTime.MinValue &&
-                   DateTime.UtcNow - _nextAirFetchedAtUtc < TimeSpan.FromHours(8) &&
-                   _nextAirAsked.Contains(malId);
+                // A series asked about inside the window already counts as answered, even when the
+                // answer was "nothing scheduled". Otherwise it would be re-asked on every bind.
+                return _nextAirFetchedAtUtc > DateTime.MinValue &&
+                       DateTime.UtcNow - _nextAirFetchedAtUtc < TimeSpan.FromHours(8) &&
+                       _nextAirAsked.Contains(malId);
+            }
         }
 
         private readonly HashSet<int> _nextAirAsked = new HashSet<int>();
