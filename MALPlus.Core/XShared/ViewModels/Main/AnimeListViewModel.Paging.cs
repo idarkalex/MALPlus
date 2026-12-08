@@ -70,6 +70,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 if (countSw.ElapsedMilliseconds > 20)
                     CoreLog.Warn("Perf", $"list-loadmore total={countSw.ElapsedMilliseconds}ms vmCreate={loadVmMs}ms take={items.Count} queueNow={_animeItemsSet.Count} mode={DisplayMode}");
                 PrefetchAirTimesAsync();
+                ScheduleQueuedViewModelPrebuild();
                 return;
             }
 
@@ -141,6 +142,7 @@ namespace MALPlus.XShared.ViewModels.Main
         /// </summary>
         private void UpdatePageSetup()
         {
+            _pageSetupGeneration++;
             // Clear the collection the grid is already bound to instead of handing it a brand
             // new one. Replacing ItemsSource tears down and rebuilds every cell, and while a
             // refresh was doing that a stray card with no poster appeared at the end of the
@@ -228,6 +230,48 @@ namespace MALPlus.XShared.ViewModels.Main
             Loading = false;
             _randomedIds = new List<int>();
             _drainWholeList = false;
+            ScheduleQueuedViewModelPrebuild();
+        }
+
+        private int _pageSetupGeneration;
+        private bool _prebuildingQueued;
+
+        /// <summary>
+        ///     Creates the queued rows' view models ahead of the scroll, a few per
+        ///     frame, instead of constructing each one on the UI thread inside the
+        ///     append that the scroll triggered. The abstractions are already local
+        ///     (library rows are in memory), so this is pure CPU placement: the first
+        ///     fling used to pay every VM construction inline; after this, appends
+        ///     are just collection adds of ready-made view models.
+        /// </summary>
+        private async void ScheduleQueuedViewModelPrebuild()
+        {
+            if (_prebuildingQueued || _animeItemsSet.Count == 0)
+                return;
+            _prebuildingQueued = true;
+            var generation = _pageSetupGeneration;
+            try
+            {
+                var snapshot = _animeItemsSet.ToList();
+                for (int i = 0; i < snapshot.Count; i += 20)
+                {
+                    if (generation != _pageSetupGeneration)
+                        return;
+                    var end = Math.Min(snapshot.Count, i + 20);
+                    for (int j = i; j < end; j++)
+                    {
+                        // Touching the getter builds and caches the VM on the abstraction.
+                        _ = snapshot[j].ViewModel;
+                    }
+                    if (end < snapshot.Count)
+                        await Task.Delay(16);
+                }
+            }
+            catch { }
+            finally
+            {
+                _prebuildingQueued = false;
+            }
         }
 
         /// <summary>

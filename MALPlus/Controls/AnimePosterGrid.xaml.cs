@@ -272,10 +272,17 @@ public partial class AnimePosterGrid : ContentView
             var target = Math.Min(count, _airWarmed + AirWarmWindow);
             for (var i = _airWarmed; i < target; i++)
             {
-                if (list[i] is AnimeItemViewModel item &&
-                    item.ParentAbstraction?.RepresentsAnime == true &&
-                    (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
-                    item.RefreshTimeTillNextAirInBackground();
+                if (list[i] is AnimeItemViewModel item)
+                {
+                    if (item.ParentAbstraction?.RepresentsAnime == true &&
+                        (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
+                        item.RefreshTimeTillNextAirInBackground();
+
+                    // Warm the poster file too: rows ahead of the viewport bind from
+                    // the disk cache instead of starting their download mid-fling.
+                    if (!string.IsNullOrWhiteSpace(item.ImgUrl))
+                        _ = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync(item.ImgUrl);
+                }
             }
             _airWarmed = target;
         }
