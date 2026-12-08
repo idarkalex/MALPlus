@@ -122,6 +122,26 @@ public static class WindowInsetsHelper
     }
 
     /// <summary>
+    ///     The top system-bar/cutout inset in dp, read synchronously. After the first
+    ///     window-insets dispatch this is the real value (cached), so a page can apply
+    ///     it in OnAppearing and be laid out correctly on its very first frame instead
+    ///     of waiting for MAUI's safe-area pass, which lands a frame late after a
+    ///     re-attach and shows as a jump up under the status bar.
+    /// </summary>
+    public static double TopInsetDp()
+    {
+        try
+        {
+            var density = global::Android.Content.Res.Resources.System.DisplayMetrics.Density;
+            return density > 0 ? Insets().Top / density : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
     ///     Places the two video overlay buttons clear of the notch and of the bars, in the given
     ///     orientation. Works with MAUI views (Border, Button, etc.) by getting their native
     ///     Android view from the handler.
@@ -233,6 +253,7 @@ public static class WindowInsetsHelper
     public static event Action TopInsetChanged { add { } remove { } }
     public static void Enable(object activity) { }
     public static (int Top, int Bottom, int Left, int Right) Insets() => (0, 0, 0, 0);
+    public static double TopInsetDp() => 0;
     public static void ApplyTop(Microsoft.Maui.Controls.View left, Microsoft.Maui.Controls.View right, int baseMarginPx = 0) { }
     public static void ExtendViewUnderBars(object anchor) { }
     public static void RestoreViewUnderBars() { }

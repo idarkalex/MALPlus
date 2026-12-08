@@ -99,6 +99,21 @@ public partial class MorePage : ContentPage
 
     private bool _navigating;
 
+    private void OnTopInsetChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(ApplyTopSafeArea);
+    }
+
+    private void ApplyTopSafeArea()
+    {
+        if (MainScroll == null)
+            return;
+        var top = MALPlus.Services.WindowInsetsHelper.TopInsetDp();
+        var padding = MainScroll.Padding;
+        if (Math.Abs(padding.Top - top) > 0.1)
+            MainScroll.Padding = new Thickness(padding.Left, top, padding.Right, padding.Bottom);
+    }
+
     internal void HandleHostAppearing() => OnAppearing();
 
     internal void HandleHostDisappearing() => OnDisappearing();
@@ -106,6 +121,12 @@ public partial class MorePage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        // Top safe area applied manually/synchronously (see ApplyTopSafeArea):
+        // MAUI's Container pass lands a frame late on re-attach, which showed as
+        // the page jumping up under the status bar on tab switches.
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged += OnTopInsetChanged;
+        ApplyTopSafeArea();
         _navigating = false;
         ApplyTheme();
         if (_initialized)
@@ -651,6 +672,7 @@ public partial class MorePage : ContentPage
 
     protected override void OnDisappearing()
     {
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
         // A back destination is only meaningful while the page it was registered for is still on
         // screen. Back at More, there is nowhere to go but the Shell's own handling, so the
         // registration is dropped and the armed callback disarms.

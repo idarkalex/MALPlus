@@ -88,6 +88,7 @@ public partial class AnimeListPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
         CloseStatusDropdown();
         CloseQuickInspector();
         CloseTrailerOverlay();

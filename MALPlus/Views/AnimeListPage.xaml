@@ -24,7 +24,7 @@
          Neither bar draws a Stroke, not even a hairline: a rule above and below turned the block
          into two stacked framed boxes and fought the grid underneath it. The fill alone is enough
          to separate them from EmBackground. -->
-    <Grid SafeAreaEdges="Container,Container,Container,None">
+    <Grid x:Name="PageRootGrid" SafeAreaEdges="Container,None,Container,None">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition x:Name="QuickInspectorCol" Width="0" />

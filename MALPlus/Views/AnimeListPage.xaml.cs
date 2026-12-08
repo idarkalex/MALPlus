@@ -429,9 +429,30 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         }
     }
 
+    private void OnTopInsetChanged()
+    {
+        MainThread.BeginInvokeOnMainThread(ApplyTopSafeArea);
+    }
+
+    private void ApplyTopSafeArea()
+    {
+        if (PageRootGrid == null)
+            return;
+        var top = MALPlus.Services.WindowInsetsHelper.TopInsetDp();
+        var padding = PageRootGrid.Padding;
+        if (Math.Abs(padding.Top - top) > 0.1)
+            PageRootGrid.Padding = new Thickness(padding.Left, top, padding.Right, padding.Bottom);
+    }
+
     private void OnAppearingCore()
     {
         base.OnAppearing();
+        // Top safe area is applied manually (see ApplyTopSafeArea): MAUI's own
+        // Container pass lands a frame after this list is re-attached on a tab
+        // switch, which showed as the whole page jumping up under the status bar.
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged -= OnTopInsetChanged;
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged += OnTopInsetChanged;
+        ApplyTopSafeArea();
         AnimeGrid?.SetInteractionEnabled(true);
         if (QuickInspector != null)
             QuickInspector.InputTransparent = false;

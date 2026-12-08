@@ -23,7 +23,90 @@ public partial class App : Application
             Settings.HeroLayout = 6; // Immersive (TopBanner)
         }
         MauiCrashDiagnostics.Install();
+#if ANDROID
+        // Shell-pushed pages (Settings, Profile, ...) get their top safe area from
+        // MAUI's default pass, which lands a frame after the new page is attached
+        // and flashed the header up under the status bar before settling. Apply
+        // the (already cached) top inset synchronously on appearing instead, and
+        // take the page's own top safe-area pass out of the way.
+        PageAppearing += (sender, appearingPage) =>
+        {
+            if (appearingPage != null)
+                ApplyManualTopInset(appearingPage);
+        };
+        MALPlus.Services.WindowInsetsHelper.TopInsetChanged += OnTopInsetChangedResync;
+#endif
     }
+
+#if ANDROID
+    private sealed class BasePaddingHolder
+    {
+        public Thickness Value;
+    }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<View, BasePaddingHolder> _rootBasePadding = new();
+
+    private void OnTopInsetChangedResync()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var page = Shell.Current?.CurrentPage;
+            if (page != null)
+                ApplyManualTopInset(page);
+        });
+    }
+
+    private void ApplyManualTopInset(Page page)
+    {
+        // MainTabsPage hosts the manual-inset slots; AnimeDetailsPage bleeds its
+        // hero under the bar with its own inset pass; the options sheet is a
+        // bottom-anchored overlay where page padding must not move anything.
+        if (page is MALPlus.Views.MainTabsPage ||
+            page is MALPlus.Views.AnimeDetailsPage ||
+            page is MALPlus.Views.OptionsSheetPage)
+            return;
+
+        var top = MALPlus.Services.WindowInsetsHelper.TopInsetDp();
+        if (top <= 0)
+            return;
+
+        // SafeAreaEdges lives on the content root (Layout/ScrollView), not on Page.
+        // Take its top pass away and apply the same inset as padding right now, so
+        // the first frame is already settled instead of jumping down a frame later.
+        if (page is not ContentPage contentPage)
+            return;
+        View root = contentPage.Content;
+        Thickness basePadding;
+        if (root is Layout layout)
+        {
+            var edges = layout.SafeAreaEdges;
+            if (edges.Top == Microsoft.Maui.SafeAreaRegions.None)
+                return; // root does not consume top inset; nothing flashes here
+            if (!_rootBasePadding.TryGetValue(layout, out var holder))
+            {
+                holder = new BasePaddingHolder { Value = layout.Padding };
+                _rootBasePadding.Add(layout, holder);
+                layout.SafeAreaEdges = new Microsoft.Maui.SafeAreaEdges(edges.Left, Microsoft.Maui.SafeAreaRegions.None, edges.Right, edges.Bottom);
+            }
+            basePadding = holder.Value;
+            layout.Padding = new Thickness(basePadding.Left, basePadding.Top + top, basePadding.Right, basePadding.Bottom);
+        }
+        else if (root is ScrollView scrollView)
+        {
+            var edges = scrollView.SafeAreaEdges;
+            if (edges.Top == Microsoft.Maui.SafeAreaRegions.None)
+                return;
+            if (!_rootBasePadding.TryGetValue(scrollView, out var holder))
+            {
+                holder = new BasePaddingHolder { Value = scrollView.Padding };
+                _rootBasePadding.Add(scrollView, holder);
+                scrollView.SafeAreaEdges = new Microsoft.Maui.SafeAreaEdges(edges.Left, Microsoft.Maui.SafeAreaRegions.None, edges.Right, edges.Bottom);
+            }
+            basePadding = holder.Value;
+            scrollView.Padding = new Thickness(basePadding.Left, basePadding.Top + top, basePadding.Right, basePadding.Bottom);
+        }
+    }
+#endif
 
     protected override Window CreateWindow(IActivationState activationState)
     {
