@@ -420,6 +420,17 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
 
     protected override void OnAppearing()
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try { OnAppearingCore(); }
+        finally
+        {
+            if (sw.ElapsedMilliseconds > 120)
+                MALPlus.Services.AppLog.Warn("Perf", $"animelist-appearing sync={sw.ElapsedMilliseconds}ms root={RootRoute}");
+        }
+    }
+
+    private void OnAppearingCore()
+    {
         base.OnAppearing();
         AnimeGrid?.SetInteractionEnabled(true);
         if (QuickInspector != null)

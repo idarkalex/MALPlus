@@ -15,6 +15,16 @@ public partial class AnimePosterGrid
     private static ObservableCollection<PosterRow> BuildPosterRows(
         IEnumerable source, int span, double cellWidth, double cellHeight, double gap)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var result = BuildPosterRowsCore(source, span, cellWidth, cellHeight, gap);
+        if (sw.ElapsedMilliseconds > 120)
+            MALPlus.Services.AppLog.Warn("Perf", $"poster-rows build={sw.ElapsedMilliseconds}ms items={CountItems(source)} span={span} rows={result.Count}");
+        return result;
+    }
+
+    private static ObservableCollection<PosterRow> BuildPosterRowsCore(
+        IEnumerable source, int span, double cellWidth, double cellHeight, double gap)
+    {
         var rows = new ObservableCollection<PosterRow>();
         if (source == null || span <= 0)
             return rows;

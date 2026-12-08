@@ -41,6 +41,17 @@ public partial class DiscoverHomePage
 
     private void RenderDailyPick(DiscoveryItem item)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try { RenderDailyPickCore(item); }
+        finally
+        {
+            if (sw.ElapsedMilliseconds > 120)
+                MALPlus.Services.AppLog.Warn("Perf", $"discover-pick {sw.ElapsedMilliseconds}ms badge={item?.ReasonBadge}");
+        }
+    }
+
+    private void RenderDailyPickCore(DiscoveryItem item)
+    {
         if (item == null)
             return;
 

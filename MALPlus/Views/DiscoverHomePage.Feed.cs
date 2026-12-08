@@ -30,6 +30,8 @@ public partial class DiscoverHomePage
         }
 
         _isLoading = true;
+        var perfSw = System.Diagnostics.Stopwatch.StartNew();
+        long perfFetchMs = 0;
 #if DEBUG
         _smokeSw = System.Diagnostics.Stopwatch.StartNew();
         lock (_smokeEvents) { _smokeEvents.Clear(); }
@@ -117,6 +119,7 @@ public partial class DiscoverHomePage
                 pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
                 gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
                 ct);
+            perfFetchMs = perfSw.ElapsedMilliseconds;
 #if DEBUG
             RecordSmokeEvent("feedDone");
 #endif
@@ -129,6 +132,8 @@ public partial class DiscoverHomePage
         }
         finally
         {
+            if (perfSw.ElapsedMilliseconds > 400)
+                AppLog.Warn("Perf", $"discover-load total={perfSw.ElapsedMilliseconds}ms fetch={perfFetchMs}ms force={forceRefresh}");
             _isLoading = false;
             if (!_drainingRailQueue)
                 InitializationRoutines.MarkPrimaryTabReady();

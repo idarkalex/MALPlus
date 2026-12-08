@@ -23,6 +23,17 @@ public partial class DiscoverHomePage
 {
     private void ApplyRail(HomeRail rail)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try { ApplyRailCore(rail); }
+        finally
+        {
+            if (sw.ElapsedMilliseconds > 120)
+                MALPlus.Services.AppLog.Warn("Perf", $"discover-applyrail {sw.ElapsedMilliseconds}ms items={rail?.Items?.Count ?? 0}");
+        }
+    }
+
+    private void ApplyRailCore(HomeRail rail)
+    {
         if (rail == null || rail.Items == null || rail.Items.Count == 0)
             return;
 
