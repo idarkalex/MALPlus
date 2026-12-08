@@ -62,15 +62,45 @@ namespace MALPlus.XShared.Comm.Discovery
                 onDailyGemReady: null,
                 ct: ct);
 
+#if DEBUG
+        /// <summary>
+        ///     Debug-only rollover simulation for the smoke runner: ages today's
+        ///     personalized cache envelope past the daily TTL so the next cold
+        ///     Discover load takes the stale-latest path a real 0:00 rollover hits.
+        ///     The fresh build rewrites the envelope, so no state is left behind.
+        /// </summary>
+        public static async Task<bool> SimulatePersonalizedRolloverForDebugAsync()
+        {
+            var tag = CurrentCacheTag();
+            var cacheKey = $"personalized_{CurrentDayKey()}_{tag}";
+            var envelope = await SafeRetrieveCacheAsync<HomePersonalizedResult>(cacheKey).ConfigureAwait(false);
+            if (envelope?.Payload == null)
+                return false;
+
+            await DataCache.SaveData(envelope, $"personalized_latest_{tag}", CacheFolder).ConfigureAwait(false);
+            await DataCache.SaveData(new HomeCacheEnvelope<HomePersonalizedResult>
+            {
+                FetchedUtc = DateTime.UtcNow.AddDays(-2),
+                Payload = envelope.Payload
+            }, cacheKey, CacheFolder).ConfigureAwait(false);
+            return true;
+        }
+#endif
+
         private static async Task EmitDailyPickAsync(
             DiscoveryItem pick,
             Action<DiscoveryItem> onDailyMatchReady,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool recordForToday = true)
         {
             if (pick == null || onDailyMatchReady == null || ct.IsCancellationRequested)
                 return;
 
-            TodayPickCache.Record(pick.Id);
+            // Provisional picks (yesterday's stale personalized list shown instantly at
+            // rollover) must not lock themselves in as today's pick: the fresh build
+            // replaces them and records the definitive choice.
+            if (recordForToday)
+                TodayPickCache.Record(pick.Id);
             if (string.IsNullOrWhiteSpace(pick.BannerUrl))
             {
                 try

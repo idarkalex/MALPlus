@@ -218,6 +218,7 @@ namespace MALPlus.XShared.Comm.Discovery
             bool spotStale = false;
             bool riseStale = false;
             bool emittedDailyPick = false;
+            bool emittedProvisionalDailyPick = false;
             bool emittedPickedForYou = false;
 
             var cachedPers = cachedPersTask.Result;
@@ -252,6 +253,20 @@ namespace MALPlus.XShared.Comm.Discovery
                         emittedDailyPick = true;
                         await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
                     }
+                    else if (persStale)
+                    {
+                        // Day rollover: today's personalized cache is always a miss, so
+                        // waiting for the fresh build left the hero blank for the whole
+                        // rebuild (anchor recommendations + full-details enrichment,
+                        // easily 10-15s on Android). Show yesterday's list pick instantly
+                        // as a provisional hero instead; it is NOT recorded as today's
+                        // lock, and the fresh build below replaces it when ready.
+                        var provisionalPick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
+                                              ?? cachedPers.Payload.ForYouItems[0];
+                        TryClaimShown(provisionalPick.Id);
+                        emittedProvisionalDailyPick = true;
+                        await EmitDailyPickAsync(provisionalPick, onDailyMatchReady, ct, recordForToday: false).ConfigureAwait(false);
+                    }
 
                     var forYouRailItems = DedupItems(cachedPers.Payload.ForYouItems, minCount: 6);
                     if (forYouRailItems.Count > 0)
@@ -269,15 +284,22 @@ namespace MALPlus.XShared.Comm.Discovery
                         });
                     }
 
-                    int cachedAnchorOrder = 3;
-                    foreach (var anchorRail in cachedPers.Payload.AnchorRails)
+                    // Stale anchor rails are not painted at rollover: today's rebuild
+                    // emits its own anchor rails below, and painting yesterday's here
+                    // would leave orphan rails behind (ApplyRail only replaces by Id).
+                    // If the rebuild cannot run, the stale anchors are emitted there.
+                    if (!persStale)
                     {
-                        var items = DedupItems(anchorRail.Items, minCount: 4);
-                        if (items.Count >= 3)
+                        int cachedAnchorOrder = 3;
+                        foreach (var anchorRail in cachedPers.Payload.AnchorRails)
                         {
-                            anchorRail.Items = items;
-                            anchorRail.DisplayOrder = cachedAnchorOrder++;
-                            onRailReady?.Invoke(anchorRail);
+                            var items = DedupItems(anchorRail.Items, minCount: 4);
+                            if (items.Count >= 3)
+                            {
+                                anchorRail.Items = items;
+                                anchorRail.DisplayOrder = cachedAnchorOrder++;
+                                onRailReady?.Invoke(anchorRail);
+                            }
                         }
                     }
                 }
@@ -351,13 +373,18 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
             }
 
-            // 3. Ensure Daily Gem is enriched if still missing synopsis (before queueing lower-priority network calls)
+            // 3. Daily Gem network work is started lazily: it folds into the Rising
+            //    rail, so it must never sit ahead of Today's Pick in the Tenrai queue.
+            //    The fast cached path starts it below; the rebuild path starts it
+            //    only after today's personalized picks have been emitted.
             var gemNeedsNetwork = cachedGem == null ||
                                   string.IsNullOrWhiteSpace(cachedGem.Synopsis) ||
                                   cachedGem.Year <= 0 ||
                                   cachedGem.AllEpisodes <= 0;
 
-            var gemTask = gemNeedsNetwork
+            Task<DiscoveryItem> gemTask = null;
+            Task<DiscoveryItem> StartGemTask() =>
+                gemTask ??= gemNeedsNetwork
                 ? Task.Run(async () =>
                 {
                     try
@@ -416,7 +443,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     }, ct);
                 }
 
-                await gemTask.ConfigureAwait(false);
+                await StartGemTask().ConfigureAwait(false);
                 if ((persStale || trendStale || spotStale || riseStale) && !ct.IsCancellationRequested)
                 {
                     _ = Task.Run(async () =>
@@ -457,7 +484,7 @@ namespace MALPlus.XShared.Comm.Discovery
             // 4. Prioritize Taste Profile & Personalized picks if Today's Pick wasn't cached yet
             //    so TenraiClient's 300ms spacing isn't congested by lower rails first.
             UserTasteProfile profile = null;
-            if (preloadedPersonalized == null || preloadedSpotlight == null || preloadedRising == null)
+            if (preloadedPersonalized == null || persStale || preloadedSpotlight == null || preloadedRising == null)
             {
                 profile = await BuildOrLoadTasteProfileAsync(animeLibrary, mangaLibrary, forceRefresh, ct).ConfigureAwait(false);
                 if (ct.IsCancellationRequested)
@@ -467,8 +494,16 @@ namespace MALPlus.XShared.Comm.Discovery
             var excludeSet = profile?.ExcludeIds != null ? new HashSet<int>(profile.ExcludeIds) : quickExcludeSet;
 
             HomePersonalizedResult personalized = preloadedPersonalized;
-            if (personalized == null)
+            // A stale (yesterday) personalized payload painted instantly above is
+            // provisional only: today's cache key always misses at rollover, so the
+            // fresh result must still be built today. Previously the stale payload
+            // short-circuited this block, the daily pick fell through to the trending
+            // fallback, and that fallback waited behind the (also daily-new) Gem.
+            bool needsPersonalizedRebuild = personalized == null || persStale;
+            if (needsPersonalizedRebuild)
             {
+                if (persStale)
+                    emittedPickedForYou = false; // the fresh rail replaces the stale one (same Id)
                 if (profile != null && profile.Anchors.Count > 0)
                 {
                     personalized = await BuildOrLoadPersonalizedRailsAsync(
@@ -507,31 +542,53 @@ namespace MALPlus.XShared.Comm.Discovery
                         },
                         ct).ConfigureAwait(false);
                 }
-                else
+                else if (personalized == null)
                 {
+                    // No stale payload to fall back on and nothing to rebuild from.
                     personalized = new HomePersonalizedResult();
                 }
+                // else: stale payload kept (no anchors to rebuild from); the loop
+                // below emits its anchor rails as the fallback.
 
                 if (ct.IsCancellationRequested)
                     return;
 
+                // If the fresh build produced no anchor rails, fall back to the
+                // stale ones instead of leaving the feed without them. With no
+                // library yet (cold start), skip them: the post-hydrate load
+                // emits today's anchors, and painting yesterday's would orphan them.
+                var anchorSource = personalized.AnchorRails;
+                if ((anchorSource == null || anchorSource.Count == 0) && persStale && preloadedPersonalized != null &&
+                    animeLibrary != null && animeLibrary.Count > 0)
+                    anchorSource = preloadedPersonalized.AnchorRails;
+
                 int anchorOrder = 3;
-                foreach (var anchorRail in personalized.AnchorRails)
+                // No library yet and no rebuild ran (the stale payload is kept):
+                // leave anchor rails to the post-hydrate load instead of painting
+                // yesterday's, which today's anchors would not replace by Id.
+                bool keepStalePayload = ReferenceEquals(personalized, preloadedPersonalized);
+                if (!(keepStalePayload && persStale && (animeLibrary == null || animeLibrary.Count == 0)))
                 {
-                    var items = DedupItems(anchorRail.Items, minCount: 4);
-                    if (items.Count >= 3)
+                    foreach (var anchorRail in anchorSource ?? new List<HomeRail>())
                     {
-                        anchorRail.Items = items;
-                        anchorRail.DisplayOrder = anchorOrder++;
-                        onRailReady?.Invoke(anchorRail);
+                        var items = DedupItems(anchorRail.Items, minCount: 4);
+                        if (items.Count >= 3)
+                        {
+                            anchorRail.Items = items;
+                            anchorRail.DisplayOrder = anchorOrder++;
+                            onRailReady?.Invoke(anchorRail);
+                        }
                     }
                 }
             }
 
-            // Wait for Daily Gem before crowding TenraiClient if gem wasn't cached yet
-            await gemTask.ConfigureAwait(false);
             if (ct.IsCancellationRequested)
                 return;
+
+            // The Daily Gem only folds into the Rising rail, so it starts now that
+            // the pick is emitted and is awaited at the end of the load instead of
+            // blocking the remaining rails (and the trending hero fallback).
+            var gemTaskStarted = StartGemTask();
 
             // 5. Launch remaining non-cached rails + Airing Today in parallel
             var airingTask = continueRail?.Items?.Count > 0
@@ -566,7 +623,11 @@ namespace MALPlus.XShared.Comm.Discovery
                 {
                     sequelGate.Filter(trendingRail.Items);
 
-                    if (!emittedDailyPick)
+                    // A provisional stale pick already on screen stays until the
+                    // fresh personalized build replaces it; emitting the trending
+                    // fallback here only made the hero flip twice (and locked the
+                    // trending item as today's pick).
+                    if (!emittedDailyPick && !emittedProvisionalDailyPick)
                     {
                         emittedDailyPick = await TryEmitTrendingFallbackDailyPickAsync(
                             trendingRail.Items, sequelGate, TryClaimShown, onDailyMatchReady, ct).ConfigureAwait(false);
@@ -580,7 +641,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     }
                 }
             }
-            else if (!emittedDailyPick && preloadedTrending.Items.Count > 0 && !ct.IsCancellationRequested)
+            else if (!emittedDailyPick && !emittedProvisionalDailyPick && preloadedTrending.Items.Count > 0 && !ct.IsCancellationRequested)
             {
                 emittedDailyPick = await TryEmitTrendingFallbackDailyPickAsync(
                     preloadedTrending.Items, sequelGate, TryClaimShown, onDailyMatchReady, ct).ConfigureAwait(false);
@@ -616,6 +677,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
             }
 
+            await gemTaskStarted.ConfigureAwait(false);
             await airingTask.ConfigureAwait(false);
         }, ct);
 

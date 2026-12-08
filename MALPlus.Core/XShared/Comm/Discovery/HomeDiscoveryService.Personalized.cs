@@ -353,6 +353,7 @@ namespace MALPlus.XShared.Comm.Discovery
             }
             catch { }
 
+            var buildSw = System.Diagnostics.Stopwatch.StartNew();
             var res = new HomePersonalizedResult();
             var anchors = profile.Anchors ?? new List<RecommendationAnchor>();
             if (anchors.Count == 0)
@@ -367,6 +368,7 @@ namespace MALPlus.XShared.Comm.Discovery
             var merged = new Dictionary<int, (DiscoveryItem Item, double RawScore, List<RecommendationAnchor> HitAnchors)>();
 
             // Query all 5 anchors concurrently (TenraiClient spaces departures automatically)
+            var anchorSw = System.Diagnostics.Stopwatch.StartNew();
             var anchorTasks = chosenAnchors.Select(async anchor =>
             {
                 if (ct.IsCancellationRequested)
@@ -375,7 +377,28 @@ namespace MALPlus.XShared.Comm.Discovery
                 return (Anchor: anchor, Recs: recs);
             }).ToList();
 
-            var anchorResults = await Task.WhenAll(anchorTasks);
+            // Collect anchors as they finish instead of waiting for the slowest one:
+            // a single hung recommendations endpoint (20s HttpClient timeout) used to
+            // hold Today's Pick hostage behind Task.WhenAll even with four anchors
+            // already in. Proceed with a soft deadline once enough pool exists; the
+            // abandoned tasks are harmless (ReadAnchorRecommendationsAsync never throws).
+            var anchorResults = new List<(RecommendationAnchor Anchor, Dictionary<int, (DiscoveryItem Item, int Votes)> Recs)>();
+            var pendingAnchors = new List<Task<(RecommendationAnchor Anchor, Dictionary<int, (DiscoveryItem Item, int Votes)> Recs)>>(anchorTasks);
+            while (pendingAnchors.Count > 0)
+            {
+                var completed = await Task.WhenAny(pendingAnchors);
+                pendingAnchors.Remove(completed);
+                anchorResults.Add(await completed);
+                if (pendingAnchors.Count == 0)
+                    break;
+
+                var elapsed = anchorSw.ElapsedMilliseconds;
+                if (elapsed > 3500 && anchorResults.Count >= 3 && anchorResults.Sum(r => r.Recs?.Count ?? 0) >= 50)
+                    break;
+                if (elapsed > 8000 && anchorResults.Any(r => r.Recs?.Count > 0))
+                    break;
+            }
+            var anchorMs = anchorSw.ElapsedMilliseconds;
             foreach (var result in anchorResults)
             {
                 var anchor = result.Anchor;
@@ -426,6 +449,8 @@ namespace MALPlus.XShared.Comm.Discovery
                 .ToList();
 
             var enrichMap = await BatchFetchFullDetailsAsync(candidatePool.Select(c => c.Item.Id).ToList(), null);
+            if (buildSw.ElapsedMilliseconds > 1000)
+                CoreLog.Warn("Perf", $"personalized-build total={buildSw.ElapsedMilliseconds}ms anchors={anchorMs}ms chosen={chosenAnchors.Count} done={anchorResults.Count} merged={merged.Count} pool={candidatePool.Count}");
 
             var anchorFranchiseKeys = new HashSet<string>(
                 chosenAnchors.Select(a => GetFranchiseKey(a.Title)).Where(k => !string.IsNullOrEmpty(k)),

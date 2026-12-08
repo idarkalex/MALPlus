@@ -182,6 +182,12 @@ public static class DebugSmokeRunner
                 return discoverPage.GetDiscoveryComponentsReport();
             }
 
+            case "discover_rollover_sim":
+            {
+                var simulated = await HomeDiscoveryService.SimulatePersonalizedRolloverForDebugAsync();
+                return $"simulated={simulated}";
+            }
+
             case "list_report":
             {
                 if (GetActivePage() is not AnimeListPage listPage)
