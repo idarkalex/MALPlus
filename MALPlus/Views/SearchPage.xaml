@@ -5,7 +5,10 @@
              xmlns:controls="clr-namespace:MALPlus.Controls"
              xmlns:search="clr-namespace:MALPlus.Models.Models.Search;assembly=MALPlus.Core"
              xmlns:tmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MALPlus.Core"
+             xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
+             xmlns:tviewmodels="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.SearchPage"
+             x:DataType="vm:SearchPageViewModel"
              x:Name="Page"
              BackgroundColor="{DynamicResource EmBackground}">
     <ContentPage.Resources>
@@ -16,7 +19,7 @@
         <!-- One row of the recent searches dropdown. A Border with a tap rather than a
              CollectionView cell, because the results grid below is already a CollectionView
              and two of them overlapping fight over the touch on Android. -->
-        <DataTemplate x:Key="RecentSearchRow">
+        <DataTemplate x:Key="RecentSearchRow" x:DataType="x:String">
             <Border BackgroundColor="{DynamicResource EmSheet}" Padding="16,12">
                 <!-- The background has to be a real colour: with a transparent one the row is
                      not hit tested, the tap falls through to whatever is underneath and the
@@ -52,7 +55,7 @@
              Border with a transparent background is not hit tested on Android, so the chip would
              swallow nothing and the bar would be dead to the touch. Painting it the page colour
              looks identical to no background and still takes the tap. -->
-        <DataTemplate x:Key="TypeFilterChip">
+        <DataTemplate x:Key="TypeFilterChip" x:DataType="vm:SearchTypeFilterChip">
             <Border Margin="0,0,8,0" Padding="14,7" StrokeThickness="0"
                     StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource EmBackground}">
                 <Border.GestureRecognizers>
@@ -189,7 +192,7 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="SeparatorTemplate">
+        <DataTemplate x:Key="SeparatorTemplate" x:DataType="search:SearchEverywhereSeparator">
             <BoxView HeightRequest="1" Color="{DynamicResource EmBorder}" Opacity="0.45" Margin="4,8,4,0" />
         </DataTemplate>
 
@@ -378,7 +381,7 @@
                                 <GridItemsLayout Orientation="Vertical" Span="2" HorizontalItemSpacing="12" VerticalItemSpacing="12" />
                             </CollectionView.ItemsLayout>
                             <CollectionView.ItemTemplate>
-                                <DataTemplate>
+                                <DataTemplate x:DataType="vm:SearchChoiceItem">
                                     <Border BackgroundColor="{DynamicResource EmSheet}"
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 8" Padding="16,12">
@@ -427,7 +430,7 @@
                             <controls:AnimePosterGrid.CellTemplate>
                                 <!-- Same component and same metrics as the anime grid; the search
                                      results only differ in which values the card shows. -->
-                                <DataTemplate>
+                                <DataTemplate x:DataType="tviewmodels:AnimeSearchItemViewModel">
                                     <controls:AnimePosterCard
                                         WidthRequest="{Binding CellWidth, Source={x:Reference ResultsGrid}}"
                                         HeightRequest="{Binding CellHeight, Source={x:Reference ResultsGrid}}"
@@ -535,7 +538,7 @@
                                HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="tviewmodels:FavouriteViewModel">
                             <Border Margin="0,4" BackgroundColor="{DynamicResource EmSheet}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 8" Padding="10">
@@ -611,7 +614,7 @@
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="vm:SearchChoiceItem">
                             <Border Style="{StaticResource PanelStyle}" Padding="12,10">
                                 <VerticalStackLayout Spacing="8">
                                     <Border WidthRequest="52" HeightRequest="52"
@@ -685,7 +688,7 @@
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="vm:SearchChoiceItem">
                             <Border Style="{StaticResource PanelStyle}" Padding="12,10">
                                 <VerticalStackLayout Spacing="8">
                                     <controls:RecycledPosterImage HeightRequest="56"

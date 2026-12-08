@@ -4,8 +4,12 @@
              xmlns:converters="clr-namespace:MALPlus.Converters"
              xmlns:controls="clr-namespace:MALPlus.Controls"
              xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
+             xmlns:detailsVm="clr-namespace:MALPlus.XShared.ViewModels.Details;assembly=MALPlus.Core"
+             xmlns:modelsAnime="clr-namespace:MALPlus.Models.Models.Anime;assembly=MALPlus.Core"
+             xmlns:modelsScrapped="clr-namespace:MALPlus.Models.Models.AnimeScrapped;assembly=MALPlus.Core"
              xmlns:views="clr-namespace:MALPlus.Views"
              x:Class="MALPlus.Views.AnimeDetailsPage"
+             x:DataType="detailsVm:AnimeDetailsPageViewModel"
              x:Name="DetailsPage"
              Shell.PresentationMode="NotAnimated"
              BackgroundColor="{DynamicResource EmBackground}">
@@ -77,7 +81,7 @@
             <Setter Property="LineBreakMode" Value="TailTruncation" />
         </Style>
 
-        <DataTemplate x:Key="EpisodeTemplate">
+        <DataTemplate x:Key="EpisodeTemplate" x:DataType="modelsAnime:AnimeEpisode">
             <Border MinimumHeightRequest="60" Margin="12,4" Style="{StaticResource PanelStyle}" Padding="14,8">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnEpisodeTapped" CommandParameter="{Binding .}" />
@@ -120,7 +124,7 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="ReviewTemplate">
+        <DataTemplate x:Key="ReviewTemplate" x:DataType="modelsScrapped:AnimeReviewData">
             <Border Margin="12,4" Style="{StaticResource PanelStyle}" Padding="14,11">
                 <VerticalStackLayout Spacing="6">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
@@ -150,7 +154,7 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="RecommendationTemplate">
+        <DataTemplate x:Key="RecommendationTemplate" x:DataType="modelsScrapped:DirectRecommendationData">
             <Border Margin="12,6" Style="{StaticResource PanelStyle}" Padding="12">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnRecommendationTapped" CommandParameter="{Binding .}" />
@@ -184,14 +188,14 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="RelationChipTemplate">
+        <DataTemplate x:Key="RelationChipTemplate" x:DataType="x:String">
             <Border Margin="0" Padding="6,2" StrokeShape="RoundRectangle 6"
                     BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent">
                 <Label Text="{Binding .}" FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" />
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="RelatedCardTemplate">
+        <DataTemplate x:Key="RelatedCardTemplate" x:DataType="modelsScrapped:RelatedAnimeData">
             <Border Margin="{Binding Path=RelatedCardMargin, Source={RelativeSource AncestorType={x:Type views:AnimeDetailsPage}}}"
                     Padding="0" BackgroundColor="Transparent" StrokeThickness="0"
                     WidthRequest="{Binding Path=RelatedCardWidth, Source={RelativeSource AncestorType={x:Type views:AnimeDetailsPage}}}"
@@ -222,7 +226,7 @@
         </DataTemplate>
 
         <!-- Compact Character Card for Horizontal Shelf on Overview -->
-        <DataTemplate x:Key="OverviewCharacterCardTemplate">
+        <DataTemplate x:Key="OverviewCharacterCardTemplate" x:DataType="views:AnimeDetailsPage+AnimeCharacterCard">
             <Border WidthRequest="136" HeightRequest="214" Margin="0,4,10,4" Style="{StaticResource PanelStyle}" Padding="6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnAnimeCharacterTapped" />
@@ -275,7 +279,7 @@
         </DataTemplate>
 
         <!-- Compact Manga Character Card for Horizontal Shelf on Overview -->
-        <DataTemplate x:Key="OverviewMangaCharacterCardTemplate">
+        <DataTemplate x:Key="OverviewMangaCharacterCardTemplate" x:DataType="views:AnimeDetailsPage+MangaCharacterCard">
             <Border WidthRequest="120" HeightRequest="175" Margin="0,4,10,4" Style="{StaticResource PanelStyle}" Padding="6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnMangaCharacterTapped" />
@@ -306,7 +310,7 @@
         </DataTemplate>
 
         <!-- Compact Staff Card for Horizontal Shelf on Overview -->
-        <DataTemplate x:Key="OverviewStaffCardTemplate">
+        <DataTemplate x:Key="OverviewStaffCardTemplate" x:DataType="views:AnimeDetailsPage+StaffCard">
             <Border WidthRequest="116" HeightRequest="180" Margin="0,4,10,4" Style="{StaticResource PanelStyle}" Padding="6">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnStaffItemTapped" />
@@ -326,7 +330,7 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="AnimeCharacterTemplate">
+        <DataTemplate x:Key="AnimeCharacterTemplate" x:DataType="views:AnimeDetailsPage+AnimeCharacterCard">
             <Border Margin="12,4" Style="{StaticResource PanelStyle}" Padding="10">
                 <Grid ColumnDefinitions="*,1,*" ColumnSpacing="10">
                     <!-- Left: Character -->
@@ -398,7 +402,7 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="MangaCharacterTemplate">
+        <DataTemplate x:Key="MangaCharacterTemplate" x:DataType="views:AnimeDetailsPage+MangaCharacterCard">
             <Border Margin="12,4" Style="{StaticResource PanelStyle}" Padding="10">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnMangaCharacterTapped" />
@@ -431,7 +435,7 @@
             </Border>
         </DataTemplate>
 
-        <DataTemplate x:Key="StaffTemplate">
+        <DataTemplate x:Key="StaffTemplate" x:DataType="views:AnimeDetailsPage+StaffCard">
             <Border Margin="4" Style="{StaticResource PanelStyle}" Padding="8"
                     FlexLayout.Basis="33%" FlexLayout.Shrink="1" HeightRequest="176">
                 <Border.GestureRecognizers>
@@ -530,7 +534,7 @@
                             <FlexLayout BindableLayout.ItemsSource="{Binding MalStatRows}"
                                         Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Start">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="{x:Null}">
                                         <VerticalStackLayout FlexLayout.Basis="33.3%" Padding="6,6" Spacing="2">
                                             <Label Text="{Binding Item2}" FontFamily="InterBold" FontSize="15"
                                                    TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation" />
@@ -631,7 +635,7 @@
                                 IsVisible="{Binding Source={x:Reference DetailsPage}, Path=DetailsContentVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding DetailsRows}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="{x:Null}">
                                         <Grid ColumnDefinitions="108,*" Padding="0,4" ColumnSpacing="10">
                                             <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
                                                    TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
@@ -680,7 +684,7 @@
                                 IsVisible="{Binding UserDatesVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding UserDateRows}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="{x:Null}">
                                         <Grid ColumnDefinitions="108,*" Padding="0,4" ColumnSpacing="10">
                                             <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
                                                    TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
@@ -701,7 +705,7 @@
                                 IsVisible="{Binding AltTitlesVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding AltTitleRows}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="{x:Null}">
                                         <Grid ColumnDefinitions="108,*" Padding="0,4" ColumnSpacing="10">
                                             <Label Text="{Binding Item1}" FontFamily="Inter" FontSize="12"
                                                    TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" LineBreakMode="TailTruncation" />
@@ -724,7 +728,7 @@
                                         Wrap="Wrap" Direction="Row" JustifyContent="Start"
                                         AlignItems="Start">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="modelsAnime:AnimeExternalLink">
                                         <Border Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" StrokeShape="RoundRectangle 6"
                                                 BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                                 Padding="11,5" Margin="0,3,6,3">
@@ -760,7 +764,7 @@
                                 IsVisible="{Binding OpsVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding OPs}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="x:String">
                                         <controls:OpEdRow Text="{Binding .}"
                                                           IsOpening="True"
                                                           Command="{Binding Source={x:Reference DetailsPage}, Path=OpEdRowCommand}"
@@ -776,7 +780,7 @@
                                 IsVisible="{Binding EdsVisible}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding EDs}" Spacing="0">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="x:String">
                                         <controls:OpEdRow Text="{Binding .}"
                                                           IsOpening="False"
                                                           Command="{Binding Source={x:Reference DetailsPage}, Path=OpEdRowCommand}"
@@ -854,7 +858,7 @@
                                 <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=EpisodeRanges}"
                                                        Spacing="6" Padding="0,2">
                                     <BindableLayout.ItemTemplate>
-                                        <DataTemplate>
+                                        <DataTemplate x:DataType="views:AnimeDetailsPage+EpisodeRangeItem">
                                             <Border Stroke="{Binding StrokeBrush}" StrokeThickness="1" StrokeShape="RoundRectangle 14"
                                                     Background="{Binding BackgroundBrush}" Padding="12,5" InputTransparent="False">
                                                 <Border.GestureRecognizers>
@@ -1143,7 +1147,7 @@
                             <VerticalStackLayout IsVisible="{Binding MangaAuthorsContentVisible}"
                                                  BindableLayout.ItemsSource="{Binding MangaAuthors}" Spacing="12">
                                 <BindableLayout.ItemTemplate>
-                                    <DataTemplate>
+                                    <DataTemplate x:DataType="detailsVm:AnimeDetailsPageViewModel+MangaAuthorProfile">
                                         <Border Style="{StaticResource PanelStyle}" Padding="14">
                                             <VerticalStackLayout Spacing="12">
                                                 <Grid ColumnDefinitions="86,*" ColumnSpacing="14">
@@ -1180,7 +1184,7 @@
                                                     <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
                                                         <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Works}" Spacing="10">
                                                             <BindableLayout.ItemTemplate>
-                                                                <DataTemplate>
+                                                                <DataTemplate x:DataType="modelsAnime:AnimeLightEntry">
                                                                     <VerticalStackLayout WidthRequest="88" Spacing="4">
                                                                         <VerticalStackLayout.GestureRecognizers>
                                                                             <TapGestureRecognizer Tapped="OnMangaAuthorWorkTapped" />
