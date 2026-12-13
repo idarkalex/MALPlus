@@ -9,6 +9,7 @@ public class SearchEverywhereTemplateSelector : DataTemplateSelector
     public DataTemplate ItemTemplate { get; set; }
     public DataTemplate StudioTemplate { get; set; }
     public DataTemplate UserTemplate { get; set; }
+    public DataTemplate MusicTemplate { get; set; }
     public DataTemplate SeparatorTemplate { get; set; }
 
     protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
@@ -19,6 +20,8 @@ public class SearchEverywhereTemplateSelector : DataTemplateSelector
             return StudioTemplate ?? ItemTemplate;
         if (item is SearchEverywhereUserItem)
             return UserTemplate ?? ItemTemplate;
+        if (item is SearchEverywhereMusicItem)
+            return MusicTemplate ?? ItemTemplate;
         if (item is SearchEverywhereSeparator)
             return SeparatorTemplate;
         return ItemTemplate;

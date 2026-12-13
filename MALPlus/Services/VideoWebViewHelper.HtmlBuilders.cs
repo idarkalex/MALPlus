@@ -295,12 +295,9 @@ public static partial class VideoWebViewHelper
                         continue;
                     var html = await response.Content.ReadAsStringAsync(cts.Token);
                     if (string.IsNullOrEmpty(html)) continue;
-                    var match = Regex.Match(html, "\"videoId\":\"([A-Za-z0-9_\\-]{11})\"");
-                    if (match.Success)
-                        return match.Groups[1].Value;
-                    match = Regex.Match(html, "(?:/watch\\?v=|watch\\?v%3D|\\\\u0026v=)([A-Za-z0-9_\\-]{11})");
-                    if (match.Success)
-                        return match.Groups[1].Value;
+                    var verified = MALPlus.XShared.Utils.YouTubeSearchScraper.ExtractVerifiedVideoId(html, variant);
+                    if (!string.IsNullOrEmpty(verified))
+                        return verified;
                 }
                 catch (OperationCanceledException)
                 {

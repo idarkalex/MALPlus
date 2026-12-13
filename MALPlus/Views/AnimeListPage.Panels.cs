@@ -568,12 +568,20 @@ public partial class AnimeListPage
         try
         {
             var grid = AnimeGrid?.Inner;
+            if (HostedContent?.IsVisible == false)
+                return;
             // Animated, so the reader watches the whole band run past them to get back to the top.
             // Nothing moved: the list was replaced underneath them and the offset it kept now points
             // at a row a couple of hundred places further down. Jumping is the honest presentation of
             // that, and it is what makes band two open on its own first entry.
-            if (grid != null && Vm?.AnimeItems is { Count: > 0 })
+            if (grid != null && grid.Height > 0 && Vm?.DisplayedItems is { Count: > 0 })
+            {
+#if ANDROID
+                if (grid.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
+                    rv.ScrollToPosition(0);
+#endif
                 grid.ScrollTo(0, -1, ScrollToPosition.Start, false);
+            }
         }
         catch (Exception ex)
         {
@@ -589,14 +597,16 @@ public partial class AnimeListPage
     ///     menu: reaching the view model directly is what lets the word in the bar and the rows in the
     ///     grid disagree about which band is on screen.
     /// </remarks>
-    private void FillRangeMenu()
+    private List<(string Label, bool Selected, Action Act)> BuildRangeMenu()
     {
+        var rows = new List<(string, bool, Action)>();
         for (var index = 0; index < AnimeTopQuery.RangeCount; index++)
         {
             var picked = index;
-            AddDropdownRow(RangeLabelText(picked), picked == _rangeIndex,
-                () => OnRangeRowTapped(picked));
+            rows.Add((RangeLabelText(picked), picked == _rangeIndex,
+                () => OnRangeRowTapped(picked)));
         }
+        return rows;
     }
 
     private async void OnRangeRowTapped(int index)
@@ -627,15 +637,16 @@ public partial class AnimeListPage
     ///     reached with a typed query already and building one by hand here is what would let the bar
     ///     and the grid disagree about which subcategory is showing.
     /// </remarks>
-    private void FillTypeMenu(int mode)
+    private List<(string Label, bool Selected, Action Act)> BuildTypeMenu(int mode)
     {
+        var rows = new List<(string, bool, Action)>();
         if (mode == (int)AnimeListWorkModes.TopAnime)
         {
             foreach (var type in System.Enum.GetValues(typeof(TopAnimeType)).Cast<TopAnimeType>())
             {
                 var picked = type;
-                AddDropdownRow(TopTypeLabel(picked), picked == _topType,
-                    () => OnTypeRowTapped(mode, picked.ToString()));
+                rows.Add((TopTypeLabel(picked), picked == _topType,
+                    () => OnTypeRowTapped(mode, picked.ToString())));
             }
         }
         else if (mode == (int)AnimeListWorkModes.TopManga)
@@ -646,8 +657,8 @@ public partial class AnimeListPage
                         .Where(ContentFilter.AllowsMangaSubcategory))
             {
                 var picked = type;
-                AddDropdownRow(picked.ToString(), picked == _mangaTopType,
-                    () => OnTypeRowTapped(mode, picked.ToString()));
+                rows.Add((picked.ToString(), picked == _mangaTopType,
+                    () => OnTypeRowTapped(mode, picked.ToString())));
             }
         }
         else if (mode == (int)AnimeListWorkModes.MangaAdapted)
@@ -655,10 +666,11 @@ public partial class AnimeListPage
             foreach (var type in System.Enum.GetValues(typeof(MangaAdaptedType)).Cast<MangaAdaptedType>())
             {
                 var picked = type;
-                AddDropdownRow(AnimeAdaptedToAnimeQuery.ToDisplayName(picked), picked == _adaptedType,
-                    () => OnTypeRowTapped(mode, picked.ToString()));
+                rows.Add((AnimeAdaptedToAnimeQuery.ToDisplayName(picked), picked == _adaptedType,
+                    () => OnTypeRowTapped(mode, picked.ToString())));
             }
         }
+        return rows;
     }
 
     private async void OnTypeRowTapped(int mode, string type)
@@ -720,6 +732,23 @@ public partial class AnimeListPage
         _ = OpenContextMenuAsync(kind);
     }
 
+    /// <summary>
+    ///     The name of the panel this page is currently showing, for menu titles:
+    ///     the plain lists by their section, the More-borrowed panels (Top,
+    ///     Adapted, Seasonal) by what they are.
+    /// </summary>
+    private string PanelTitleForMode() => ((AnimeListWorkModes)_lastMode) switch
+    {
+        AnimeListWorkModes.Manga => "Manga List",
+        AnimeListWorkModes.TopAnime => "Top Anime",
+        AnimeListWorkModes.TopManga => "Top Manga",
+        AnimeListWorkModes.MangaAdapted => "Adapted",
+        AnimeListWorkModes.SeasonalAnime => "Seasonal Anime",
+        AnimeListWorkModes.AnimeByGenre => StatusLabel.Text,
+        AnimeListWorkModes.AnimeByStudio => StatusLabel.Text,
+        _ => "Anime List",
+    };
+
     private async Task OpenContextMenuAsync(ContextMenuKind kind)
     {
         var generation = ++_menuGeneration;
@@ -731,30 +760,56 @@ public partial class AnimeListPage
                 await Vm.PopulateSeasonSelectionAsync();
 
             // Superseded while it was loading: whatever the user asked for instead has already
-            // claimed the panel, and filling it now would put two menus' rows in the same list.
+            // claimed the sheet, and filling it now would put two menus' rows in the same list.
             if (generation != _menuGeneration || _openMenu != kind)
                 return;
 
-            StatusDropdownList.Clear();
-            switch (kind)
+            // The bar dropdowns are the app's usual popup now (OptionsSheetHost),
+            // same as the status picker on a poster card: one themed surface and
+            // one set of row rules everywhere, instead of a bespoke panel whose
+            // sheet colour never quite matched the bar it hung from.
+            var rows = kind switch
             {
-                case ContextMenuKind.Status:
-                    FillStatusMenu(_lastMode);
-                    break;
-                case ContextMenuKind.Season:
-                    FillSeasonMenu();
-                    break;
-                case ContextMenuKind.Year:
-                    FillYearMenu();
-                    break;
-                case ContextMenuKind.Type:
-                    FillTypeMenu(_lastMode);
-                    break;
-                case ContextMenuKind.Range:
-                    FillRangeMenu();
-                    break;
+                ContextMenuKind.Status => BuildStatusMenu(_lastMode),
+                ContextMenuKind.Season => BuildSeasonMenu(),
+                ContextMenuKind.Year => BuildYearMenu(),
+                ContextMenuKind.Type => BuildTypeMenu(_lastMode),
+                ContextMenuKind.Range => BuildRangeMenu(),
+                _ => new List<(string Label, bool Selected, Action Act)>(),
+            };
+            if (rows.Count == 0)
+            {
+                _openMenu = ContextMenuKind.None;
+                return;
             }
-            StatusDropdownOverlay.IsVisible = true;
+
+            var title = kind switch
+            {
+                // The sheet names the panel being picked in, not the value
+                // currently selected ("All" on top of the status list told the
+                // reader nothing they did not already know).
+                ContextMenuKind.Status => _lastMode == (int)AnimeListWorkModes.AnimeByGenre ||
+                                          _lastMode == (int)AnimeListWorkModes.AnimeByStudio
+                    ? StatusLabel.Text
+                    : PanelTitleForMode(),
+                ContextMenuKind.Season => "Season",
+                ContextMenuKind.Year => "Year",
+                ContextMenuKind.Type => PanelTitleForMode(),
+                ContextMenuKind.Range => PanelTitleForMode(),
+                _ => null,
+            };
+            var items = rows
+                .Select(r => new OptionsSheetItem(r.Label, null, value: r.Selected ? "✓" : null))
+                .ToList();
+            var picked = await OptionsSheetHost.PickAsync(title, null, items);
+
+            // No generation re-check here: popping the sheet navigates back to
+            // this page, whose appearing path closes dropdowns and bumps the
+            // generation — checking it now would discard every pick.
+            _openMenu = ContextMenuKind.None;
+            if (string.IsNullOrEmpty(picked))
+                return;
+            rows.FirstOrDefault(r => r.Label == picked).Act?.Invoke();
         }
         catch (Exception ex)
         {
@@ -775,8 +830,9 @@ public partial class AnimeListPage
     ///     cannot offer the seasons in a different order or disagree about which one is current.
     ///     </para>
     /// </remarks>
-    private void FillSeasonMenu()
+    private List<(string Label, bool Selected, Action Act)> BuildSeasonMenu()
     {
+        var rows = new List<(string, bool, Action)>();
         foreach (var choice in MALPlus.Controls.SeasonYearSelector.SeasonChoices(_shownSeason))
         {
             var picked = choice.Season;
@@ -785,8 +841,9 @@ public partial class AnimeListPage
             // three years ago the current one. Both marks can land on the same row, and that is correct:
             // it is both what is showing and what is airing.
             var label = SeasonName(picked) + (choice.IsNow ? " (Current)" : "");
-            AddDropdownRow(label, choice.IsChosen, () => OnSeasonRowTapped(picked));
+            rows.Add((label, choice.IsChosen, () => OnSeasonRowTapped(picked)));
         }
+        return rows;
     }
 
     /// <summary>
@@ -813,7 +870,7 @@ public partial class AnimeListPage
     ///     for at all, so a year it does not list is a year the menu should not offer. Falls back to
     ///     the year on screen when the index came back empty, so the dropdown is never a dead panel.
     /// </remarks>
-    private void FillYearMenu()
+    private List<(string Label, bool Selected, Action Act)> BuildYearMenu()
     {
         var years = Vm.SeasonYears
             .Select(y => int.TryParse(y, out var parsed) ? parsed : 0)
@@ -824,12 +881,14 @@ public partial class AnimeListPage
         if (years.Count == 0)
             years.Add(_shownYear);
 
+        var rows = new List<(string, bool, Action)>();
         foreach (var year in years)
         {
             var picked = year;
-            AddDropdownRow(picked.ToString(), picked == _shownYear,
-                () => OnYearRowTapped(picked));
+            rows.Add((picked.ToString(), picked == _shownYear,
+                () => OnYearRowTapped(picked)));
         }
+        return rows;
     }
 
     private async void OnYearRowTapped(int year)
@@ -856,12 +915,13 @@ public partial class AnimeListPage
     }
 
     /// <summary>
-    ///     The status picker, as a panel under the bar instead of a native action sheet. The sheet
-    ///     was the last thing here still looking like the old app, and it also meant the choice could
-    ///     not show which one was active until it was dismissed.
+    ///     The status picker rows, shown through the app's usual popup
+    ///     (OptionsSheetHost) like every other choice in the app; the chosen
+    ///     status carries the ✓ mark.
     /// </summary>
-    private void FillStatusMenu(int mode)
+    private List<(string Label, bool Selected, Action Act)> BuildStatusMenu(int mode)
     {
+        var rows = new List<(string, bool, Action)>();
         try
         {
             var byGenre = mode == (int)AnimeListWorkModes.AnimeByGenre;
@@ -871,9 +931,9 @@ public partial class AnimeListPage
             {
                 // The panel names exactly one genre or studio and the chevron that used to list
                 // every other one is hidden, so the only row left is the way back.
-                AddDropdownRow("Back to my list", _lastStatus == DefaultStatusIndex,
-                    () => { _ = LoadPanelAsync((int)AnimeListWorkModes.Anime, null); });
-                return;
+                rows.Add(("Back to my list", _lastStatus == DefaultStatusIndex,
+                    () => { _ = LoadPanelAsync((int)AnimeListWorkModes.Anime, null); }));
+                return rows;
             }
 
             var manga = mode == (int)AnimeListWorkModes.Manga;
@@ -882,61 +942,15 @@ public partial class AnimeListPage
             {
                 var selected = tab.StatusSelectorIndex == _lastStatus;
                 var selectorIndex = tab.StatusSelectorIndex;
-                AddDropdownRow(manga && tab.Label == "Watching" ? "Reading" : tab.Label, selected,
-                    () => OnStatusRowTapped(selectorIndex));
+                rows.Add((manga && tab.Label == "Watching" ? "Reading" : tab.Label, selected,
+                    () => OnStatusRowTapped(selectorIndex)));
             }
         }
         catch (Exception ex)
         {
             AppLog.Warn("AnimeList", "MALPLUS status dropdown build failed: " + ex.Message);
         }
-    }
-
-    /// <summary>
-    ///     One dropdown row.
-    ///     <para>
-    ///     A Grid carrying only a TapGestureRecognizer is not hit tested on Android unless it has a
-    ///     real background, so the row is painted in the panel's own colour: invisible against it,
-    ///     but tappable. A Button cannot be used here because it cannot host content in this MAUI
-    ///     version.
-    ///     </para>
-    /// </summary>
-    private void AddDropdownRow(string label, bool selected, Action onTapped)
-    {
-        var sheetColor = Services.ThemeService.CurrentSheet;
-        var accent = Services.ThemeService.CurrentAccent;
-        var row = new Grid
-        {
-            BackgroundColor = sheetColor,
-            HeightRequest = 44,
-            Padding = new Thickness(14, 0, 16, 0),
-            ColumnDefinitions = new ColumnDefinitionCollection { new("*"), new("Auto") }
-        };
-        row.Add(new Label
-        {
-            Text = label,
-            FontFamily = "InterSemiBold",
-            FontSize = 15,
-            TextColor = selected ? accent : Colors.White,
-            VerticalOptions = LayoutOptions.Center
-        });
-        var check = new Image
-        {
-            Source = "icon_check",
-            WidthRequest = 18,
-            HeightRequest = 18,
-            IsVisible = selected,
-            // The row is the tap target, so the glyph must not take it.
-            InputTransparent = true,
-            VerticalOptions = LayoutOptions.Center,
-            HorizontalOptions = LayoutOptions.Center
-        };
-        Grid.SetColumn(check, 1);
-        row.Add(check);
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => onTapped();
-        row.GestureRecognizers.Add(tap);
-        StatusDropdownList.Add(row);
+        return rows;
     }
 
     /// <summary>
@@ -984,31 +998,13 @@ public partial class AnimeListPage
         try
         {
             // Bumping the generation is what abandons a menu that is still waiting on the seasons
-            // index: it compares against this on resume and drops out instead of filling a panel
-            // that has already been handed to something else.
+            // index: it compares against this on resume and drops out instead of answering a
+            // pick for a menu nobody is looking at any more. The sheet itself is modal, so
+            // there is no panel left to hide here.
             _menuGeneration++;
             _openMenu = ContextMenuKind.None;
-            if (MainThread.IsMainThread)
-            {
-                if (StatusDropdownOverlay != null)
-                    StatusDropdownOverlay.IsVisible = false;
-            }
-            else
-            {
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    if (StatusDropdownOverlay != null)
-                        StatusDropdownOverlay.IsVisible = false;
-                });
-            }
         }
         catch { }
-    }
-
-    private void OnStatusDropdownDismissed(object sender, TappedEventArgs e)
-    {
-        CloseStatusDropdown();
-        Unfocus();
     }
 
     private void OnStatusDropdownTapped(object sender, TappedEventArgs e)
@@ -1043,6 +1039,7 @@ public partial class AnimeListPage
             UpdateContextBars();
             var args = BuildArgs(_lastMode, statusSelectorIndex);
             await Vm.Init(args);
+            ScrollGridToFirstRow();
         }
         catch (Exception ex)
         {

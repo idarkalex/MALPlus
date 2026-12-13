@@ -74,6 +74,22 @@
                             <Label x:Name="EpStatsEmptyLabel" Text="No historical data recorded for this episode yet."
                                    FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF" IsVisible="False" />
 
+                            <!-- Featured Characters (episode-specific) -->
+                            <VerticalStackLayout x:Name="EpStatsCharactersSection" Spacing="6" IsVisible="False">
+                                <Label Text="Featured characters" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" />
+                                <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                                    <HorizontalStackLayout x:Name="EpStatsCharactersRow" Spacing="8" />
+                                </ScrollView>
+                            </VerticalStackLayout>
+
+                            <!-- Episode Staff (episode-specific) -->
+                            <VerticalStackLayout x:Name="EpStatsStaffSection" Spacing="5" IsVisible="False">
+                                <Label Text="Episode staff" FontFamily="InterSemiBold" FontSize="12"
+                                       TextColor="{StaticResource BrushText}" />
+                                <VerticalStackLayout x:Name="EpStatsStaffRows" Spacing="4" />
+                            </VerticalStackLayout>
+
                             <!-- Synopsis -->
                             <Label x:Name="EpStatsSynopsisLabel" FontFamily="Inter" FontSize="12" TextColor="#B0FFFFFF"
                                    MaxLines="4" LineBreakMode="TailTruncation" IsVisible="False" />

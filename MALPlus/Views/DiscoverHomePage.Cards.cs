@@ -63,8 +63,8 @@ public partial class DiscoverHomePage
 
     private List<DiscoverRailCardItem> BuildDiscoverRailItems(IReadOnlyList<DiscoveryItem> items)
     {
-        var posterHeight = AnimePosterGrid.DefaultCellHeight;
-        var cellWidth = Math.Round(posterHeight * AnimePosterGrid.PosterAspect);
+        var cellWidth = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
+        var posterHeight = cellWidth / AnimePosterGrid.PosterAspect;
         var cellHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
         var list = new List<DiscoverRailCardItem>(items.Count);
 
@@ -139,8 +139,8 @@ public partial class DiscoverHomePage
 
     private View BuildAppPosterCard(DiscoveryItem item)
     {
-        var posterHeight = AnimePosterGrid.DefaultCellHeight;
-        var cellWidth = Math.Round(posterHeight * AnimePosterGrid.PosterAspect);
+        var cellWidth = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
+        var posterHeight = cellWidth / AnimePosterGrid.PosterAspect;
         var cellHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
 
         var posterCard = new AnimePosterCard

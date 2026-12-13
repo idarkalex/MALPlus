@@ -12,6 +12,14 @@ public partial class App : Application
         CoreLog.InfoSink = AppLog.Info;
         StartupTrace.Mark("app-ctor-begin");
         InitializeComponent();
+#if WINDOWS
+        // Must complete before anything reads settings/the vault (theme,
+        // shell routing): a late migration raced the first-run login check,
+        // and a store polluted by the earlier string-typed replay crashes
+        // typed reads in this very constructor. The replay itself is typed
+        // (SetLegacyPreference), so running it here is safe.
+        MigrateLegacyUnpackagedDataIfPackaged();
+#endif
         MALPlus.XShared.ViewModels.SettingsViewModelBase.OnAmoledThemeChanged = () => ThemeService.ApplyTheme();
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.UiDispatcher = action => MainThread.BeginInvokeOnMainThread(action);
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.ImagePrewarmer = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync;
@@ -249,6 +257,56 @@ public partial class App : Application
         window.Deactivated += (_, _) => PersistWindowBounds();
         window.SizeChanged += (_, _) => SchedulePersistWindowBounds();
 
+        bool rootFocusHooked = false;
+
+        // Containers (root panel, Shell content presenter, page scrollers,
+        // tab strips, bordered blocks) draw a white system focus rectangle
+        // around their whole block when they receive focus (window
+        // activation, clicking empty page area, tabbing). Suppress it on
+        // those element types proactively (near the root) and whenever a
+        // large element takes focus; small leaf controls keep theirs.
+        static bool IsFocusVisualContainer(Microsoft.UI.Xaml.FrameworkElement fe) =>
+            fe is Microsoft.UI.Xaml.Controls.Panel or
+                 Microsoft.UI.Xaml.Controls.ContentPresenter or
+                 Microsoft.UI.Xaml.Controls.ScrollViewer or
+                 Microsoft.UI.Xaml.Controls.Border ||
+            (fe.ActualWidth > 400 && fe.ActualHeight > 200);
+
+        void SuppressContainerFocusVisuals(Microsoft.UI.Xaml.DependencyObject root)
+        {
+            var stack = new System.Collections.Generic.Stack<(Microsoft.UI.Xaml.DependencyObject Element, int Depth)>();
+            stack.Push((root, 0));
+            int visited = 0;
+            while (stack.Count > 0 && visited < 300)
+            {
+                var (element, depth) = stack.Pop();
+                visited++;
+                if (element is Microsoft.UI.Xaml.FrameworkElement fe &&
+                    fe.UseSystemFocusVisuals &&
+                    (element is Microsoft.UI.Xaml.Controls.Panel ||
+                     element is Microsoft.UI.Xaml.Controls.ContentPresenter ||
+                     element is Microsoft.UI.Xaml.Controls.ScrollViewer ||
+                     element is Microsoft.UI.Xaml.Controls.Border))
+                {
+                    fe.UseSystemFocusVisuals = false;
+                }
+                if (depth >= 10)
+                    continue;
+                int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(element);
+                for (int i = count - 1; i >= 0; i--)
+                {
+                    var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(element, i);
+                    if (child is Microsoft.UI.Xaml.Controls.Panel or
+                        Microsoft.UI.Xaml.Controls.ContentPresenter or
+                        Microsoft.UI.Xaml.Controls.ScrollViewer or
+                        Microsoft.UI.Xaml.Controls.Border)
+                    {
+                        stack.Push((child, depth + 1));
+                    }
+                }
+            }
+        }
+
         void ApplyNativeTitleBarColors()
         {
             try
@@ -265,12 +323,60 @@ public partial class App : Application
                     {
                         var bg = ThemeService.CurrentBackground;
                         rootPanel.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ToWinColor(bg));
+                        if (rootPanel.UseSystemFocusVisuals)
+                            rootPanel.UseSystemFocusVisuals = false;
                     }
                     else if (nativeWin.Content is Microsoft.UI.Xaml.Controls.Control rootControl)
                     {
                         var bg = ThemeService.CurrentBackground;
                         rootControl.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(ToWinColor(bg));
+                        if (rootControl.UseSystemFocusVisuals)
+                            rootControl.UseSystemFocusVisuals = false;
                     }
+
+                    // When the window activates with no focused descendant,
+                    // WinUI puts focus on a large container (the Shell
+                    // content presenter), which draws a white focus
+                    // rectangle around the whole content pane. Suppress the
+                    // system focus visual on any such focused container;
+                    // small leaf controls keep theirs.
+                    try
+                    {
+                        var xamlRoot = nativeWin.Content?.XamlRoot;
+                        if (xamlRoot != null &&
+                            Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xamlRoot) is Microsoft.UI.Xaml.FrameworkElement focused &&
+                            focused.UseSystemFocusVisuals &&
+                            IsFocusVisualContainer(focused))
+                        {
+                            focused.UseSystemFocusVisuals = false;
+                        }
+                    }
+                    catch { }
+
+                    if (nativeWin.Content is Microsoft.UI.Xaml.UIElement contentRoot)
+                    {
+                        SuppressContainerFocusVisuals(contentRoot);
+                        if (!rootFocusHooked)
+                        {
+                            rootFocusHooked = true;
+                            contentRoot.GotFocus += (_, _) =>
+                            {
+                                try
+                                {
+                                    var xr = contentRoot.XamlRoot;
+                                    if (xr != null &&
+                                        Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xr) is Microsoft.UI.Xaml.FrameworkElement focusedNow &&
+                                        focusedNow.UseSystemFocusVisuals &&
+                                        IsFocusVisualContainer(focusedNow))
+                                    {
+                                        focusedNow.UseSystemFocusVisuals = false;
+                                    }
+                                }
+                                catch { }
+                            };
+                        }
+                    }
+
                     var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(nativeWin);
                     var winId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
                     var appWin = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(winId);
@@ -295,18 +401,50 @@ public partial class App : Application
                         tb.ButtonPressedBackgroundColor = sheetUi;
                         tb.ButtonPressedForegroundColor = whiteUi;
                     }
+
+                    // The DWM frame border follows the OS theme, not ours:
+                    // on a light-mode system it draws a white line around the
+                    // window in windowed mode. Pin the frame to the palette
+                    // (immersive dark mode + explicit border color) instead.
+                    ApplyDwmWindowColors(hwnd);
                 }
             }
             catch { }
         }
 
         window.HandlerChanged += (_, _) => ApplyNativeTitleBarColors();
+        window.Activated += (_, _) => ApplyNativeTitleBarColors();
         ThemeService.ThemeChanged += () => MainThread.BeginInvokeOnMainThread(ApplyNativeTitleBarColors);
 #endif
         return window;
     }
 
 #if WINDOWS
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+    // DWMWA_USE_IMMERSIVE_DARK_MODE (20) + DWMWA_BORDER_COLOR (34): keeps the
+    // windowed frame/border on the palette instead of the OS light theme's
+    // white line. Border color is best-effort (unsupported before Win11
+    // 22H2 returns an error we ignore); dark mode alone already fixes most.
+    private static void ApplyDwmWindowColors(IntPtr hwnd)
+    {
+        try
+        {
+            var bg = ThemeService.CurrentBackground;
+            double luminance = 0.299 * bg.Red + 0.587 * bg.Green + 0.114 * bg.Blue;
+            int darkMode = luminance < 0.5 ? 1 : 0;
+            DwmSetWindowAttribute(hwnd, 20, ref darkMode, sizeof(int));
+
+            int r = (int)Math.Round(bg.Red * 255f);
+            int g = (int)Math.Round(bg.Green * 255f);
+            int b = (int)Math.Round(bg.Blue * 255f);
+            int borderColorRef = r | (g << 8) | (b << 16); // COLORREF 0x00BBGGRR
+            DwmSetWindowAttribute(hwnd, 34, ref borderColorRef, sizeof(int));
+        }
+        catch { }
+    }
+
     private static global::Windows.UI.Color ToWinColor(Color c) =>
         global::Windows.UI.Color.FromArgb(
             (byte)Math.Clamp((int)Math.Round(c.Alpha * 255f), 0, 255),
@@ -327,6 +465,183 @@ public partial class App : Application
         }
     }
 
+    private static bool IsOnboardingPending()
+        => !string.Equals(Settings.LastOnboardingVersion, Settings.CurrentOnboardingVersion, StringComparison.OrdinalIgnoreCase)
+           && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MALPLUS_SKIP_ONBOARDING"));
+
+    private bool _onboardingAfterLoginShown;
+
+    private void OnLoginSucceededForOnboarding()
+    {
+        if (_onboardingAfterLoginShown || !IsOnboardingPending())
+            return;
+        _onboardingAfterLoginShown = true;
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            try { await Views.WelcomeSetupPage.PresentAsync(); }
+            catch (Exception ex) { AppLog.Warn("App", "MALPLUS post-login onboarding failed: " + ex.Message); }
+        });
+    }
+
+#if WINDOWS
+    // First packaged (MSIX) launch after living under the unpackaged build:
+    // carry the previous install's data over so settings/login/caches stay
+    // where the user left them. The unpackaged app data directory is
+    // %LOCALAPPDATA%\<PublisherDisplayName from the template manifest>\
+    // com.idarkalex.malplus\Data (plus sibling Cache\ and Settings\).
+    // Best-effort and only while the packaged data directory has no vault
+    // yet, so it never overwrites live packaged data.
+    private static void MigrateLegacyUnpackagedDataIfPackaged()
+    {
+        try
+        {
+            _ = global::Windows.ApplicationModel.Package.Current; // throws when unpackaged
+        }
+        catch { return; }
+
+        try
+        {
+            var targetData = FileSystem.AppDataDirectory;
+            var vaultExists = File.Exists(Path.Combine(targetData, "vault_MALPlus.dat"));
+
+            // An earlier migration attempt replayed every legacy preference
+            // as a raw string; the packaged Essentials store is typed
+            // (LocalSettings objects), so typed reads then threw
+            // InvalidCastException and killed startup. Detect that state
+            // and repair it by replaying the legacy values with real types.
+            var prefsNeedRepair = false;
+            try { Preferences.Default.Get("HeroLayoutMigratedV083", false); }
+            catch (InvalidCastException) { prefsNeedRepair = true; }
+
+            if (vaultExists && !prefsNeedRepair)
+                return;
+
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string[] legacyRoots =
+            {
+                Path.Combine(localAppData, "User Name", "com.idarkalex.malplus"),
+                Path.Combine(localAppData, "com.idarkalex.malplus"),
+                Path.Combine(localAppData, "MALPlus"),
+            };
+            string legacyBase = null;
+            foreach (var root in legacyRoots)
+            {
+                var dataDir = Path.Combine(root, "Data");
+                if (Directory.Exists(dataDir) && Directory.EnumerateFileSystemEntries(dataDir).Any())
+                {
+                    legacyBase = root;
+                    break;
+                }
+            }
+            if (legacyBase == null)
+                return;
+
+            // Deliberately NOT copying the legacy image Cache tree: it is
+            // hundreds of MB of regenerable downloads, and copying it in the
+            // constructor delayed first frame by ~20s (during which startup
+            // routing had already decided the user was logged out).
+            var copied = 0;
+            if (!vaultExists)
+                copied = CopyTree(Path.Combine(legacyBase, "Data"), targetData, skipTopLevelDirs: new[] { "logs" });
+
+            // Essentials Preferences (settings + vault key) live in the legacy
+            // Settings\preferences.dat as a JSON bag; replay it through the
+            // packaged Preferences store so settings and the vault decrypt
+            // key carry over. Without the key the copied vault file is useless.
+            try
+            {
+                var prefsPath = Path.Combine(legacyBase, "Settings", "preferences.dat");
+                if (File.Exists(prefsPath))
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(prefsPath));
+                    if (doc.RootElement.TryGetProperty("", out var bag) && bag.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    {
+                        foreach (var entry in bag.EnumerateObject())
+                        {
+                            if (entry.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                                SetLegacyPreference(entry.Name, entry.Value.GetString());
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("App", "MALPLUS legacy preferences migration failed: " + ex.Message);
+            }
+
+            AppLog.Info("App", $"MALPLUS migrated {copied} files from legacy unpackaged install ({legacyBase}); preferences repaired={prefsNeedRepair}");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("App", "MALPLUS legacy data migration failed: " + ex.Message);
+        }
+    }
+
+    // Legacy values come in two shapes: MauiApplicationDataService keys
+    // carry a "typecode:payload" prefix and are ALWAYS read back as strings
+    // by that service in both stores, so they must be replayed verbatim as
+    // strings. Direct Essentials keys (written with Preferences.Default.Set
+    // from app code) have no prefix and are read back with typed getters;
+    // those must be replayed as their real CLR types or the typed reads
+    // throw InvalidCastException ("Unable to cast String to Boolean").
+    private static void SetLegacyPreference(string key, string raw)
+    {
+        var sep = raw.IndexOf(':');
+        var hasTypePrefix = sep > 0 && int.TryParse(raw.Substring(0, sep), out var code)
+                            && Enum.IsDefined(typeof(TypeCode), code);
+        if (!hasTypePrefix)
+        {
+            switch (key)
+            {
+                case "HeroLayoutMigratedV083":
+                case "WinWindowMaximized":
+                    Preferences.Default.Set(key, bool.TryParse(raw, out var b) && b);
+                    return;
+                case "WinWindowWidth":
+                case "WinWindowHeight":
+                    Preferences.Default.Set(key,
+                        double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0d);
+                    return;
+                case "WinWindowX":
+                case "WinWindowY":
+                    Preferences.Default.Set(key, int.TryParse(raw, out var i) ? i : 0);
+                    return;
+            }
+        }
+
+        Preferences.Default.Set(key, raw);
+    }
+
+    private static int CopyTree(string sourceDir, string targetDir, string[] skipTopLevelDirs)
+    {
+        var copied = 0;
+        if (!Directory.Exists(sourceDir))
+            return 0;
+        Directory.CreateDirectory(targetDir);
+        foreach (var file in Directory.EnumerateFiles(sourceDir))
+        {
+            try
+            {
+                var dest = Path.Combine(targetDir, Path.GetFileName(file));
+                if (!File.Exists(dest))
+                {
+                    File.Copy(file, dest, overwrite: false);
+                    copied++;
+                }
+            }
+            catch { }
+        }
+        foreach (var dir in Directory.EnumerateDirectories(sourceDir))
+        {
+            var name = Path.GetFileName(dir);
+            if (skipTopLevelDirs != null && skipTopLevelDirs.Contains(name))
+                continue;
+            copied += CopyTree(dir, Path.Combine(targetDir, name), skipTopLevelDirs: null);
+        }
+        return copied;
+    }
+#endif
+
     protected override void OnStart()
     {
 base.OnStart();
@@ -337,6 +652,8 @@ base.OnStart();
             AppLog.Info("Lifecycle", $"MAL+ v{AppInfo.VersionString} started on {DeviceInfo.Manufacturer} {DeviceInfo.Model} ({DeviceInfo.Platform} {DeviceInfo.VersionString})");
         }
         catch { }
+
+        MALPlus.XShared.ViewModels.Main.LogInViewModel.LoginSucceeded += OnLoginSucceededForOnboarding;
 
         Task.Run(async () =>
         {
@@ -365,16 +682,12 @@ base.OnStart();
                                   " refresh=" + !string.IsNullOrEmpty(Settings.RefreshToken) +
                                   " vaultUser=" + (TryPeekVaultUser() ?? "<none>"));
 
-                if (!string.Equals(Settings.LastOnboardingVersion, Settings.CurrentOnboardingVersion, StringComparison.OrdinalIgnoreCase) &&
-                    string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MALPLUS_SKIP_ONBOARDING")))
-                {
-                    StartupTrace.Mark("welcome-setup-begin");
-                    await Views.WelcomeSetupPage.PresentAsync();
-                    StartupTrace.Mark("welcome-setup-done");
-                }
-
                 if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
                 {
+                    // Login comes first: an unauthenticated launch goes to the
+                    // login page; the pending first-run visual setup is then
+                    // presented after a successful sign-in (LoginSucceeded
+                    // hook in OnStart) or on a later authenticated launch.
                     await MainThread.InvokeOnMainThreadAsync(() =>
                     {
                         if (Shell.Current?.CurrentState?.Location?.OriginalString?.Contains("login") != true)
@@ -383,6 +696,13 @@ base.OnStart();
                 }
                 else
                 {
+                    if (IsOnboardingPending())
+                    {
+                        StartupTrace.Mark("welcome-setup-begin");
+                        await Views.WelcomeSetupPage.PresentAsync();
+                        StartupTrace.Mark("welcome-setup-done");
+                    }
+
                     // Apply DefaultMenuTab setting (anime/manga/discover) or test route
                     try
                     {
@@ -436,7 +756,8 @@ base.OnStart();
                 await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500);
                 await Task.Delay(2000);
                 await AppUpdateService.CheckStartupUpdateAsync();
-                await Services.GitHubStarService.MaybePromptOnStartupAsync();
+                if (!await AppUpdateService.MaybeShowWhatsNewAsync())
+                    await Services.GitHubStarService.MaybePromptOnStartupAsync();
             });
         });
     }

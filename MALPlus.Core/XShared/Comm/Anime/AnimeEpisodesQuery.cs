@@ -13,6 +13,7 @@ namespace MALPlus.XShared.Comm.Anime
     {
         private readonly Dictionary<int, (List<AnimeEpisode> data, DateTime fetchedAt, int lastPage)> _cache = new Dictionary<int, (List<AnimeEpisode>, DateTime, int)>();
         private readonly Dictionary<(int animeId, long episodeId), (List<AnimeEpisodeHistoryEntry> data, DateTime fetchedAt)> _historyCache = new Dictionary<(int, long), (List<AnimeEpisodeHistoryEntry>, DateTime)>();
+        private readonly Dictionary<(int animeId, long episodeId), (EpisodeCreditsResult data, DateTime fetchedAt)> _creditsCache = new Dictionary<(int, long), (EpisodeCreditsResult, DateTime)>();
         private static bool IsAiringForTtl(int animeId)
         {
             if (MALPlus.XShared.Utils.DataCache.TryRetrieveDataForId(animeId, out var vd) && !string.IsNullOrEmpty(vd.LastKnownStatus))
@@ -355,6 +356,150 @@ namespace MALPlus.XShared.Comm.Anime
             }
         }
 
+        /// <summary>
+        ///     Fetches episode-specific featured characters and staff credits from Tenrai
+        ///     via <c>/anime/{id}/episodes/{episode_id}?include=characters,staff</c>.
+        /// </summary>
+        public async Task<EpisodeCreditsResult> GetEpisodeCreditsAsync(
+            int animeId,
+            long episodeId,
+            CancellationToken cancellationToken = default)
+        {
+            if (animeId <= 0 || episodeId <= 0)
+                return new EpisodeCreditsResult();
+
+            var key = (animeId, episodeId);
+            if (_creditsCache.TryGetValue(key, out var cached) &&
+                DateTime.UtcNow - cached.fetchedAt < TimeSpan.FromDays(7))
+            {
+                return cached.data;
+            }
+
+            try
+            {
+                var data = await TenraiClient.GetDataAsync(
+                    $"anime/{animeId}/episodes/{episodeId}?include=characters,staff");
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var result = ParseEpisodeCredits(data);
+                _creditsCache[key] = (result, DateTime.UtcNow);
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return new EpisodeCreditsResult();
+            }
+        }
+
+        internal static EpisodeCreditsResult ParseEpisodeCredits(JsonElement data)
+        {
+            var result = new EpisodeCreditsResult();
+            if (data.ValueKind != JsonValueKind.Object)
+                return result;
+
+            if (data.TryGetProperty("characters", out var charsEl) && charsEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in charsEl.EnumerateArray())
+                {
+                    if (!entry.TryGetProperty("character", out var charObj) || charObj.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    var name = GetString(charObj, "name");
+                    if (string.IsNullOrWhiteSpace(name))
+                        continue;
+
+                    string vaName = null;
+                    if (entry.TryGetProperty("voice_actors", out var vasEl) && vasEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var va in vasEl.EnumerateArray())
+                        {
+                            var lang = GetString(va, "language");
+                            if (va.TryGetProperty("person", out var personObj) && personObj.ValueKind == JsonValueKind.Object)
+                            {
+                                var candidate = GetString(personObj, "name");
+                                if (string.Equals(lang, "Japanese", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    vaName = candidate;
+                                    break;
+                                }
+                                if (string.IsNullOrEmpty(vaName))
+                                    vaName = candidate;
+                            }
+                        }
+                    }
+
+                    result.Characters.Add(new EpisodeCharacterCredit
+                    {
+                        MalId = GetInt(charObj, "mal_id"),
+                        Name = name,
+                        ImageUrl = ExtractImageUrl(charObj),
+                        Role = GetString(entry, "role"),
+                        VoiceActorName = vaName
+                    });
+                }
+            }
+
+            if (data.TryGetProperty("staff", out var staffEl) && staffEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in staffEl.EnumerateArray())
+                {
+                    if (!entry.TryGetProperty("person", out var personObj) || personObj.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    var name = GetString(personObj, "name");
+                    if (string.IsNullOrWhiteSpace(name))
+                        continue;
+
+                    var positions = new List<string>();
+                    if (entry.TryGetProperty("positions", out var posEl) && posEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var pos in posEl.EnumerateArray())
+                        {
+                            if (pos.ValueKind == JsonValueKind.String)
+                            {
+                                var text = pos.GetString();
+                                if (!string.IsNullOrWhiteSpace(text))
+                                    positions.Add(text);
+                            }
+                        }
+                    }
+
+                    result.Staff.Add(new EpisodeStaffCredit
+                    {
+                        MalId = GetInt(personObj, "mal_id"),
+                        Name = name,
+                        ImageUrl = ExtractImageUrl(personObj),
+                        Positions = positions
+                    });
+                }
+            }
+
+            return result;
+        }
+
+        private static string ExtractImageUrl(JsonElement container)
+        {
+            if (!container.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Object)
+                return null;
+            if (images.TryGetProperty("webp", out var webp) && webp.ValueKind == JsonValueKind.Object)
+            {
+                var url = GetString(webp, "image_url");
+                if (!string.IsNullOrEmpty(url))
+                    return url;
+            }
+            if (images.TryGetProperty("jpg", out var jpg) && jpg.ValueKind == JsonValueKind.Object)
+            {
+                var url = GetString(jpg, "image_url");
+                if (!string.IsNullOrEmpty(url))
+                    return url;
+            }
+            return null;
+        }
+
         private static string GetString(JsonElement el, string prop) =>
             el.TryGetProperty(prop, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : "";
 
@@ -522,7 +667,7 @@ namespace MALPlus.XShared.Comm.Anime
                 .GroupBy(e => e.EpisodeId)
                 .ToDictionary(g => g.Key, g => g.First());
 
-            var minTailId = byNumber.Count > 0 ? byNumber.Keys.Min() : last.Number;
+            var minTailId = byNumber.Count > 0 ? byNumber.Keys.Min() : Math.Max(1, last.Number - 99);
             var now = DateTime.UtcNow;
             var merged = new List<AnimeEpisode>();
 

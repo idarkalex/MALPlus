@@ -65,7 +65,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 // with episodes left to watch is backlog, not news, and flagging those was what
                 // put a badge on every card.
                 var hasNewEpisode = !allWatched && airing != null && latestAired > d.MyEpisodes;
-                var airingToday = IsAiringOnLocalDay(airing, today);
+                var airingToday = CountsAsAiringToday(d.MalId, airing, today, d.MyEpisodes);
 
                 // Caught up but still releasing: tell the reader when the next one lands
                 // ("New EP in 4D") instead of leaving the card silent.
@@ -156,7 +156,8 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
                     continue;
-                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                if (!((d.MyStatus == AnimeStatus.Watching || d.IsRewatching) ||
+                    (Settings.CalendarIncludePlanned && d.MyStatus == AnimeStatus.PlanToWatch)))
                     continue;
                 ids.Add(d.MalId);
             }
@@ -194,7 +195,8 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
                     continue;
-                if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                if (!((d.MyStatus == AnimeStatus.Watching || d.IsRewatching) ||
+                    (Settings.CalendarIncludePlanned && d.MyStatus == AnimeStatus.PlanToWatch)))
                     continue;
                 ids.Add(d.MalId);
             }
@@ -260,6 +262,61 @@ namespace MALPlus.XShared.Comm.Discovery
             if (info?.NextAirUtc is not DateTime nextUtc)
                 return false;
             return CalendarTimeZone.ToZone(nextUtc, CalendarTimeZone.Resolved).Date == localDay.Date;
+        }
+
+        /// <summary>
+        ///     "Airing today" for the calendar bento / rail badge, in source order:
+        ///     <para>1. Tenrai's seasonal schedule (already loaded and cached by the airing
+        ///     provider) — its episode list includes episodes that aired earlier today,
+        ///     which AniList's <i>next</i> episode cannot see. When the feed knows the
+        ///     series, its answer is authoritative both ways (episode today or not).</para>
+        ///     <para>2. AniList's declared next episode falling today.</para>
+        ///     <para>3. Weekly inference (next minus seven days is today) only when the
+        ///     Tenrai feed has no entry for the series yet.</para>
+        ///     Counting only (2) undercounts badly: by the evening most of today's
+        ///     episodes have already aired, so their next episode is a week away —
+        ///     the bento showed 00/01 while four shows had aired that day.
+        /// </summary>
+        public static bool CountsAsAiringToday(int malId, LibraryAiringInfo info, DateTime todayLocal, int myEpisodes)
+        {
+            if (malId <= 0 || AiringOverrides.IsOverriddenAsNotAiring(malId))
+                return false;
+
+            var providerFound = false;
+            var providerHasEntry = false;
+            try
+            {
+                var provider = ResourceLocator.AiringInfoProvider;
+                if (provider != null)
+                    providerFound = provider.TryGetEpisodeOnLocalDay(malId, todayLocal, out _, out providerHasEntry);
+            }
+            catch { }
+
+            if (info?.NextAirUtc is not DateTime nextUtc)
+                return providerFound;
+
+            var nextLocal = CalendarTimeZone.ToZone(nextUtc, CalendarTimeZone.Resolved);
+            var prevLocal = CalendarTimeZone.ToZone(nextUtc.AddDays(-7), CalendarTimeZone.Resolved);
+
+            bool counted;
+            if (providerFound)
+            {
+                // Tenrai slot lands today. AniList guards the break week: with a
+                // declared next episode, today counts only when that next episode
+                // is today's slot (later today) or next week's same slot (today's
+                // already aired). A next episode two weeks out means the slot was
+                // skipped this week.
+                counted = nextLocal.Date == todayLocal.Date ||
+                          nextLocal.Date == todayLocal.Date.AddDays(7);
+            }
+            else
+            {
+                // No Tenrai episode/slot today (or no feed entry at all): AniList's
+                // declared date is the evidence — today itself, or the previous
+                // weekly episode having landed today.
+                counted = nextLocal.Date == todayLocal.Date || prevLocal.Date == todayLocal.Date;
+            }
+            return counted;
         }
     }
 }

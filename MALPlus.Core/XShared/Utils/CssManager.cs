@@ -39,6 +39,13 @@ namespace MALPlus.XShared.Utils
         public static string ThemeSheetHex { get; set; } = "#0A1F2E";
         public static string ThemeBorderHex { get; set; } = "#1E3A52";
         public static string ThemeAccentHex { get; set; } = "#0066FF";
+        // Text colours for HTML presentations (forum topics): primary is
+        // white in every palette, body is the chip text lightened toward
+        // white and secondary is the chip text itself. Synced from the
+        // active palette by ThemeService; defaults match Midnight Blue.
+        public static string ThemeTextHex { get; set; } = "#FFFFFF";
+        public static string ThemeBodyTextHex { get; set; } = "#D4E4F7";
+        public static string ThemeSecondaryHex { get; set; } = "#8FA8C0";
 
         protected abstract string AccentColour { get; }
         protected abstract string AccentColourLight { get; }

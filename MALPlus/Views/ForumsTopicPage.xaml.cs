@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Threading.Tasks;
 using MALPlus.XShared.NavArgs;
+using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Forums;
 using Microsoft.Maui.ApplicationModel;
@@ -98,9 +99,9 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
             "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
             "<base href=\"https://myanimelist.net/\"><style>" +
-            "html,body{margin:0;padding:0;background:transparent;color:#d4e4f7;}" +
+            $"html,body{{margin:0;padding:0;background:transparent;color:{CssManagerBase.ThemeBodyTextHex};}}" +
             "body{font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;word-wrap:break-word;}" +
-            ".message-content *{color:#d4e4f7 !important;}.message-content a{color:#4da3ff !important;}" +
+            $".message-content *{{color:{CssManagerBase.ThemeBodyTextHex} !important;}}.message-content a{{color:{CssManagerBase.ThemeAccentHex} !important;}}" +
             ".message-content img{max-width:100%;height:auto;}" +
             $".message-content blockquote{{border-left:3px solid {Services.ThemeService.CurrentAccent.ToArgbHex()};background:{bqBg};margin:8px 0;padding:6px 10px;}}" +
             ".message-content blockquote *{color:#b9cde0 !important;}" +
@@ -476,21 +477,18 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         if (ReplyOverlayEditor == null || Vm == null)
             return;
         var html = MALPlus.BBCode.BBCode.ToHtml(ReplyOverlayEditor.Text ?? string.Empty);
-        var body =
-            "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            "<base href=\"https://myanimelist.net/\"><style>" +
-            "html,body{margin:0;padding:0;background:transparent;color:#d4e4f7;}" +
-            "body{font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;word-wrap:break-word;}" +
-            ".message-content *{color:#d4e4f7 !important;}.message-content a{color:#4da3ff !important;}" +
-            ".message-content img{max-width:100%;height:auto;}" +
-            $".message-content blockquote{{border-left:3px solid {Services.ThemeService.CurrentAccent.ToArgbHex()};background:{Services.ThemeService.CurrentSunkenBg.ToArgbHex()};margin:8px 0;padding:6px 10px;}}" +
-            ".message-content p{margin:0 0 6px;}.message-content p:last-child{margin-bottom:0;}" +
-            "</style></head><body><div class=\"message-content\">" + html + "</div></body></html>";
+        // Same stylesheet + message-card markup as the topic view, so the
+        // preview is literally how the post will look once posted.
+        var (authorName, authorAvatar) = PreviewAuthor();
+        var nextNumber = (Vm.CurrentTopicData?.Messages?.Count ?? 0) + 1;
+        var body = MALPlus.XShared.Comm.MagicalRawQueries.Forums.ForumTopicQueries.BuildPostPreviewHtml(html, authorName, authorAvatar, nextNumber);
         try
         {
             if (ReplyOverlayPreview.Handler?.PlatformView is global::Android.Webkit.WebView native)
-                native.LoadDataWithBaseURL("https://myanimelist.net", html, "text/html", "UTF-8", null);
+                // Load the wrapped document, not the raw fragment: the fragment
+                // alone rendered default-black text (invisible on the themed
+                // WebView background this preview now sits on).
+                native.LoadDataWithBaseURL("https://myanimelist.net", body, "text/html", "UTF-8", null);
             else
                 ReplyOverlayPreview.Source = new HtmlWebViewSource { Html = body };
         }
@@ -499,6 +497,46 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
             AppLog.Warn("ForumsTopic", "MALPLUS reply preview failed: " + ex.GetType().Name);
         }
         ReplyOverlayPreview.IsVisible = true;
+        MeasurePreviewHeight(ReplyOverlayPreview);
+    }
+
+    private (string Name, string AvatarUrl) PreviewAuthor()
+    {
+        var name = Credentials.UserName;
+        string avatar = null;
+        try
+        {
+            var user = ViewModelLocator.ProfilePage?.CurrentData?.User;
+            if (user != null && !string.IsNullOrWhiteSpace(user.ImgUrl) &&
+                string.Equals(user.Name, name, StringComparison.OrdinalIgnoreCase))
+                avatar = user.ImgUrl;
+        }
+        catch { }
+        return (name, avatar);
+    }
+
+    // Resize the preview WebView to its content (measured twice so images
+    // that load late are counted), instead of a fixed box with a void below.
+    private async void MeasurePreviewHeight(WebView webView)
+    {
+        if (webView == null)
+            return;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                var result = await webView.EvaluateJavaScriptAsync(
+                    "Math.max(document.body?document.body.scrollHeight:0,document.documentElement?document.documentElement.scrollHeight:0)");
+                var cleaned = result?.Trim().Trim('"');
+                if (double.TryParse(cleaned, NumberStyles.Number, CultureInfo.InvariantCulture, out var height) && height > 0)
+                {
+                    var clamped = Math.Clamp(height, 72, 520);
+                    MainThread.BeginInvokeOnMainThread(() => webView.HeightRequest = clamped);
+                }
+            }
+            catch { }
+            await Task.Delay(attempt == 0 ? 400 : 800);
+        }
     }
 
     private async void OnSendReplyOverlayTapped(object sender, EventArgs e)

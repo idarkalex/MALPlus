@@ -178,7 +178,13 @@ namespace MALPlus.XShared.Comm.Anime
             // up whatever changed. The file has a fourteen day life; a mirror of it has to carry the
             // same one or it is quietly a different policy.
             var key = _isManga ? MangaKey() : AnimeKey();
-            if (!force && TryGetFresh(key, out var remembered))
+            // The cache is cumulative but keyed without the page: serving it
+            // for a deeper page than it covers returned page one's rows
+            // forever, so filtered tops stopped at twenty five entries and
+            // LoadMore kept re-asking for the same first page. Only serve
+            // the cache once it already covers the requested page.
+            var needed = (_page + 1) * ItemsPerPage;
+            if (!force && TryGetFresh(key, out var remembered) && remembered.Count >= needed)
                 return remembered;
 
             // A range is the opposite case from the filtered tabs below. The file cache is consulted
@@ -222,16 +228,25 @@ namespace MALPlus.XShared.Comm.Anime
                 : _isManga
                     ? (await DataCache.RetrieveTopMangaData(_mangaType) ?? new List<TopAnimeData>())
                     : (await DataCache.RetrieveTopAnimeData(_type) ?? new List<TopAnimeData>());
-            if (output.Count > 0)
+            if (output.Count >= needed)
             {
                 Remember(key, output);
                 return output;
             }
+            if (output.Count > 0)
+            {
+                // Seed the in-memory merge base so the fetch below prepends
+                // these rows instead of replacing the list with one page.
+                Remember(key, output);
+                output = new List<TopAnimeData>();
+            }
 
             output = await FetchFromTenraiAsync();
+            CoreLog.Info("TopQuery", $"get-top manga={_isManga} type={(_isManga ? _mangaType.ToString() : _type.ToString())} page={_page} force={force} range={_rangeIndex} fetched={(output?.Count ?? -1)} needed={needed}");
             if (output != null && output.Count > 0)
             {
-                MergeWithPreviousPage(output);
+                await MergeWithPreviousPageAsync(output);
+                CoreLog.Info("TopQuery", $"get-top merged count={output.Count} page={_page}");
                 // Awaited: these used to be fire and forget, so switching subcategory quickly could let
                 // the previous list's write land last and overwrite this one's file with the wrong rows.
                 // That is the "Top anime shows the wrong list" report.
@@ -513,14 +528,25 @@ namespace MALPlus.XShared.Comm.Anime
             }
         }
 
-        private void MergeWithPreviousPage(List<TopAnimeData> output)
+        private async Task MergeWithPreviousPageAsync(List<TopAnimeData> output)
         {
             if (_page == 0)
                 return;
             // Same reason as the other merge: an absent key was never an error, it is just a first
             // page asked for on its own, and treating it as one threw out the whole list.
+            // After a restart the in-memory copy is gone but the file cache still holds the
+            // earlier pages; seed from it, otherwise a deeper page replaces the list with
+            // only itself (ranks starting at 26, earlier rows gone).
             if (!TryGetFresh(_isManga ? MangaKey() : AnimeKey(), out var previous) ||
-                previous == null || previous.Count == 0 || output == null)
+                previous == null || previous.Count == 0)
+            {
+                previous = _isManga
+                    ? await DataCache.RetrieveTopMangaData(_mangaType)
+                    : await DataCache.RetrieveTopAnimeData(_type);
+                if (previous != null && previous.Count > 0)
+                    Remember(_isManga ? MangaKey() : AnimeKey(), previous);
+            }
+            if (previous == null || previous.Count == 0 || output == null)
                 return;
             output.InsertRange(0, previous);
             var deduped = output

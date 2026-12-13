@@ -7,7 +7,7 @@ namespace MALPlus.Controls;
 public partial class OptionsSheet
 {
     private void Present(string title, string subtitle, IEnumerable<OptionsSheetItem> items, bool compact,
-        Action onBack, bool withClose = false)
+        Action onBack, bool withClose = false, int columns = 1)
     {
         try
         {
@@ -18,6 +18,8 @@ public partial class OptionsSheet
                 // below never reset it, so opening a prompt and then the overflow left the full sheet
                 // wearing the card's padding.
                 ApplyCompactShape();
+                if (columns > 1)
+                    Panel.WidthRequest = 356;
                 Handle.IsVisible = false;
             }
             else
@@ -84,11 +86,42 @@ public partial class OptionsSheet
 
             ItemsHost.Clear();
 
-            foreach (var item in items ?? Enumerable.Empty<OptionsSheetItem>())
+            var itemList = items as IList<OptionsSheetItem> ?? (items?.ToList() ?? new List<OptionsSheetItem>());
+            if (columns > 1)
             {
-                var row = BuildRow(item);
-                if (row != null)
-                    ItemsHost.Add(row);
+                var grid = new Grid
+                {
+                    ColumnSpacing = 8,
+                    RowSpacing = 8,
+                    Margin = new Thickness(0, 2, 0, 4)
+                };
+                for (int c = 0; c < columns; c++)
+                    grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+                int totalRows = (itemList.Count + columns - 1) / columns;
+                for (int r = 0; r < totalRows; r++)
+                    grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+                for (int i = 0; i < itemList.Count; i++)
+                {
+                    var tile = BuildGridTile(itemList[i]);
+                    if (tile != null)
+                    {
+                        Grid.SetRow(tile, i / columns);
+                        Grid.SetColumn(tile, i % columns);
+                        grid.Add(tile);
+                    }
+                }
+                ItemsHost.Add(grid);
+            }
+            else
+            {
+                foreach (var item in itemList)
+                {
+                    var row = BuildRow(item);
+                    if (row != null)
+                        ItemsHost.Add(row);
+                }
             }
 
             IsVisible = true;
@@ -110,6 +143,90 @@ public partial class OptionsSheet
     /// <summary>
     ///     One row.
     /// </summary>
+    private View BuildGridTile(OptionsSheetItem item)
+    {
+        var isSelected = item.Value == "✓";
+        var border = new Border
+        {
+            BackgroundColor = isSelected ? ThemeService.CurrentAccentSoft : ThemeService.CurrentSunkenBg,
+            Stroke = new SolidColorBrush(isSelected ? ThemeService.CurrentAccent : _colorBorder),
+            StrokeThickness = isSelected ? 1.5 : 1,
+            StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(12) },
+            Padding = new Thickness(10, 9),
+            HeightRequest = 42
+        };
+
+        var grid = new Grid
+        {
+            ColumnSpacing = 6,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition(GridLength.Star),
+                new ColumnDefinition(GridLength.Auto)
+            }
+        };
+
+        var label = new Label
+        {
+            Text = item.Label ?? string.Empty,
+            FontFamily = isSelected ? "InterBold" : "InterSemiBold",
+            FontSize = 12.5,
+            TextColor = Colors.White,
+            MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation,
+            VerticalOptions = LayoutOptions.Center,
+            InputTransparent = true
+        };
+        Grid.SetColumn(label, 0);
+        grid.Add(label);
+
+        if (item.SwatchPrimary != null || item.SwatchSecondary != null)
+        {
+            var swatches = new HorizontalStackLayout
+            {
+                Spacing = 4,
+                VerticalOptions = LayoutOptions.Center,
+                InputTransparent = true
+            };
+            if (item.SwatchPrimary != null)
+            {
+                swatches.Add(new Border
+                {
+                    WidthRequest = 13,
+                    HeightRequest = 13,
+                    StrokeShape = new RoundRectangle { CornerRadius = 6.5 },
+                    BackgroundColor = item.SwatchPrimary,
+                    Stroke = new SolidColorBrush(Color.FromArgb("#40FFFFFF")),
+                    StrokeThickness = 1,
+                    Padding = new Thickness(0),
+                    VerticalOptions = LayoutOptions.Center
+                });
+            }
+            if (item.SwatchSecondary != null)
+            {
+                swatches.Add(new Border
+                {
+                    WidthRequest = 13,
+                    HeightRequest = 13,
+                    StrokeShape = new RoundRectangle { CornerRadius = 6.5 },
+                    BackgroundColor = item.SwatchSecondary,
+                    Stroke = new SolidColorBrush(Color.FromArgb("#40FFFFFF")),
+                    StrokeThickness = 1,
+                    Padding = new Thickness(0),
+                    VerticalOptions = LayoutOptions.Center
+                });
+            }
+            Grid.SetColumn(swatches, 1);
+            grid.Add(swatches);
+        }
+
+        border.Content = grid;
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => Choose(item);
+        border.GestureRecognizers.Add(tap);
+        return border;
+    }
+
     private View BuildRow(OptionsSheetItem item)
     {
         if (item.SecondaryItem != null)

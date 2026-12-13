@@ -363,6 +363,15 @@ public partial class AnimeDetailsPage
         return true;
     }
 
+    private static DateTime ParseEditableDate(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && value != "Not set" &&
+            DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed))
+            return parsed.Date;
+        return DateTime.Today;
+    }
+
     private bool OpenStartDateSubmenu(MALPlus.Controls.OptionsSheet sheet,
         MALPlus.XShared.ViewModels.Details.AnimeDetailsPageViewModel vm)
     {
@@ -373,24 +382,12 @@ public partial class AnimeDetailsPage
                 vm.StartDateTimeOffset = DateTimeOffset.Now;
                 sheet.Dismiss();
             }),
-            new("Custom date (YYYY-MM-DD)", "icon_history", action: () =>
+            new("Custom date…", "icon_history", action: () =>
             {
-                sheet.OpenPrompt(vm.AnimeMode ? "Start date" : "Start reading date", "Enter date as YYYY-MM-DD",
-                    vm.MyStartDate != "Not set" ? vm.MyStartDate : DateTime.Now.ToString("yyyy-MM-dd"),
-                    "YYYY-MM-DD", 10, false,
-                    value =>
-                    {
-                        if (DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dto))
-                        {
-                            vm.StartDateTimeOffset = dto;
-                        }
-                        else
-                        {
-                            MALPlus.XShared.ViewModels.ResourceLocator.SnackbarProvider.ShowText("Invalid date format. Use YYYY-MM-DD.");
-                        }
-                    },
-                    onCancel: () => OnShowMoreRequested(),
-                    keyboard: Keyboard.Numeric);
+                sheet.OpenDatePicker(vm.AnimeMode ? "Start date" : "Start reading date", "Pick a date",
+                    ParseEditableDate(vm.MyStartDate),
+                    picked => vm.StartDateTimeOffset = new DateTimeOffset(picked),
+                    onCancel: () => OnShowMoreRequested());
             })
         };
 
@@ -419,24 +416,12 @@ public partial class AnimeDetailsPage
                 vm.EndDateTimeOffset = DateTimeOffset.Now;
                 sheet.Dismiss();
             }),
-            new("Custom date (YYYY-MM-DD)", "icon_history", action: () =>
+            new("Custom date…", "icon_history", action: () =>
             {
-                sheet.OpenPrompt(vm.AnimeMode ? "Finish date" : "Finish reading date", "Enter date as YYYY-MM-DD",
-                    vm.MyEndDate != "Not set" ? vm.MyEndDate : DateTime.Now.ToString("yyyy-MM-dd"),
-                    "YYYY-MM-DD", 10, false,
-                    value =>
-                    {
-                        if (DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dto))
-                        {
-                            vm.EndDateTimeOffset = dto;
-                        }
-                        else
-                        {
-                            MALPlus.XShared.ViewModels.ResourceLocator.SnackbarProvider.ShowText("Invalid date format. Use YYYY-MM-DD.");
-                        }
-                    },
-                    onCancel: () => OnShowMoreRequested(),
-                    keyboard: Keyboard.Numeric);
+                sheet.OpenDatePicker(vm.AnimeMode ? "Finish date" : "Finish reading date", "Pick a date",
+                    ParseEditableDate(vm.MyEndDate),
+                    picked => vm.EndDateTimeOffset = new DateTimeOffset(picked),
+                    onCancel: () => OnShowMoreRequested());
             })
         };
 

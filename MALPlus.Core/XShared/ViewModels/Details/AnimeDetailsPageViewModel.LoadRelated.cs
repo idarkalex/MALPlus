@@ -238,22 +238,101 @@ namespace MALPlus.XShared.ViewModels.Details
             }
         }
 
-        public async Task LoadCharacters(bool force = false)
+        private bool _loadedFullCharacters;
+        private bool _loadedFullStaff;
+
+        public bool ShowAllCharactersButtonVisible => _loadedCharacters && !_loadedFullCharacters && !LoadingCharactersVisibility;
+        public bool ShowAllStaffButtonVisible => AnimeMode && _loadedCharacters && !_loadedFullStaff && !LoadingCharactersVisibility;
+
+        public async Task LoadFullCharactersAsync()
         {
-            bool alreadyLoaded = AnimeMode
-                ? (_loadedCharacters && !force && MalId > 0 && AnimeStaffData != null)
-                : (_loadedCharacters && !force && MalId > 0 && MangaCharacterData != null);
-            if (alreadyLoaded)
+            if (_loadedFullCharacters || MalId <= 0)
                 return;
 
             try
             {
-                LoadingCharactersVisibility = true;
-                LoadCharactersButtonVisibility = false;
+                if (AnimeMode)
+                {
+                    var full = await new AnimeCharactersStaffQuery(MalId, true).GetCharStaffData(force: false, minFavorites: null, relevantOnly: false);
+                    if (full?.AnimeCharacterPairs == null || full.AnimeCharacterPairs.Count == 0)
+                        return;
+
+                    var currentStaff = AnimeStaffData?.AnimeStaff;
+                    var mapped = await Task.Run(() => new AnimeStaffDataViewModels(full));
+                    if (currentStaff != null)
+                        mapped.AnimeStaff = currentStaff;
+                    AnimeStaffData = mapped;
+                }
+                else
+                {
+                    var full = await new AnimeCharactersStaffQuery(MalId, false).GetMangaCharStaffData(force: false, minFavorites: null, relevantOnly: false);
+                    if (full?.AnimeCharacterPairs == null || full.AnimeCharacterPairs.Count == 0)
+                        return;
+
+                    MangaCharacterData = await Task.Run(() =>
+                        full.AnimeCharacterPairs.Select(p => new FavouriteViewModel(p.AnimeCharacter)).ToList());
+                }
+
+                _loadedFullCharacters = true;
+                RefreshShowAllButtons();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public void RefreshShowAllButtons()
+        {
+            RaisePropertyChanged(() => ShowAllCharactersButtonVisible);
+            RaisePropertyChanged(() => ShowAllStaffButtonVisible);
+        }
+
+        public async Task LoadFullStaffAsync()
+        {
+            if (_loadedFullStaff || !AnimeMode || MalId <= 0)
+                return;
+
+            try
+            {
+                var full = await new AnimeCharactersStaffQuery(MalId, true).GetCharStaffData(force: false, minFavorites: null, relevantOnly: false);
+                if (full?.AnimeStaff == null || full.AnimeStaff.Count == 0)
+                    return;
+
+                var currentPairs = AnimeStaffData?.AnimeCharacterPairs;
+                var mapped = await Task.Run(() => new AnimeStaffDataViewModels(full));
+                if (currentPairs != null)
+                    mapped.AnimeCharacterPairs = currentPairs;
+                AnimeStaffData = mapped;
+                _loadedFullStaff = true;
+                RefreshShowAllButtons();
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        public async Task LoadCharacters(bool force = false, bool relevantOnly = true)
+        {
+            bool alreadyLoaded = AnimeMode
+                ? (_loadedCharacters && !force && MalId > 0 && AnimeStaffData != null && (relevantOnly || _loadedFullCharacters))
+                : (_loadedCharacters && !force && MalId > 0 && MangaCharacterData != null && (relevantOnly || _loadedFullCharacters));
+            if (alreadyLoaded)
+                return;
+
+            var isExpanding = _loadedCharacters && !relevantOnly && !force;
+            try
+            {
+                if (!isExpanding)
+                {
+                    LoadingCharactersVisibility = true;
+                    LoadCharactersButtonVisibility = false;
+                }
+                RaisePropertyChanged(() => ShowAllCharactersButtonVisible);
+                int? minFavorites = relevantOnly ? 1 : null;
 
                 if (AnimeMode)
                 {
-                    var data = await new AnimeCharactersStaffQuery(MalId, AnimeMode).GetCharStaffData(force);
+                    var data = await new AnimeCharactersStaffQuery(MalId, AnimeMode).GetCharStaffData(force, minFavorites, relevantOnly);
                     if (data == null)
                     {
                         return;
@@ -264,13 +343,17 @@ namespace MALPlus.XShared.ViewModels.Details
                     AnimeStaffData = await Task.Run(() => new AnimeStaffDataViewModels(data));
                     MangaCharacterData = null;
                     _loadedCharacters = true;
+                    _loadedFullCharacters = !relevantOnly;
+                    _loadedFullStaff = !relevantOnly;
+                    RaisePropertyChanged(() => ShowAllCharactersButtonVisible);
+                    RaisePropertyChanged(() => ShowAllStaffButtonVisible);
                     var pairCount = AnimeStaffData?.AnimeCharacterPairs?.Count ?? 0;
                     var staffCount = AnimeStaffData?.AnimeStaff?.Count ?? 0;
                     CharactersGridVisibility = true;
                 }
                 else
                 {
-                    var data = await new AnimeCharactersStaffQuery(MalId, AnimeMode).GetMangaCharStaffData(force);
+                    var data = await new AnimeCharactersStaffQuery(MalId, AnimeMode).GetMangaCharStaffData(force, minFavorites, relevantOnly);
                     if (data == null)
                     {
                         return;
@@ -280,6 +363,10 @@ namespace MALPlus.XShared.ViewModels.Details
                         mangaPairs.Select(p => new FavouriteViewModel(p.AnimeCharacter)).ToList());
                     AnimeStaffData = null;
                     _loadedCharacters = true;
+                    _loadedFullCharacters = !relevantOnly;
+                    _loadedFullStaff = !relevantOnly;
+                    RaisePropertyChanged(() => ShowAllCharactersButtonVisible);
+                    RaisePropertyChanged(() => ShowAllStaffButtonVisible);
                     MangaCharacterGridVisibility = true;
                 }
             }
@@ -290,6 +377,7 @@ namespace MALPlus.XShared.ViewModels.Details
             {
                 LoadingCharactersVisibility = false;
                 LoadCharactersButtonVisibility = false;
+                RefreshShowAllButtons();
             }
         }
 

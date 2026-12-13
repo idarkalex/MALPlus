@@ -4,10 +4,11 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="MALPlus.Controls.ImageViewerOverlay"
+             SafeAreaEdges="None"
              IsVisible="False">
-    <Grid x:Name="Root" IsVisible="False" InputTransparent="False">
+    <Grid x:Name="Root" IsVisible="False" InputTransparent="False" SafeAreaEdges="None">
         <!-- Scrim: tapping outside the popup card dismisses it -->
-        <Grid BackgroundColor="#A6000000" InputTransparent="False">
+        <Grid BackgroundColor="#A6000000" InputTransparent="False" SafeAreaEdges="None">
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer Tapped="OnCloseTapped" />
             </Grid.GestureRecognizers>

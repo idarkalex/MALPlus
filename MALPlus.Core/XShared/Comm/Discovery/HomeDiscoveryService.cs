@@ -248,10 +248,15 @@ namespace MALPlus.XShared.Comm.Discovery
                     if (persFresh)
                     {
                         var pick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
-                                   ?? cachedPers.Payload.ForYouItems[0];
-                        TryClaimShown(pick.Id);
-                        emittedDailyPick = true;
-                        await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
+                                   ?? (TodayPickCache.GetLockedPickIdForToday() > 0
+                                       ? null
+                                       : cachedPers.Payload.ForYouItems[0]);
+                        if (pick != null)
+                        {
+                            TryClaimShown(pick.Id);
+                            emittedDailyPick = true;
+                            await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
+                        }
                     }
                     else if (persStale)
                     {
@@ -464,8 +469,12 @@ namespace MALPlus.XShared.Comm.Discovery
                                 {
                                     if (ct.IsCancellationRequested || forYouReady == null || forYouReady.Count == 0)
                                         return;
-                                    var pick = TodayPickCache.Select(forYouReady) ?? forYouReady[0];
-                                    _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
+                                    var pick = TodayPickCache.Select(forYouReady)
+                                               ?? (TodayPickCache.GetLockedPickIdForToday() > 0
+                                                   ? null
+                                                   : forYouReady[0]);
+                                    if (pick != null)
+                                        _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
                                 }, ct).ConfigureAwait(false);
                             }
                             if (trendStale && !ct.IsCancellationRequested)
@@ -519,10 +528,16 @@ namespace MALPlus.XShared.Comm.Discovery
                                 return;
                             if (!emittedDailyPick)
                             {
-                                emittedDailyPick = true;
-                                var pick = TodayPickCache.Select(forYouReady) ?? forYouReady[0];
-                                TryClaimShown(pick.Id);
-                                _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
+                                var pick = TodayPickCache.Select(forYouReady)
+                                           ?? (TodayPickCache.GetLockedPickIdForToday() > 0
+                                               ? null
+                                               : forYouReady[0]);
+                                if (pick != null)
+                                {
+                                    emittedDailyPick = true;
+                                    TryClaimShown(pick.Id);
+                                    _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
+                                }
                             }
                             if (!emittedPickedForYou)
                             {

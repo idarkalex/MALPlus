@@ -52,8 +52,8 @@ public partial class AnimeDetailsPage
                 return;
             default: // FramedPoster
                 // Fit the entire poster inside the frame so tall covers are never cropped at the bottom.
-                height = 380;
-                width = Math.Min(340, height * aspect);
+                height = 400;
+                width = Math.Min(360, height * aspect);
                 imageAspect = Aspect.AspectFit;
                 break;
         }

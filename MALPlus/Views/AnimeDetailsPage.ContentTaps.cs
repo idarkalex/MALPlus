@@ -34,6 +34,13 @@ public partial class AnimeDetailsPage
         await Analytics.OpenAsync(episode, Vm.Id);
     }
 
+    private void OnEpisodeWatchedToggleTapped(object sender, TappedEventArgs e)
+    {
+        if (e.Parameter is not AnimeEpisode episode)
+            return;
+        Vm?.ToggleEpisodeWatched(episode);
+    }
+
     private void OnCloseEpisodeAnalyticsTapped(object sender, TappedEventArgs e) => Analytics.Close();
 
     /// <summary>

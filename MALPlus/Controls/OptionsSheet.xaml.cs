@@ -15,6 +15,8 @@ public partial class OptionsSheet : ContentView
     private static readonly Color _colorDestructive  = Color.FromArgb("#F87171");
     private static Color _colorMuted =>
         Application.Current?.Resources.TryGetValue("TabChipInactiveText", out var val) == true && val is Color c ? c : Color.FromArgb("#8FA8C0");
+    private static Color ResourceColor(string key, Color fallback) =>
+        Application.Current?.Resources.TryGetValue(key, out var res) == true && res is Color rc ? rc : fallback;
     private static readonly Color _colorBorder       = Color.FromArgb("#3DFFFFFF");
     private static readonly Color _colorBackChip     = Color.FromArgb("#1A94A3B8");
     private static readonly Color _colorNoteHint     = Color.FromArgb("#66FFFFFF");
@@ -93,7 +95,7 @@ public partial class OptionsSheet : ContentView
     ///     press does not need it: the entry is right there under the panel.
     /// </remarks>
 public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<OptionsSheetItem> items,
-        string cancelLabel = "Cancel")
+        string cancelLabel = "Cancel", int columns = 1)
     {
         // No Cancel row. This panel presents with a close button in its header, which is already the
         // way out, so the row underneath was a second control for the same thing on every card opened
@@ -102,7 +104,7 @@ public void OpenCompactWithSubtitle(string title, string subtitle, IEnumerable<O
         // cancelLabel is kept so the callers that still pass one keep compiling; it no longer draws
         // anything.
         Present(title, subtitle, items?.ToList() ?? new List<OptionsSheetItem>(),
-            compact: true, onBack: null, withClose: true);
+            compact: true, onBack: null, withClose: true, columns: columns);
     }
 
 

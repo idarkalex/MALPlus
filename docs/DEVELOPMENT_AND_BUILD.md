@@ -29,6 +29,9 @@ MAL+ is written in C# and XAML on top of **.NET 11** and **.NET MAUI (Multi-plat
 | **Language & Runtime** | C# 15 / .NET 11 | High-performance managed runtime |
 | **UI Framework** | .NET MAUI | Native Android & WinUI 3 views (`CollectionView`, `MainTabsPage`) |
 | **Media Engine** | WebView Player | Unified OP/ED playback via AnimeThemes & YouTube fallback |
+| **Graphics** | SkiaSharp | Hardware-accelerated rendering on Android & Windows |
+| **Metadata Providers** | Tenrai, MAL & AnimeThemes | Tenrai API (catalogue/episodes), MyAnimeList API (auth/library), AnimeThemes GraphQL |
+| **Storage & Cache** | Local JSON Caches | Private app storage with bounded TTL and stale-while-revalidate degradation |
 | **Architectural Pattern** | MVVM | `CommunityToolkit.Mvvm` + DI service locators |
 
 ---
@@ -81,7 +84,7 @@ You do **not** need Android Studio running in the background to build MAL+, but 
 
 ## 3. Connecting an Android Device (Recommended)
 
-Physical Android devices provide the truest representation of smooth 120Hz gesture navigation, swipe interactions, and ExoPlayer rendering.
+Physical Android devices provide the truest representation of smooth 120Hz gesture navigation, swipe interactions, and WebView OP/ED playback.
 
 ### Enable Developer Options on your phone:
 1. Go to **Settings > About Phone**.
@@ -135,7 +138,12 @@ dotnet build MALPlus/MALPlus.csproj -f net11.0-android37.0 -p:Configuration=Debu
 
 # Release APK (optimized with R8/linker):
 dotnet build MALPlus/MALPlus.csproj -f net11.0-android37.0 -p:Configuration=Release
+
+# Windows Desktop (Windows 10/11 x64):
+dotnet build MALPlus/MALPlus.csproj -f net11.0-windows10.0.19041.0 -p:Configuration=Release
 ```
+
+> **Note:** Keep builds incremental during development. Avoid `dotnet build -t:Rebuild`, which discards build caches.
 
 Once built, manually install the APK located at `MALPlus/bin/Debug/net11.0-android37.0/android-arm64/com.idarkalex.malplus-Signed.apk`:
 ```bash

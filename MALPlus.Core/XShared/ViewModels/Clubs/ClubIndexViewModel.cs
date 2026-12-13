@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -88,9 +89,55 @@ namespace MALPlus.XShared.ViewModels.Clubs
             get { return _myClubs; }
             set
             {
+                if (_myClubs != null)
+                    _myClubs.CollectionChanged -= OnMyClubsChanged;
                 _myClubs = value;
+                if (_myClubs != null)
+                    _myClubs.CollectionChanged += OnMyClubsChanged;
                 RaisePropertyChanged();
+                RefreshFilteredMyClubs();
             }
+        }
+
+        private void OnMyClubsChanged(object sender, NotifyCollectionChangedEventArgs e)
+            => RefreshFilteredMyClubs();
+
+        private string _myFilterText = string.Empty;
+
+        /// <summary>
+        ///     Local name filter for the My Clubs tab, same bar as the Search tab:
+        ///     filtering is client-side over the already-loaded joined clubs.
+        /// </summary>
+        public string MyFilterText
+        {
+            get { return _myFilterText; }
+            set
+            {
+                _myFilterText = value;
+                RaisePropertyChanged();
+                RefreshFilteredMyClubs();
+            }
+        }
+
+        public ObservableCollection<MalClubEntry> FilteredMyClubs { get; } =
+            new ObservableCollection<MalClubEntry>();
+
+        public string MyEmptyText => string.IsNullOrWhiteSpace(_myFilterText)
+            ? "No clubs joined"
+            : "No clubs match your filter";
+
+        private void RefreshFilteredMyClubs()
+        {
+            var filter = (_myFilterText ?? string.Empty).Trim();
+            var source = _myClubs ?? new ObservableCollection<MalClubEntry>();
+            var filtered = string.IsNullOrEmpty(filter)
+                ? source
+                : source.Where(c => (c.Name ?? string.Empty)
+                    .Contains(filter, StringComparison.OrdinalIgnoreCase));
+            FilteredMyClubs.Clear();
+            foreach (var entry in filtered)
+                FilteredMyClubs.Add(entry);
+            RaisePropertyChanged(nameof(MyEmptyText));
         }
 
 
@@ -103,6 +150,70 @@ namespace MALPlus.XShared.ViewModels.Clubs
                 _searchQuery = value;
                 RaisePropertyChanged();
             }
+        }
+
+        // Club searches keep their own recent-search history, separate from the
+        // main Search page's MALPlus_RecentSearches_v1: the club catalogue is a
+        // different corpus, so its suggestions must not share entries with it.
+        private const int ClubRecentSearchesMax = 5;
+        public ObservableCollection<string> ClubRecentSearches { get; } =
+            new ObservableCollection<string>();
+
+        public void PushClubRecentSearch(string query)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(query)) return;
+                var q = query.Trim();
+                ClubRecentSearches.Remove(q);
+                ClubRecentSearches.Insert(0, q);
+                while (ClubRecentSearches.Count > ClubRecentSearchesMax)
+                    ClubRecentSearches.RemoveAt(ClubRecentSearches.Count - 1);
+                PersistClubRecentSearches();
+            }
+            catch { }
+        }
+
+        private async void PersistClubRecentSearches()
+        {
+            try
+            {
+                var data = new MALPlus.Models.Models.Misc.RoamingData<List<string>>
+                {
+                    Data = new List<string>(ClubRecentSearches)
+                };
+                await ResourceLocator.DataCacheService.SaveDataRoaming(data, "MALPlus_ClubRecentSearches_v1");
+            }
+            catch { }
+        }
+
+        public async void LoadClubRecentSearches()
+        {
+            try
+            {
+                var data = await ResourceLocator.DataCacheService
+                    .RetrieveDataRoaming<MALPlus.Models.Models.Misc.RoamingData<List<string>>>("MALPlus_ClubRecentSearches_v1", -1);
+                if (data?.Data != null)
+                {
+                    ClubRecentSearches.Clear();
+                    foreach (var q in data.Data) ClubRecentSearches.Add(q);
+                    while (ClubRecentSearches.Count > ClubRecentSearchesMax)
+                        ClubRecentSearches.RemoveAt(ClubRecentSearches.Count - 1);
+                }
+            }
+            catch { }
+        }
+
+        public void RemoveClubRecentSearch(string query)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(query))
+                    return;
+                ClubRecentSearches.Remove(query.Trim());
+                PersistClubRecentSearches();
+            }
+            catch { }
         }
 
         public bool EmptyNoticeVisibility
@@ -222,6 +333,7 @@ namespace MALPlus.XShared.ViewModels.Clubs
                 // set to My the request went to clubs.php?action=myclubs, which
                 // ignores the query, so every search came back empty.
                 _queryType = MalClubQueries.QueryType.All;
+                PushClubRecentSearch(SearchQuery);
                 _lastQueryClubs = await MalClubQueries.GetClubs(MalClubQueries.QueryType.All, 0, SearchCategory, SearchQuery);
                 if (_lastQueryClubs != null)
                 {
@@ -305,9 +417,23 @@ namespace MALPlus.XShared.ViewModels.Clubs
             entry.JoinType = MalClubEntry.JoinAction.None;
         }));
 
+        private bool _clubActivityLoaded;
         private ICommand _loadClubActivityCommand;
+        // Entering the tab loads once; the command used to refetch the joined
+        // clubs plus five topic lists on every entry, flashing the full-page
+        // Loading overlay and discarding the list the user was reading.
+        // Pull-to-refresh goes through ReloadClubActivity instead.
         public ICommand LoadClubActivityCommand => _loadClubActivityCommand ?? (_loadClubActivityCommand = new RelayCommand(async () =>
         {
+            await LoadClubActivityAsync(false);
+        }));
+
+        public void ReloadClubActivity() => _ = LoadClubActivityAsync(true);
+
+        private async Task LoadClubActivityAsync(bool force)
+        {
+            if (_clubActivityLoaded && !force)
+                return;
             Loading = true;
             try
             {
@@ -315,16 +441,19 @@ namespace MALPlus.XShared.ViewModels.Clubs
                 var activity = new List<ClubActivityEntry>();
                 if (clubs != null)
                 {
-                    foreach (var club in clubs.Take(5)) // limit to first 5 clubs for performance
+                    // First 5 clubs, 3 topics each, fetched in parallel: the
+                    // sequential version paid five round trips one after another.
+                    var perClub = await Task.WhenAll(clubs.Take(5).Select(async club =>
                     {
+                        var entries = new List<ClubActivityEntry>();
                         try
                         {
                             var topics = await new ForumBoardTopicsQuery(club.Id, 1).GetTopicPosts(null, false);
                             if (topics?.ForumTopicEntries != null)
                             {
-                                foreach (var topic in topics.ForumTopicEntries.Take(3)) // 3 topics per club
+                                foreach (var topic in topics.ForumTopicEntries.Take(3))
                                 {
-                                    activity.Add(new ClubActivityEntry
+                                    entries.Add(new ClubActivityEntry
                                     {
                                         ClubName = club.Name,
                                         ClubImgUrl = club.ImgUrl,
@@ -337,15 +466,19 @@ namespace MALPlus.XShared.ViewModels.Clubs
                             }
                         }
                         catch { }
-                    }
+                        return entries;
+                    }));
+                    foreach (var entries in perClub)
+                        activity.AddRange(entries);
                 }
                 ClubActivity = activity;
+                _clubActivityLoaded = true;
             }
             finally
             {
                 Loading = false;
             }
-        }));
+        }
 
         // Stable instance: returning a fresh list from the getter handed the
         // CollectionView a different source on every read and its EmptyView never

@@ -67,7 +67,9 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autoprograms}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; No skipifsilent: in-app silent updates rely on this to relaunch the app
+; after the install step replaces it.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
 
 [Code]
 // Force-kill any background instance of MALPlus before extracting new files
@@ -133,7 +135,7 @@ begin
   if MsgBox('Do you also want to delete your saved login credentials, offline cache, and settings?' + #13#10 + #13#10 +
             '• Click Yes to completely wipe all user data, saved accounts, and cache.' + #13#10 +
             '• Click No to keep your login sessions and settings for future reinstalls.',
-            mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES then
+            mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
   begin
     CleanUserData := True;
   end;

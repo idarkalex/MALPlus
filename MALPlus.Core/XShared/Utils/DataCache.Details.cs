@@ -80,8 +80,9 @@ namespace MALPlus.XShared.Utils
         {
             try
             {
-                return await DataCacheService.RetrieveData<List<AnimeEpisode>>($"episodes_{id}.json", "AnimeDetails",
+                var data = await DataCacheService.RetrieveData<List<AnimeEpisode>>($"episodes_{id}.json", "AnimeDetails",
                     airing ? 1 : 0);
+                return IsValidEpisodeCache(data) ? data : null;
             }
             catch (Exception)
             {
@@ -94,7 +95,8 @@ namespace MALPlus.XShared.Utils
         {
             try
             {
-                return await DataCacheService.RetrieveData<List<AnimeEpisode>>($"episodes_{id}.json", "AnimeDetails", 0);
+                var data = await DataCacheService.RetrieveData<List<AnimeEpisode>>($"episodes_{id}.json", "AnimeDetails", 0);
+                return IsValidEpisodeCache(data) ? data : null;
             }
             catch (Exception)
             {
@@ -102,6 +104,12 @@ namespace MALPlus.XShared.Utils
             }
             return null;
         }
+
+        // Legacy caches serialized with PascalCase (EpisodeId/Title/AiredDate) deserialize as
+        // EpisodeId == 0 under [JsonPropertyName("episode_id")]; treat them as a miss so the
+        // entry refetches and rewrites the file in the current schema.
+        internal static bool IsValidEpisodeCache(List<AnimeEpisode> data)
+            => data != null && data.Count > 0 && data.Any(e => e != null && e.EpisodeId > 0);
 
         #endregion
 

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>MalPlusRescueLauncher</AssemblyName>
+    <!-- One-release integrated build: pass -p:RescueSetupGz=<path-to-setup.gz>
+         and -p:RescueSha256=<sha256-of-uncompressed-setup> to embed the real
+         setup inside this launcher, producing a single-file asset that works
+         as the update download for old and new builds alike. -->
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(RescueSetupGz)' != ''">
+    <EmbeddedResource Include="$(RescueSetupGz)" LogicalName="MALPlusRescue.SetupGz" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RescueSha256)' != ''">
+    <AssemblyMetadata Include="RescueSha256" Value="$(RescueSha256)" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- The old (<=0.8.3) in-app updater launches its download with
+         Process.Start and immediately quits; children created in its
+         process tree/job are killed when it exits (verified by polling),
+         so the real setup never survives. This stub is published as the
+         update asset instead: it downloads the real setup and relaunches
+         it with CREATE_BREAKAWAY_FROM_JOB, outside the old app's job,
+         so the silent install proceeds after the old app is gone. -->
+  </PropertyGroup>
+</Project>

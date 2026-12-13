@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HtmlAgilityPack;
 using MALPlus.Models.Models;
@@ -50,6 +52,8 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Clubs
                         .ParentNode.ChildNodes
                         .First(node => node.Attributes.Contains("class") &&
                                        node.Attributes["class"].Value == "clearfix").InnerHtml;
+                    output.DescriptionText = HtmlToPlainText(output.DescriptionHtml, out var descriptionBlocks);
+                    output.DescriptionBlocks = descriptionBlocks;
 
 
                     try
@@ -219,6 +223,170 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Clubs
                 //here we go again... meh... yes it's html you guessed right
                 return null;
             }
+        }
+
+        /// <summary>
+        ///     Native rendering of a club description: tags stripped, but block
+        ///     structure kept (<c>&lt;br&gt;</c>/<c>&lt;p&gt;</c>/<c>&lt;div&gt;</c> become line
+        ///     breaks, list items get a bullet) so the MAUI page shows a themed
+        ///     label instead of a fixed-height embedded browser.
+        /// </summary>
+        private static string HtmlToPlainText(string html, out List<ClubDescriptionBlock> blocks)
+        {
+            blocks = new List<ClubDescriptionBlock>();
+            if (string.IsNullOrWhiteSpace(html))
+                return string.Empty;
+
+            // Some older clubs store the description double-encoded
+            // (&lt;div&gt; as literal text): decode until stable so it parses as markup.
+            for (var i = 0; i < 3; i++)
+            {
+                var decoded = WebUtility.HtmlDecode(html);
+                if (decoded == html)
+                    break;
+                html = decoded;
+            }
+
+            var doc = new HtmlDocument();
+            doc.LoadHtml("<div>" + html + "</div>");
+            var sb = new StringBuilder();
+            var cur = new StringBuilder();
+            AppendDescription(doc.DocumentNode, sb, cur, blocks);
+            FlushTextBlock(cur, blocks);
+            return CleanDescriptionText(sb.ToString());
+        }
+
+        private static void FlushTextBlock(StringBuilder cur, List<ClubDescriptionBlock> blocks)
+        {
+            var cleaned = CleanDescriptionText(cur.ToString());
+            cur.Clear();
+            if (cleaned.Length > 0)
+                blocks.Add(new ClubDescriptionBlock { IsImage = false, Text = cleaned });
+        }
+
+        private static string CleanDescriptionText(string raw)
+        {
+            var lines = raw.Replace("\r\n", "\n").Split('\n')
+                .Select(l => Regex.Replace(l.Trim(), @"\s+", " "));
+            var result = new List<string>();
+            foreach (var line in lines)
+            {
+                if (line.Length == 0 && (result.Count == 0 || result[result.Count - 1].Length == 0))
+                    continue;
+                result.Add(line);
+            }
+            var text = string.Join("\n", result).Trim();
+            // BBCode leftovers inside spoiler blocks of older descriptions:
+            // drop image embeds entirely, unwrap link tags keeping their text.
+            text = Regex.Replace(text, @"\[\^?img\][^\[]*(\[/img\])?", string.Empty, RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"\[\^?(/?)(img|url)(=[^\]]*)?\]", string.Empty, RegexOptions.IgnoreCase);
+            // Remnant tails of malformed image/link tags in legacy descriptions:
+            // whole lines that are just a URL ending in `" />` or `">`.
+            text = Regex.Replace(text, @"(?m)^[^\n]*https?://[^\n]*[""']\s*/>\s*$", string.Empty, RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"(?m)^\s*https?://\S+[""']>\s*$", string.Empty, RegexOptions.IgnoreCase);
+            return Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
+        }
+
+        private static void AppendDescription(HtmlNode node, StringBuilder sb, StringBuilder cur,
+            List<ClubDescriptionBlock> blocks)
+        {
+            foreach (var child in node.ChildNodes)
+            {
+                if (child.NodeType == HtmlNodeType.Text)
+                {
+                    var text = WebUtility.HtmlDecode(child.InnerText);
+                    sb.Append(text);
+                    cur.Append(text);
+                    continue;
+                }
+                if (child.NodeType != HtmlNodeType.Element)
+                    continue;
+
+                var name = child.Name.ToLowerInvariant();
+                switch (name)
+                {
+                    case "script":
+                    case "style":
+                    case "input":
+                        continue;
+                    case "br":
+                        sb.Append('\n');
+                        cur.Append('\n');
+                        continue;
+                    case "img":
+                        AppendImage(child, sb, cur, blocks);
+                        continue;
+                    case "li":
+                        sb.Append("\n• ");
+                        cur.Append("\n• ");
+                        AppendDescription(child, sb, cur, blocks);
+                        sb.Append('\n');
+                        cur.Append('\n');
+                        continue;
+                    case "p":
+                    case "div":
+                    case "tr":
+                    case "h1":
+                    case "h2":
+                    case "h3":
+                    case "h4":
+                    case "blockquote":
+                        AppendDescription(child, sb, cur, blocks);
+                        sb.Append('\n');
+                        cur.Append('\n');
+                        continue;
+                    default:
+                        AppendDescription(child, sb, cur, blocks);
+                        continue;
+                }
+            }
+        }
+
+        private static void AppendImage(HtmlNode img, StringBuilder sb, StringBuilder cur,
+            List<ClubDescriptionBlock> blocks)
+        {
+            var url = img.GetAttributeValue("src", null) ?? img.GetAttributeValue("data-src", null);
+            var alt = img.GetAttributeValue("alt", null);
+            var isBlockImage = TryGetBlockImageUrl(img, url, out var cleanUrl);
+            if (!isBlockImage)
+            {
+                // Inline emoticon/spacer or unusable source: keep only its alt text.
+                if (!string.IsNullOrWhiteSpace(alt))
+                {
+                    sb.Append(alt);
+                    cur.Append(alt);
+                }
+                return;
+            }
+
+            FlushTextBlock(cur, blocks);
+            blocks.Add(new ClubDescriptionBlock { IsImage = true, ImageUrl = cleanUrl });
+            sb.Append('\n');
+        }
+
+        private static bool TryGetBlockImageUrl(HtmlNode img, string url, out string cleanUrl)
+        {
+            cleanUrl = null;
+            if (string.IsNullOrWhiteSpace(url))
+                return false;
+            url = url.Trim();
+            // Legacy double-encoded descriptions leave tag fragments as the
+            // "src"; anything that is not a clean absolute http(s) URL is junk.
+            if (url.IndexOfAny(new[] { '"', '\'', '<', '>', ' ', '\t', '\r', '\n' }) >= 0)
+                return false;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                return false;
+            // Small images (emoticons, spacers) render inline on MAL; as blocks
+            // they would stretch to full width. Keep those as alt text only.
+            if (int.TryParse(img.GetAttributeValue("width", null), out var w) && w <= 64)
+                return false;
+            if (int.TryParse(img.GetAttributeValue("height", null), out var h) && h <= 2)
+                return false;
+            cleanUrl = uri.Scheme == Uri.UriSchemeHttp
+                ? Uri.UriSchemeHttps + Uri.SchemeDelimiter + url.Substring(url.IndexOf(Uri.SchemeDelimiter) + 3)
+                : url;
+            return true;
         }
 
         public static async Task<List<MalClubComment>> GetClubComments(string clubId, int page)

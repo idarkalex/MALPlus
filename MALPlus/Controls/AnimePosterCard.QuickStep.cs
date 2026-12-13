@@ -18,8 +18,8 @@ public partial class AnimePosterCard
         if (QuickStepLayout == null)
             return;
 
-        double sideMargin = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
-        double bottomMargin = _currentScaleMode == 0 ? 3 : (_currentScaleMode == 2 ? 5 : 4);
+        double sideMargin = 6 * _currentScale;
+        double bottomMargin = 4 * _currentScale;
 
         var stepMode = Settings.PosterQuickStepMode;
         var itemVm = BindingContext as AnimeItemViewModel;
@@ -70,12 +70,12 @@ public partial class AnimePosterCard
         if (!Equals(QuickMinusLabel.TextColor, Colors.White))
             QuickMinusLabel.TextColor = Colors.White;
 
-        double largeSize = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
-        double largeFont = _currentScaleMode == 0 ? 12 : (_currentScaleMode == 2 ? 16 : 14);
-        double smallSize = _currentScaleMode == 0 ? 20 : (_currentScaleMode == 2 ? 28 : 24);
-        double smallFont = _currentScaleMode == 0 ? 9 : (_currentScaleMode == 2 ? 12 : 11);
-        double equalSize = _currentScaleMode == 0 ? 24 : (_currentScaleMode == 2 ? 32 : 28);
-        double equalFont = _currentScaleMode == 0 ? 11 : (_currentScaleMode == 2 ? 14 : 12.5);
+        double largeSize = 32 * _currentScale;
+        double largeFont = 14 * _currentScale;
+        double smallSize = 24 * _currentScale;
+        double smallFont = 11 * _currentScale;
+        double equalSize = 28 * _currentScale;
+        double equalFont = 12.5 * _currentScale;
 
         if (QuickMinusButton.IsVisible != showMinus) QuickMinusButton.IsVisible = showMinus;
         if (QuickPlusButton.IsVisible != showPlus) QuickPlusButton.IsVisible = showPlus;

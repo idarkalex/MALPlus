@@ -18,6 +18,7 @@ namespace MALPlus.XShared.ViewModels.Main
         private ObservableCollection<AnimeVideoData> _videos;
         private bool _loading;
         private int _page = 1;
+        private bool _trending7d;
 
         /// <summary>
         ///     Whether there might be another page. False once a page comes back with nothing new, which
@@ -49,6 +50,28 @@ namespace MALPlus.XShared.ViewModels.Main
                 RaisePropertyChanged(() => Loading);
             }
         }
+
+        public bool Trending7d
+        {
+            get => _trending7d;
+            set
+            {
+                if (_trending7d == value) return;
+                _trending7d = value;
+                RaisePropertyChanged(() => Trending7d);
+                RaisePropertyChanged(() => SortButtonText);
+            }
+        }
+
+        public string SortButtonText => _trending7d ? "⇅ Trending 7d" : "⇅ Top";
+
+        private ICommand _toggleSortCommand;
+        public ICommand ToggleSortCommand => _toggleSortCommand ?? (_toggleSortCommand = new RelayCommand(() =>
+        {
+            if (_loadingMore) return;
+            Trending7d = !Trending7d;
+            Init();
+        }));
 
         /// <summary>
         ///     Whether the pull-to-refresh gesture is showing its own spinner.
@@ -140,7 +163,7 @@ namespace MALPlus.XShared.ViewModels.Main
             Loading = true;
             try
             {
-                var videos = await new PopularVideosQuery(_page).GetVideos();
+                var videos = await new PopularVideosQuery(_page, _trending7d ? "views_gained_7d" : null).GetVideos();
                 if (videos == null || videos.Count == 0)
                     return false;
 

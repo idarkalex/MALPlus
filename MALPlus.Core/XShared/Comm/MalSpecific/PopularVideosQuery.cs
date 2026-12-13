@@ -13,15 +13,25 @@ namespace MALPlus.XShared.Comm.MalSpecific
     public class PopularVideosQuery : Query
     {
         private readonly int _page;
+        private readonly string _orderBy;
 
-        public PopularVideosQuery(int page = 1)
+        public PopularVideosQuery(int page = 1, string orderBy = null)
         {
             _page = Math.Max(page, 1);
+            _orderBy = string.IsNullOrWhiteSpace(orderBy) ? null : orderBy.Trim();
             Request =
                 new Uri(
                     
                         "https://myanimelist.net/watch/promotion" +
                         (page < 2 ? "" : "?p=" + page));
+        }
+
+        internal static string BuildTenraiEndpoint(int page, string orderBy)
+        {
+            var p = Math.Max(page, 1);
+            return string.IsNullOrWhiteSpace(orderBy)
+                ? $"top/videos?page={p}"
+                : $"top/videos?page={p}&order_by={Uri.EscapeDataString(orderBy.Trim())}";
         }
 
         public async Task<List<AnimeVideoData>> GetVideos()
@@ -31,6 +41,9 @@ namespace MALPlus.XShared.Comm.MalSpecific
             if (tenraiVideos != null && tenraiVideos.Count > 0)
                 return tenraiVideos;
 
+            if (!string.IsNullOrEmpty(_orderBy))
+                return new List<AnimeVideoData>();
+
             // 2. Fallback to HTML scraper
             return await FetchFromHtmlAsync();
         }
@@ -39,7 +52,7 @@ namespace MALPlus.XShared.Comm.MalSpecific
         {
             try
             {
-                var (items, _) = await TenraiClient.GetPaginatedAsync($"top/videos?page={_page}");
+                var (items, _) = await TenraiClient.GetPaginatedAsync(BuildTenraiEndpoint(_page, _orderBy));
                 if (items == null || items.Count == 0)
                     return null;
 

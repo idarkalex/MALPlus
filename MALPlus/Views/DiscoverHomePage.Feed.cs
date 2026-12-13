@@ -77,7 +77,26 @@ public partial class DiscoverHomePage
                     if (ct.IsCancellationRequested)
                         return;
 
-                    var loadedLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
+                    // Cold start on Windows: Discover is the first page and the
+                    // library fetch can run before Credentials.Init finishes, so
+                    // EnsureAnimeLibraryAsync saw "not authenticated" and returned
+                    // empty — the bento/compare rails then never painted ("—").
+                    // Wait for init, then poll briefly instead of giving up once.
+                    try
+                    {
+                        await Task.WhenAny(InitializationRoutines.AwaitableCompletion.Task, Task.Delay(15000)).ConfigureAwait(false);
+                    }
+                    catch { }
+                    IReadOnlyList<AnimeItemAbstraction> loadedLib = null;
+                    for (int attempt = 0; attempt < 8; attempt++)
+                    {
+                        if (ct.IsCancellationRequested)
+                            return;
+                        loadedLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
+                        if (loadedLib != null && loadedLib.Count > 0)
+                            break;
+                        await Task.Delay(1500, ct).ConfigureAwait(false);
+                    }
 #if DEBUG
                     RecordSmokeEvent($"hydrateLib({loadedLib?.Count ?? 0})");
 #endif
@@ -159,6 +178,19 @@ public partial class DiscoverHomePage
         {
             try
             {
+                // The Tenrai seasonal schedule is the primary "airing today" source,
+                // but on a cold start the provider may not have published its cached
+                // data yet when Discover paints (every entry then reads hasEntry=
+                // false and the count falls back to AniList's next-episode only).
+                // Load it cache-only first (publishes stale data immediately).
+                try
+                {
+                    var provider = ResourceLocator.AiringInfoProvider;
+                    if (provider != null)
+                        await Task.WhenAny(provider.Init(cacheOnly: true), Task.Delay(8000)).ConfigureAwait(false);
+                }
+                catch { }
+
                 // Paint Calendar immediately from cached airing info, then refresh from network if needed.
                 var cachedAiring = await HomeDiscoveryService.TryGetCachedLibraryAiringInfoAsync(lib).ConfigureAwait(false);
                 if (cachedAiring.Count > 0)
@@ -166,10 +198,14 @@ public partial class DiscoverHomePage
 
                 // Real next-episode dates only: today's weekly broadcast slot is not a release.
                 var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(lib, CancellationToken.None).ConfigureAwait(false);
-                if (airing.Count == 0)
-                    return;
 
-                ApplyBentoAiringDisplay(lib, airing);
+                // Merge over the cache (network wins per series) and ALWAYS paint:
+                // returning early on an empty fetch left the Windows tile on its
+                // placeholder ("—", no fan) for the whole session.
+                var merged = new Dictionary<int, HomeDiscoveryService.LibraryAiringInfo>(cachedAiring);
+                foreach (var pair in airing)
+                    merged[pair.Key] = pair.Value;
+                ApplyBentoAiringDisplay(lib, merged);
             }
             catch { }
         });
@@ -182,8 +218,15 @@ public partial class DiscoverHomePage
 
                 var today = CalendarTimeZone.ToZone(DateTime.UtcNow, CalendarTimeZone.Resolved).Date;
                 var watching = lib.Where(IsWatchingEntry).ToList();
+                // Tenrai schedule first (episodes already aired today included),
+                // AniList next-episode as fallback — see CountsAsAiringToday.
                 var myAiring = watching
-                    .Where(a => airing.TryGetValue(a.Id, out var info) && HomeDiscoveryService.IsAiringOnLocalDay(info, today))
+                    .Where(a =>
+                    {
+                        airing.TryGetValue(a.Id, out var info);
+                        var malId = (a.EntryData as MALPlus.Models.Models.Library.AnimeLibraryItemData)?.MalId ?? a.MalId;
+                        return HomeDiscoveryService.CountsAsAiringToday(malId, info, today, a.MyEpisodes);
+                    })
                     .ToList();
 
                 var display = myAiring.Count.ToString("D2", CultureInfo.InvariantCulture);
@@ -196,6 +239,8 @@ public partial class DiscoverHomePage
                         .Where(a => airing.ContainsKey(a.Id))
                         .OrderBy(a => airing[a.Id].NextAirUtc ?? DateTime.MaxValue)
                         .ToList();
+                if (fanSource.Count == 0)
+                    fanSource = watching;
 
                 var fanUrls = new List<string>(3);
                 foreach (var mine in fanSource)
@@ -221,11 +266,19 @@ public partial class DiscoverHomePage
                 });
     }
 
+    // Same inclusion switches as the Mine calendar the bento card opens: the
+    // count used to be Watching-only, so Plan-to-Watch shows airing today
+    // (three of Saturday's four) were missing from the tile but present on
+    // the calendar it links to.
     private static bool IsWatchingEntry(AnimeItemAbstraction abst)
     {
-        if (abst?.EntryData is AnimeLibraryItemData d)
-            return d.MyStatus == AnimeStatus.Watching || d.IsRewatching;
-        return abst != null && abst.MyStatus == AnimeStatus.Watching;
+        if (abst == null)
+            return false;
+        var status = abst.EntryData is AnimeLibraryItemData d ? d.MyStatus : abst.MyStatus;
+        var rewatching = abst.EntryData is AnimeLibraryItemData d2 ? d2.IsRewatching : abst.IsRewatching;
+        if (Settings.CalendarIncludeWatching && (status == AnimeStatus.Watching || rewatching))
+            return true;
+        return Settings.CalendarIncludePlanned && status == AnimeStatus.PlanToWatch;
     }
 
     private void ApplyCalendarFan(List<string> urls)

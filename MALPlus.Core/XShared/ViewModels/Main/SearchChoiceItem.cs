@@ -37,6 +37,12 @@ namespace MALPlus.XShared.ViewModels.Main
         /// </summary>
         public int MalId { get; init; }
 
+        public int AnimeCount { get; set; }
+
+        public string AnimeCountLabel => AnimeCount > 0 ? $"{AnimeCount} anime" : string.Empty;
+
+        public bool HasAnimeCount => AnimeCount > 0;
+
         public string IconUrl
         {
             get

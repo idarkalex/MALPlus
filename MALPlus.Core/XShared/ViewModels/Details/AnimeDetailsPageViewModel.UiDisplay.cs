@@ -183,6 +183,11 @@ namespace MALPlus.XShared.ViewModels.Details
             {
                 _loadingCharactersVisibility = value;
                 RaisePropertyChanged(() => LoadingCharactersVisibility);
+                // Both "Show all" buttons depend on this flag; without raising
+                // them here the staff button stayed hidden after loading
+                // finished (it was last evaluated while loading was true).
+                RaisePropertyChanged(() => ShowAllCharactersButtonVisible);
+                RaisePropertyChanged(() => ShowAllStaffButtonVisible);
             }
         }
 

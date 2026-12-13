@@ -30,6 +30,43 @@ namespace MALPlus.XShared.ViewModels.Details
 {
     public partial class AnimeDetailsPageViewModel
     {
+        private void ApplyEpisodesWatchedState(IEnumerable<AnimeEpisode> episodes)
+        {
+            if (episodes == null)
+                return;
+
+            var animeId = MalId > 0 ? MalId : Id;
+            var watched = MyEpisodes;
+            foreach (var ep in episodes)
+            {
+                if (ep == null)
+                    continue;
+                var inProgress = ep.EpisodeId > 0 && ep.EpisodeId <= watched;
+                var skipped = inProgress && DataCache.IsEpisodeSkipped(animeId, ep.EpisodeId);
+                ep.IsWatched = inProgress && !skipped;
+                ep.IsSkipped = skipped;
+            }
+        }
+
+        private void RefreshEpisodesWatchedState()
+        {
+            if (Episodes == null || Episodes.Count == 0)
+                return;
+
+            ApplyEpisodesWatchedState(Episodes);
+        }
+
+        public void ToggleEpisodeWatched(AnimeEpisode episode)
+        {
+            if (episode == null || episode.EpisodeId <= 0 || episode.EpisodeId > MyEpisodes)
+                return;
+
+            var animeId = MalId > 0 ? MalId : Id;
+            var skipped = DataCache.ToggleEpisodeSkipped(animeId, episode.EpisodeId);
+            episode.IsSkipped = skipped;
+            episode.IsWatched = !skipped;
+        }
+
         /// <summary>
         ///     Puts a partial episode list on screen while the full one is still being fetched.
         ///     The tab stops showing a bare loading panel as soon as there is anything to read.
@@ -46,10 +83,7 @@ namespace MALPlus.XShared.ViewModels.Details
                 .ThenByDescending(ep => ep.EpisodeId)
                 .ToList();
 
-            foreach (var ep in ordered)
-            {
-                ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
-            }
+            ApplyEpisodesWatchedState(ordered);
 
             Episodes.ReplaceRange(ordered);
 
@@ -88,6 +122,7 @@ namespace MALPlus.XShared.ViewModels.Details
                 LoadingEpisodes = true;
                 try
                 {
+                    await DataCache.EnsureSkippedEpisodesLoadedAsync();
                     var isAiring = string.Equals(Status, "Currently Airing", StringComparison.CurrentCultureIgnoreCase);
                     var cached = force ? null : await DataCache.RetrieveAnimeEpisodes(currentAnimeId, isAiring);
                     List<AnimeEpisode> episodes = null;
@@ -95,8 +130,7 @@ namespace MALPlus.XShared.ViewModels.Details
                     if (cached != null && cached.Count > 0)
                     {
                         EstimatedTotalEpisodes = (int)cached.Max(e => e.EpisodeId);
-                        foreach (var ep in cached)
-                            ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                        ApplyEpisodesWatchedState(cached);
                         PublishEpisodes(cached);
                         LoadingEpisodes = false;
                     }
@@ -132,8 +166,7 @@ namespace MALPlus.XShared.ViewModels.Details
                                 if (MalId != currentAnimeId || firstPage == null || firstPage.Count == 0)
                                     return;
                                 EstimatedTotalEpisodes = estimatedTotal;
-                                foreach (var ep in firstPage)
-                                    ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                                ApplyEpisodesWatchedState(firstPage);
                                 PublishEpisodes(firstPage);
                                 LoadingEpisodes = false;
                             });
@@ -193,8 +226,7 @@ namespace MALPlus.XShared.ViewModels.Details
                             .ToList();
                     }
 
-                    foreach (var ep in display)
-                        ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                    ApplyEpisodesWatchedState(display);
                     Episodes.ReplaceRange(display);
                     _loadedEpisodes = true;
                     UpdateLastAired();

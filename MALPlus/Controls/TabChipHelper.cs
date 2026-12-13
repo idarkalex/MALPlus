@@ -45,9 +45,23 @@ public static class TabChipHelper
         button.HeightRequest = ChipHeight;
         button.CornerRadius = ChipCornerRadius;
         button.Padding = new Thickness(14, 0);
-        button.BackgroundColor = isActive ? ActiveBackground : InactiveBackground;
-        button.TextColor = isActive ? ActiveText : InactiveText;
-        button.BorderWidth = isActive ? 0 : 1;
-        button.BorderColor = isActive ? Colors.Transparent : InactiveBorder;
+        // Dynamic resources, not snapshots: ApplyStyle runs on selection
+        // change only, so concrete Colors froze the previous palette's
+        // accent on the selected chip until the next tap (stuck purple
+        // chips after a theme change). The resources update in place.
+        if (isActive)
+        {
+            button.SetDynamicResource(Button.BackgroundColorProperty, "EmAccent");
+            button.TextColor = ActiveText;
+            button.BorderWidth = 0;
+            button.BorderColor = Colors.Transparent;
+        }
+        else
+        {
+            button.SetDynamicResource(Button.BackgroundColorProperty, "TabChipInactiveBg");
+            button.SetDynamicResource(Button.TextColorProperty, "TabChipInactiveText");
+            button.BorderWidth = 1;
+            button.SetDynamicResource(Button.BorderColorProperty, "EmBorder");
+        }
     }
 }

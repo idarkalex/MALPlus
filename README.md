@@ -19,6 +19,8 @@
   <a href="https://github.com/idarkalex/MALPlus/releases/latest"><img src="https://img.shields.io/badge/Windows-Setup%20(.exe)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Setup" /></a>
   &nbsp;
   <a href="https://malplus.vercel.app"><img src="https://img.shields.io/badge/Website-malplus.vercel.app-101B2E?style=for-the-badge&logo=vercel&logoColor=white" alt="Official Website" /></a>
+  &nbsp;
+  <a href="https://ko-fi.com/idarkalex"><img src="https://img.shields.io/badge/Ko--fi-Support%20MAL%2B-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support MAL+ on Ko-fi" /></a>
 </p>
 
 <p align="center">
@@ -27,7 +29,7 @@
   <a href="https://github.com/idarkalex/MALPlus/stargazers"><img src="https://img.shields.io/github/stars/idarkalex/MALPlus?style=flat&color=0066FF&logo=github" alt="GitHub Stars" /></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/github/license/idarkalex/MALPlus?color=0066FF" alt="GPL-3.0 License" /></a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 7.0+" />
-  <img src="https://img.shields.io/badge/Windows-Preview%20(WIP)-0078D4?logo=windows&logoColor=white" alt="Windows Preview (WIP)" />
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 / 11" />
   <img src="https://img.shields.io/badge/.NET-11%20MAUI-512BD4?logo=dotnet&logoColor=white" alt=".NET 11 MAUI" />
 </p>
 
@@ -35,9 +37,9 @@
   <a href="#why-mal">Why MAL+</a> &bull;
   <a href="#features">Features</a> &bull;
   <a href="#screenshots">Screenshots</a> &bull;
-  <a href="#windows-desktop-edition-redesigned-ui--preview">Windows (WIP)</a> &bull;
+  <a href="#windows-desktop-edition">Windows</a> &bull;
   <a href="#install">Install</a> &bull;
-  <a href="#build-from-source">Build</a> &bull;
+  <a href="docs/DEVELOPMENT_AND_BUILD.md">Docs</a> &bull;
   <a href="#community">Community</a>
 </p>
 
@@ -61,59 +63,57 @@
 
 ## Features
 
-**Track everything your way**
-
-- **Full library management.** Two-way sync with MyAnimeList: scores, watched episodes, reading volumes, status tags, rewatching progress and private notes.
-- **3 Library View Styles.** Switch seamlessly between **Modern Grid** (2–5 columns), **Compact Seamless** (edge-to-edge posters with overlaid titles) and **Detailed List** (horizontal cards with custom tags, airing pills and inline `+/-` steppers).
-- **11 Dark-First Themes.** Choose between **Midnight Blue**, **Dark AMOLED**, **Real Dark** (`#000000`), and 8 accent variants, with live preview in Visual Setup.
-- **Customizable poster cards.** Format chips (TV, OVA, Movie...), score display modes (community rating, personal score or hidden) and release season tags.
-- **Redesigned Anime & Manga Details.** Blurred poster hero, tap-to-zoom full-screen cover viewer with save & share, airing countdowns, cast, franchise relations and reviews.
-- **Share Cards.** Generate crisp visual cards for any anime or manga showing your status, progress bar, personal score and community rating ready to share anywhere.
-- **Native forums & More hub.** Categorized More hub (*Browse & Rankings*, *Community & Media*, *Social & Activity*), ANN news & articles, clubs, friends activity and MAL forums.
-
-**Listen**
-
-- **Integrated AnimeThemes player.** Native WebView video and audio playback for openings (OP) and endings (ED), right inside anime details or the seasonal catalog.
-
-**Discover**
-
-- **Today's Pick & Continue Watching.** Daily featured pick plus a live Continue Watching rail with real airing dates and new-episode indicators.
-- **Explore Bento Hub.** *Your Calendar*, *Global Schedule*, *Random Anime / Manga* roulette with custom filters, *Season OP/ED* and *Shuffle Themes*.
-- **"Picked For You" & Adapted to Anime.** Personalized recommendations from your scores, genre catalog, Hidden Gem finder and manga-to-anime filter.
-
-**Feel fast, stay private**
-
-- **Fluid dark-first interface.** Instant tab switching across root sections, swipe gestures between libraries and a bottom bar anchored across the root sections.
-- **Built-in updater.** Daily background checks and a one-tap manual check, with the full changelog.
-- **100% local.** No third-party telemetry, tracking or analytics. Diagnostics and crash logs can be exported from Settings as a `.txt` bundle through the Android share sheet.
+- **Instant 120Hz Scrolling & Two-Way MAL Sync:** Prewarmed poster grids and offline seed cache open your anime & manga lists in milliseconds, syncing scores, episodes, volumes, tags and private notes.
+- **3 Library Styles & Customizable Cards:** Switch between **Modern Grid** (2–5 columns + configurable spacing), **Compact Seamless** and **Detailed List** (with inline `+/-` steppers), plus custom format chips, score modes and release season tags.
+- **16 Dark & AMOLED Themes:** 8 handcrafted color palettes (*Midnight Blue*, *Crimson Night*, *Emerald Forest*, *Violet Dusk*, *Sakura Night*, *Amber Obsidian*, *Cyber Cyan*, *Nordic Slate*), each with Dark & pure-black `#000000` AMOLED modes previewable live in **Customize your look**.
+- **Redesigned Details & 3 Hero Layouts:** Choose **Immersive**, **Poster** or **Compact** hero layouts with airing countdowns, cast, franchise relations, reviews and tap-to-zoom artwork.
+- **Built-in AnimeThemes OP/ED Player:** Stream creditless openings and endings inside the app (AnimeThemes & YouTube fallback), or browse the seasonal OP/ED catalog and *Shuffle Themes* roulette.
+- **Discover Hub & Share Cards:** Daily *Today's Pick*, *Continue Watching* with live new-episode pills, *Your Calendar*, *Random Roulette*, personalized recommendations and instant shareable progress cards.
+- **100% Private & De-Googled Ready:** Zero ads, zero telemetry, built-in GitHub updater and local `.txt` diagnostic export.
 
 ---
 
 ## Screenshots
 
+<p align="center">
+  <img src="images/themes-promo-banner.png" alt="MAL+ 16 Dark & AMOLED Themes" width="100%" />
+</p>
+
 <table align="center">
   <tr>
-    <td align="center"><img src="images/preview-library.png" alt="Modern Grid (Midnight Blue)" width="210px" /><br><sub><b>Modern Grid (Midnight)</b></sub></td>
-    <td align="center"><img src="images/preview-amoled.png" alt="Dark AMOLED Theme" width="210px" /><br><sub><b>Dark AMOLED Theme</b></sub></td>
-    <td align="center"><img src="images/preview-compact.png" alt="Compact Seamless Grid" width="210px" /><br><sub><b>Compact Seamless</b></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="images/preview-list.png" alt="Detailed List View" width="210px" /><br><sub><b>Detailed List</b></sub></td>
-    <td align="center"><img src="images/preview-discover.png" alt="Discover Hub" width="210px" /><br><sub><b>Discover Hub</b></sub></td>
-    <td align="center"><img src="images/preview-details.png" alt="Anime Details" width="210px" /><br><sub><b>Anime Details</b></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="images/preview-manga.png" alt="Manga Library" width="210px" /><br><sub><b>Manga Library</b></sub></td>
-    <td align="center"><img src="images/preview-share-card.png" alt="Share Card" width="210px" /><br><sub><b>Share Card</b></sub></td>
-    <td align="center"><img src="images/preview-more.png" alt="More Hub" width="210px" /><br><sub><b>More Hub</b></sub></td>
+    <td align="center"><img src="images/preview-discover.png" alt="Discover Hub" width="220px" /><br><sub><b>Discover Hub</b></sub></td>
+    <td align="center"><img src="images/preview-library.png" alt="Modern Grid (Midnight Blue)" width="220px" /><br><sub><b>Modern Grid</b></sub></td>
+    <td align="center"><img src="images/preview-customize.png" alt="Customize Your Look" width="220px" /><br><sub><b>Customize Your Look</b></sub></td>
   </tr>
 </table>
 
+<details>
+<summary><b>More mobile screenshots</b> (Details, Seasonal OP/ED, Share Card, AMOLED, Compact, List, Relations, Manga &amp; More)</summary>
+<br>
+<table align="center">
+  <tr>
+    <td align="center"><img src="images/preview-details.png" alt="Anime Details" width="210px" /><br><sub><b>Anime Details</b></sub></td>
+    <td align="center"><img src="images/preview-seasonal-oped.png" alt="Seasonal OP/ED Catalog" width="210px" /><br><sub><b>Seasonal OP/ED</b></sub></td>
+    <td align="center"><img src="images/preview-share-card.png" alt="Share Card" width="210px" /><br><sub><b>Share Card</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/preview-amoled.png" alt="Dark AMOLED Theme" width="210px" /><br><sub><b>Dark AMOLED</b></sub></td>
+    <td align="center"><img src="images/preview-compact.png" alt="Compact Seamless Grid" width="210px" /><br><sub><b>Compact Seamless</b></sub></td>
+    <td align="center"><img src="images/preview-list.png" alt="Detailed List View" width="210px" /><br><sub><b>Detailed List</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/preview-details-related.png" alt="Franchise Relations" width="210px" /><br><sub><b>Franchise Relations</b></sub></td>
+    <td align="center"><img src="images/preview-manga.png" alt="Manga Library" width="210px" /><br><sub><b>Manga Library</b></sub></td>
+    <td align="center"><img src="images/preview-more.png" alt="More Hub" width="210px" /><br><sub><b>More Hub</b></sub></td>
+  </tr>
+</table>
+</details>
+
 ---
 
-## Windows Desktop Edition *(Redesigned UI · Preview)*
+## Windows Desktop Edition
 
-MAL+ brings a **redesigned native desktop interface** to Windows 10/11, built for widescreen displays with a persistent navigation sidebar, widescreen Today's Pick hero, Explore bento cards, and high-density grids:
+MAL+ brings a **native desktop interface** to Windows 10/11, built for widescreen displays with a persistent navigation sidebar, widescreen Today's Pick hero, Explore bento cards, and high-density grids:
 
 - **High-Density Desktop Grid:** Browse your entire watching and reading collections with responsive multi-column layouts (up to 8+ posters per row) and instant status filter chips.
 - **Widescreen Discover Hub:** Full-width *Today's Pick* hero banner, *Continue Watching* with live new-episode pills, *Explore* bento shortcuts and *Picked For You*.
@@ -121,13 +121,12 @@ MAL+ brings a **redesigned native desktop interface** to Windows 10/11, built fo
 
 <table align="center">
   <tr>
-    <td align="center"><img src="images/preview-windows-library.png" alt="MAL+ Windows Library Grid" width="290px" /><br><sub><b>Desktop Library Grid</b></sub></td>
-    <td align="center"><img src="images/preview-windows-discover.png" alt="MAL+ Windows Discover Hub" width="290px" /><br><sub><b>Widescreen Discover Hub</b></sub></td>
-    <td align="center"><img src="images/preview-windows-details.png" alt="MAL+ Windows Anime Details" width="290px" /><br><sub><b>Anime Details &amp; Relations</b></sub></td>
+    <td align="center"><img src="images/preview-windows-discover.png" alt="MAL+ Windows Discover Hub" width="380px" /><br><sub><b>Widescreen Discover Hub</b></sub></td>
+    <td align="center"><img src="images/preview-windows-library.png" alt="MAL+ Windows Library Grid" width="380px" /><br><sub><b>Desktop Library Grid</b></sub></td>
   </tr>
 </table>
 
-> ⚠️ **Status:** Early preview builds (`MALPlus-Setup-*.exe`) are now available in **[GitHub Releases](https://github.com/idarkalex/MALPlus/releases/latest)**! Active development remains focused primarily on **Android**, though improvements to our shared `.NET MAUI` + `MALPlus.Core` base carry over to Windows too. See the [Windows announcement in Discussions](https://github.com/idarkalex/MALPlus/discussions/12) for details and feedback.
+> **Windows 10/11 (x64) installers (`MALPlus-Setup-*.exe`)** are available in **[GitHub Releases](https://github.com/idarkalex/MALPlus/releases/latest)**, sharing our `.NET MAUI` + `MALPlus.Core` base with Android. Feedback & ideas are welcome in [Discussion #12](https://github.com/idarkalex/MALPlus/discussions/12).
 
 ---
 
@@ -143,56 +142,15 @@ Download the installer for your platform from the **[latest release](https://git
 
 > **De-Googled friendly.** MAL+ needs no Google Play Services or proprietary frameworks. It runs on stock Android and on GrapheneOS, CalyxOS, LineageOS and microG.
 
-### Windows *(Early Preview)*
+### Windows
 1. Download **`MALPlus-Setup-*.exe`** from the latest release.
 2. Run the installer and sign in with your MyAnimeList account.
 
 ---
 
-## Under the hood
+## Developers
 
-<details>
-<summary><b>Architecture and tech stack</b></summary>
-
-<br>
-
-| Layer | Technology |
-|---|---|
-| **Framework** | .NET 11.0 GA + .NET MAUI workload |
-| **Platform target** | Android 7.0 (API 24) to Android 17 (API 37) · Windows 10 / 11 (x64) |
-| **Architecture** | MVVM with `CommunityToolkit.Mvvm` and DI service locators |
-| **Media playback** | Unified `WebView` OP/ED player with AnimeThemes & YouTube fallback |
-| **Graphics** | SkiaSharp (Android & Windows) |
-| **Metadata providers** | **Tenrai API** (fast catalogue and episodes fallback), **MyAnimeList API** (user library and auth), **AnimeThemes GraphQL** (openings and endings) |
-| **Storage and cache** | Private app storage JSON caches with bounded TTL and stale-while-revalidate degradation |
-
-</details>
-
----
-
-## Build from source
-
-> **New to Android development?** Follow the step-by-step **[Development and Build Guide](docs/DEVELOPMENT_AND_BUILD.md)** for toolchain setup, device configuration and contribution tips.
-
-**Prerequisites:** Windows 10/11 or Linux with the Android SDK, the [.NET 11 SDK](https://dotnet.microsoft.com/) (GA pinned in `global.json`), the MAUI workload (`dotnet workload install maui-android` / `maui-windows`), JDK 21 and Android SDK build tools 36.0.0+ with platform 37.
-
-**Dev loop** (incremental build and deploy over adb, WiFi or USB):
-
-```powershell
-# Auto-detects the connected device and compiles incrementally
-.\build_and_deploy.ps1
-
-# Or target a device explicitly
-.\build_and_deploy.ps1 -Device "192.168.1.XXX:PORT"
-```
-
-> Builds must stay incremental. Avoid `dotnet build -t:Rebuild`, which discards the build caches.
-
-**Release build:**
-
-```bash
-dotnet build MALPlus/MALPlus.csproj -f net11.0-android37.0 -p:Configuration=Release
-```
+Want to build from source or inspect the architecture? Check the **[Development &amp; Build Guide](docs/DEVELOPMENT_AND_BUILD.md)** and **[Project Map](docs/PROJECT_MAP.md)**.
 
 ---
 
@@ -201,6 +159,7 @@ dotnet build MALPlus/MALPlus.csproj -f net11.0-android37.0 -p:Configuration=Rele
 - **Found a bug?** Open a **[bug report](https://github.com/idarkalex/MALPlus/issues/new?template=bug_report.yml)** with your device model, Android version and the diagnostic log exported from *Settings > Diagnostics and logs*.
 - **Have an idea?** Send a **[feature request](https://github.com/idarkalex/MALPlus/issues/new?template=feature_request.yml)**.
 - **Want to contribute?** Read the **[contributing guidelines](CONTRIBUTING.md)** before opening a pull request.
+- **Want to support MAL+?** MAL+ is free forever — if you'd like to buy me a coffee on **[Ko-fi](https://ko-fi.com/idarkalex)**, there's a symbolic **$25** milestone just for the Google Play registration fee (totally optional!).
 
 ---
 
@@ -212,7 +171,7 @@ MAL+ exists thanks to the open-source community:
 - **[Drutol](https://github.com/Drutol)**: author of the original [MALClient](https://github.com/Drutol/MALClient) (UWP / Xamarin), the legacy foundation of this client.
 - **[Tenrai API](https://api.tenrai.org)**: fast, reliable anime and manga metadata and episode catalogue.
 - **[AnimeThemes](https://animethemes.moe)**: an open repository of high-definition anime themes (OP/ED).
-- **[MyAnimeList](https://myanimelist.net)** and **[AniList](https://anilist.co)**: the communities and databases that make this app possible.
+- **[MyAnimeList](https://myanimelist.net)**: the community and database that makes this app possible.
 
 ---
 

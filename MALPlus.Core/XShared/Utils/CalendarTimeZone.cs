@@ -54,10 +54,41 @@ namespace MALPlus.XShared.Utils
 
         public static IReadOnlyList<Option> Options => _options;
 
+        static CalendarTimeZone()
+        {
+            // The picker entry itself shows what "system default" resolves to,
+            // so the user can see the zone/offset actually in effect.
+            _options[0].Label = SystemDefaultLabel();
+            _options[0].ShortLabel = SystemDefaultLabel();
+        }
+
+        /// <summary>
+        ///     "System default (UTC+01:00 · Europe/Madrid)" for the device zone: the
+        ///     offset is the one in effect right now (DST-aware), the name is the
+        ///     resolved IANA id. Shown in the picker and the settings row so a
+        ///     wrong resolution is visible instead of silent.
+        /// </summary>
+        public static string SystemDefaultLabel()
+        {
+            try
+            {
+                var zone = TimeZoneInfo.Local;
+                var offset = zone.GetUtcOffset(DateTime.UtcNow);
+                var sign = offset < TimeSpan.Zero ? "-" : "+";
+                var abs = offset.Duration();
+                var iana = ResolveIanaId("");
+                return $"System default (UTC{sign}{abs.Hours:D2}:{abs.Minutes:D2} · {iana})";
+            }
+            catch
+            {
+                return "System default";
+            }
+        }
+
         public static string LabelFor(string id)
         {
             if (string.IsNullOrEmpty(id))
-                return "System default";
+                return SystemDefaultLabel();
             foreach (var option in _options)
             {
                 if (option.Id == id)
@@ -113,6 +144,8 @@ namespace MALPlus.XShared.Utils
         ///     Returns the IANA time zone identifier for the active calendar zone (used by Tenrai
         ///     <c>/schedules?time_zone=...</c>). Converts Windows local IDs to IANA when needed.
         /// </summary>
+        private static Dictionary<string, string> _windowsToIana;
+
         public static string ResolveIanaId(string configuredId = null)
         {
             var id = configuredId ?? Settings.CalendarTimeZoneId;
@@ -126,6 +159,16 @@ namespace MALPlus.XShared.Utils
                     return local.Id;
                 if (TimeZoneInfo.TryConvertWindowsIdToIanaId(local.Id, out var iana) && !string.IsNullOrEmpty(iana))
                     return iana;
+
+                // TryConvert* needs ICU, which a packaged/unpackaged WinUI app
+                // may not have — that silently fell back to UTC here, so the
+                // schedule feed bucketed days in UTC while the UI used the
+                // device zone. Reverse-map through our own option list
+                // instead: every option's Windows id is derived from its IANA
+                // id, and the union covers each real zone by its Windows name.
+                _windowsToIana ??= BuildWindowsToIanaMap();
+                if (_windowsToIana.TryGetValue(local.Id, out var mapped))
+                    return mapped;
             }
             catch
             {
@@ -133,6 +176,31 @@ namespace MALPlus.XShared.Utils
             }
 
             return "UTC";
+        }
+
+        private static Dictionary<string, string> BuildWindowsToIanaMap()
+        {
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var option in _options)
+            {
+                if (string.IsNullOrEmpty(option.Id) || option.Id == "UTC")
+                    continue;
+                try
+                {
+                    if (TimeZoneInfo.TryConvertIanaIdToWindowsId(option.Id, out var winId) &&
+                        !string.IsNullOrEmpty(winId))
+                        map[winId] = option.Id;
+                }
+                catch { }
+            }
+            // A few very common Windows zones whose IANA conversion is missing
+            // without ICU, mapped by hand (id -> IANA).
+            map.TryAdd("Romance Standard Time", "Europe/Madrid");
+            map.TryAdd("Central European Standard Time", "Europe/Berlin");
+            map.TryAdd("W. Europe Standard Time", "Europe/Berlin");
+            map.TryAdd("GMT Standard Time", "Europe/London");
+            map.TryAdd("UTC", "UTC");
+            return map;
         }
 
         //NextAirUtc values come out of ConvertFromUnixTimestamp as Kind=Unspecified, but they are

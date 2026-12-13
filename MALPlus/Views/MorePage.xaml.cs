@@ -10,6 +10,7 @@ using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Main;
+using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Layouts;
@@ -31,6 +32,9 @@ public partial class MorePage : ContentPage
     {
         InitializeComponent();
         MainScroll.SizeChanged += (_, _) => UpdateResponsiveLayout(MainScroll.Width);
+        ApplyTopSafeArea();
+        if (MoreVersionLabel != null)
+            MoreVersionLabel.Text = $"v{AppInfo.VersionString}";
     }
 
     protected override void OnSizeAllocated(double width, double height)
@@ -85,6 +89,7 @@ public partial class MorePage : ContentPage
 
     internal void Preload()
     {
+        ApplyTopSafeArea();
         if (_initialized)
             return;
         _initialized = true;
@@ -106,12 +111,16 @@ public partial class MorePage : ContentPage
 
     private void ApplyTopSafeArea()
     {
-        if (MainScroll == null)
+        if (StatusBarSpacer == null || PageRootGrid == null)
             return;
         var top = MALPlus.Services.WindowInsetsHelper.TopInsetDp();
-        var padding = MainScroll.Padding;
-        if (Math.Abs(padding.Top - top) > 0.1)
-            MainScroll.Padding = new Thickness(padding.Left, top, padding.Right, padding.Bottom);
+        Console.WriteLine($"MALPLUS MorePage.ApplyTopSafeArea top={top}");
+        if (top <= 0)
+            return;
+        if (PageRootGrid.RowDefinitions.Count > 0)
+            PageRootGrid.RowDefinitions[0].Height = new GridLength(top, GridUnitType.Absolute);
+        if (Math.Abs(StatusBarSpacer.HeightRequest - top) > 0.1)
+            StatusBarSpacer.HeightRequest = top;
     }
 
     internal void HandleHostAppearing() => OnAppearing();
@@ -326,6 +335,37 @@ public partial class MorePage : ContentPage
     private void OnSettingsTapped(object sender, TappedEventArgs e)
     {
         NavigateTo(PageIndex.PageSettings, null);
+    }
+
+    // About & Support (moved from Settings): app info and support actions
+    // live on this hub; a Donate row can join them in a future release.
+    private async void OnViewChangelogClicked(object sender, TappedEventArgs e)
+    {
+        await AppUpdateService.ShowCurrentChangelogAsync();
+    }
+
+    private async void OnGitHubStarClicked(object sender, TappedEventArgs e)
+    {
+        await GitHubStarService.OpenGitHubForStarAsync();
+    }
+
+    private async void OnGitHubIssuesClicked(object sender, TappedEventArgs e)
+    {
+        await GitHubStarService.OpenGitHubIssuesAsync();
+    }
+
+    private async void OnSendFeedbackClicked(object sender, TappedEventArgs e)
+    {
+        await GitHubStarService.SendFeedbackAsync();
+    }
+
+    private async void OnDonateClicked(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            await Launcher.OpenAsync(new Uri("https://ko-fi.com/idarkalex"));
+        }
+        catch { }
     }
 
     private void OnProfileHeaderTapped(object sender, TappedEventArgs e)

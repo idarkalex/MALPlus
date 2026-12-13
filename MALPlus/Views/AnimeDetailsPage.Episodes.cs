@@ -71,12 +71,37 @@ public partial class AnimeDetailsPage
         get
         {
             var source = GetActiveEpisodesSource();
-            var total = Math.Max(source?.Count ?? 0, Math.Max(Vm?.AllEpisodes ?? 0, Vm?.EstimatedTotalEpisodes ?? 0));
+            var visibleCount = source?.Count ?? 0;
+            var rawCount = Vm?.Episodes?.Count ?? 0;
+            var airedCount = rawCount > 0 ? rawCount : visibleCount;
+            var knownTotal = Vm?.AllEpisodes ?? 0;
+            var total = Math.Max(visibleCount, Math.Max(knownTotal, Vm?.EstimatedTotalEpisodes ?? 0));
             if (total == 0) return string.Empty;
+
+            var isAiring = IsNaturalDescending();
             if (!HasEpisodeRanges || SelectedRange == null)
+            {
+                if (isAiring)
+                {
+                    if (knownTotal > 0 && airedCount < knownTotal)
+                        return $"{airedCount} of {knownTotal} episodes aired";
+                    if (knownTotal == 0 && airedCount > 0)
+                        return $"{airedCount} episodes aired";
+                }
                 return $"{total} episodes";
-            if (DisplayedEpisodes.Count == 0 && (source?.Count ?? 0) < total)
+            }
+
+            if (DisplayedEpisodes.Count == 0 && visibleCount < total)
                 return $"Loading {SelectedRange.DisplayText}...";
+
+            if (isAiring)
+            {
+                if (knownTotal > 0 && airedCount < knownTotal)
+                    return $"Episodes {SelectedRange.DisplayText} · {airedCount} of {knownTotal} aired";
+                if (knownTotal == 0 && airedCount > 0)
+                    return $"Episodes {SelectedRange.DisplayText} · {airedCount} aired";
+            }
+
             return $"Episodes {SelectedRange.DisplayText} of {total}";
         }
     }

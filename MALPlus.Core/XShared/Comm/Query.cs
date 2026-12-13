@@ -50,8 +50,11 @@ namespace MALPlus.XShared.Comm
             // the forum board comes back as a JavaScript-only shell, which is why
             // those pages looked empty no matter how they were parsed.
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", DesktopUserAgent);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept",
-                "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8");
+            // No Accept header on purpose: MAL's AWS WAF answers requests
+            // carrying one from this client with a 202 JS challenge page
+            // (2255 bytes, awsWafCookieDomainList) instead of the real page,
+            // which rendered every anonymous MAL screen empty. Verified
+            // header-by-header: UA alone passes, any Accept trips the WAF.
             client.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
             client.DefaultRequestHeaders.TryAddWithoutValidation("Upgrade-Insecure-Requests", "1");
             return client;

@@ -23,6 +23,12 @@ public static class MauiProgram
         MauiViewModelLocator.RegisterDependencies();
 
 #if WINDOWS
+        MALPlus.XShared.Comm.AppUpdateQuery.IsPackagedProvider = () =>
+        {
+            try { _ = Windows.ApplicationModel.Package.Current; return true; }
+            catch { return false; }
+        };
+
         builder.ConfigureImageSources(services =>
         {
             services.AddService<IFileImageSource, Platforms.Windows.WindowsFileImageSourceService>();

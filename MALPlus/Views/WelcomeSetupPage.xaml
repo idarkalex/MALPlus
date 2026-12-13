@@ -46,6 +46,7 @@
             </Style>
             <Style TargetType="Switch">
                 <Setter Property="OnColor" Value="{DynamicResource EmAccent}" />
+                <Setter Property="ThumbColor" Value="White" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
         </ResourceDictionary>
@@ -96,76 +97,108 @@
             <VerticalStackLayout Padding="14,0,14,18" Spacing="0">
 
                 <!-- THEME -->
-                <HorizontalStackLayout Style="{StaticResource SetupSectionHeader}" Margin="2,6,2,8">
-                    <BoxView Style="{StaticResource SetupSectionAccent}" />
-                    <Label Text="THEME &amp; OLED BLACK" Style="{StaticResource SetupSectionLabel}" />
-                </HorizontalStackLayout>
+                <Grid ColumnDefinitions="*,Auto" Margin="2,6,2,8">
+                    <HorizontalStackLayout Grid.Column="0" Style="{StaticResource SetupSectionHeader}" Margin="0" VerticalOptions="Center">
+                        <BoxView Style="{StaticResource SetupSectionAccent}" />
+                        <Label Text="THEME &amp; OLED BLACK" Style="{StaticResource SetupSectionLabel}" />
+                    </HorizontalStackLayout>
+                    <Border x:Name="MoreThemesButton" Grid.Column="1"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                            StrokeShape="RoundRectangle 10" Padding="12,7" VerticalOptions="Center">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnMoreThemesTapped" />
+                        </Border.GestureRecognizers>
+                        <Label x:Name="MoreThemesLabel" Text="All themes ▾"
+                               FontFamily="InterSemiBold" FontSize="11"
+                               TextColor="{DynamicResource EmAccentLight}"
+                               InputTransparent="True" />
+                    </Border>
+                </Grid>
 
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,8">
-                    <!-- Midnight Blue -->
-                    <Border x:Name="ThemeCard0" Grid.Column="0"
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8" Margin="0,0,0,8">
+                    <!-- Midnight Blue (0) -->
+                    <Border x:Name="ThemeCard0" Grid.Row="0" Grid.Column="0"
                             BackgroundColor="{DynamicResource EmSheet}"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                            StrokeShape="RoundRectangle 12" Padding="10,9">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnThemeCardTapped" CommandParameter="0" />
                         </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="6" InputTransparent="True">
-                            <HorizontalStackLayout Spacing="4">
-                                <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="{DynamicResource EmBackground}" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" />
-                                <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="{DynamicResource EmSheet}" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" InputTransparent="True">
+                            <Label Grid.Column="0" Text="Midnight Blue" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation"
+                                   VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#0066FF" Stroke="#40FFFFFF" StrokeThickness="1" />
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#194171" Stroke="#40FFFFFF" StrokeThickness="1" />
                             </HorizontalStackLayout>
-                            <Label Text="Midnight Blue" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                            <Label Text="Deep navy" FontFamily="Inter" FontSize="10"
-                                   TextColor="{DynamicResource TabChipInactiveText}" />
-                        </VerticalStackLayout>
+                        </Grid>
                     </Border>
 
-                    <!-- Dark AMOLED -->
-                    <Border x:Name="ThemeCard1" Grid.Column="1"
+                    <!-- Midnight AMOLED (1) -->
+                    <Border x:Name="ThemeCard1" Grid.Row="0" Grid.Column="1"
                             BackgroundColor="{DynamicResource EmSheet}"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                            StrokeShape="RoundRectangle 12" Padding="10,9">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnThemeCardTapped" CommandParameter="1" />
                         </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="6" InputTransparent="True">
-                            <HorizontalStackLayout Spacing="4">
-                                <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="#000000" Stroke="#262626" StrokeThickness="1" />
-                                <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="#0D0D0D" Stroke="#262626" StrokeThickness="1" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" InputTransparent="True">
+                            <Label Grid.Column="0" Text="Midnight AMOLED" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation"
+                                   VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#0066FF" Stroke="#40FFFFFF" StrokeThickness="1" />
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#000000" Stroke="#40FFFFFF" StrokeThickness="1" />
                             </HorizontalStackLayout>
-                            <Label Text="Dark AMOLED" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                            <Label Text="Elevated black" FontFamily="Inter" FontSize="10"
-                                   TextColor="{DynamicResource TabChipInactiveText}" />
-                        </VerticalStackLayout>
+                        </Grid>
                     </Border>
 
-                    <!-- Real Dark AMOLED -->
-                    <Border x:Name="ThemeCard2" Grid.Column="2"
+                    <!-- Crimson Night (2) -->
+                    <Border x:Name="ThemeCard2" Grid.Row="1" Grid.Column="0"
                             BackgroundColor="{DynamicResource EmSheet}"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
-                            StrokeShape="RoundRectangle 12" Padding="10,10">
+                            StrokeShape="RoundRectangle 12" Padding="10,9">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnThemeCardTapped" CommandParameter="2" />
                         </Border.GestureRecognizers>
-                        <VerticalStackLayout Spacing="6" InputTransparent="True">
-                            <HorizontalStackLayout Spacing="4">
-                                <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="#000000" Stroke="#282828" StrokeThickness="1" />
-                                <Border WidthRequest="16" HeightRequest="16" StrokeShape="RoundRectangle 8"
-                                        BackgroundColor="#000000" Stroke="#282828" StrokeThickness="1" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" InputTransparent="True">
+                            <Label Grid.Column="0" Text="Crimson Night" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation"
+                                   VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#FF3B5C" Stroke="#40FFFFFF" StrokeThickness="1" />
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#602030" Stroke="#40FFFFFF" StrokeThickness="1" />
                             </HorizontalStackLayout>
-                            <Label Text="Real Dark" FontFamily="InterSemiBold" FontSize="12"
-                                   TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                            <Label Text="Pure OLED" FontFamily="Inter" FontSize="10"
-                                   TextColor="{DynamicResource TabChipInactiveText}" />
-                        </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <!-- Emerald Forest (4) -->
+                    <Border x:Name="ThemeCard3" Grid.Row="1" Grid.Column="1"
+                            BackgroundColor="{DynamicResource EmSheet}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1.5"
+                            StrokeShape="RoundRectangle 12" Padding="10,9">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnThemeCardTapped" CommandParameter="4" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" InputTransparent="True">
+                            <Label Grid.Column="0" Text="Emerald Forest" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" MaxLines="1" LineBreakMode="TailTruncation"
+                                   VerticalOptions="Center" />
+                            <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#10B981" Stroke="#40FFFFFF" StrokeThickness="1" />
+                                <Border WidthRequest="13" HeightRequest="13" StrokeShape="RoundRectangle 6.5"
+                                        BackgroundColor="#195440" Stroke="#40FFFFFF" StrokeThickness="1" />
+                            </HorizontalStackLayout>
+                        </Grid>
                     </Border>
                 </Grid>
 
@@ -397,7 +430,7 @@
                 </Border>
 
                 <Border x:Name="DetailedListInfoCard" Style="{StaticResource SetupCard}" IsVisible="False" Padding="16,12">
-                    <Label Text="Detailed List uses full-width rows with both scores and equal + / - buttons."
+                    <Label Text="Detailed List uses full-width rows with equal + / - buttons. The score chip mode below applies here too."
                            Style="{StaticResource SetupDesc}" />
                 </Border>
 

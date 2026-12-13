@@ -246,10 +246,13 @@ namespace MALPlus.XShared.ViewModels.Main
                     if (hasItems && page > 1)
                     {
                         // One of the pages came back empty after we had already populated the list.
-                        // Do not blank the whole panel and do not show the error overlay: just stop
-                        // asking for more. The user still sees everything we already had.
+                        // Do not blank the whole panel and do not show the error overlay, and do
+                        // NOT latch CanLoadMore off either: an empty page here is usually a
+                        // throttled/refused request, and latching made the panel stop at
+                        // twenty five forever until a manual refresh. Step the counter back
+                        // so the next scroll trigger retries this same page.
                         CoreLog.Warn("AnimeList", $"could-not-extend {PanelName()} ({WorkMode}) requested page={page} current={CurrentPage} after existing={_animeItems.Count} items");
-                        CanLoadMore = false;
+                        CurrentPage = Math.Max(1, page - 1);
                         return;
                     }
                     LoadError = $"Could not load {PanelName()}. Pull down to try again.";
@@ -269,15 +272,27 @@ namespace MALPlus.XShared.ViewModels.Main
                 if (_animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Count == 0 && !_attemptedMangaFetch)
                     await FetchData(false, AnimeListWorkModes.Manga);
 
-                target = _animeLibraryDataStorage.AllLoadedSeasonalMangaItems = new List<AnimeItemAbstraction>();
+                // Extending (page > 1) keeps the abstractions already built:
+                // recreating them all per page forced a fresh view model for
+                // every accumulated row on the UI thread (the 1.2-1.6s
+                // list-scroll stalls at 100+ rows). AppendSeasonRows skips
+                // ids already present, so only the new page is mounted.
+                target = WorkMode == AnimeListWorkModes.TopManga && page > 1
+                    ? (_animeLibraryDataStorage.AllLoadedSeasonalMangaItems ??= new List<AnimeItemAbstraction>())
+                    : _animeLibraryDataStorage.AllLoadedSeasonalMangaItems = new List<AnimeItemAbstraction>();
                 source = _animeLibraryDataStorage.AllLoadedAuthMangaItems.Count > 0 ? _animeLibraryDataStorage.AllLoadedAuthMangaItems : new List<AnimeItemAbstraction>();
             }
             else
             {
                 if (_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count == 0 && !_attemptedAnimeFetch)
                     await FetchData(false, AnimeListWorkModes.Anime);
-                if ((WorkMode == AnimeListWorkModes.AnimeByGenre || WorkMode == AnimeListWorkModes.AnimeByStudio) && page > 1)
+                if ((WorkMode == AnimeListWorkModes.AnimeByGenre || WorkMode == AnimeListWorkModes.AnimeByStudio ||
+                     (WorkMode == AnimeListWorkModes.TopAnime && page > 1)))
                 {
+                    // Top extension reuses the rows already mounted; the
+                    // cumulative page data is deduped by id in
+                    // AppendSeasonRows, so only genuinely new rows build a
+                    // view model.
                     target = _animeLibraryDataStorage.AllLoadedSeasonalAnimeItems;
                 }
                 else
@@ -299,6 +314,7 @@ namespace MALPlus.XShared.ViewModels.Main
             AppendSeasonRows(data, source, target, Settings.SelectedApiType == ApiType.Mal);
 
             _fetchingSeasonal = false;
+            _isPageExtension = page > 1;
             RefreshList();
             LoadError = null;
             LoadErrorVisibility = false;
@@ -389,6 +405,13 @@ namespace MALPlus.XShared.ViewModels.Main
                         WorkMode == AnimeListWorkModes.TopManga ||
                         source == null)
                     {
+                        // On a page extension the target already holds the
+                        // earlier pages (the query returns them cumulative).
+                        // Skip rows that are already mounted instead of
+                        // building a second abstraction+VM for them: that
+                        // rebuild was the per-page UI stall.
+                        if (target.Any(a => a.Id == animeData.Id || (a.MalId != 0 && a.MalId == animeData.Id)))
+                            continue;
                         AnimeItemAbstraction libraryItem = null;
                         if (source != null)
                         {

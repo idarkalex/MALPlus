@@ -84,15 +84,14 @@ public static class DebugSmokeRunner
             case "nav_root":
             {
                 var route = arg.Trim().ToLowerInvariant();
-                if (Shell.Current?.CurrentPage is not MainTabsPage)
-                {
-                    await Shell.Current.GoToAsync("//main");
-                    await WaitUntilAsync(() => Shell.Current?.CurrentPage is MainTabsPage, DefaultTimeoutMs, "MainTabsPage did not load");
-                }
-
                 if (Shell.Current?.CurrentPage is MainTabsPage tabs)
                 {
                     await tabs.NavigateToRouteAsync($"///{route}");
+                }
+                else
+                {
+                    // Desktop (Windows) shell: routes are discover/anime/manga/more directly.
+                    await Shell.Current.GoToAsync($"///{route}");
                 }
 
                 await WaitUntilAsync(() =>
@@ -139,8 +138,8 @@ public static class DebugSmokeRunner
                     throw new InvalidOperationException("No items in list to open");
 
                 first.NavigateDetails();
-                await WaitUntilAsync(() => Shell.Current?.CurrentPage is AnimeDetailsPage, DefaultTimeoutMs, "AnimeDetailsPage did not open");
-                var detailsPage = (AnimeDetailsPage)Shell.Current.CurrentPage;
+                await WaitUntilAsync(() => IsAnimeDetailsPage(Shell.Current?.CurrentPage), DefaultTimeoutMs, "AnimeDetailsPage did not open");
+                var detailsPage = Shell.Current.CurrentPage;
                 var vm = detailsPage.BindingContext as AnimeDetailsPageViewModel;
 
                 await WaitUntilAsync(
@@ -149,6 +148,46 @@ public static class DebugSmokeRunner
                     "AnimeDetailsPage did not finish loading");
 
                 return $"id={first.Id} title={Sanitize(vm?.Title)}";
+            }
+
+            case "open_id":
+            {
+                if (GetActivePage() is not AnimeListPage listPage || listPage.BindingContext is not AnimeListViewModel listVm)
+                    throw new InvalidOperationException($"Expected AnimeListPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+
+                var id = int.TryParse(arg, out var parsedId) ? parsedId : 0;
+                var item = listVm.DisplayedItems?.FirstOrDefault(i => i.Id == id)
+                    ?? listVm.AnimeItems?.FirstOrDefault(i => i.Id == id);
+                if (item == null)
+                    throw new InvalidOperationException($"Anime id {id} not in list (displayed={listVm.DisplayedItems?.Count}, total={listVm.AnimeItems?.Count})");
+
+                item.NavigateDetails();
+                await WaitUntilAsync(() => IsAnimeDetailsPage(Shell.Current?.CurrentPage), DefaultTimeoutMs, "AnimeDetailsPage did not open");
+                var vm = Shell.Current.CurrentPage.BindingContext as AnimeDetailsPageViewModel;
+                await WaitUntilAsync(
+                    () => vm != null && !vm.LoadingGlobal && !string.IsNullOrWhiteSpace(vm.Title),
+                    DefaultTimeoutMs,
+                    "AnimeDetailsPage did not finish loading");
+                return $"id={id} title={Sanitize(vm?.Title)}";
+            }
+
+            case "theme_set":
+            {
+                var idx = int.TryParse(arg, out var parsedTheme) ? parsedTheme : 0;
+                idx = Math.Clamp(idx, 0, ThemeService.Palettes.Count - 1);
+                Settings.AppTheme = idx;
+                ThemeService.ApplyTheme();
+                await Task.Delay(400);
+                return $"theme={idx} name={ThemeService.Palettes[idx].Name}";
+            }
+
+            case "theme_next":
+            {
+                var count = ThemeService.Palettes.Count;
+                Settings.AppTheme = (Settings.AppTheme + 1) % count;
+                ThemeService.ApplyTheme();
+                await Task.Delay(400);
+                return $"theme={Settings.AppTheme} of {count}";
             }
 
             case "nav_push":
@@ -199,6 +238,60 @@ public static class DebugSmokeRunner
                 return $"route={listPage.RootRoute} loading={loading} displayed={displayed} total={total}";
             }
 
+            case "list_loadmore":
+            {
+                if (GetActivePage() is not AnimeListPage listPage)
+                    throw new InvalidOperationException($"Expected AnimeListPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+                var vm = listPage.BindingContext as AnimeListViewModel;
+                vm?.LoadMoreCommand?.Execute(null);
+                await Task.Delay(2500);
+                var count = await WaitForAnimeListPopulatedAsync(listPage, 8000, allowEmptyAfterDelay: true);
+                return $"items={count} canLoadMore={vm?.CanLoadMore}";
+            }
+
+            case "list_scroll":
+            {
+                // Exercises the real scroll trigger (OnGridScrolled /
+                // RemainingItemsThreshold) instead of calling LoadMore
+                // directly: scrolls the inner CollectionView to its last
+                // item and reports the count afterwards.
+                if (GetActivePage() is not AnimeListPage listPage)
+                    throw new InvalidOperationException($"Expected AnimeListPage, got {GetActivePage()?.GetType().Name ?? "null"}");
+                var grid = listPage.FindByName<MALPlus.Controls.AnimePosterGrid>("AnimeGrid");
+                if (grid?.Inner?.ItemsSource is System.Collections.ICollection coll && coll.Count > 0)
+                {
+                    grid.Inner.ScrollTo(coll.Count - 1, position: ScrollToPosition.End, animate: false);
+                    await Task.Delay(600);
+                }
+                await Task.Delay(3000);
+                var vm = listPage.BindingContext as AnimeListViewModel;
+                return $"items={vm?.AnimeItems?.Count} displayed={vm?.DisplayedItems?.Count} canLoadMore={vm?.CanLoadMore} lastMapped={grid?.LastVisibleMappedItemIndex}";
+            }
+
+            case "open_trailer":
+            {
+                var page = GetActivePage();
+                var m = page?.GetType().GetMethod("OnTrailerClicked",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (m == null)
+                    throw new InvalidOperationException($"OnTrailerClicked not found on {page?.GetType().Name ?? "null"}");
+                m.Invoke(page, new object[] { null, EventArgs.Empty });
+                await Task.Delay(3000);
+                return $"page={page.GetType().Name}";
+            }
+
+            case "open_more":
+            {
+                var page = GetActivePage();
+                var m = page?.GetType().GetMethod("OnShowMoreRequested",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (m == null)
+                    throw new InvalidOperationException($"OnShowMoreRequested not found on {page?.GetType().Name ?? "null"}");
+                m.Invoke(page, null);
+                await Task.Delay(1200);
+                return $"page={page.GetType().Name}";
+            }
+
             case "top_range":
             {
                 if (GetActivePage() is not AnimeListPage listPage)
@@ -212,10 +305,11 @@ public static class DebugSmokeRunner
 
             case "details_scroll":
             {
-                if (GetActivePage() is not AnimeDetailsPage detailsPage)
+                if (!IsAnimeDetailsPage(GetActivePage()))
                     throw new InvalidOperationException($"Expected AnimeDetailsPage, got {GetActivePage()?.GetType().Name ?? "null"}");
 
-                var scroll = detailsPage.FindByName<ScrollView>("PageScroll");
+                var scroll = GetActivePage().FindByName<ScrollView>("PageScroll")
+                    ?? GetActivePage().GetVisualTreeDescendants().OfType<ScrollView>().FirstOrDefault();
                 if (scroll == null)
                     throw new InvalidOperationException("PageScroll not found");
                 await scroll.ScrollToAsync(0, 600, false);
@@ -225,14 +319,14 @@ public static class DebugSmokeRunner
 
             case "details_tab":
             {
-                if (GetActivePage() is not AnimeDetailsPage detailsPage ||
-                    detailsPage.BindingContext is not AnimeDetailsPageViewModel detailsVm)
+                if (!IsAnimeDetailsPage(GetActivePage()) ||
+                    GetActivePage().BindingContext is not AnimeDetailsPageViewModel detailsVm)
                     throw new InvalidOperationException($"Expected AnimeDetailsPage, got {GetActivePage()?.GetType().Name ?? "null"}");
 
                 var tab = int.TryParse(arg, out var parsedTab) ? parsedTab : 0;
                 detailsVm.DetailsPivotSelectedIndex = tab;
                 await Task.Delay(900);
-                return $"tab={detailsVm.DetailsPivotSelectedIndex} page={detailsPage.GetType().Name}";
+                return $"tab={detailsVm.DetailsPivotSelectedIndex} page={GetActivePage().GetType().Name}";
             }
 
             case "search_query":
@@ -348,6 +442,24 @@ public static class DebugSmokeRunner
                 return $"query={Sanitize(query)} videoId={videoId}";
             }
 
+            case "zoom":
+            {
+                var mode = (arg ?? string.Empty).Trim().ToLowerInvariant();
+                if (mode == "up")
+                    MALPlus.Controls.AnimePosterGrid.AdjustPosterZoom(1.15);
+                else if (mode == "down")
+                    MALPlus.Controls.AnimePosterGrid.AdjustPosterZoom(1d / 1.15d);
+                else if (mode == "reset")
+                    MALPlus.Controls.AnimePosterGrid.ResetPosterZoom();
+                else if (mode.StartsWith("set:", StringComparison.Ordinal))
+                    Settings.PosterGridZoom = double.Parse(mode.Substring(4), System.Globalization.CultureInfo.InvariantCulture);
+                else
+                    return $"zoom={Settings.PosterGridZoom:0.00}";
+                // Debounced application lands ~120ms later; give it room.
+                await Task.Delay(600);
+                return $"zoom={Settings.PosterGridZoom:0.00}";
+            }
+
             case "pop_check":
             {
                 var stack = Shell.Current?.Navigation?.NavigationStack;
@@ -361,6 +473,10 @@ public static class DebugSmokeRunner
                 throw new ArgumentException($"Unknown smoke command '{cmd}'");
         }
     }
+
+    // Windows routes animedetails to DesktopAnimeDetailsPage; accept both.
+    private static bool IsAnimeDetailsPage(Page page) =>
+        page != null && page.GetType().Name.Contains("AnimeDetailsPage");
 
     private static Page GetActivePage()
     {
@@ -589,6 +705,9 @@ public static class DebugSmokeRunner
         Android.Util.Log.Info("MALPLUS_SMOKE", message);
 #else
         Console.WriteLine($"[MALPLUS_SMOKE] {message}");
+        // Desktop has no console/logging pipe attached in normal launches;
+        // mirror into the app log so file-driven runs are verifiable.
+        AppLog.Info("Smoke", $"MALPLUS_SMOKE {message}");
 #endif
     }
 }

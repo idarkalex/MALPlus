@@ -97,21 +97,167 @@ public class DiscoveryItem
     }
 
     /// <summary>
-    ///     Trending anime for the Discover hub, powered exclusively by Tenrai.
-    ///     Ranked by net members gained over the past 7 days (members_gained_7d).
+    ///     Trending anime &amp; manga for the Discover hub, powered by Tenrai's dedicated
+    ///     <c>/anime/trending</c> and <c>/manga/trending</c> endpoints.
     /// </summary>
     public static class DiscoveryTrendingQuery
     {
         public static string LastError { get; private set; } = "";
 
-        public static async Task<List<DiscoveryItem>> GetAsync(int limit = 10)
+        public static Task<List<DiscoveryItem>> GetAsync(int limit = 10) =>
+            GetAsync(limit, filter: "trending", period: "7d", excludeIds: null);
+
+        public static Task<List<DiscoveryItem>> GetAsync(
+            int limit,
+            string filter,
+            string period = "7d",
+            IEnumerable<int> excludeIds = null) =>
+            FetchTrendingAsync(limit, filter, period, excludeIds, isManga: false);
+
+        public static Task<List<DiscoveryItem>> GetMangaAsync(
+            int limit = 10,
+            string filter = "trending",
+            string period = "7d",
+            IEnumerable<int> excludeIds = null) =>
+            FetchTrendingAsync(limit, filter, period, excludeIds, isManga: true);
+
+        /// <summary>
+        ///     Builds the Tenrai trending endpoint path and query string without SFW wrapping.
+        /// </summary>
+        public static string BuildTrendingEndpoint(
+            int limit = 10,
+            string filter = "trending",
+            string period = "7d",
+            IEnumerable<int> excludeIds = null,
+            bool isManga = false)
+        {
+            var safeLimit = Math.Clamp(limit, 1, 100);
+            var resource = isManga ? "manga/trending" : "anime/trending";
+            var parts = new List<string> { $"page=1", $"limit={safeLimit}" };
+
+            if (!string.IsNullOrWhiteSpace(filter))
+                parts.Add($"filter={Uri.EscapeDataString(filter.Trim().ToLowerInvariant())}");
+
+            if (!string.IsNullOrWhiteSpace(period))
+                parts.Add($"period={Uri.EscapeDataString(period.Trim().ToLowerInvariant())}");
+
+            if (excludeIds != null)
+            {
+                var ids = excludeIds.Where(id => id > 0).Distinct().Take(1000).ToList();
+                if (ids.Count > 0)
+                    parts.Add("exclude_ids=" + string.Join(",", ids));
+            }
+
+            return $"{resource}?{string.Join("&", parts)}";
+        }
+
+        internal static List<DiscoveryItem> ParseTrendingEntries(
+            JsonElement data,
+            int limit = 25,
+            bool isManga = false)
+        {
+            var output = new List<DiscoveryItem>();
+            if (data.ValueKind != JsonValueKind.Array)
+                return output;
+
+            int rank = 1;
+            foreach (var entry in data.EnumerateArray())
+            {
+                var item = DiscoveryRandomQuery.ParseCatalogEntry(entry, isManga);
+                if (item == null)
+                    continue;
+
+                if (!isManga && IsNonSeriesPromoType(item.Type))
+                    continue;
+
+                if (!isManga && string.IsNullOrEmpty(item.Status))
+                    item.Status = "Currently Airing";
+
+                item.Subtitle = FormatTrendSubtitle(entry, rank, isManga);
+                output.Add(item);
+                rank++;
+
+                if (output.Count >= limit)
+                    break;
+            }
+
+            return output;
+        }
+
+        private static bool IsNonSeriesPromoType(string type)
+        {
+            if (string.IsNullOrWhiteSpace(type))
+                return false;
+            return type.Equals("Music", StringComparison.OrdinalIgnoreCase)
+                   || type.Equals("CM", StringComparison.OrdinalIgnoreCase)
+                   || type.Equals("PV", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string FormatTrendSubtitle(JsonElement entry, int rank, bool isManga)
+        {
+            if (entry.TryGetProperty("trend", out var trend) && trend.ValueKind == JsonValueKind.Object)
+            {
+                var filter = trend.TryGetProperty("filter", out var f) && f.ValueKind == JsonValueKind.String
+                    ? f.GetString()
+                    : "trending";
+                var period = trend.TryGetProperty("period", out var p) && p.ValueKind == JsonValueKind.String
+                    ? p.GetString()
+                    : "7d";
+                var periodLabel = period == "30d" ? "30d" : "this week";
+
+                if (trend.TryGetProperty("value", out var val) && val.ValueKind == JsonValueKind.Number)
+                {
+                    var inv = System.Globalization.CultureInfo.InvariantCulture;
+                    if (string.Equals(filter, "score", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var delta = val.GetDouble();
+                        return $"#{rank} · {delta.ToString("+0.00;-0.00;0.00", inv)} score ({periodLabel})";
+                    }
+
+                    if (string.Equals(filter, "breakout", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var mult = val.GetDouble();
+                        return $"#{rank} Breakout · {mult.ToString("0.0", inv)}x usual pace";
+                    }
+
+                    var count = val.TryGetInt64(out var l) ? l : (long)Math.Round(val.GetDouble());
+                    if (count > 0)
+                    {
+                        var formatted = count >= 1000
+                            ? $"{(count / 1000.0).ToString("0.0", inv)}k"
+                            : count.ToString("N0", inv);
+                        var noun = string.Equals(filter, "completions", StringComparison.OrdinalIgnoreCase)
+                            ? "completions"
+                            : string.Equals(filter, "discussion", StringComparison.OrdinalIgnoreCase)
+                                ? "activity"
+                                : "members";
+                        return $"#{rank} Trending · +{formatted} {noun} ({periodLabel})";
+                    }
+                }
+            }
+
+            if (isManga)
+                return rank == 1 ? "#1 Trending Manga" : $"#{rank} Trending Manga";
+
+            return rank == 1
+                ? "#1 Trending · Top weekly growth"
+                : $"#{rank} Trending · High weekly growth";
+        }
+
+        private static async Task<List<DiscoveryItem>> FetchTrendingAsync(
+            int limit,
+            string filter,
+            string period,
+            IEnumerable<int> excludeIds,
+            bool isManga)
         {
             var output = new List<DiscoveryItem>();
             LastError = "";
             try
             {
-                var url = ContentFilter.Query(
-                    $"anime?status=airing&type_exclude=music,cm,pv&order_by=members_gained_7d&sort=desc&page=1&limit={limit}");
+                // Request a few extra entries when anime so client-side Music/CM/PV filtering still fills `limit`.
+                var fetchLimit = !isManga && limit < 90 ? Math.Min(100, limit + 5) : limit;
+                var url = ContentFilter.Query(BuildTrendingEndpoint(fetchLimit, filter, period, excludeIds, isManga));
 
                 var raw = await TenraiClient.GetRawJsonAsync(url);
                 if (string.IsNullOrEmpty(raw))
@@ -128,26 +274,7 @@ public class DiscoveryItem
                     return output;
                 }
 
-                int rank = 1;
-                foreach (var entry in data.EnumerateArray())
-                {
-                    var item = DiscoveryRandomQuery.ParseCatalogEntry(entry, false);
-                    if (item == null)
-                        continue;
-
-                    if (string.IsNullOrEmpty(item.Status))
-                        item.Status = "Currently Airing";
-
-                    // Justify the trend with rank and clean momentum indicator (Option A):
-                    item.Subtitle = rank == 1
-                        ? "#1 Trending · Top weekly growth"
-                        : $"#{rank} Trending · High weekly growth";
-                    output.Add(item);
-                    rank++;
-
-                    if (output.Count >= limit)
-                        break;
-                }
+                output = ParseTrendingEntries(data, limit, isManga);
             }
             catch (Exception ex)
             {

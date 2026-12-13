@@ -101,8 +101,47 @@ namespace MALPlus.Models.Models.Anime
                 if (_isWatched == value) return;
                 _isWatched = value;
                 OnPropertyChanged();
+                RaiseWatchedVisualChanged();
             }
         }
+
+        [JsonIgnore] private bool _isSkipped;
+        [JsonIgnore]
+        public bool IsSkipped
+        {
+            get => _isSkipped;
+            set
+            {
+                if (_isSkipped == value) return;
+                _isSkipped = value;
+                OnPropertyChanged();
+                RaiseWatchedVisualChanged();
+            }
+        }
+
+        public void RaiseWatchedVisualChanged()
+        {
+            OnPropertyChanged(nameof(CanToggleWatched));
+            OnPropertyChanged(nameof(WatchedToggleGlyph));
+            OnPropertyChanged(nameof(WatchedToggleColor));
+            OnPropertyChanged(nameof(WatchedToggleFontSize));
+            OnPropertyChanged(nameof(TitleOpacity));
+        }
+
+        [JsonIgnore]
+        public bool CanToggleWatched => IsWatched || IsSkipped;
+
+        [JsonIgnore]
+        public double TitleOpacity => IsWatched ? 0.55 : 1.0;
+
+        [JsonIgnore]
+        public string WatchedToggleGlyph => IsWatched ? "✓" : "−";
+
+        [JsonIgnore]
+        public string WatchedToggleColor => IsWatched ? "#2E9E5B" : "#F87171";
+
+        [JsonIgnore]
+        public double WatchedToggleFontSize => IsWatched ? 18 : 20;
 
         [JsonIgnore]
         public string AiredLabel

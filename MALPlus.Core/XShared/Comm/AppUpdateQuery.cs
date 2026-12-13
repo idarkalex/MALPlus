@@ -15,6 +15,8 @@ namespace MALPlus.XShared.Comm
         public string ReleaseNotes { get; set; }
         public string HtmlUrl { get; set; }
         public string Architecture { get; set; }
+        /// <summary>SHA-256 hex digest of the selected asset, when the feed provides one.</summary>
+        public string Checksum { get; set; }
     }
 
     public class AppUpdateQuery
@@ -25,6 +27,9 @@ namespace MALPlus.XShared.Comm
         private readonly HttpClient _httpClient = new HttpClient(ResourceLocator.MalHttpContextProvider.GetHandler());
 
         public static Func<string> TargetArchitectureProvider { get; set; }
+
+        /// <summary>Set by the app shell: true on packaged (MSIX) Windows installs.</summary>
+        public static Func<bool> IsPackagedProvider { get; set; }
 
         public AppUpdateQuery()
         {
@@ -78,6 +83,12 @@ namespace MALPlus.XShared.Comm
 
                     string bestCandidateUrl = null;
                     string fallbackUrl = null;
+                    // Windows asset categories (packaged installs must be offered
+                    // the .msixbundle/.msix, never the setup .exe).
+                    string winMsixBundleUrl = null, winMsixBundleHash = null;
+                    string winMsixUrl = null, winMsixHash = null;
+                    string winSetupUrl = null, winSetupHash = null;
+                    string winFallbackUrl = null, winFallbackHash = null;
 
                     if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
                     {
@@ -94,23 +105,43 @@ namespace MALPlus.XShared.Comm
                             bool isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
                             if (isWindows)
                             {
-                                if (!assetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                                    !assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                                    continue;
-
                                 var assetUrl = asset.TryGetProperty("browser_download_url", out var url) && url.ValueKind == JsonValueKind.String
                                     ? url.GetString()
                                     : null;
                                 if (assetUrl == null)
                                     continue;
 
-                                if (assetName.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
-                                    assetName.Contains("installer", StringComparison.OrdinalIgnoreCase))
+                                string digest = asset.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String
+                                    ? dg.GetString()
+                                    : null;
+                                if (!string.IsNullOrEmpty(digest) && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                                    digest = digest.Substring("sha256:".Length);
+                                else
+                                    digest = null;
+
+                                if (assetName.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    bestCandidateUrl = assetUrl;
-                                    break;
+                                    winMsixBundleUrl ??= assetUrl;
+                                    winMsixBundleHash ??= digest;
                                 }
-                                fallbackUrl ??= assetUrl;
+                                else if (assetName.EndsWith(".msix", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    winMsixUrl ??= assetUrl;
+                                    winMsixHash ??= digest;
+                                }
+                                else if (assetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                                         (assetName.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
+                                          assetName.Contains("installer", StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    winSetupUrl ??= assetUrl;
+                                    winSetupHash ??= digest;
+                                }
+                                else if (assetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                                         assetName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    winFallbackUrl ??= assetUrl;
+                                    winFallbackHash ??= digest;
+                                }
                             }
                             else
                             {
@@ -147,7 +178,32 @@ namespace MALPlus.XShared.Comm
                         }
                     }
 
-                    var downloadUrl = bestCandidateUrl ?? fallbackUrl;
+                    string downloadUrl;
+                    string checksum = null;
+                    if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                    {
+                        bool packaged = false;
+                        try { packaged = IsPackagedProvider?.Invoke() ?? false; } catch { }
+                        if (packaged)
+                        {
+                            downloadUrl = winMsixBundleUrl ?? winMsixUrl ?? winSetupUrl ?? winFallbackUrl;
+                            checksum = winMsixBundleUrl != null ? winMsixBundleHash
+                                : winMsixUrl != null ? winMsixHash
+                                : winSetupUrl != null ? winSetupHash : winFallbackHash;
+                        }
+                        else
+                        {
+                            downloadUrl = winSetupUrl ?? winFallbackUrl ?? winMsixBundleUrl ?? winMsixUrl;
+                            checksum = winSetupUrl != null ? winSetupHash
+                                : winFallbackUrl != null ? winFallbackHash
+                                : winMsixBundleUrl != null ? winMsixBundleHash : winMsixHash;
+                        }
+                    }
+                    else
+                    {
+                        downloadUrl = bestCandidateUrl ?? fallbackUrl;
+                    }
+
                     var htmlUrl = release.TryGetProperty("html_url", out var hu) && hu.ValueKind == JsonValueKind.String
                         ? hu.GetString()
                         : $"https://github.com/idarkalex/MALPlus/releases/tag/{tagName}";
@@ -161,7 +217,8 @@ namespace MALPlus.XShared.Comm
                             : "",
                         DownloadUrl = downloadUrl ?? htmlUrl,
                         HtmlUrl = htmlUrl,
-                        Architecture = wantsX64 ? "x86_64" : "arm64"
+                        Architecture = wantsX64 ? "x86_64" : "arm64",
+                        Checksum = downloadUrl != null ? checksum : null
                     };
                 }
             }

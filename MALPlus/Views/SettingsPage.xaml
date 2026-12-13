@@ -101,6 +101,7 @@
             <!-- Interruptores -->
             <Style TargetType="Switch">
                 <Setter Property="OnColor" Value="{DynamicResource EmAccent}" />
+                <Setter Property="ThumbColor" Value="White" />
                 <Setter Property="VerticalOptions" Value="Center" />
             </Style>
 
@@ -308,12 +309,12 @@
                 </Border>
 
                 <!-- ============ ABOUT & FEEDBACK (EN LA PAGINA PRINCIPAL) ============ -->
-                <HorizontalStackLayout Style="{StaticResource SectionHeader}" Margin="4,24,4,8">
+                <HorizontalStackLayout Style="{StaticResource SectionHeader}" Margin="4,24,4,8" IsVisible="{OnPlatform Android=False, WinUI=True, Default=False}">
                     <BoxView Style="{StaticResource SectionAccent}" />
                     <Label Text="ABOUT &amp; FEEDBACK" Style="{StaticResource SectionLabel}" />
                 </HorizontalStackLayout>
 
-                <Border Style="{StaticResource SettingsCard}">
+                <Border Style="{StaticResource SettingsCard}" IsVisible="{OnPlatform Android=False, WinUI=True, Default=False}">
                     <VerticalStackLayout Spacing="12" Padding="16,14">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" VerticalOptions="Center">
                             <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
@@ -344,7 +345,7 @@
 
                         <BoxView Style="{StaticResource SettingDivider}" Margin="0" />
 
-                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
                             <!-- 1. View Changelog -->
                             <Border Grid.Row="0" Grid.Column="0"
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
@@ -444,10 +445,38 @@
                                     </VerticalStackLayout>
                                 </Grid>
                             </Border>
+
+                            <!-- 5. Support on Ko-fi -->
+                            <Border Grid.Row="2" Grid.ColumnSpan="2"
+                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 12" Padding="11,10">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnDonateClicked" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" InputTransparent="True">
+                                    <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
+                                            BackgroundColor="#1AFF5E5B" Stroke="#33FF5E5B" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 8" VerticalOptions="Center">
+                                        <Label Text="&#xf0f4;" FontFamily="FontAwesome" FontSize="14"
+                                               TextColor="#FF5E5B"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                        <Label Text="Support MAL+ on Ko-fi" FontFamily="InterSemiBold" FontSize="13"
+                                               TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                                        <Label Text="Optional tip to support development" FontFamily="Inter" FontSize="10.5"
+                                               TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" Text="&#xf08e;" FontFamily="FontAwesome" FontSize="12"
+                                           TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
 
+                
                 <!-- ============ ACCOUNT (EN LA PAGINA PRINCIPAL) ============ -->
                 <HorizontalStackLayout Style="{StaticResource SectionHeader}" Margin="4,24,4,8">
                     <BoxView Style="{StaticResource SectionAccent}" />
@@ -719,6 +748,24 @@
                                 <Switch Grid.Column="1" IsToggled="{Binding ShowPosterProgressBar}"
                                         SemanticProperties.Description="Poster progress bar" />
                             </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Poster zoom -->
+                            <Grid x:Name="PosterZoomRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickPosterZoomClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Poster zoom" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Poster size in library grids (desktop: Ctrl + mouse wheel or Ctrl + / -, Ctrl + 0 resets)" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="PosterZoomValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
                         </VerticalStackLayout>
                     </Border>
 
@@ -985,20 +1032,25 @@
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
 
-                            <!-- Broadcast time zone -->
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12" BackgroundColor="Transparent">
+                            <!-- Broadcast time zone: title/description on top, the resolved
+                                 zone full-width below. Side-by-side crushed the description
+                                 and the chip at typical phone widths. Auto height (overrides
+                                 the chip's fixed 34) so the two-line label is never squeezed. -->
+                            <Grid RowDefinitions="Auto,Auto" RowSpacing="10" Padding="16,12" BackgroundColor="Transparent">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnPickCalendarTimeZoneClicked" />
                                 </Grid.GestureRecognizers>
-                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                <VerticalStackLayout Grid.Row="0" Spacing="2" InputTransparent="True">
                                     <Label Text="Broadcast time zone" Style="{StaticResource SettingTitle}" />
                                     <Label Text="Time zone used to align airing times into day columns" Style="{StaticResource SettingDesc}" />
                                 </VerticalStackLayout>
-                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" HorizontalOptions="End" VerticalOptions="Center" InputTransparent="True">
-                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                                        <Label x:Name="TimeZoneValueLabel" Style="{StaticResource SettingChipText}" />
-                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
-                                    </HorizontalStackLayout>
+                                <Border Grid.Row="1" Style="{StaticResource SettingSelectChip}" HorizontalOptions="Start" InputTransparent="True"
+                                        HeightRequest="-1" MinimumHeightRequest="38" Padding="12,8" MaximumWidthRequest="10000">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <Label Grid.Column="0" x:Name="TimeZoneValueLabel" Style="{StaticResource SettingChipText}"
+                                               LineBreakMode="WordWrap" MaxLines="2" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="▾" Style="{StaticResource SettingChipChevron}" VerticalOptions="Center" />
+                                    </Grid>
                                 </Border>
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
@@ -1212,6 +1264,25 @@
                                         Style="{StaticResource PrimaryButton}" />
                                 <Button Text="Clear logs" Clicked="OnClearLogsClicked"
                                         Style="{StaticResource DangerButton}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- BACKUP -->
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="BACKUP" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <VerticalStackLayout Spacing="8" Padding="16,14">
+                            <Label Text="Settings and marked episodes in a single file. Sign-in tokens are never included, so logging in again is needed on a new device."
+                                   Style="{StaticResource SettingDesc}" />
+                            <HorizontalStackLayout Spacing="10" Margin="0,4,0,0">
+                                <Button Text="Export backup" Clicked="OnExportBackupClicked"
+                                        Style="{StaticResource PrimaryButton}" />
+                                <Button Text="Import backup" Clicked="OnImportBackupClicked"
+                                        Style="{StaticResource SecondaryButton}" />
                             </HorizontalStackLayout>
                         </VerticalStackLayout>
                     </Border>

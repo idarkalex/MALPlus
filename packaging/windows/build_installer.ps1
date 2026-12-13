@@ -46,13 +46,20 @@ foreach ($p in $commonPaths) {
 
 Write-Host "=== 1. Cleaning stale AssemblyInfo and Maui manifest cache in obj ===" -ForegroundColor Cyan
 $winObjDir = Join-Path $repoDir "MALPlus\obj\Release\net11.0-windows10.0.19041.0\win-x64"
+# Publish staging accumulates files between publishes with different
+# properties (trimmed, R2R, satellite languages...); PublishSingleFile
+# bundles everything in staging, which once produced a 1.7 GB exe from
+# several stacked variants. Clean it so the single-file contains exactly
+# this publish's output.
+Remove-Item $winObjDir -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $repoDir "MALPlus\bin\Release\net11.0-windows10.0.19041.0\win-x64\publish") -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $winObjDir "MALPlus.AssemblyInfo.cs") -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $winObjDir "MALPlus.AssemblyInfoInputs.cache") -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $winObjDir "mauimanifest.stamp") -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $winObjDir "resizetizer\m\Package.appxmanifest") -Force -ErrorAction SilentlyContinue
 
 Write-Host "=== 2. Publishing SingleFile v$Version ===" -ForegroundColor Cyan
-& $dotnet publish $csproj -f net11.0-windows10.0.19041.0 -c Release -p:TargetFrameworksOverride=net11.0-windows10.0.19041.0 -p:WindowsPackageType=None -p:SelfContained=true -r win-x64 -p:PublishSingleFile=true -o $outDir
+& $dotnet publish $csproj -f net11.0-windows10.0.19041.0 -c Release -p:TargetFrameworksOverride=net11.0-windows10.0.19041.0 -p:WindowsPackageType=None -p:SelfContained=true -r win-x64 -p:PublishSingleFile=true -p:ApplicationDisplayVersion=$Version -o $outDir
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Publish failed with exit code $LASTEXITCODE" -ForegroundColor Red

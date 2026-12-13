@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Net;
 using System.Text.RegularExpressions;
 using MALPlus.BBCode.SyntaxTree;
 
@@ -22,20 +23,40 @@ namespace MALPlus.BBCode
         {
             if (bbCode == null) throw new ArgumentNullException("bbCode");
 
-            if (bbCode.Contains("quote"))
+            // [code] bodies are literal text on MAL: lift them out before
+            // parsing so BBCode inside is not converted, then drop the
+            // rendered codetext block back in (same markup MAL generates).
+            var codeBlocks = new List<string>();
+            bbCode = Regex.Replace(bbCode, @"\[code\](.*?)\[/code\]",
+                match =>
+                {
+                    codeBlocks.Add(WebUtility.HtmlEncode(match.Groups[1].Value.Trim('\r', '\n')));
+                    return CodePlaceholder(codeBlocks.Count - 1);
+                },
+                RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+            // Attribute values stop at the first space in this parser, but
+            // MAL spoiler titles can contain spaces ([spoiler=Signing Up]):
+            // underscore them before parsing, the transformer restores them.
+            bbCode = Regex.Replace(bbCode, @"\[spoiler=([^\]]+)\]",
+                m => "[spoiler=" + m.Groups[1].Value.Replace(' ', '_') + "]",
+                RegexOptions.IgnoreCase);
+
+            var html = defaultParser.ToHtml(bbCode).Replace("\r\r", "<br><br>");
+
+            for (var i = 0; i < codeBlocks.Count; i++)
             {
-                bbCode = Regex.Replace(bbCode, @"\[quote=.*? message=\d+(?=\])", "[quote");
-                //while ((pos = bbCode.IndexOf("[quote",pos, StringComparison.Ordinal)) != -1)
-                //{
-                //    var endIndex = bbCode.IndexOf(']', pos);
-                //    bbCode = bbCode.Remove(pos, endIndex+1);
-                //    bbCode = bbCode.Insert(pos, "[quote]");
-                //    pos += 6;
-                //}
+                html = html.Replace(CodePlaceholder(i),
+                    $"<div class=\"codetext\"><button class=\"copycode\" title=\"Copy text\"></button><pre>{codeBlocks[i]}</pre></div>");
             }
 
-            return defaultParser.ToHtml(bbCode).Replace("\r\r", "<br><br>");
+            return html;
         }
+
+        // Pure-ASCII placeholder: survives the parser's HtmlEncode of text
+        // nodes verbatim (control-char markers did not, which broke [code]
+        // nested inside [quote]/[spoiler]).
+        private static string CodePlaceholder(int index) => $"MALPLUSCODEBLOCK{index}END";
 
         static BBCodeParser GetParser()
         {
@@ -44,14 +65,32 @@ namespace MALPlus.BBCode
                     new BBTag("b", "<b>", "</b>"),
                     new BBTag("i", "<span style=\"font-style:italic;\">", "</span>"),
                     new BBTag("u", "<span style=\"text-decoration:underline;\">", "</span>"),
-                    new BBTag("code", "<div class=\"codetext\">", "</div>"),
+                    new BBTag("s", "<span style=\"text-decoration:line-through;\">", "</span>"),
+                    new BBTag("color", "<span style=\"color:${color} !important;\">", "</span>", new BBAttribute("color", "")),
+                    new BBTag("size", "<span style=\"font-size:${size};\">", "</span>", new BBAttribute("size", "")),
                     new BBTag("img", "<img src=\"${content}\" />", "", false, true),
-                    new BBTag("quote", "<div class=\"quotetext\">", "</div>"),
+                    // MAL quote markup: wrapper + optional "{author} said:" header
+                    // (from [quote=Author message=123]) + quotetext body.
+                    new BBTag("quote", "<div class=\"quote\">${quoteHeader}<div class=\"quotetext\">", "</div></div>",
+                        new BBAttribute("quoteHeader", "", ctx => string.IsNullOrWhiteSpace(ctx.AttributeValue)
+                            ? string.Empty
+                            : $"<div class=\"quote_header\">{WebUtility.HtmlEncode(ctx.AttributeValue.Trim())} said:</div>",
+                            HtmlEncodingMode.UnsafeDontEncode),
+                        new BBAttribute("message", "message")),
                     new BBTag("list", "<ul>", "</ul>"),
                     new BBTag("*", "<li>", "</li>", true, false),
                     new BBTag("center", "<div align=\"center\">", "</div>"),
                     new BBTag("right", "<div align=\"right\">", "</div>"),
                     new BBTag("url", "<a href=\"${href}\">", "</a>", new BBAttribute("href", ""), new BBAttribute("href", "href")),
+                    // MAL spoiler markup: show/hide buttons wired by inline
+                    // onclick to the content span; title from [spoiler=Title],
+                    // defaulting to "spoiler".
+                    new BBTag("spoiler",
+                        "<div class=\"spoiler\"><input type=\"button\" class=\"button show_button\" onClick=\"this.nextSibling.style.display='inline-block';this.style.display='none';\" data-showname=\"Show ${spoilerTitle}\" data-hidename=\"Hide ${spoilerTitle}\" value=\"Show ${spoilerTitle}\"><span class=\"spoiler_content\" style=\"display:none\"><input type=\"button\" class=\"button hide_button\" onClick=\"this.parentNode.style.display='none';this.parentNode.parentNode.childNodes[0].style.display='inline-block';\" value=\"Hide ${spoilerTitle}\"><br>",
+                        "</span></div>",
+                        new BBAttribute("spoilerTitle", "", ctx => string.IsNullOrWhiteSpace(ctx.AttributeValue)
+                            ? "spoiler"
+                            : ctx.AttributeValue.Trim().Replace('_', ' '))),
                 });
         }
 

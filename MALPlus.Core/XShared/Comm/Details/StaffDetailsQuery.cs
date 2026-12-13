@@ -31,7 +31,7 @@ namespace MALPlus.XShared.Comm.Details
         {
             var possibleData = force
                 ? null
-                : await DataCache.RetrieveData<StaffDetailsData>($"staff_details_v6_{_id}.json",
+                : await DataCache.RetrieveData<StaffDetailsData>($"staff_details_v7_{_id}.json",
                     "staff_details", 30);
             if (IsStructuredDataValid(possibleData) && HasCredits(possibleData))
                 return possibleData;
@@ -46,7 +46,7 @@ namespace MALPlus.XShared.Comm.Details
                 }
 
                 if (HasCredits(output))
-                    await DataCache.SaveData(output, $"staff_details_v6_{_id}.json", "staff_details");
+                    await DataCache.SaveData(output, $"staff_details_v7_{_id}.json", "staff_details");
                 return output;
             }
 
@@ -152,7 +152,17 @@ namespace MALPlus.XShared.Comm.Details
                 ParseVoiceRoles(data, output);
                 ParsePositions(data, "anime", output, true);
                 ParsePositions(data, "manga", output, false);
-                SortCreditsByTitle(output);
+
+                var favoriteOrderedVoices = await FetchFavoriteOrderedVoiceRolesAsync(_id);
+                if (favoriteOrderedVoices.Count > 0)
+                {
+                    output.ShowCharacterPairs = favoriteOrderedVoices;
+                    SortStaffPositionsByTitle(output);
+                }
+                else
+                {
+                    SortCreditsByTitle(output);
+                }
 
                 return output;
             }
@@ -180,56 +190,86 @@ namespace MALPlus.XShared.Comm.Details
             return trimmed;
         }
 
+        private static async Task<List<ShowCharacterPair>> FetchFavoriteOrderedVoiceRolesAsync(int personId)
+        {
+            var result = new List<ShowCharacterPair>();
+            try
+            {
+                var data = await TenraiClient.GetDataAsync($"people/{personId}/voices?order_by=favorites");
+                if (data.ValueKind != JsonValueKind.Array)
+                    return result;
+
+                foreach (var voice in data.EnumerateArray())
+                {
+                    var pair = ParseVoiceRoleEntry(voice);
+                    if (pair != null)
+                        result.Add(pair);
+                }
+            }
+            catch (Exception)
+            {
+                // Fall back to /full voices if the dedicated endpoint is unavailable.
+            }
+
+            return result;
+        }
+
         private static void ParseVoiceRoles(JsonElement data, StaffDetailsData output)
         {
             if (!data.TryGetProperty("voices", out var voices) || voices.ValueKind != JsonValueKind.Array)
                 return;
             foreach (var voice in voices.EnumerateArray())
             {
-                try
+                var pair = ParseVoiceRoleEntry(voice);
+                if (pair != null)
+                    output.ShowCharacterPairs.Add(pair);
+            }
+        }
+
+        private static ShowCharacterPair ParseVoiceRoleEntry(JsonElement voice)
+        {
+            try
+            {
+                if (voice.ValueKind != JsonValueKind.Object)
+                    return null;
+                var pair = new ShowCharacterPair();
+
+                if (voice.TryGetProperty("anime", out var animeEl) && animeEl.ValueKind == JsonValueKind.Object)
                 {
-                    if (voice.ValueKind != JsonValueKind.Object)
-                        continue;
-                    var pair = new ShowCharacterPair();
-
-                    if (voice.TryGetProperty("anime", out var animeEl) && animeEl.ValueKind == JsonValueKind.Object)
+                    var show = new AnimeLightEntry { IsAnime = true };
+                    show.Id = GetInt(animeEl, "mal_id");
+                    show.Title = WebUtility.HtmlDecode(GetString(animeEl, "title"));
+                    show.ImgUrl = GetNestedImageUrl(animeEl);
+                    var mediaType = NormalizeMediaType(GetString(animeEl, "media_type"));
+                    if (string.IsNullOrEmpty(mediaType))
                     {
-                        var show = new AnimeLightEntry { IsAnime = true };
-                        show.Id = GetInt(animeEl, "mal_id");
-                        show.Title = WebUtility.HtmlDecode(GetString(animeEl, "title"));
-                        show.ImgUrl = GetNestedImageUrl(animeEl);
-                        var mediaType = NormalizeMediaType(GetString(animeEl, "media_type"));
-                        if (string.IsNullOrEmpty(mediaType))
-                        {
-                            var entryType = GetString(animeEl, "type");
-                            if (!string.Equals(entryType, "anime", StringComparison.OrdinalIgnoreCase) &&
-                                !string.Equals(entryType, "manga", StringComparison.OrdinalIgnoreCase))
-                                mediaType = NormalizeMediaType(entryType);
-                        }
-                        show.Notes = BuildNotes(mediaType, GetString(voice, "role"));
-                        if (show.Id > 0 && show.Title != null)
-                            pair.AnimeLightEntry = show;
+                        var entryType = GetString(animeEl, "type");
+                        if (!string.Equals(entryType, "anime", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(entryType, "manga", StringComparison.OrdinalIgnoreCase))
+                            mediaType = NormalizeMediaType(entryType);
                     }
-
-                    if (voice.TryGetProperty("character", out var charEl) && charEl.ValueKind == JsonValueKind.Object)
-                    {
-                        var character = new AnimeCharacter { FromAnime = true };
-                        character.Id = GetIntString(charEl, "mal_id");
-                        character.Name = WebUtility.HtmlDecode(GetString(charEl, "name"));
-                        character.ImgUrl = GetNestedImageUrl(charEl);
-                        character.Notes = GetString(voice, "role");
-                        character.ShowId = pair.AnimeLightEntry?.Id.ToString() ?? "";
-                        if (character.Name != null)
-                            pair.AnimeCharacter = character;
-                    }
-
-                    if (pair.AnimeLightEntry != null && pair.AnimeCharacter != null)
-                        output.ShowCharacterPairs.Add(pair);
+                    show.Notes = BuildNotes(mediaType, GetString(voice, "role"));
+                    if (show.Id > 0 && show.Title != null)
+                        pair.AnimeLightEntry = show;
                 }
-                catch (Exception)
+
+                if (voice.TryGetProperty("character", out var charEl) && charEl.ValueKind == JsonValueKind.Object)
                 {
-                    // skip malformed voice role
+                    var character = new AnimeCharacter { FromAnime = true };
+                    character.Id = GetIntString(charEl, "mal_id");
+                    character.Name = WebUtility.HtmlDecode(GetString(charEl, "name"));
+                    character.ImgUrl = GetNestedImageUrl(charEl);
+                    character.Notes = GetString(voice, "role");
+                    character.ShowId = pair.AnimeLightEntry?.Id.ToString() ?? "";
+                    if (character.Name != null)
+                        pair.AnimeCharacter = character;
                 }
+
+                return pair.AnimeLightEntry != null && pair.AnimeCharacter != null ? pair : null;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
@@ -524,7 +564,12 @@ namespace MALPlus.XShared.Comm.Details
                     right?.AnimeLightEntry?.Title ?? string.Empty,
                     StringComparison.OrdinalIgnoreCase));
 
-            if (data.StaffPositions != null)
+            SortStaffPositionsByTitle(data);
+        }
+
+        private static void SortStaffPositionsByTitle(StaffDetailsData data)
+        {
+            if (data?.StaffPositions != null)
                 data.StaffPositions.Sort((left, right) => string.Compare(
                     left?.Title ?? string.Empty,
                     right?.Title ?? string.Empty,

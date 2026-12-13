@@ -25,6 +25,14 @@ namespace MALPlus.XShared.ViewModels.Main
     /// </summary>
     public class LogInViewModel : ViewModelBase
     {
+        /// <summary>
+        ///     Raised once a sign-in has fully succeeded (both the legacy
+        ///     credential path and the OAuth path funnel into NavigateToStartPage).
+        ///     The app layer subscribes to present the first-run visual setup
+        ///     after authentication instead of before it.
+        /// </summary>
+        public static event Action LoginSucceeded;
+
         private readonly IMalHttpContextProvider _httpContextProvider;
         private ICommand _logOutCommand;
         private ICommand _logInCommand;
@@ -445,6 +453,7 @@ namespace MALPlus.XShared.ViewModels.Main
 
         private void NavigateToStartPage()
         {
+            try { LoginSucceeded?.Invoke(); } catch { }
             switch (Settings.DefaultMenuTab)
             {
                 case "manga":

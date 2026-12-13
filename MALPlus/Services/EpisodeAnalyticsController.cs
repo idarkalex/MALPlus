@@ -25,6 +25,10 @@ public sealed class EpisodeAnalyticsController
     private readonly VerticalStackLayout _voteBars;
     private readonly View _historySection;
     private readonly VerticalStackLayout _historyRows;
+    private readonly View _charactersSection;
+    private readonly HorizontalStackLayout _charactersRow;
+    private readonly View _staffSection;
+    private readonly VerticalStackLayout _staffRows;
     private readonly Label _emptyLabel;
     private readonly Label _synopsisLabel;
     private readonly View _forumButton;
@@ -48,6 +52,10 @@ public sealed class EpisodeAnalyticsController
         _voteBars = sheet.VoteBars;
         _historySection = sheet.HistorySection;
         _historyRows = sheet.HistoryRows;
+        _charactersSection = sheet.CharactersSection;
+        _charactersRow = sheet.CharactersRow;
+        _staffSection = sheet.StaffSection;
+        _staffRows = sheet.StaffRows;
         _emptyLabel = sheet.EmptyLabel;
         _synopsisLabel = sheet.SynopsisLabel;
         _forumButton = sheet.ForumButton;
@@ -99,8 +107,12 @@ public sealed class EpisodeAnalyticsController
         _votesBorder.IsVisible = false;
         _voteBars.Children.Clear();
         _historyRows.Children.Clear();
+        _charactersRow.Children.Clear();
+        _staffRows.Children.Clear();
         _votesSection.IsVisible = false;
         _historySection.IsVisible = false;
+        _charactersSection.IsVisible = false;
+        _staffSection.IsVisible = false;
         _emptyLabel.IsVisible = false;
 
         if (!string.IsNullOrWhiteSpace(episode.Synopsis))
@@ -119,43 +131,69 @@ public sealed class EpisodeAnalyticsController
 
         try
         {
-            var history = await _query.GetEpisodeHistoryAsync(malId, episode.EpisodeId, token);
+            var historyTask = _query.GetEpisodeHistoryAsync(malId, episode.EpisodeId, token);
+            var creditsTask = _query.GetEpisodeCreditsAsync(malId, episode.EpisodeId, token);
+
+            var history = await historyTask;
             if (token.IsCancellationRequested)
                 return;
 
             _loadingRow.IsVisible = false;
 
-            if (history == null || history.Count == 0)
+            var hasHistory = history != null && history.Count > 0;
+            if (hasHistory)
             {
-                _emptyLabel.IsVisible = true;
+                // Vote distribution from the most recent snapshot that includes votes
+                var latestVotes = history.FirstOrDefault(h => h.Votes != null && h.Votes.Scores.Count > 0)?.Votes;
+                if (latestVotes != null)
+                {
+                    _votesPill.Text = $"{latestVotes.Total:N0} votes";
+                    _votesBorder.IsVisible = true;
+                    _votesTitle.Text = $"Vote distribution ({latestVotes.Total:N0} votes)";
+                    _votesSection.IsVisible = true;
+
+                    foreach (var bucket in latestVotes.Scores.OrderByDescending(b => b.Score))
+                    {
+                        _voteBars.Children.Add(BuildVoteBarRow(bucket.Score, bucket.Votes, bucket.Percentage));
+                    }
+                }
+
+                // Recent timeline snapshots
+                var timeline = history.Take(8).ToList();
+                if (timeline.Count > 0)
+                {
+                    _historySection.IsVisible = true;
+                    foreach (var entry in timeline)
+                    {
+                        _historyRows.Children.Add(BuildHistoryRow(entry));
+                    }
+                }
+            }
+
+            var credits = await creditsTask;
+            if (token.IsCancellationRequested)
                 return;
-            }
 
-            // Vote distribution from the most recent snapshot that includes votes
-            var latestVotes = history.FirstOrDefault(h => h.Votes != null && h.Votes.Scores.Count > 0)?.Votes;
-            if (latestVotes != null)
+            var hasCredits = credits != null && credits.HasAny;
+            if (hasCredits)
             {
-                _votesPill.Text = $"{latestVotes.Total:N0} votes";
-                _votesBorder.IsVisible = true;
-                _votesTitle.Text = $"Vote distribution ({latestVotes.Total:N0} votes)";
-                _votesSection.IsVisible = true;
-
-                foreach (var bucket in latestVotes.Scores.OrderByDescending(b => b.Score))
+                if (credits.Characters.Count > 0)
                 {
-                    _voteBars.Children.Add(BuildVoteBarRow(bucket.Score, bucket.Votes, bucket.Percentage));
+                    _charactersSection.IsVisible = true;
+                    foreach (var ch in credits.Characters.Take(24))
+                        _charactersRow.Children.Add(BuildCharacterCard(ch));
+                }
+
+                if (credits.Staff.Count > 0)
+                {
+                    _staffSection.IsVisible = true;
+                    foreach (var st in credits.Staff.Take(20))
+                        _staffRows.Children.Add(BuildStaffRow(st));
                 }
             }
 
-            // Recent timeline snapshots
-            var timeline = history.Take(8).ToList();
-            if (timeline.Count > 0)
-            {
-                _historySection.IsVisible = true;
-                foreach (var entry in timeline)
-                {
-                    _historyRows.Children.Add(BuildHistoryRow(entry));
-                }
-            }
+            if (!hasHistory && !hasCredits)
+                _emptyLabel.IsVisible = true;
         }
         catch (OperationCanceledException) { }
         catch
@@ -305,5 +343,129 @@ public sealed class EpisodeAnalyticsController
         }, 2, 0);
 
         return row;
+    }
+
+    private View BuildCharacterCard(EpisodeCharacterCredit ch)
+    {
+        var stack = new VerticalStackLayout
+        {
+            WidthRequest = 86,
+            Spacing = 4
+        };
+
+        if (ch.MalId > 0)
+        {
+            stack.GestureRecognizers.Add(new TapGestureRecognizer
+            {
+                Command = new Command(async () => await NavigateFromSheetAsync($"character?id={ch.MalId}"))
+            });
+        }
+
+        var avatarBorder = new Border
+        {
+            WidthRequest = 86,
+            HeightRequest = 108,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+            Stroke = Color.FromArgb("#26FFFFFF"),
+            StrokeThickness = 1,
+            BackgroundColor = Color.FromArgb("#14FFFFFF"),
+            Padding = 0
+        };
+
+        if (!string.IsNullOrEmpty(ch.ImageUrl))
+        {
+            avatarBorder.Content = new Image
+            {
+                Source = ImageSource.FromUri(new Uri(ch.ImageUrl)),
+                Aspect = Aspect.AspectFill
+            };
+        }
+
+        stack.Children.Add(avatarBorder);
+        stack.Children.Add(new Label
+        {
+            Text = ch.Name,
+            FontFamily = "InterSemiBold",
+            FontSize = 11,
+            TextColor = Colors.White,
+            MaxLines = 2,
+            LineBreakMode = LineBreakMode.TailTruncation
+        });
+
+        var sub = !string.IsNullOrEmpty(ch.VoiceActorName) ? ch.VoiceActorName : ch.Role;
+        if (!string.IsNullOrEmpty(sub))
+        {
+            stack.Children.Add(new Label
+            {
+                Text = sub,
+                FontFamily = "Inter",
+                FontSize = 10,
+                TextColor = Color.FromArgb("#80FFFFFF"),
+                MaxLines = 1,
+                LineBreakMode = LineBreakMode.TailTruncation
+            });
+        }
+
+        return stack;
+    }
+
+    private View BuildStaffRow(EpisodeStaffCredit st)
+    {
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Star },
+                new ColumnDefinition { Width = GridLength.Auto }
+            },
+            ColumnSpacing = 10,
+            Padding = new Thickness(0, 3)
+        };
+
+        if (st.MalId > 0)
+        {
+            row.GestureRecognizers.Add(new TapGestureRecognizer
+            {
+                Command = new Command(async () => await NavigateFromSheetAsync($"staff?id={st.MalId}"))
+            });
+        }
+
+        row.Add(new Label
+        {
+            Text = st.Name,
+            FontFamily = "InterMedium",
+            FontSize = 11,
+            TextColor = Colors.White,
+            MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation,
+            VerticalOptions = LayoutOptions.Center
+        }, 0, 0);
+
+        row.Add(new Label
+        {
+            Text = st.PositionsSummary,
+            FontFamily = "Inter",
+            FontSize = 11,
+            TextColor = Color.FromArgb("#93C5FD"),
+            MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation,
+            HorizontalTextAlignment = TextAlignment.End,
+            VerticalOptions = LayoutOptions.Center
+        }, 1, 0);
+
+        return row;
+    }
+
+    private async Task NavigateFromSheetAsync(string route)
+    {
+        try
+        {
+            Close();
+            await Shell.Current.GoToAsync(route);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("EpisodeAnalytics", "MALPLUS episode credit nav failed: " + ex.Message);
+        }
     }
 }

@@ -56,6 +56,15 @@
                 <Setter Property="BorderColor" Value="Transparent" />
             </Style>
 
+            <!-- Switches follow the active theme accent everywhere (OnColor;
+                 the Android handler's ISwitch.TrackColor is applied in code
+                 on theme changes, see RefreshSwitchColors). -->
+            <Style TargetType="Switch">
+                <Setter Property="OnColor" Value="{DynamicResource EmAccent}" />
+                <Setter Property="ThumbColor" Value="White" />
+                <Setter Property="VerticalOptions" Value="Center" />
+            </Style>
+
             <!-- The panel every list row sits on. Global rather than declared per page, because three
                  pages draw rows out of the same ItemTemplate and a resource declared inside one page is
                  invisible to the others: a row asking for it throws when it inflates, which takes the

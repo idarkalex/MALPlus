@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading.Tasks;
 using MALPlus.Controls;
 using MALPlus.Services;
@@ -25,18 +26,19 @@ public partial class WelcomeSetupPage : ContentPage
         Color StatusColor,
         string Progress,
         string AiredBadge,
-        string Countdown);
+        string Countdown,
+        string Tags = null);
 
     private static readonly PreviewAnimeSample[] Samples =
     {
         new("Frieren: Beyond Journey's End", "Sousou no Frieren",
             "res://MALPlus.Resources.Raw.welcome_poster_0.jpg",
             "TV", "9.2", "10", "Fall 23",
-            "W", Color.FromArgb("#4ADE80"), "18/28", null, null),
+            "W", Color.FromArgb("#4ADE80"), "18/28", null, null, "fantasy, adventure"),
         new("Solo Leveling", "Ore dake Level Up na Ken",
             "res://MALPlus.Resources.Raw.welcome_poster_1.jpg",
             "TV", "8.3", "9", "Win 24",
-            "W", Color.FromArgb("#4ADE80"), "8/12", "EP 10/12", "2D"),
+            "W", Color.FromArgb("#4ADE80"), "8/12", "EP 10/12", "2D", "action, fantasy"),
         new("Your Name.", "Kimi no Na wa.",
             "res://MALPlus.Resources.Raw.welcome_poster_2.jpg",
             "Movie", "8.8", "9", "Sum 16",
@@ -78,6 +80,35 @@ public partial class WelcomeSetupPage : ContentPage
     private readonly List<AnimePosterCard> _previewCards = new();
     private readonly bool _fromSettings;
     private bool _finished;
+
+    // Every control on this page writes straight into Settings (live
+    // preview), so leaving via back would silently keep changes the user
+    // may not have meant to save. When opened from Settings we snapshot
+    // the lot on entry and offer to discard on back if anything moved;
+    // "Apply & Save" keeps the live-applied values as today.
+    private static readonly string[] VisualSettingPropertyNames =
+    {
+        "AppThemeIndex", "HeroLayoutIndex", "PosterListLayoutModeIndex",
+        "GridColumnsIndex", "PosterGridSpacingIndex", "PosterScoreDisplayIndex",
+        "PosterQuickStepModeIndex", "StartPageOption", "RoundedPosters",
+        "PosterTitleBelow", "ShowFormatTag", "DisplaySeasonWithType",
+        "ShowAiredEpisodes", "ShowAiringCountdown", "ShowPosterTags",
+        "ShowPosterNotes", "ShowPosterProgressBar", "PreferEnglishTitles",
+    };
+    private readonly Dictionary<string, object> _visualSnapshot = new Dictionary<string, object>();
+    private bool _snapshotTaken;
+
+    // Fictive MAL id for the detailed-list preview sample, outside the real
+    // MAL range so preview-only airing seeds can never collide with an entry.
+    private const int DetailedPreviewSampleMalId = 900001;
+
+    // Cached detailed preview card + sample VM. Rebuilding them per settings
+    // change flashed the poster black while it re-decoded; reusing them only
+    // needs the VM's display properties re-raised (see BuildDetailedPreviewRow).
+    private AnimeDetailedListCard _detailedPreviewCard;
+    private AnimeItemViewModel _detailedPreviewVm;
+    private PreviewAnimeSample _detailedPreviewSample;
+    private bool _detailedPreviewEnglish;
     private double _lastGridHostWidth = -1;
 
     private SettingsViewModelBase Vm => BindingContext as SettingsViewModelBase;
@@ -155,14 +186,90 @@ public partial class WelcomeSetupPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (_finished)
+        {
+            _finished = false;
+            _snapshotTaken = false;
+            _visualSnapshot.Clear();
+        }
+        CaptureVisualSnapshot();
         ThemeService.ThemeChanged += RefreshAllVisualState;
         RefreshAllVisualState();
+    }
+
+    private void CaptureVisualSnapshot()
+    {
+        if (!_fromSettings || _snapshotTaken || Vm == null)
+            return;
+        _visualSnapshot.Clear();
+        foreach (var name in VisualSettingPropertyNames)
+        {
+            var prop = Vm.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+            if (prop == null || !prop.CanRead)
+                continue;
+            try
+            {
+                _visualSnapshot[name] = prop.GetValue(Vm);
+            }
+            catch { }
+        }
+        _snapshotTaken = _visualSnapshot.Count > 0;
+    }
+
+    private bool IsVisualSettingsDirty()
+    {
+        if (!_snapshotTaken || Vm == null)
+            return false;
+        foreach (var kv in _visualSnapshot)
+        {
+            var prop = Vm.GetType().GetProperty(kv.Key, BindingFlags.Public | BindingFlags.Instance);
+            if (prop == null)
+                continue;
+            try
+            {
+                if (!Equals(prop.GetValue(Vm), kv.Value))
+                    return true;
+            }
+            catch { }
+        }
+        return false;
+    }
+
+    private void RestoreVisualSnapshot()
+    {
+        if (Vm == null)
+            return;
+        foreach (var kv in _visualSnapshot)
+        {
+            var prop = Vm.GetType().GetProperty(kv.Key, BindingFlags.Public | BindingFlags.Instance);
+            if (prop == null || !prop.CanWrite)
+                continue;
+            try
+            {
+                prop.SetValue(Vm, kv.Value);
+            }
+            catch { }
+        }
+    }
+
+    private async Task ConfirmDiscardVisualChangesAsync()
+    {
+        var discard = await OptionsSheetHost.ConfirmAsync("Discard changes?",
+            "Your visual changes since you opened Visual Setup will be reverted.",
+            "Discard", destructive: true, cancelLabel: "Keep editing");
+        if (!discard)
+            return;
+        RestoreVisualSnapshot();
+        RefreshAllVisualState();
+        await CompleteSetupAsync();
     }
 
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
         ThemeService.ThemeChanged -= RefreshAllVisualState;
+        if (ResourceLocator.AiringInfoProvider is MALPlus.XShared.BL.AiringInfoProvider airingProvider)
+            airingProvider.UnregisterPreviewNextEpisode(DetailedPreviewSampleMalId);
         lock (SessionLock)
         {
             _pendingSession?.TrySetResult(true);
@@ -172,6 +279,11 @@ public partial class WelcomeSetupPage : ContentPage
 
     protected override bool OnBackButtonPressed()
     {
+        if (_fromSettings && IsVisualSettingsDirty())
+        {
+            _ = ConfirmDiscardVisualChangesAsync();
+            return true;
+        }
         _ = CompleteSetupAsync();
         return true;
     }
@@ -297,19 +409,28 @@ public partial class WelcomeSetupPage : ContentPage
 
         if (Settings.PosterListLayoutMode == 1)
         {
-            var rowWidth = Math.Min(Math.Max(220d, availableW - 24d), 440d);
-            var rowHeight = Math.Min(76d, Math.Max(64d, (maxTotalH - 8d) / 2d));
-            var listTotalH = rowHeight * 2 + 8d;
+            // One full-height row, not two squished ones: the definitive detailed
+            // card has a 136dp floor (88dp poster column, title, chips row, tag
+            // row, action row, progress strip), so anything shorter misrepresents
+            // the list it is supposed to preview.
+            // The card carries its own 12dp side margins, like in the list.
+            var rowWidth = Math.Min(Math.Max(220d, availableW), 464d);
+            var rowHeight = 152d;
+            var listTotalH = rowHeight;
             freshGrid.WidthRequest = rowWidth;
             freshGrid.HeightRequest = listTotalH;
             freshGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = rowWidth });
             freshGrid.ColumnSpacing = 0;
-            freshGrid.RowSpacing = 8;
+            freshGrid.RowSpacing = 0;
 
-            for (int r = 0; r < 2 && r < Samples.Length; r++)
+            for (int r = 0; r < 1 && r < Samples.Length; r++)
             {
                 freshGrid.RowDefinitions.Add(new RowDefinition { Height = rowHeight });
-                var rowView = BuildDetailedPreviewRow(Samples[r], rowHeight);
+                // Solo Leveling (index 1) carries aired-episode and countdown
+                // data, so its air chip responds to those toggles in the
+                // preview; a finished series would leave them looking inert.
+                var sample = Samples.Length > 1 ? Samples[1] : Samples[r];
+                var rowView = BuildDetailedPreviewRow(sample, rowHeight);
                 Grid.SetRow(rowView, r);
                 Grid.SetColumn(rowView, 0);
                 freshGrid.Children.Add(rowView);
@@ -321,9 +442,14 @@ public partial class WelcomeSetupPage : ContentPage
             return;
         }
 
-        // Rebuild the 5 preview cards whenever laying out the grid so WinUI never keeps
-        // stale measure/CornerRadius state from a previous preset (e.g. Modern -> Compact).
-        BuildPreviewCards();
+        // Reuse the preview cards built once in the constructor. Recreating them
+        // on every settings change re-decoded each bundled poster from scratch,
+        // which read as the posters flashing black next to the chips that just
+        // changed. The detach loop at the top of this method already unparents
+        // the cards from the previous grid, so they can be re-added as-is; their
+        // size requests below are rewritten for the new layout.
+        if (_previewCards.Count == 0)
+            BuildPreviewCards();
         UpdatePreviewCardMetadata();
 
         int shownCols = Math.Min(cols, _previewCards.Count);
@@ -351,190 +477,130 @@ public partial class WelcomeSetupPage : ContentPage
         UpdateMiniChrome();
     }
 
+    // Mirrors AnimeDetailedListCard (the definitive detailed list) element by
+    // element: 88dp poster column with left-rounded corners, title, one chips
+    // row (format / scores / air tag), tag row, borderless status selector and
+    // horizontal segmented stepper at the same height, and the progress strip
+    // flush across the bottom. Colours come from the active palette, like the
+    // card's DynamicResources do.
+    // Mirrors AnimeDetailedListCard (the definitive detailed list) element by
+    // element: 88dp poster column with left-rounded corners, title, one chips
+    // row (format / scores / air tag), tag row, borderless status selector and
+    // horizontal segmented stepper at the same height, and the progress strip
+    // flush across the bottom. Colours come from the active palette, like the
+    // card's DynamicResources do.
+    // The preview IS the definitive detailed list card, bound to a sample
+    // view model built like a real library entry. Hand-rebuilding the layout
+    // kept drifting out of alignment with AnimeDetailedListCard (poster
+    // column, chips row, tag row, status selector + segmented stepper heights,
+    // progress strip), so the preview now instantiates the very control the
+    // list renders: same XAML, same DynamicResource colours, same code-behind
+    // (stepper enable/disable, progress strip from ShowPosterProgressBar).
+
+    // A sample airing entry, so the aired/countdown chips render and the
+    // Visual Setup toggles visibly activate/deactivate them in preview.
+    // Called on every detailed-preview build (creation and cache reuse):
+    // OnDisappearing unregisters the provider episode, so a reused cached
+    // VM must be re-seeded or its EP text disappears while "2D" remains.
+    private void SeedDetailedPreviewAiring(AnimeItemViewModel vm, PreviewAnimeSample s)
+    {
+        if (string.IsNullOrEmpty(s.AiredBadge) && string.IsNullOrEmpty(s.Countdown))
+            return;
+        vm.Airing = true;
+        if (!string.IsNullOrEmpty(s.Countdown))
+            vm.TimeTillNextAirCache = s.Countdown;
+        var airedText = (s.AiredBadge ?? string.Empty).TrimStart('E', 'P', ' ');
+        if (int.TryParse(airedText.Split('/')[0], out int airedEp) && airedEp > 0 &&
+            ResourceLocator.AiringInfoProvider is MALPlus.XShared.BL.AiringInfoProvider provider)
+        {
+            provider.RegisterPreviewNextEpisode(DetailedPreviewSampleMalId, airedEp + 1);
+        }
+    }
+
     private View BuildDetailedPreviewRow(PreviewAnimeSample s, double rowHeight)
     {
         var english = Settings.PreferEnglishTitles;
-        var thumbW = Math.Round(rowHeight * 0.70d);
-        var thumb = new Border
-        {
-            WidthRequest = thumbW,
-            Padding = 0,
-            StrokeThickness = 0,
-            VerticalOptions = LayoutOptions.Fill,
-            HorizontalOptions = LayoutOptions.Fill,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(10, 0, 10, 0) },
-            Content = new Image
-            {
-                Source = ImageSource.FromResource(s.BundledPosterResource.Substring("res://".Length), typeof(WelcomeSetupPage).Assembly),
-                Aspect = Aspect.AspectFill
-            }
-        };
 
-        var titleLabel = new Label
+        if (_detailedPreviewCard != null && _detailedPreviewVm != null &&
+            ReferenceEquals(_detailedPreviewSample, s) && _detailedPreviewEnglish == english)
         {
-            Padding = new Thickness(8, 6, 8, 2),
-            Text = english ? s.EnglishTitle : s.RomajiTitle,
-            FontFamily = "InterBold",
-            FontSize = 11,
-            TextColor = Colors.White,
-            MaxLines = 1,
-            LineBreakMode = LineBreakMode.TailTruncation
-        };
-
-        var chips = new HorizontalStackLayout { Spacing = 4 };
-        if (!string.IsNullOrEmpty(s.Format))
-            chips.Children.Add(new PosterChip { Text = s.Format, ChipFontSize = 8, Padding = new Thickness(5, 1) });
-        if (!string.IsNullOrEmpty(s.CommunityScore) || !string.IsNullOrEmpty(s.PersonalScore))
-        {
-            var scoreStack = new HorizontalStackLayout { Spacing = 3, VerticalOptions = LayoutOptions.Center };
-            if (!string.IsNullOrEmpty(s.CommunityScore))
-                scoreStack.Children.Add(new Label { Text = s.CommunityScore, FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
-            if (!string.IsNullOrEmpty(s.CommunityScore) && !string.IsNullOrEmpty(s.PersonalScore))
-                scoreStack.Children.Add(new BoxView { WidthRequest = 1, HeightRequest = 8, Color = Color.FromArgb("#59FFFFFF"), VerticalOptions = LayoutOptions.Center });
-            if (!string.IsNullOrEmpty(s.PersonalScore))
-            {
-                scoreStack.Children.Add(new Label { Text = "\uf007", FontFamily = "FontAwesome", FontSize = 7, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
-                scoreStack.Children.Add(new Label { Text = s.PersonalScore, FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center });
-            }
-
-            chips.Children.Add(new Border
-            {
-                Padding = new Thickness(5, 1),
-                BackgroundColor = ThemeService.CurrentAccent,
-                StrokeThickness = 0,
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
-                Content = scoreStack
-            });
-        }
-        var airText = !string.IsNullOrEmpty(s.AiredBadge) && !string.IsNullOrEmpty(s.Countdown)
-            ? $"{s.AiredBadge} · {s.Countdown}"
-            : (s.AiredBadge ?? s.Countdown);
-        if (!string.IsNullOrEmpty(airText))
-        {
-            chips.Children.Add(new Border
-            {
-                Padding = new Thickness(5, 1),
-                BackgroundColor = Color.FromArgb("#E11D48"),
-                StrokeThickness = 0,
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
-                Content = new Label { Text = airText, FontFamily = "InterBold", FontSize = 8, TextColor = Colors.White }
-            });
+            // Same card, same VM, same decoded poster: just re-raise the
+            // settings-driven display properties (format/air tags, scores).
+            // The airing seed must be re-applied too: OnDisappearing removes
+            // the provider registration, and a cached VM would otherwise keep
+            // its countdown string but lose the aired-episode number.
+            SeedDetailedPreviewAiring(_detailedPreviewVm, s);
+            _detailedPreviewVm.RefreshCardDisplayProperties(false);
+            return _detailedPreviewCard;
         }
 
-        var statusChip = new Border
+        int watched = 0, total = 0;
+        if (!string.IsNullOrEmpty(s.Progress))
         {
-            Padding = new Thickness(6, 2),
-            BackgroundColor = Color.FromArgb("#15293D"),
-            Stroke = Color.FromArgb("#33FFFFFF"),
-            StrokeThickness = 1,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
-            Content = new HorizontalStackLayout
+            var parts = s.Progress.Split('/');
+            if (parts.Length == 2)
             {
-                Spacing = 3,
-                VerticalOptions = LayoutOptions.Center,
-                Children =
-                {
-                    new Label { Text = "\uf03a", FontFamily = "FontAwesome", FontSize = 7.5, TextColor = Color.FromArgb("#C0E0FF"), VerticalOptions = LayoutOptions.Center },
-                    new Label { Text = s.StatusShort == "C" ? "Completed" : "Watching", FontFamily = "InterSemiBold", FontSize = 8.5, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center },
-                    new Label { Text = "▾", FontFamily = "InterBold", FontSize = 8, TextColor = Color.FromArgb("#B3FFFFFF"), VerticalOptions = LayoutOptions.Center }
-                }
+                int.TryParse(parts[0], out watched);
+                int.TryParse(parts[1], out total);
             }
+        }
+        float community = 0f;
+        if (!string.IsNullOrEmpty(s.CommunityScore))
+        {
+            float.TryParse(s.CommunityScore, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out community);
+        }
+        int personal = 0;
+        if (!string.IsNullOrEmpty(s.PersonalScore))
+            int.TryParse(s.PersonalScore, out personal);
+
+        var entry = new MALPlus.Models.Models.Library.AnimeLibraryItemData
+        {
+            Id = DetailedPreviewSampleMalId,
+            MalId = DetailedPreviewSampleMalId,
+            Title = english ? s.EnglishTitle : s.RomajiTitle,
+            AlternateTitle = english ? s.RomajiTitle : s.EnglishTitle,
+            ImgUrl = s.BundledPosterResource,
+            Type = (int)(s.Format == "Movie"
+                ? MALPlus.Models.Enums.AnimeType.Movie
+                : s.Format == "ONA"
+                    ? MALPlus.Models.Enums.AnimeType.ONA
+                    : MALPlus.Models.Enums.AnimeType.TV),
+            MyStatus = s.StatusShort == "C"
+                ? MALPlus.Models.Enums.AnimeStatus.Completed
+                : MALPlus.Models.Enums.AnimeStatus.Watching,
+            MyScore = personal,
+            GlobalScore = community,
+            MyEpisodes = watched,
+            AllEpisodes = total,
+            Notes = s.Tags ?? string.Empty,
+            Comment = s.Tags ?? string.Empty,
+            IsRewatching = false
         };
 
-        var progressChip = new Border
-        {
-            Padding = new Thickness(6, 2),
-            BackgroundColor = Color.FromArgb("#0066FF"),
-            StrokeThickness = 0,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 5 },
-            Content = new Label { Text = s.Progress, FontFamily = "InterBold", FontSize = 8.5, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center }
-        };
+        var abstraction = new AnimeItemAbstraction(true, entry);
+        var vm = abstraction.ViewModel;
 
-        var bottomRow = new HorizontalStackLayout
-        {
-            Spacing = 4,
-            VerticalOptions = LayoutOptions.End,
-            Children = { statusChip, progressChip }
-        };
+        // A sample entry is "on the list" whether or not a session exists yet
+        // (onboarding previews before login), where the VM would otherwise
+        // disable both stepper halves. The card reads these on bind.
+        vm.IncrementEpsVisibility = total == 0 || watched < total;
+        vm.DecrementEpsVisibility = watched > 0;
 
-        var leftContent = new Grid
-        {
-            Padding = new Thickness(8, 0, 6, 6),
-            RowSpacing = 3,
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Star),
-                new RowDefinition(GridLength.Auto)
-            }
-        };
-        leftContent.Add(chips, 0, 0);
-        leftContent.Add(bottomRow, 0, 2);
+        SeedDetailedPreviewAiring(vm, s);
 
-        var stepper = new VerticalStackLayout
+        var card = new AnimeDetailedListCard
         {
-            Margin = new Thickness(0),
-            Spacing = 0,
-            VerticalOptions = LayoutOptions.End,
-            HorizontalOptions = LayoutOptions.End,
-            Children =
-            {
-                new Border
-                {
-                    WidthRequest = 20,
-                    HeightRequest = 20,
-                    BackgroundColor = Color.FromArgb("#15293D"),
-                    StrokeThickness = 0,
-                    HorizontalOptions = LayoutOptions.End,
-                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(6, 0, 0, 0) },
-                    Content = new Label { Text = "\uf068", FontFamily = "FontAwesome", FontSize = 8, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
-                },
-                new Border
-                {
-                    WidthRequest = 28,
-                    HeightRequest = 28,
-                    BackgroundColor = ThemeService.CurrentAccent,
-                    StrokeThickness = 0,
-                    HorizontalOptions = LayoutOptions.End,
-                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(7, 0, 0, 10) },
-                    Content = new Label { Text = "\uf067", FontFamily = "FontAwesome", FontSize = 10, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
-                }
-            }
+            IsStandalone = true,
+            PosterUrl = s.BundledPosterResource,
+            InputTransparent = true,
+            BindingContext = vm
         };
-
-        var grid = new Grid
-        {
-            ColumnSpacing = 0,
-            RowSpacing = 0,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(thumbW),
-                new ColumnDefinition(GridLength.Star),
-                new ColumnDefinition(GridLength.Auto)
-            },
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Star)
-            }
-        };
-        grid.Add(thumb, 0, 0);
-        Grid.SetRowSpan(thumb, 2);
-        grid.Add(titleLabel, 1, 0);
-        Grid.SetColumnSpan(titleLabel, 2);
-        grid.Add(leftContent, 1, 1);
-        grid.Add(stepper, 2, 1);
-
-        return new Border
-        {
-            HeightRequest = rowHeight,
-            Padding = new Thickness(0),
-            BackgroundColor = Color.FromArgb("#1AFFFFFF"),
-            StrokeThickness = 1,
-            Stroke = Color.FromArgb("#26FFFFFF"),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
-            Content = grid
-        };
+        _detailedPreviewCard = card;
+        _detailedPreviewVm = vm;
+        _detailedPreviewSample = s;
+        _detailedPreviewEnglish = english;
+        return card;
     }
 
     private void UpdatePreviewCardMetadata()
@@ -596,6 +662,28 @@ public partial class WelcomeSetupPage : ContentPage
         return 0d;
     }
 
+    // The implicit style's DynamicResource accent alone stopped reaching the
+    // Android switch handler after a theme change (track stayed the default
+    // Material blue), so re-apply the live accent to every switch here, like
+    // SettingsPage.RefreshSwitchColors does. Runs on every refresh, including
+    // theme changes routed through RefreshAllVisualState.
+    private void RefreshSwitchColors()
+    {
+        try
+        {
+            var accent = ThemeService.CurrentAccent;
+            foreach (var element in this.GetVisualTreeDescendants())
+            {
+                if (element is Switch sw)
+                {
+                    sw.OnColor = accent;
+                    sw.ThumbColor = Colors.White;
+                }
+            }
+        }
+        catch { }
+    }
+
     private void RefreshAllVisualState()
     {
         try
@@ -603,6 +691,7 @@ public partial class WelcomeSetupPage : ContentPage
             UpdateThemeSelectionCards();
             UpdateOptionChips();
             UpdateMiniChrome();
+            RefreshSwitchColors();
             UpdatePreviewCardMetadata();
             LayoutPreviewGrid();
         }
@@ -615,16 +704,28 @@ public partial class WelcomeSetupPage : ContentPage
     private void UpdateThemeSelectionCards()
     {
         var theme = Settings.AppTheme;
-        var cards = new[] { ThemeCard0, ThemeCard1, ThemeCard2 };
+        var quickThemeIds = new[] { 0, 1, 2, 4 };
+        var cards = new[] { ThemeCard0, ThemeCard1, ThemeCard2, ThemeCard3 };
         var accent = ThemeService.CurrentAccent;
         var normalBorder = ThemeService.CurrentBorder;
 
+        bool matchedQuick = false;
         for (int i = 0; i < cards.Length; i++)
         {
             if (cards[i] == null) continue;
-            bool selected = i == theme;
+            bool selected = quickThemeIds[i] == theme;
+            if (selected) matchedQuick = true;
             cards[i].Stroke = new SolidColorBrush(selected ? accent : normalBorder);
             cards[i].StrokeThickness = selected ? 2.0 : 1.0;
+        }
+
+        if (MoreThemesButton != null && MoreThemesLabel != null)
+        {
+            MoreThemesButton.Stroke = new SolidColorBrush(matchedQuick ? normalBorder : accent);
+            MoreThemesButton.StrokeThickness = matchedQuick ? 1.0 : 1.5;
+            MoreThemesLabel.Text = matchedQuick
+                ? $"All {ThemeService.Palettes.Count} themes ▾"
+                : $"{ThemeService.CurrentPalette.Name} ▾";
         }
 
         var presetCards = new[] { PresetCard0, PresetCard1, PresetCard2 };
@@ -670,10 +771,12 @@ public partial class WelcomeSetupPage : ContentPage
             GridFineTuneCard.IsVisible = isGrid;
         if (DetailedListInfoCard != null)
             DetailedListInfoCard.IsVisible = !isGrid;
+        // Score chip mode applies in detailed list too (the card's score
+        // bindings follow PosterScoreDisplay), so the row stays visible.
         if (ScoreChipRow != null)
-            ScoreChipRow.IsVisible = isGrid;
+            ScoreChipRow.IsVisible = true;
         if (ScoreChipDivider != null)
-            ScoreChipDivider.IsVisible = isGrid;
+            ScoreChipDivider.IsVisible = true;
         if (QuickStepRow != null)
             QuickStepRow.IsVisible = isGrid;
         if (QuickStepDivider != null)
@@ -687,7 +790,7 @@ public partial class WelcomeSetupPage : ContentPage
         for (int i = 0; i < spaceChips.Length; i++)
             ApplyChipVisual(spaceChips[i], i == vm.PosterGridSpacingIndex);
 
-        var activeScoreMode = isGrid ? vm.PosterScoreDisplayIndex : 3;
+        var activeScoreMode = vm.PosterScoreDisplayIndex;
         var scoreChips = new[] { ScoreChip0, ScoreChip1, ScoreChip2, ScoreChip3 };
         for (int i = 0; i < scoreChips.Length; i++)
             ApplyChipVisual(scoreChips[i], i == activeScoreMode);
@@ -752,6 +855,24 @@ public partial class WelcomeSetupPage : ContentPage
         {
             Vm.AppThemeIndex = idx;
             RefreshAllVisualState();
+        }
+    }
+
+    private async void OnMoreThemesTapped(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            if (Vm == null) return;
+            var picked = await ThemeService.PickThemeAsync(Vm.AppThemeIndex);
+            if (picked.HasValue && picked.Value != Vm.AppThemeIndex)
+            {
+                Vm.AppThemeIndex = picked.Value;
+                RefreshAllVisualState();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("WelcomeSetup", "MALPLUS OnMoreThemesTapped failed: " + ex.Message);
         }
     }
 

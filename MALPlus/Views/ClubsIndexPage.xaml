@@ -7,16 +7,38 @@
              x:Class="MALPlus.Views.ClubsIndexPage"
              x:DataType="vm:ClubIndexViewModel"
              BackgroundColor="{DynamicResource EmBackground}">
-    <ContentPage.Resources>
-        <converters:StringToImageSourceConverter x:Key="ImageConverter" />
-        <converters:BoolToVisibilityConverter x:Key="BoolVis" />
-        <converters:IntEqualityConverter x:Key="IntEq" />
+    <ContentPage.Resources>
+        <converters:StringToImageSourceConverter x:Key="ImageConverter" />
+        <converters:BoolToVisibilityConverter x:Key="BoolVis" />
+        <converters:IntEqualityConverter x:Key="IntEq" />
+
+        <!-- Club-search recents row: clubs keep their own history, independent
+             of the main Search page's (different corpus, different list). -->
+        <DataTemplate x:Key="ClubRecentRow" x:DataType="x:String">
+            <Border BackgroundColor="{DynamicResource EmSheet}" Padding="16,12">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnClubRecentRowTapped"
+                                          CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="{Binding .}" FontFamily="Inter" FontSize="14"
+                           TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                    <Image Grid.Column="1" Source="icon_close.png" WidthRequest="20" HeightRequest="20"
+                           VerticalOptions="Center">
+                        <Image.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnClubRecentRemoveTapped"
+                                                  CommandParameter="{Binding .}" />
+                        </Image.GestureRecognizers>
+                    </Image>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </ContentPage.Resources>
 
     <Grid>
-        <Grid IsVisible="{Binding Loading, FallbackValue=false}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
-            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
-                               WidthRequest="36" HeightRequest="36" />
+        <Grid IsVisible="{Binding Loading, FallbackValue=false}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
+            <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
+                               WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
         </Grid>
 
         <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding Loading, Converter={StaticResource BoolVis}, ConverterParameter=invert, FallbackValue=true}">
@@ -26,97 +48,161 @@
                 <HorizontalStackLayout x:Name="TabStrip" Spacing="8" />
             </ScrollView>
 
-            <!-- My Clubs tab -->
-            <RefreshView Grid.Row="1" Refreshing="OnRefreshMy"
-                         IsVisible="{Binding ClubsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=0}">
-                <CollectionView ItemsSource="{Binding MyClubs}" SelectionMode="Single"
-                                SelectionChanged="OnClubTapped"
-                                RemainingItemsThreshold="3"
-                                RemainingItemsThresholdReachedCommand="{Binding MoreCommand}">
-                    <CollectionView.EmptyView>
-                        <Label Text="No clubs joined" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </CollectionView.EmptyView>
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate
-                        x:DataType="tmalspecific:MalClubEntry">
-                            <Border Margin="16,4" BackgroundColor="{DynamicResource EmSheet}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 14" Padding="12">
-                                <Grid ColumnDefinitions="40,*" ColumnSpacing="10">
-                                    <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                           Aspect="AspectFill" WidthRequest="36" HeightRequest="36" />
-                                    <Label Grid.Column="1" Text="{Binding Name}" FontFamily="InterBold" FontSize="14"
-                                           TextColor="{StaticResource BrushText}" VerticalOptions="Center"
-                                           MaxLines="2" LineBreakMode="TailTruncation" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
+            <!-- My Clubs tab: same search bar as Search, filtering the joined
+                 clubs by name on the client. -->
+            <RefreshView Grid.Row="1" Refreshing="OnRefreshMy"
+                         IsVisible="{Binding ClubsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=0}">
+                <Grid RowDefinitions="Auto,*" Padding="16,0,16,12">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,10">
+                        <Border Grid.Column="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                                <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                                       TextColor="{DynamicResource TabChipInactiveText}"
+                                       VerticalOptions="Center" InputTransparent="True" />
+                                <Entry x:Name="MySearchEntry" Grid.Column="1" AutomationId="ClubsMyFilterEntry" Placeholder="Search clubs..."
+                                       Text="{Binding MyFilterText, Mode=TwoWay}"
+                                       FontFamily="Inter" FontSize="14"
+                                       HeightRequest="38" VerticalOptions="Center" VerticalTextAlignment="Center"
+                                       BackgroundColor="Transparent"
+                                       TextColor="{StaticResource BrushText}"
+                                       PlaceholderColor="{DynamicResource TabChipInactiveText}" />
+                                <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                        StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                        VerticalOptions="Center"
+                                        IsVisible="{Binding MyFilterText, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnClearMyFilterClicked" />
+                                    </Border.GestureRecognizers>
+                                    <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <CollectionView x:Name="MyClubsList" Grid.Row="1" ItemsSource="{Binding FilteredMyClubs}" SelectionMode="Single" Scrolled="OnMyClubsScrolled"
+                                    SelectionChanged="OnClubTapped"
+                                    RemainingItemsThreshold="3"
+                                    RemainingItemsThresholdReachedCommand="{Binding MoreCommand}">
+                        <CollectionView.EmptyView>
+                            <Label Text="{Binding MyEmptyText}" FontFamily="Inter" FontSize="13"
+                                   TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate
+                            x:DataType="tmalspecific:MalClubEntry">
+                                <Border Margin="0,4" BackgroundColor="{DynamicResource EmSheet}"
+                                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 14" Padding="12">
+                                    <Grid ColumnDefinitions="40,*" ColumnSpacing="10">
+                                        <Border Grid.Column="0" WidthRequest="36" HeightRequest="36"
+                                                StrokeShape="RoundRectangle 10"
+                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                   Aspect="AspectFill" />
+                                        </Border>
+                                        <Label Grid.Column="1" Text="{Binding Name}" FontFamily="InterBold" FontSize="14"
+                                               TextColor="{StaticResource BrushText}" VerticalOptions="Center"
+                                               MaxLines="2" LineBreakMode="TailTruncation" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
             </RefreshView>
 
-            <!-- Search tab -->
-            <Grid Grid.Row="1" IsVisible="{Binding ClubsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=1}">
-                <Grid RowDefinitions="Auto,*" Padding="12,0,12,12">
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Entry x:Name="SearchEntry" Placeholder="Search clubs..."
-                               Text="{Binding SearchQuery, Mode=TwoWay}"
-                               FontFamily="Inter" FontSize="14"
-                               BackgroundColor="{DynamicResource EmSheet}"
-                               TextColor="{StaticResource BrushText}"
-                               PlaceholderColor="#80FFFFFF"
-                               ReturnType="Search" Completed="OnSearchCompleted" />
-                        <Border Grid.Column="1" WidthRequest="48" HeightRequest="48"
-                                StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0"
-                                VerticalOptions="Center" HorizontalOptions="Center">
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnSearchButtonTapped" />
-                            </Border.GestureRecognizers>
-                            <Image Source="icon_search.png" WidthRequest="20" HeightRequest="20"
-                                   HorizontalOptions="Center" VerticalOptions="Center" />
-                        </Border>
+            <!-- Search tab: same bar as the Search page (pill with magnifier
+                 glyph, clear button and accent search button). -->
+            <Grid Grid.Row="1" IsVisible="{Binding ClubsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=1}">
+                <Grid RowDefinitions="Auto,*" Padding="16,0,16,12">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,10">
+                        <Border Grid.Column="0" Style="{StaticResource PanelStyle}" HeightRequest="44" Padding="12,0,6,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalOptions="Center">
+                                <Label Grid.Column="0" Text="&#xf002;" FontFamily="FontAwesome" FontSize="14"
+                                       TextColor="{DynamicResource TabChipInactiveText}"
+                                       VerticalOptions="Center" InputTransparent="True" />
+                                <Entry x:Name="SearchEntry" Grid.Column="1" AutomationId="ClubsSearchEntry" Placeholder="Search clubs..."
+                                       Focused="OnClubSearchFocused"
+                                       Text="{Binding SearchQuery, Mode=TwoWay}"
+                                       FontFamily="Inter" FontSize="14"
+                                       HeightRequest="38" VerticalOptions="Center" VerticalTextAlignment="Center"
+                                       BackgroundColor="Transparent"
+                                       TextColor="{StaticResource BrushText}"
+                                       PlaceholderColor="{DynamicResource TabChipInactiveText}"
+                                       ReturnType="Search" Completed="OnSearchCompleted" />
+                                <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                        StrokeShape="RoundRectangle 14" BackgroundColor="#14FFFFFF" Padding="0"
+                                        VerticalOptions="Center"
+                                        IsVisible="{Binding SearchQuery, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnClearSearchClicked" />
+                                    </Border.GestureRecognizers>
+                                    <Image Source="icon_close.png" WidthRequest="14" HeightRequest="14"
+                                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ImageButton Grid.Column="1" Source="search.png"
+                                     Clicked="OnSearchButtonTapped"
+                                     BackgroundColor="{DynamicResource EmAccent}"
+                                     CornerRadius="12" WidthRequest="44" HeightRequest="44" Padding="11" />
                     </Grid>
-                    <RefreshView Grid.Row="1" Refreshing="OnSearchRefresh">
-                        <CollectionView ItemsSource="{Binding Clubs}" SelectionMode="Single"
-                                        SelectionChanged="OnClubTapped"
-                                        RemainingItemsThreshold="3"
-                                        RemainingItemsThresholdReachedCommand="{Binding MoreCommand}">
-                            <CollectionView.EmptyView>
-                                <Label Text="No clubs found" FontFamily="Inter" FontSize="13"
-                                       TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
-                            </CollectionView.EmptyView>
-                            <CollectionView.ItemTemplate>
-                                <DataTemplate
-                                x:DataType="tmalspecific:MalClubEntry">
-                                    <Border Margin="0,4" BackgroundColor="{DynamicResource EmSheet}"
-                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                            StrokeShape="RoundRectangle 14" Padding="12">
-                                        <Grid ColumnDefinitions="40,*" ColumnSpacing="10">
-                                            <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                   Aspect="AspectFill" WidthRequest="36" HeightRequest="36" />
-                                            <Label Grid.Column="1" Text="{Binding Name}" FontFamily="InterBold" FontSize="14"
-                                                   TextColor="{StaticResource BrushText}" VerticalOptions="Center"
-                                                   MaxLines="2" LineBreakMode="TailTruncation" />
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </CollectionView.ItemTemplate>
-                        </CollectionView>
-                    </RefreshView>
-                </Grid>
-            </Grid>
-
+                    <RefreshView Grid.Row="1" Refreshing="OnSearchRefresh">
+                        <CollectionView x:Name="ClubsSearchResults" ItemsSource="{Binding Clubs}" SelectionMode="Single"
+                                        SelectionChanged="OnClubTapped" Scrolled="OnClubsResultsScrolled"
+                                        RemainingItemsThreshold="3"
+                                        RemainingItemsThresholdReachedCommand="{Binding MoreCommand}">
+                            <CollectionView.EmptyView>
+                                <Label Text="No clubs found" FontFamily="Inter" FontSize="13"
+                                       TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </CollectionView.EmptyView>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate
+                                x:DataType="tmalspecific:MalClubEntry">
+                                    <Border Margin="0,4" BackgroundColor="{DynamicResource EmSheet}"
+                                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 14" Padding="12">
+                                        <Grid ColumnDefinitions="40,*" ColumnSpacing="10">
+                                            <Border Grid.Column="0" WidthRequest="36" HeightRequest="36"
+                                                    StrokeShape="RoundRectangle 10"
+                                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                                <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                       Aspect="AspectFill" />
+                                            </Border>
+                                            <Label Grid.Column="1" Text="{Binding Name}" FontFamily="InterBold" FontSize="14"
+                                                   TextColor="{StaticResource BrushText}" VerticalOptions="Center"
+                                                   MaxLines="2" LineBreakMode="TailTruncation" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </RefreshView>
+                </Grid>
+
+                <!-- Club recent searches, hanging off the search bar (declared
+                     last so it paints above the results). -->
+                <Border VerticalOptions="Start" Margin="16,54,16,0" ZIndex="10"
+                        IsVisible="False" x:Name="ClubRecentDrop"
+                        BackgroundColor="{DynamicResource EmSheet}"
+                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 12" Padding="4">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding ClubRecentSearches}"
+                                         BindableLayout.ItemTemplate="{StaticResource ClubRecentRow}"
+                                         Spacing="0" />
+                </Border>
+            </Grid>
+
             <!-- Activity tab (forum posts from joined clubs) -->
             <RefreshView Grid.Row="1" Refreshing="OnActivityRefresh"
                          IsVisible="{Binding ClubsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=2}">
-                <CollectionView ItemsSource="{Binding ClubActivity}" SelectionMode="Single"
+                <CollectionView x:Name="ActivityList" ItemsSource="{Binding ClubActivity}" SelectionMode="Single" Scrolled="OnActivityScrolled"
                                 SelectionChanged="OnActivityTapped"
                                 RemainingItemsThreshold="3"
                                 RemainingItemsThresholdReachedCommand="{Binding MoreCommand}">
-                    <CollectionView.EmptyView>
-                        <Label Text="No club activity" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                    <CollectionView.EmptyView>
+                        <Label Text="No club activity" FontFamily="Inter" FontSize="13"
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate
@@ -134,14 +220,14 @@
                                         </Border>
                                         <Label Grid.Column="1" Text="{Binding ClubName}" FontFamily="InterBold" FontSize="11"
                                                TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
-                                        <Label Grid.Column="2" Text="{Binding PostDate}" FontFamily="Inter" FontSize="11"
-                                               TextColor="#80FFFFFF" VerticalOptions="Center" />
+                                        <Label Grid.Column="2" Text="{Binding PostDate}" FontFamily="Inter" FontSize="11"
+                                               TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
                                     </Grid>
                                     <Label Grid.Row="1" Text="{Binding TopicTitle}" FontFamily="InterBold" FontSize="13"
                                            TextColor="{StaticResource BrushText}" MaxLines="2"
                                            LineBreakMode="TailTruncation" />
-                                    <Label Grid.Row="2" Text="{Binding PostPreview}" FontFamily="Inter" FontSize="11"
-                                           TextColor="#80FFFFFF" MaxLines="1"
+                                    <Label Grid.Row="2" Text="{Binding PostPreview}" FontFamily="Inter" FontSize="11"
+                                           TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1"
                                            LineBreakMode="TailTruncation" />
                                 </Grid>
                             </Border>
@@ -150,12 +236,6 @@
                 </CollectionView>
             </RefreshView>
 
-            <!-- Bottom loading indicator -->
-            <Grid Grid.Row="2" HeightRequest="48" IsVisible="{Binding Loading, FallbackValue=false}"
-                  VerticalOptions="End">
-                <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
-                                   WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center" />
-            </Grid>
         </Grid>
     </Grid>
 </ContentPage>

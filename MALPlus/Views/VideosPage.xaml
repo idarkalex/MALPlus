@@ -24,14 +24,23 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,12">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="16,12">
                 <Label Grid.Column="0" Text="Promotional Videos" FontFamily="InterBold" FontSize="22"
                        TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
+                <Border Grid.Column="1" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                        Padding="10,6" VerticalOptions="Center" InputTransparent="False">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding ToggleSortCommand}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="{Binding SortButtonText}" FontFamily="InterSemiBold" FontSize="12"
+                           TextColor="{StaticResource BrushText}" InputTransparent="True" />
+                </Border>
+                <controls:WindowsRefreshButton Grid.Column="2" Clicked="OnRefreshing" />
             </Grid>
 
             <RefreshView Grid.Row="1" IsRefreshing="{Binding Refreshing}" Refreshing="OnRefreshing">
-                <CollectionView ItemsSource="{Binding Videos}" SelectionMode="Single"
+                <CollectionView x:Name="VideosList" ItemsSource="{Binding Videos}" SelectionMode="Single"
                                 SelectionChanged="OnVideoTapped"
                                 RemainingItemsThreshold="2"
                                 RemainingItemsThresholdReached="OnLoadMore">

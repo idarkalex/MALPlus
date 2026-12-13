@@ -31,12 +31,57 @@ public partial class DiscoverHomePage
         HeroEpsChip.IsVisible = false;
         HeroSynopsisLabel.IsVisible = false;
 
-        HeroBannerImage.Source = null;
+        HeroBannerImage.ImageUrl = null;
         HeroBannerImage.Opacity = 0;
         HeroBannerImage.IsVisible = true;
+        HeroBannerImage.FocalX = 0.5f;
+        HeroBannerImage.FocalY = 0.35f;
 
         HeroBlurView.IsVisible = true;
         HeroBlurView.ImageUrl = null;
+    }
+
+    // Shows a resolved banner in the focal-crop banner view and kicks off
+    // smart-crop focal resolution. A cached focal point is applied before
+    // the URL is set so repeat views do not jump; a fresh computation lands
+    // once the image bytes are available (usually while still decoding).
+    private bool ApplyHeroBanner(string url, int malId, bool isManga)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        if (HeroSmartCrop.TryGetCached(malId, isManga, out var fx, out var fy))
+        {
+            HeroBannerImage.FocalX = fx;
+            HeroBannerImage.FocalY = fy;
+        }
+
+        HeroBannerImage.ImageUrl = url;
+        HeroBannerImage.IsVisible = true;
+        HeroBannerImage.Opacity = 1;
+        _ = ApplyHeroFocalAsync(url, malId, isManga);
+        return true;
+    }
+
+    private async Task ApplyHeroFocalAsync(string url, int malId, bool isManga)
+    {
+        try
+        {
+            var aspect = (HeroGrid.Width > 0 ? HeroGrid.Width : 412d) / 245d;
+            var focal = await HeroSmartCrop.ResolveAsync(
+                url, malId, isManga, aspect, _loadCts?.Token ?? CancellationToken.None)
+                .ConfigureAwait(false);
+            if (focal == null)
+                return;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (_dailyPickItem == null || _dailyPickItem.Id != malId)
+                    return;
+                HeroBannerImage.FocalX = focal.Value.X;
+                HeroBannerImage.FocalY = focal.Value.Y;
+            });
+        }
+        catch { }
     }
 
     private void RenderDailyPick(DiscoveryItem item)
@@ -60,12 +105,9 @@ public partial class DiscoverHomePage
         RecordSmokeEvent($"pick:{item.ReasonBadge ?? "?"}");
 #endif
 
-        var immediateBanner = BuildRemoteImageSource(item.BannerUrl);
-        if (immediateBanner != null)
+        if (!string.IsNullOrWhiteSpace(item.BannerUrl) &&
+            ApplyHeroBanner(item.BannerUrl, item.Id, item.IsManga))
         {
-            HeroBannerImage.Source = immediateBanner;
-            HeroBannerImage.IsVisible = true;
-            HeroBannerImage.Opacity = 1;
 #if DEBUG
             RecordSmokeEvent("banner");
 #endif
@@ -100,13 +142,8 @@ public partial class DiscoverHomePage
                     if (_dailyPickItem == null || _dailyPickItem.Id != malId)
                         return;
 
-                    var bannerSrc = BuildRemoteImageSource(bannerUrl);
-                    if (bannerSrc == null)
+                    if (!ApplyHeroBanner(bannerUrl, malId, isManga))
                         return;
-
-                    HeroBannerImage.Source = bannerSrc;
-                    HeroBannerImage.IsVisible = true;
-                    HeroBannerImage.Opacity = 1;
 #if DEBUG
                     RecordSmokeEvent("banner");
 #endif
@@ -235,6 +272,25 @@ public partial class DiscoverHomePage
         // In the new layout the gem folds into the Rising rail (mobile-only folding).
         if (_rawRisingRail != null && _dailyGemItem != null && _railViews.ContainsKey("rising"))
             ApplyRail(WithGemFirst(_rawRisingRail));
+
+        // Last resort for the hero: if the feed never emitted a pick (locked
+        // pick absent from today's candidates, cold-start library race),
+        // show the first already-applied rail item instead of an empty hero.
+        // RenderDailyPick does not record locks — recording happens in the
+        // discovery service — so this never overwrites today's locked pick;
+        // a definitive emit on a later load replaces it.
+        if (_dailyPickItem == null)
+        {
+            foreach (var railId in new[] { "trending", "foryou", "rising" })
+            {
+                if (_railViews.TryGetValue(railId, out var state) &&
+                    state.Rail?.Items != null && state.Rail.Items.Count > 0)
+                {
+                    RenderDailyPick(state.Rail.Items[0]);
+                    break;
+                }
+            }
+        }
     }
 
     // ── Rails ───────────────────────────────────────────────────────────────
@@ -251,12 +307,9 @@ public partial class DiscoverHomePage
                 rail = WithGemFirst(rail);
         }
 
-        if (rail.DisplayOrder <= 2 && !_drainingRailQueue)
-        {
-            ApplyRail(rail);
-            return;
-        }
-
+        // Every rail goes through the queue (one per UI turn): applying the
+        // first rails synchronously during feed load blocked the UI thread
+        // for ~1s, during which Shell kept showing the previous page.
         _pendingRailQueue.Enqueue(rail);
         if (_drainingRailQueue)
             return;

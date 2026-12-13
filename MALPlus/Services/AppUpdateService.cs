@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using MALPlus.Controls;
 using MALPlus.XShared.Comm;
@@ -73,6 +74,68 @@ public static class AppUpdateService
         }
     }
 
+    private const string WhatsNewPromptedVersionKey = "WhatsNewPromptedVersion_v090";
+
+    public static async Task<bool> MaybeShowWhatsNewAsync()
+    {
+        try
+        {
+            var currentVersion = GetCurrentAppVersion();
+            var prompted = Preferences.Default.Get(WhatsNewPromptedVersionKey, string.Empty);
+            AppLog.Info("Update", $"MaybeShowWhatsNew: auth={Credentials.Authenticated} ver={currentVersion} prompted='{prompted}'");
+
+            if (!Credentials.Authenticated)
+                return false;
+
+            if (!TryParseVersion(currentVersion, out var parsed) || parsed < new Version(0, 9, 0))
+                return false;
+
+            if (string.Equals(prompted, currentVersion, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            Preferences.Default.Set(WhatsNewPromptedVersionKey, currentVersion);
+
+            const string tryThemesLabel = "Try the new themes";
+            const string kofiLabel = "Support on Ko-fi";
+
+            var choice = await MainThread.InvokeOnMainThreadAsync(() =>
+                OptionsSheetHost.PickAsync(
+                    $"New in MAL+ v{currentVersion}",
+                    "16 new Dark & AMOLED themes are ready to try! We also added an optional Ko-fi link in More if you'd like to support the project.",
+                    new[]
+                    {
+                        new OptionsSheetItem(tryThemesLabel, null,
+                            description: "8 color palettes × Dark & AMOLED", showChevron: true,
+                            swatchPrimary: Microsoft.Maui.Graphics.Color.FromArgb("#8B5CF6"),
+                            swatchSecondary: Microsoft.Maui.Graphics.Color.FromArgb("#EC4899")),
+                        new OptionsSheetItem(kofiLabel, null,
+                            description: "Optional tip · ko-fi.com/idarkalex", showChevron: true,
+                            swatchPrimary: Microsoft.Maui.Graphics.Color.FromArgb("#FF5E5B"),
+                            swatchSecondary: Microsoft.Maui.Graphics.Color.FromArgb("#0F172A"))
+                    },
+                    cancelLabel: "Got it"));
+
+            if (string.Equals(choice, tryThemesLabel, StringComparison.Ordinal))
+            {
+                await MainThread.InvokeOnMainThreadAsync(async () =>
+                {
+                    await Views.WelcomeSetupPage.PresentAsync(fromSettings: true);
+                });
+            }
+            else if (string.Equals(choice, kofiLabel, StringComparison.Ordinal))
+            {
+                await Launcher.Default.OpenAsync(new Uri("https://ko-fi.com/idarkalex"));
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Update", $"What's new prompt failed: {ex.Message}");
+            return false;
+        }
+    }
+
     public static async Task CheckManualUpdateAsync()
     {
         try
@@ -113,7 +176,7 @@ public static class AppUpdateService
         AppLog.Info("Update", $"Showing Windows update prompt for v{info.Version}. URL: {info.DownloadUrl}");
         accepted = await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
         {
-            return await DownloadAndInstallWindowsAsync(info.DownloadUrl, info.Version, reportProgress);
+            return await DownloadAndInstallWindowsAsync(info.DownloadUrl, info.Version, reportProgress, info.Checksum);
         });
 #else
         if (!info.DownloadUrl.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
@@ -253,10 +316,28 @@ public static class AppUpdateService
     }
 
 #if WINDOWS
+    // Packaged (MSIX) installs are replaced by the Windows deployment
+    // service, never by copying files over the running app: the updater
+    // downloads the new .msixbundle and launches the system installer,
+    // which swaps the package in place (data preserved).
+    private static bool IsPackagedApp()
+    {
+        try
+        {
+            _ = Windows.ApplicationModel.Package.Current;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static async Task<bool> DownloadAndInstallWindowsAsync(
         string downloadUrl,
         string version,
-        Action<double, string> onProgress = null)
+        Action<double, string> onProgress = null,
+        string expectedSha256 = null)
     {
         if (!await _downloadLock.WaitAsync(0))
         {
@@ -267,8 +348,14 @@ public static class AppUpdateService
         try
         {
             var cacheDir = FileSystem.CacheDirectory;
-            var installerExt = downloadUrl.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ".zip" : ".exe";
+            var packaged = IsPackagedApp();
+            var installerExt = packaged
+                ? (downloadUrl.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase) ? ".msixbundle"
+                    : downloadUrl.EndsWith(".msix", StringComparison.OrdinalIgnoreCase) ? ".msix"
+                    : ".msixbundle")
+                : downloadUrl.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ".zip" : ".exe";
             var installerPath = Path.Combine(cacheDir, $"malplus_setup_{version}{installerExt}");
+            AppLog.Info("Update", $"Windows install kind: {(packaged ? "packaged (MSIX)" : "unpackaged")} -> {installerPath}");
 
             onProgress?.Invoke(0.0, "Connecting to download server...");
             AppLog.Info("Update", $"Starting Windows download: {downloadUrl} -> {installerPath}");
@@ -312,14 +399,46 @@ public static class AppUpdateService
             }
 
             AppLog.Info("Update", $"Windows download completed successfully ({new FileInfo(installerPath).Length:N0} bytes).");
+
+            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            {
+                onProgress?.Invoke(0.99, "Verifying download...");
+                using var hashStream = File.OpenRead(installerPath);
+                var actual = Convert.ToHexString(SHA256.HashData(hashStream));
+                if (!string.Equals(actual, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    AppLog.Error("Update", $"Checksum mismatch for {installerPath}: expected {expectedSha256}, got {actual}. Deleting download.");
+                    try { File.Delete(installerPath); } catch { }
+                    throw new InvalidOperationException("Downloaded installer failed checksum verification and was discarded.");
+                }
+                AppLog.Info("Update", "Installer checksum verified (SHA-256).");
+            }
+
             onProgress?.Invoke(1.0, "Download finished. Starting installer...");
             await Task.Delay(500);
 
-            // Execute the installer and close the app so files can be updated
+            // Execute the installer and close the app so files can be updated.
+            // Inno setups run silently (the .iss [Run] entry relaunches the app
+            // afterwards); MSIX files go through the system installer UI.
+            //
+            // The installer MUST be launched detached (via cmd /c start): a
+            // direct Process.Start puts it in this app's process tree/job, and
+            // it gets killed the instant the app quits below — verified by
+            // polling: setup stub+clone appear and die with MALPlus within a
+            // second, leaving the user with a closed app and no installer.
+            var installerName = Path.GetFileName(installerPath);
+            var installerArgs = "";
+            if (installerName.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
+                installerName.Contains("installer", StringComparison.OrdinalIgnoreCase))
+            {
+                installerArgs = " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART";
+            }
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = installerPath,
-                UseShellExecute = true
+                FileName = "cmd.exe",
+                Arguments = $"/c start \"\" \"{installerPath}\"{installerArgs}",
+                UseShellExecute = false,
+                CreateNoWindow = true
             });
 
             MainThread.BeginInvokeOnMainThread(() =>

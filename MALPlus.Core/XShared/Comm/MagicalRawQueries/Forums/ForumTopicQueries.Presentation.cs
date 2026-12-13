@@ -21,36 +21,9 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Forums
     {
         public static string BuildTopicPresentationHtml(ForumTopicData data)
         {
-            var theme = Utils.Settings.AppTheme;
-            string bodyBg, messageBg, borderColor, blockquoteBg, chipBg;
-            if (theme == 2)
-            {
-                // Real Dark AMOLED (100% black)
-                bodyBg = "#000000";
-                messageBg = "#000000";
-                borderColor = "#282828";
-                blockquoteBg = "#080808";
-                chipBg = "#121212";
-            }
-            var accentColor = CssManagerBase.ThemeAccentHex;
-            bodyBg = CssManagerBase.ThemeBackgroundHex;
-            messageBg = CssManagerBase.ThemeSheetHex;
-            borderColor = CssManagerBase.ThemeBorderHex;
-            blockquoteBg = theme == 1 || theme == 2 ? "#161616" : messageBg;
-            chipBg = theme == 1 || theme == 2 ? "#161616" : messageBg;
-
             var builder = new StringBuilder();
             builder.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><base href=\"https://myanimelist.net/\"><style>");
-            builder.Append($"html,body{{margin:0;padding:0;background:{bodyBg};color:#d4e4f7;}}body{{font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.5;word-wrap:break-word;padding:14px 12px 32px;}}.topic-header{{margin:0 0 12px;padding:4px 2px;}}.topic-title{{font-size:18px;font-weight:700;color:#fff;line-height:1.35;margin:0;}}.message{{background:{messageBg};border:1px solid {borderColor};border-radius:10px;margin:0 0 10px;padding:12px;}}.message-header{{display:flex;align-items:center;gap:8px;margin-bottom:4px;}}.avatar{{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:1px solid {borderColor};object-fit:cover;background:{messageBg};}}.author-name{{color:#fff;font-weight:600;}}.message-meta{{color:#a0b5c8;font-size:12px;font-weight:400;margin-top:2px;}}.message-content{{overflow-wrap:anywhere;}}.message-content p{{margin:0 0 8px;}}.message-content p:last-child{{margin-bottom:0;}}.message-content blockquote{{border-left:3px solid {accentColor};background:{blockquoteBg};color:#b9cde0;margin:10px 0;padding:8px 12px;border-radius:0 8px 8px 0;}}.message-content .reply-target{{display:block;color:{accentColor} !important;font-weight:600;font-size:13px;margin:0 0 4px;}}.message-content .reply-target *{{color:{accentColor} !important;font-weight:600;}}.message-content .replied-body{{display:block;color:#b9cde0;margin:4px 0 0;}}.message-content a{{color:{accentColor};}}.message-content img{{max-width:100%;height:auto;border-radius:6px;}}.message-content pre,.message-content code{{font-family:monospace;white-space:pre-wrap;}}");
-            // Post bodies arrive from MAL without a stylesheet, so headings, lists
-            // and tables fell back to browser defaults and the opening post rendered
-            // in giant type. Pin them to the body size.
-            builder.Append($".message-content h1,.message-content h2,.message-content h3,.message-content h4,.message-content h5,.message-content h6{{font-size:15px;font-weight:600;color:#fff;margin:0 0 8px;}}.message-content ul,.message-content ol{{margin:0 0 8px;padding-left:20px;}}.message-content li{{margin:0 0 4px;}}.message-content table{{border-collapse:collapse;width:100%;margin:0 0 8px;}}.message-content td,.message-content th{{border:1px solid {borderColor};padding:6px 8px;text-align:left;vertical-align:top;}}.message-content hr{{border:0;border-top:1px solid {borderColor};margin:10px 0;}}.message-content small{{font-size:12px;}}");
-            // Post bodies keep MAL's own inline colours (black on a dark sheet is
-            // invisible), so the palette is forced back on every descendant.
-            builder.Append($".message-content *{{color:#d4e4f7 !important;}}.message-content a{{color:{accentColor} !important;}}.message-content h1,.message-content h2,.message-content h3,.message-content h4,.message-content h5,.message-content h6{{color:#fff !important;}}.message-content blockquote,.message-content blockquote *{{color:#b9cde0 !important;}}.message-actions{{margin:6px 0;}}.quote-action{{margin-left:auto;display:inline-block;padding:4px 10px;background:{chipBg};border:1px solid {borderColor};border-radius:8px;color:{accentColor};text-decoration:none;font-size:12px;}}");
-            builder.Append($".topic-poll{{background:{messageBg};border:1px solid {borderColor};border-radius:12px;padding:14px 16px;margin:0 0 16px;}}.topic-poll-header{{display:flex;align-items:center;gap:8px;margin-bottom:12px;}}.topic-poll-icon{{font-size:16px;}}.topic-poll-question{{font-size:16px;font-weight:700;color:#fff !important;margin:0;line-height:1.35;}}.topic-poll-options{{display:flex;flex-direction:column;gap:8px;}}.topic-poll-btn{{display:block;background:{chipBg};border:1px solid {accentColor};border-radius:8px;color:{accentColor} !important;padding:10px 14px;font-weight:600;font-size:14px;text-decoration:none;text-align:center;}}.topic-poll-btn:active{{background:{accentColor};color:#fff !important;}}.topic-poll-results{{display:flex;flex-direction:column;gap:10px;}}.topic-poll-row{{display:flex;flex-direction:column;gap:4px;}}.topic-poll-choice{{font-size:13px;font-weight:600;color:#d4e4f7 !important;}}.topic-poll-bar-container{{height:10px;background:{blockquoteBg};border-radius:5px;overflow:hidden;width:100%;}}.topic-poll-bar-fill{{height:100%;background:{accentColor};border-radius:5px;min-width:0;}}.topic-poll-meta{{display:flex;justify-content:flex-end;gap:6px;font-size:12px;color:#8fa8c0 !important;}}.topic-poll-footer{{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid {borderColor};}}.topic-poll-total{{font-size:12px;color:#8fa8c0 !important;}}.topic-poll-toggle-btn{{display:inline-block;padding:5px 12px;background:{chipBg};border:1px solid {borderColor};border-radius:6px;color:{accentColor} !important;text-decoration:none;font-size:12px;font-weight:600;}}");
-
+            builder.Append(BuildTopicPresentationCss());
             builder.Append("</style></head><body>");
             if (!string.IsNullOrWhiteSpace(data?.Title))
             {
@@ -109,6 +82,71 @@ builder.Append("\">Quote</a></header>");
 
             }
             builder.Append("</body></html>");
+            return builder.ToString();
+        }
+
+
+        /// <summary>
+        ///     A single posted-message preview: the exact topic stylesheet and
+        ///     message-card markup, so the preview is what the post will look
+        ///     like in the topic view instead of a plainer approximation.
+        /// </summary>
+        public static string BuildPostPreviewHtml(string fragmentHtml, string authorName,
+            string authorAvatarUrl, int messageNumber)
+        {
+            var builder = new StringBuilder();
+            builder.Append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><base href=\"https://myanimelist.net/\"><style>");
+            builder.Append(BuildTopicPresentationCss());
+            builder.Append("body{padding:0;}.message{margin:0;}</style></head><body>");
+            builder.Append("<article class=\"message\">");
+            // Simulated message header, mirroring the topic markup above
+            // (minus the Quote action, which has nothing to act on here).
+            builder.Append("<header class=\"message-header\">");
+            var avatarUrl = WebUtility.HtmlEncode(authorAvatarUrl ?? string.Empty);
+            if (!string.IsNullOrWhiteSpace(avatarUrl))
+            {
+                builder.Append("<img class=\"avatar\" src=\"");
+                builder.Append(avatarUrl);
+                builder.Append("\" alt=\"\" />");
+            }
+            builder.Append("<span class=\"author-name\">");
+            builder.Append(WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(authorName) ? "You" : authorName));
+            builder.Append("</span></header>");
+            builder.Append("<p class=\"message-meta\">#");
+            builder.Append(WebUtility.HtmlEncode(messageNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            builder.Append(" &middot; ");
+            builder.Append(WebUtility.HtmlEncode(DateTime.Now.ToString("MMM d, yyyy h:mm tt", System.Globalization.CultureInfo.GetCultureInfo("en-US"))));
+            builder.Append("</p>");
+            builder.Append("<section class=\"message-content\">");
+            builder.Append(fragmentHtml ?? string.Empty);
+            builder.Append("</section></article></body></html>");
+            return builder.ToString();
+        }
+
+        private static string BuildTopicPresentationCss()
+        {
+            var isAmoled = Utils.Settings.DarkThemeAmoled;
+            var accentColor = CssManagerBase.ThemeAccentHex;
+            var bodyBg = CssManagerBase.ThemeBackgroundHex;
+            var messageBg = CssManagerBase.ThemeSheetHex;
+            var borderColor = CssManagerBase.ThemeBorderHex;
+            var blockquoteBg = isAmoled ? "#161616" : messageBg;
+            var chipBg = isAmoled ? "#161616" : messageBg;
+            var textColor = CssManagerBase.ThemeTextHex;
+            var bodyTextColor = CssManagerBase.ThemeBodyTextHex;
+            var secondaryColor = CssManagerBase.ThemeSecondaryHex;
+
+            var builder = new StringBuilder();
+            builder.Append($"html,body{{margin:0;padding:0;background:{bodyBg};color:{bodyTextColor};}}body{{font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.5;word-wrap:break-word;padding:14px 12px 32px;}}.topic-header{{margin:0 0 12px;padding:4px 2px;}}.topic-title{{font-size:18px;font-weight:700;color:{textColor};line-height:1.35;margin:0;}}.message{{background:{messageBg};border:1px solid {borderColor};border-radius:10px;margin:0 0 14px;padding:12px;}}.message-header{{display:flex;align-items:center;gap:8px;margin-bottom:4px;}}.avatar{{flex:0 0 32px;width:32px;height:32px;border-radius:50%;border:1px solid {borderColor};object-fit:cover;background:{messageBg};}}.author-name{{color:{textColor};font-weight:600;}}.message-meta{{color:{secondaryColor};font-size:12px;font-weight:400;margin-top:2px;}}.message-content{{overflow-wrap:anywhere;}}.message-content p{{margin:0 0 8px;}}.message-content p:last-child{{margin-bottom:0;}}.message-content blockquote{{border-left:3px solid {accentColor};background:{blockquoteBg};color:{bodyTextColor};margin:10px 0;padding:8px 12px;border-radius:0 8px 8px 0;}}.message-content .reply-target{{display:block;color:{accentColor} !important;font-weight:600;font-size:13px;margin:0 0 4px;}}.message-content .reply-target *{{color:{accentColor} !important;font-weight:600;}}.message-content .replied-body{{display:block;color:{bodyTextColor};margin:4px 0 0;}}.message-content a{{color:{accentColor};}}.message-content img{{max-width:100%;height:auto;border-radius:6px;}}.message-content pre,.message-content code{{font-family:monospace;white-space:pre-wrap;}}");
+            // Post bodies arrive from MAL without a stylesheet, so headings, lists
+            // and tables fell back to browser defaults and the opening post rendered
+            // in giant type. Pin them to the body size.
+            builder.Append($".message-content h1,.message-content h2,.message-content h3,.message-content h4,.message-content h5,.message-content h6{{font-size:15px;font-weight:600;color:{textColor};margin:0 0 8px;}}.message-content ul,.message-content ol{{margin:0 0 8px;padding-left:20px;}}.message-content li{{margin:0 0 4px;}}.message-content table{{border-collapse:collapse;width:100%;margin:0 0 8px;}}.message-content td,.message-content th{{border:1px solid {borderColor};padding:6px 8px;text-align:left;vertical-align:top;}}.message-content hr{{border:0;border-top:1px solid {borderColor};margin:10px 0;}}.message-content small{{font-size:12px;}}.message-content .quote{{margin:10px 0;}}.message-content .quote_header{{font-weight:600;color:{textColor};margin-bottom:4px;}}.message-content .codetext{{background:{blockquoteBg};border:1px solid {borderColor};border-radius:8px;margin:10px 0;padding:10px 12px;overflow-x:auto;}}.message-content .codetext pre{{font-family:monospace;white-space:pre-wrap;margin:0;font-size:13px;}}.message-content .codetext .copycode{{display:none;}}");
+            // Post bodies keep MAL's own inline colours (black on a dark sheet is
+            // invisible), so the palette is forced back on every descendant.
+            builder.Append($".message-content *{{color:{bodyTextColor} !important;}}.message-content a{{color:{accentColor} !important;}}.message-content h1,.message-content h2,.message-content h3,.message-content h4,.message-content h5,.message-content h6{{color:{textColor} !important;}}.message-content blockquote,.message-content blockquote *{{color:{bodyTextColor} !important;}}.message-actions{{margin:6px 0;}}.quote-action{{margin-left:auto;display:inline-block;padding:4px 10px;background:{chipBg};border:1px solid {borderColor};border-radius:8px;color:{accentColor};text-decoration:none;font-size:12px;}}.message-content .quotetext{{border-left:3px solid {accentColor};background:{blockquoteBg};margin:10px 0;padding:8px 12px;border-radius:0 8px 8px 0;}}.message-content .spoiler{{margin:10px 0;}}.message-content .spoiler input[type=button]{{background:{chipBg};border:1px solid {borderColor};border-radius:8px;color:{secondaryColor};padding:6px 12px;font-size:12px;font-family:inherit;cursor:pointer;}}.message-content .spoiler_content{{padding-top:8px;}}");
+            builder.Append($".topic-poll{{background:{messageBg};border:1px solid {borderColor};border-radius:12px;padding:14px 16px;margin:0 0 16px;}}.topic-poll-header{{display:flex;align-items:center;gap:8px;margin-bottom:12px;}}.topic-poll-icon{{font-size:16px;}}.topic-poll-question{{font-size:16px;font-weight:700;color:{textColor} !important;margin:0;line-height:1.35;}}.topic-poll-options{{display:flex;flex-direction:column;gap:8px;}}.topic-poll-btn{{display:block;background:{chipBg};border:1px solid {accentColor};border-radius:8px;color:{accentColor} !important;padding:10px 14px;font-weight:600;font-size:14px;text-decoration:none;text-align:center;}}.topic-poll-btn:active{{background:{accentColor};color:{textColor} !important;}}.topic-poll-results{{display:flex;flex-direction:column;gap:10px;}}.topic-poll-row{{display:flex;flex-direction:column;gap:4px;}}.topic-poll-choice{{font-size:13px;font-weight:600;color:{bodyTextColor} !important;}}.topic-poll-bar-container{{height:10px;background:{blockquoteBg};border-radius:5px;overflow:hidden;width:100%;}}.topic-poll-bar-fill{{height:100%;background:{accentColor};border-radius:5px;min-width:0;}}.topic-poll-meta{{display:flex;justify-content:flex-end;gap:6px;font-size:12px;color:{secondaryColor} !important;}}.topic-poll-footer{{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid {borderColor};}}.topic-poll-total{{font-size:12px;color:{secondaryColor} !important;}}.topic-poll-toggle-btn{{display:inline-block;padding:5px 12px;background:{chipBg};border:1px solid {borderColor};border-radius:6px;color:{accentColor} !important;text-decoration:none;font-size:12px;font-weight:600;}}");
+
             return builder.ToString();
         }
 
@@ -303,6 +341,13 @@ builder.Append("\">Quote</a></header>");
                 {
                     outputTag = "div";
                     outputClass = "replied-body";
+                }
+                else if (HasClass(node, "codetext"))
+                {
+                    // Preserve the code box (also when nested inside a quote,
+                    // where dropping the wrapper left bare <pre> text).
+                    outputTag = "div";
+                    outputClass = "codetext";
                 }
             }
 

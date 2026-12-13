@@ -12,6 +12,15 @@ namespace MALPlus.XShared.Interfaces
         bool TryGetCurrentEpisode(int id, out int episode, DateTime? forDay = null);
         bool TryGetLastEpisode(int id, out int ep);
         bool TryGetNextAirDate(int id, DateTime forDay, out DateTime date);
+
+        /// <summary>
+        ///     Whether the seasonal schedule feed has an episode for this series landing on the
+        ///     given local day (already-aired episodes included, unlike the AniList "next"
+        ///     date). <paramref name="hasEntry"/> distinguishes "the feed knows this series and
+        ///     has no episode that day" from "the feed has nothing for it yet", which callers
+        ///     need before falling back to inference from the next-episode date.
+        /// </summary>
+        bool TryGetEpisodeOnLocalDay(int malId, DateTime localDay, out DateTime dateUtc, out bool hasEntry);
         bool TryGetAiringDay(int id,out DayOfWeek day);
         bool HasAiringEntry(int id);
         IEnumerable<int> GetAllAiringIds();

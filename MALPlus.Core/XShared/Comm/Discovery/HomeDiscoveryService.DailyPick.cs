@@ -124,6 +124,11 @@ namespace MALPlus.XShared.Comm.Discovery
                 return false;
 
             var lockedId = TodayPickCache.GetLockedPickIdForToday();
+            // A lock for today that is not among the candidates must not be
+            // replaced mid-day (Record would overwrite the lock), but the
+            // hero must not stay empty either: emit the first eligible
+            // candidate as a provisional pick (recordForToday: false) so a
+            // later definitive emit can still replace it with the locked id.
             var ordered = lockedId > 0
                 ? items.OrderByDescending(i => i.Id == lockedId).ToList()
                 : items.ToList();
@@ -141,7 +146,9 @@ namespace MALPlus.XShared.Comm.Discovery
 
                 candidate.ReasonBadge = "TODAY'S TOP";
                 tryClaimShown?.Invoke(candidate.Id);
-                await EmitDailyPickAsync(candidate, onDailyMatchReady, ct).ConfigureAwait(false);
+                await EmitDailyPickAsync(
+                    candidate, onDailyMatchReady, ct,
+                    recordForToday: lockedId <= 0 || candidate.Id == lockedId).ConfigureAwait(false);
                 return true;
             }
 

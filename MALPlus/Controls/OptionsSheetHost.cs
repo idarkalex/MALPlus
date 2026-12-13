@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using MALPlus.Controls;
 using Microsoft.Maui.Controls;
@@ -37,7 +38,7 @@ public static class OptionsSheetHost
     ///     A list of choices. Returns the chosen row's label, or null if the dialog was dismissed.
     /// </summary>
     public static async Task<string> PickAsync(string title, string subtitle,
-        IEnumerable<OptionsSheetItem> rows, string cancelLabel = "Cancel")
+        IEnumerable<OptionsSheetItem> rows, string cancelLabel = "Cancel", int columns = 1)
     {
         var pending = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var page = new OptionsSheetPage();
@@ -48,7 +49,7 @@ public static class OptionsSheetHost
             Bind(page, pending);
             // No cancel row: the close button at the top right already says "never mind", and a row
             // saying the same thing underneath it is one more thing to read past the choices.
-            page.Sheet.OpenCompactWithSubtitle(title, subtitle, rows, cancelLabel);
+            page.Sheet.OpenCompactWithSubtitle(title, subtitle, rows, cancelLabel, columns);
 
             await PushAsync(page);
             return await pending.Task;
@@ -120,6 +121,7 @@ public static class OptionsSheetHost
         var answered = new TaskCompletionSource<Services.GitHubStarChoice>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var page = new OptionsSheetPage();
+        var popTask = Task.CompletedTask;
 
         await Gate.WaitAsync();
         try
@@ -128,25 +130,38 @@ public static class OptionsSheetHost
             page.Dismissed += (_, _) =>
             {
                 if (answered.TrySetResult(Services.GitHubStarChoice.Later))
-                    _ = PopAsync(page);
+                    popTask = PopAsync(page);
             };
+            // Issue/Feedback only answer + pop: GitHubStarService's switch
+            // opens the issue picker / feedback composer AFTER this returns.
+            // Opening them from here stacked a second modal over this page,
+            // and the pop racing that push left an invisible modal on top
+            // swallowing every touch (scroll/tab dead until restart).
             page.Sheet.OpenGitHubStar(
                 onStar: () =>
                 {
                     if (answered.TrySetResult(Services.GitHubStarChoice.Star))
-                        _ = PopAsync(page);
+                        popTask = PopAsync(page);
                 },
-                onIssue: () => _ = Services.GitHubStarService.OpenGitHubIssuesAsync(),
-                onFeedback: () => _ = Services.GitHubStarService.SendFeedbackEmailAsync(),
+                onIssue: () =>
+                {
+                    if (answered.TrySetResult(Services.GitHubStarChoice.Issue))
+                        popTask = PopAsync(page);
+                },
+                onFeedback: () =>
+                {
+                    if (answered.TrySetResult(Services.GitHubStarChoice.Feedback))
+                        popTask = PopAsync(page);
+                },
                 onLater: () =>
                 {
                     if (answered.TrySetResult(Services.GitHubStarChoice.Later))
-                        _ = PopAsync(page);
+                        popTask = PopAsync(page);
                 },
                 onDismiss: () =>
                 {
                     if (answered.TrySetResult(Services.GitHubStarChoice.Dismiss))
-                        _ = PopAsync(page);
+                        popTask = PopAsync(page);
                 });
 
             await PushAsync(page);
@@ -162,7 +177,58 @@ public static class OptionsSheetHost
             Gate.Release();
         }
 
-        return await answered.Task;
+        var choice = await answered.Task;
+        try { await popTask; } catch { }
+        return choice;
+    }
+
+    /// <summary>
+    ///     The feedback composer: write in-app, then either send it directly
+    ///     or hand the same text to the device mail app.
+    /// </summary>
+    public static async Task ShowFeedbackAsync()
+    {
+        var answered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var page = new OptionsSheetPage();
+
+        await Gate.WaitAsync();
+        try
+        {
+            page.Bind();
+            page.Dismissed += (_, _) =>
+            {
+                if (answered.TrySetResult(false))
+                    _ = PopAsync(page);
+            };
+            page.Sheet.OpenFeedback(
+                Services.GitHubStarService.FeedbackEnvironmentLine(),
+                onSendDirect: (text, attachments) =>
+                {
+                    if (answered.TrySetResult(true))
+                        _ = PopAsync(page);
+                    _ = Services.GitHubStarService.SendFeedbackDirectAsync(text, attachments);
+                },
+                onSendEmail: text =>
+                {
+                    if (answered.TrySetResult(true))
+                        _ = PopAsync(page);
+                    _ = Services.GitHubStarService.OpenFeedbackMailtoAsync(text);
+                });
+
+            await PushAsync(page);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("OptionsSheetHost", "MALPLUS ShowFeedbackAsync failed: " + ex.Message);
+            await PopAsync(page);
+            return;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+
+        await answered.Task;
     }
 
     private static OptionsSheet ResolveCurrentPageSheet()
@@ -542,13 +608,31 @@ public static class OptionsSheetHost
         return navigation == null ? Task.CompletedTask : navigation.PushModalAsync(page, false);
     }
 
-    private static Task PopAsync(OptionsSheetPage page)
+    private static int _popInFlight;
+
+    private static async Task PopAsync(OptionsSheetPage page)
     {
-        var navigation = Shell.Current?.Navigation;
-        if (navigation == null || navigation.ModalStack.Count == 0)
-            return Task.CompletedTask;
-        if (page != null && !navigation.ModalStack.Contains(page))
-            return Task.CompletedTask;
-        return navigation.PopModalAsync(false);
+        // A system back-pop and the Dismissed handler's pop can race; two
+        // concurrent PopModalAsync calls corrupt the modal stack (the
+        // navigation to '' that never completes, invisible page on top).
+        if (Interlocked.Exchange(ref _popInFlight, 1) == 1)
+            return;
+        try
+        {
+            var navigation = Shell.Current?.Navigation;
+            if (navigation == null || navigation.ModalStack.Count == 0)
+                return;
+            if (page != null && !navigation.ModalStack.Contains(page))
+                return;
+            // Only pop when the page is the top modal: popping while another
+            // page sits above it would remove that page instead.
+            if (page != null && navigation.ModalStack[navigation.ModalStack.Count - 1] != page)
+                return;
+            await navigation.PopModalAsync(false);
+        }
+        finally
+        {
+            Volatile.Write(ref _popInFlight, 0);
+        }
     }
 }

@@ -116,10 +116,12 @@ namespace MALPlus.XShared.ViewModels.Main
             {
                 var remoteTask = new EverywhereSearchQuery().GetResult(query);
                 var studiosTask = SearchLocalStudiosAsync(query);
-                await Task.WhenAll(remoteTask, studiosTask);
+                var musicTask = SearchMusicThemesAsync(query);
+                await Task.WhenAll(remoteTask, studiosTask, musicTask);
 
                 var searchResultsQuery = await remoteTask;
                 var studioItems = await studiosTask;
+                var musicItems = await musicTask;
                 var categories = searchResultsQuery?.Categories ?? new List<Models.Models.ApiResponses.Category>();
 
                 var sections = new List<(string Header, List<ISearchEverywhereItem> Items)>();
@@ -182,6 +184,12 @@ namespace MALPlus.XShared.ViewModels.Main
                         .Cast<ISearchEverywhereItem>()
                         .ToList()));
 
+                if (musicItems.Count > 0)
+                    sections.Add(("Music", musicItems
+                        .Take(MaxItemsPerSection)
+                        .Cast<ISearchEverywhereItem>()
+                        .ToList()));
+
                 // No separator rows: the section header already says where a group starts and
                 // ends, and the rule only added noise between them.
                 for (var si = 0; si < sections.Count; si++)
@@ -216,6 +224,22 @@ namespace MALPlus.XShared.ViewModels.Main
                 }
                 return results;
             });
+        }
+
+        private static async Task<List<SearchEverywhereMusicItem>> SearchMusicThemesAsync(string query)
+        {
+            try
+            {
+                var items = await ThemeSearchQuery.SearchAsync(query, limit: MaxItemsPerSection).ConfigureAwait(false);
+                return items
+                    .Take(MaxItemsPerSection)
+                    .Select(t => new SearchEverywhereMusicItem(t))
+                    .ToList();
+            }
+            catch
+            {
+                return new List<SearchEverywhereMusicItem>();
+            }
         }
 
         public void OnNavigatedFrom()

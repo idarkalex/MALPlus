@@ -386,11 +386,83 @@ public partial class AnimeDetailsPage
             MaintainScrollOnTabSwitch();
         }
         ApplyTabActiveState();
+#if ANDROID
+        PrewarmActiveTabThumbnails(tabIndex);
+#endif
+        if (tabIndex == 6 || tabIndex == 7)
+            Vm?.RefreshShowAllButtons();
         if (changed)
             await AnimateTabTransitionAsync(direction);
+#if ANDROID
+        if (changed)
+            TrimInactiveHeavyTabs(tabIndex);
+#endif
         if (tabIndex >= 1)
             await TopUpTabUntilScrollable(tabIndex);
     }
+
+#if ANDROID
+    private void PrewarmActiveTabThumbnails(int activeTab)
+    {
+        try
+        {
+            if (Vm == null)
+                return;
+
+            if (activeTab == 5 && Vm.RelatedAnime != null)
+            {
+                int limit = Math.Min(24, Vm.RelatedAnime.Count);
+                for (int i = 0; i < limit; i++)
+                {
+                    var url = Vm.RelatedAnime[i]?.ImgUrl;
+                    if (!string.IsNullOrWhiteSpace(url))
+                        MALPlus.Services.AndroidPosterThumbnailCache.Prewarm(url);
+                }
+            }
+            else if (activeTab == 4 && Vm.Recommendations != null)
+            {
+                int limit = Math.Min(16, Vm.Recommendations.Count);
+                for (int i = 0; i < limit; i++)
+                {
+                    var url = Vm.Recommendations[i]?.ImageUrl;
+                    if (!string.IsNullOrWhiteSpace(url))
+                        MALPlus.Services.AndroidPosterThumbnailCache.Prewarm(url);
+                }
+            }
+        }
+        catch { }
+    }
+
+    private void TrimInactiveHeavyTabs(int activeTab)
+    {
+        if (activeTab != 4 && DisplayedRecommendations.Count > 0)
+            DisplayedRecommendations.Clear();
+
+        if (activeTab != 5 && DisplayedRelated.Count > 0)
+        {
+            DisplayedRelated.Clear();
+            _relatedShown = 0;
+            NotifyStateProperties();
+        }
+
+        if (activeTab != 6 && (DisplayedCharacters.Count > 0 || DisplayedMangaCharacters.Count > 0))
+        {
+            DisplayedCharacters.Clear();
+            DisplayedMangaCharacters.Clear();
+            _charactersShown = 0;
+            _mangaCharactersShown = 0;
+            OnPropertyChanged(nameof(CharactersListHeight));
+            OnPropertyChanged(nameof(MangaCharactersListHeight));
+        }
+
+        if (activeTab != 7 && DisplayedStaff.Count > 0)
+        {
+            DisplayedStaff.Clear();
+            _staffShown = 0;
+            OnPropertyChanged(nameof(StaffListHeight));
+        }
+    }
+#endif
 
     /// <summary>
     ///     A list tab opens with one chunk, and on a tall screen that chunk is shorter than the
@@ -409,7 +481,7 @@ public partial class AnimeDetailsPage
         {
             if (Vm == null || Vm.DetailsPivotSelectedIndex != tabIndex)
                 return;
-            if (!fillCompletely && IsTabContentScrollable())
+            if (!fillCompletely && DisplayedCountFor(tabIndex) > 0 && IsTabContentScrollable())
             {
                 return;
             }
@@ -508,17 +580,32 @@ public partial class AnimeDetailsPage
             return true;
         }
 
+        private int _lastScrolledTabIndex = -1;
+        private int _lastAppliedActiveTab = -1;
+
         private void ApplyTabActiveState()
         {
             var selected = Vm?.DetailsPivotSelectedIndex ?? 0;
             ApplyPanelVisibility(selected);
+            if (_lastAppliedActiveTab == selected)
+                return;
+
             if (TabGeneral == null || TabEpisodes == null || TabOpEd == null || TabReviews == null ||
                 TabRecs == null || TabRelated == null || TabCharacters == null || TabStaff == null)
                 return;
+            _lastAppliedActiveTab = selected;
             var buttons = new[] { TabGeneral, TabEpisodes, TabOpEd, TabReviews, TabRecs, TabRelated, TabCharacters, TabStaff };
             for (var index = 0; index < buttons.Length; index++)
                 TabChipHelper.ApplyStyle(buttons[index], index == selected);
-            Dispatcher.Dispatch(() => ScrollSelectedTabIntoView(selected, buttons));
+            if (_lastScrolledTabIndex != selected)
+            {
+                _lastScrolledTabIndex = selected;
+                Dispatcher.Dispatch(() =>
+                {
+                    var current = Vm?.DetailsPivotSelectedIndex ?? selected;
+                    ScrollSelectedTabIntoView(current, buttons);
+                });
+            }
         }
 
         private void ScrollSelectedTabIntoView(int selectedIndex, Button[] buttons)
@@ -563,8 +650,7 @@ public partial class AnimeDetailsPage
                 }
                 else if (selectedIndex == lastVisibleIndex || selectedIndex >= buttons.Length - 1)
                 {
-                    // Scroll all the way to the end so the final chip (Staff) and right padding are 100% visible!
-                    targetX = maxScroll + 50;
+                    targetX = maxScroll;
                 }
                 else
                 {

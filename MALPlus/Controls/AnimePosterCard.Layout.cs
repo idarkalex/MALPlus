@@ -142,6 +142,7 @@ public partial class AnimePosterCard
     }
 
     private int _appliedScaleMode = -1;
+    private double _appliedScale = -1d;
     private bool? _appliedTitleBelow;
 
     private void UpdateTitlePlacement()
@@ -152,11 +153,14 @@ public partial class AnimePosterCard
             ShowOverlayTitle = showOverlay;
         if (ShowBelowTitle != showBelow)
             ShowBelowTitle = showBelow;
-        if (_appliedScaleMode == _currentScaleMode && _appliedTitleBelow == showBelow)
+        if (_appliedScaleMode == _currentScaleMode &&
+            Math.Abs(_appliedScale - _currentScale) < 0.001 &&
+            _appliedTitleBelow == showBelow)
             return;
         _appliedScaleMode = _currentScaleMode;
+        _appliedScale = _currentScale;
         _appliedTitleBelow = showBelow;
-        ApplyCardScale(_currentScaleMode);
+        ApplyCardScale(_currentScale);
     }
 
     private double ResolveEffectiveCornerRadius()
@@ -215,6 +219,16 @@ public partial class AnimePosterCard
 
     private int _currentScaleMode = 1;
 
+    /// <summary>
+    ///     Continuous chip/title scale derived from the actual cell width
+    ///     (1.0 at the classic 135dp cell). Replaces the old three fixed tiers:
+    ///     on desktop the cell width now follows the window and the poster
+    ///     zoom, so a stepped tier left chips tiny on giant posters and
+    ///     oversized on small ones. Clamped so chips stay readable at the
+    ///     88dp zoom floor and don't balloon on poster-wall sizes.
+    /// </summary>
+    private double _currentScale = 1d;
+
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
@@ -222,151 +236,95 @@ public partial class AnimePosterCard
             return;
 
         int mode = width >= 155 ? 2 : (width < 110 ? 0 : 1);
-        if (mode == _currentScaleMode)
+        double scale = Math.Clamp(width / 135d, 0.7, 2.4);
+        // Reapply only when the step changes enough to see (0.04 ~ 0.4sp at
+        // classic size): resizing a window would otherwise re-layout every
+        // chip on every dp.
+        if (mode == _currentScaleMode && Math.Abs(scale - _currentScale) < 0.04)
             return;
 
         _currentScaleMode = mode;
+        _currentScale = scale;
 #if WINDOWS
         // On WinUI 3, mutating child layout properties inside OnSizeAllocated (ArrangeOverride)
         // inside a virtualizing CollectionView can trigger a LayoutCycle crash/hang (0x80073b01).
         Dispatcher.Dispatch(() =>
         {
-            if (_currentScaleMode == mode)
+            if (_currentScaleMode == mode && Math.Abs(_currentScale - scale) < 0.001)
             {
                 _appliedScaleMode = mode;
+                _appliedScale = scale;
                 _appliedTitleBelow = TitleOverlay && Settings.PosterTitleBelow;
-                ApplyCardScale(mode);
+                ApplyCardScale(scale);
             }
         });
 #else
         _appliedScaleMode = mode;
+        _appliedScale = scale;
         _appliedTitleBelow = TitleOverlay && Settings.PosterTitleBelow;
-        ApplyCardScale(mode);
+        ApplyCardScale(scale);
 #endif
     }
 
-    private void ApplyCardScale(int mode)
+    private void ApplyCardScale(double scale)
     {
+        // Continuous scale from the cell width (see _currentScale): every
+        // chip/title metric derives from the classic 135dp tier, so zooming
+        // the poster grid (or resizing the window) scales the overlays with
+        // the artwork instead of jumping between three fixed sizes.
+        var s = Math.Clamp(scale, 0.7, 2.4);
         var titleBelow = ShowBelowTitle;
-        switch (mode)
-        {
-            case 0: // Compact (e.g. 4-5 columns)
-                TitleLabel.FontSize = 9.5;
-                TitleLabel.HeightRequest = 26;
-                TitleLabel.Margin = new Thickness(4, 0, 4, 3);
-                BelowTitleLabel.FontSize = 10;
-                BelowTitleLabel.HeightRequest = 27;
-                BelowTitleLabel.Margin = new Thickness(3, 4, 3, 1);
 
-                var pad0 = new Thickness(4, 1.5);
-                LeftChipsLayout.Margin = new Thickness(4, 4, 0, 0);
-                TypeTagBorder.Padding = pad0;
-                TypeTagBorder.ChipFontSize = 7.5;
-                ScoreTagBorder.Padding = pad0;
-                ScoreGlobalLabel.FontSize = 7.5;
-                ScorePersonalIcon.FontSize = 7;
-                ScorePersonalLabel.FontSize = 7.5;
-                SeasonTagBorder.Padding = pad0;
-                SeasonTagBorder.ChipFontSize = 7.5;
+        TitleLabel.FontSize = 11 * s;
+        TitleLabel.HeightRequest = 32 * s;
+        TitleLabel.Margin = new Thickness(6 * s, 0, 6 * s, 4 * s);
+        BelowTitleLabel.FontSize = 11.5 * s;
+        // MAUI's Windows label handler converts LineHeight (1.15 in XAML) to
+        // an absolute pixel value using the font size at the moment the
+        // property changes — changing FontSize alone leaves the old absolute
+        // line height behind, so scaled-up titles overlap their lines and
+        // scaled-down ones clip the second line. Toggle it (after FontSize)
+        // to force the handler to recompute it at the new size.
+        BelowTitleLabel.LineHeight = 1.151;
+        BelowTitleLabel.LineHeight = 1.15;
+        BelowTitleLabel.HeightRequest = 34 * s;
+        BelowTitleLabel.Margin = new Thickness(3, 5 * s, 3, 1 * s);
 
-                BadgeBorder.Padding = pad0;
-                BadgeAccentLabel.FontSize = 7.5;
-                BadgeMainLabel.FontSize = 7.5;
-                BadgeExtraLabel.FontSize = 7.5;
+        var pad = new Thickness(6 * s, 2 * s);
+        LeftChipsLayout.Margin = new Thickness(6 * s, 6 * s, 0, 0);
+        TypeTagBorder.Padding = pad;
+        TypeTagBorder.ChipFontSize = 9 * s;
+        ScoreTagBorder.Padding = pad;
+        ScoreGlobalLabel.FontSize = 9 * s;
+        ScorePersonalIcon.FontSize = 8 * s;
+        ScorePersonalLabel.FontSize = 9 * s;
+        SeasonTagBorder.Padding = pad;
+        SeasonTagBorder.ChipFontSize = 9 * s;
 
-                TopRightStack.Margin = new Thickness(0, 4, 4, 0);
-                TagIndicatorIcon.FontSize = 10;
-                NoteIndicatorIcon.FontSize = 10;
+        BadgeBorder.Padding = pad;
+        BadgeAccentLabel.FontSize = 9 * s;
+        BadgeMainLabel.FontSize = 9 * s;
+        BadgeExtraLabel.FontSize = 9 * s;
 
-                BottomAirBorder.Padding = pad0;
-                BottomAirLabel.FontSize = 7.5;
-                RankBorder.Padding = pad0;
-                RankLabel.FontSize = 7.5;
-                DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 4, titleBelow ? 4 : 27);
-                DiscoverAirBorder.Padding = pad0;
-                DiscoverAirLabel.FontSize = 7.5;
-                DiscoverRankBorder.Padding = pad0;
-                DiscoverRankLabel.FontSize = 7.5;
-                break;
+        TopRightStack.Margin = new Thickness(0, 6 * s, 6 * s, 0);
+        TagIndicatorIcon.FontSize = 12 * s;
+        NoteIndicatorIcon.FontSize = 12 * s;
 
-            case 2: // Large (e.g. 2 columns)
-                TitleLabel.FontSize = 13;
-                TitleLabel.HeightRequest = 38;
-                TitleLabel.Margin = new Thickness(8, 0, 8, 5);
-                BelowTitleLabel.FontSize = 13;
-                BelowTitleLabel.HeightRequest = 36;
-                BelowTitleLabel.Margin = new Thickness(3, 6, 3, 2);
+        BottomAirBorder.Padding = pad;
+        BottomAirLabel.FontSize = 9 * s;
+        RankBorder.Padding = pad;
+        RankLabel.FontSize = 9 * s;
+        DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 6 * s, titleBelow ? 6 * s : 32 * s);
+        DiscoverAirBorder.Padding = pad;
+        DiscoverAirLabel.FontSize = 9 * s;
+        DiscoverRankBorder.Padding = pad;
+        DiscoverRankLabel.FontSize = 9 * s;
 
-                var pad2 = new Thickness(7.5, 3);
-                LeftChipsLayout.Margin = new Thickness(8, 8, 0, 0);
-                TypeTagBorder.Padding = pad2;
-                TypeTagBorder.ChipFontSize = 10.5;
-                ScoreTagBorder.Padding = pad2;
-                ScoreGlobalLabel.FontSize = 10.5;
-                ScorePersonalIcon.FontSize = 9.5;
-                ScorePersonalLabel.FontSize = 10.5;
-                SeasonTagBorder.Padding = pad2;
-                SeasonTagBorder.ChipFontSize = 10.5;
-
-                BadgeBorder.Padding = pad2;
-                BadgeAccentLabel.FontSize = 10.5;
-                BadgeMainLabel.FontSize = 10.5;
-                BadgeExtraLabel.FontSize = 10.5;
-
-                TopRightStack.Margin = new Thickness(0, 8, 8, 0);
-                TagIndicatorIcon.FontSize = 14;
-                NoteIndicatorIcon.FontSize = 14;
-
-                BottomAirBorder.Padding = pad2;
-                BottomAirLabel.FontSize = 10.5;
-                RankBorder.Padding = pad2;
-                RankLabel.FontSize = 10.5;
-                DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 8, titleBelow ? 8 : 40);
-                DiscoverAirBorder.Padding = pad2;
-                DiscoverAirLabel.FontSize = 10.5;
-                DiscoverRankBorder.Padding = pad2;
-                DiscoverRankLabel.FontSize = 10.5;
-                break;
-
-            default: // Classic / Standard (e.g. 3 columns)
-                TitleLabel.FontSize = 11;
-                TitleLabel.HeightRequest = 32;
-                TitleLabel.Margin = new Thickness(6, 0, 6, 4);
-                BelowTitleLabel.FontSize = 11.5;
-                BelowTitleLabel.HeightRequest = 32;
-                BelowTitleLabel.Margin = new Thickness(3, 5, 3, 1);
-
-                var pad1 = new Thickness(6, 2);
-                LeftChipsLayout.Margin = new Thickness(6, 6, 0, 0);
-                TypeTagBorder.Padding = pad1;
-                TypeTagBorder.ChipFontSize = 9;
-                ScoreTagBorder.Padding = pad1;
-                ScoreGlobalLabel.FontSize = 9;
-                ScorePersonalIcon.FontSize = 8;
-                ScorePersonalLabel.FontSize = 9;
-                SeasonTagBorder.Padding = pad1;
-                SeasonTagBorder.ChipFontSize = 9;
-
-                BadgeBorder.Padding = pad1;
-                BadgeAccentLabel.FontSize = 9;
-                BadgeMainLabel.FontSize = 9;
-                BadgeExtraLabel.FontSize = 9;
-
-                TopRightStack.Margin = new Thickness(0, 6, 6, 0);
-                TagIndicatorIcon.FontSize = 12;
-                NoteIndicatorIcon.FontSize = 12;
-
-                BottomAirBorder.Padding = pad1;
-                BottomAirLabel.FontSize = 9;
-                RankBorder.Padding = pad1;
-                RankLabel.FontSize = 9;
-                DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 6, titleBelow ? 6 : 32);
-                DiscoverAirBorder.Padding = pad1;
-                DiscoverAirLabel.FontSize = 9;
-                DiscoverRankBorder.Padding = pad1;
-                DiscoverRankLabel.FontSize = 9;
-                break;
-        }
+        // Badge corner radius scales linearly with the chip (the Android
+        // look is a lightly rounded rectangle at any size). Quadratic
+        // growth overtook half the chip height once zoomed past ~120% and
+        // turned every chip into a pill.
+        ApplyBadgeCornerRadius(Math.Clamp(6 * s, 3, 9));
         UpdateQuickStepButtons();
         UpdateLeftChipsPosition();
         UpdateTopRightBadgesVisibility();
@@ -387,5 +345,27 @@ public partial class AnimePosterCard
         }
         catch { }
 #endif
+    }
+
+    private void ApplyBadgeCornerRadius(double radius)
+    {
+        foreach (var border in new Border[]
+                 {
+                     TypeTagBorder, SeasonTagBorder, ScoreTagBorder, BadgeBorder,
+                     BottomAirBorder, RankBorder, DiscoverAirBorder, DiscoverRankBorder
+                 })
+        {
+            if (border == null)
+                continue;
+            if (border.StrokeShape is RoundRectangle rr)
+            {
+                if (rr.CornerRadius.TopLeft != radius)
+                    rr.CornerRadius = radius;
+            }
+            else
+            {
+                border.StrokeShape = new RoundRectangle { CornerRadius = radius };
+            }
+        }
     }
 }

@@ -39,7 +39,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                 <CollectionView ItemsSource="{Binding MessageSet}" SelectionMode="None">
                     <CollectionView.EmptyView>
                         <Label Text="No messages" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate
@@ -52,7 +52,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                         <Label Grid.Column="0" Text="{Binding Sender}" FontFamily="InterBold" FontSize="13"
                                                TextColor="{DynamicResource EmAccent}" />
                                         <Label Grid.Column="1" Text="{Binding Date}" FontFamily="Inter" FontSize="11"
-                                               TextColor="#80FFFFFF" />
+                                               TextColor="{DynamicResource TabChipInactiveText}" />
                                     </Grid>
                                     <Label Grid.Row="1" Text="{Binding Content}" FontFamily="Inter" FontSize="13"
                                            TextColor="{StaticResource BrushText}" />
@@ -66,33 +66,48 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
             <!-- Reply / compose composer (plain Grid in its own Auto row. A Border here
                  silently killed the whole grid on Android, so avoid Border for pinned bars) -->
             <Grid Grid.Row="2" BackgroundColor="{DynamicResource EmSheet}"
-                  Padding="12,8,12,12">
-                <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
-                    <Label Grid.Row="0" Text="To / Subject" FontFamily="InterBold" FontSize="10"
-                           TextColor="#A0FFFFFF" IsVisible="{Binding NewMessageFieldsVisibility}" />
-                    <VerticalStackLayout Grid.Row="0" Spacing="4" IsVisible="{Binding NewMessageFieldsVisibility}">
-                        <Entry Text="{Binding MessageTarget, Mode=TwoWay}" Placeholder="Recipient username..."
-                               FontFamily="Inter" FontSize="13"
-                               BackgroundColor="{DynamicResource EmBackground}"
-                               TextColor="{StaticResource BrushText}"
-                               PlaceholderColor="#80FFFFFF" />
-                        <Entry Text="{Binding MessageSubject, Mode=TwoWay}" Placeholder="Subject..."
-                               FontFamily="Inter" FontSize="13"
-                               BackgroundColor="{DynamicResource EmBackground}"
-                               TextColor="{StaticResource BrushText}"
-                               PlaceholderColor="#80FFFFFF" />
+                  Padding="12,10,12,12">
+                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <Label Grid.Row="0" Text="To / Subject" FontFamily="InterSemiBold" FontSize="11"
+                           TextColor="{DynamicResource TabChipInactiveText}"
+                           IsVisible="{Binding NewMessageFieldsVisibility}" />
+                    <VerticalStackLayout Grid.Row="1" Spacing="8" IsVisible="{Binding NewMessageFieldsVisibility}">
+                        <Border BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 10" Padding="10,1">
+                            <Entry Text="{Binding MessageTarget, Mode=TwoWay}" Placeholder="Recipient username..."
+                                   FontFamily="Inter" FontSize="13" HeightRequest="40"
+                                   BackgroundColor="Transparent"
+                                   TextColor="{StaticResource BrushText}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}" />
+                        </Border>
+                        <Border BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 10" Padding="10,1">
+                            <Entry Text="{Binding MessageSubject, Mode=TwoWay}" Placeholder="Subject..."
+                                   FontFamily="Inter" FontSize="13" HeightRequest="40"
+                                   BackgroundColor="Transparent"
+                                   TextColor="{StaticResource BrushText}"
+                                   PlaceholderColor="{DynamicResource TabChipInactiveText}" />
+                        </Border>
                     </VerticalStackLayout>
-                    <Editor Grid.Row="1" Text="{Binding MessageText, Mode=TwoWay}"
-                            Placeholder="Write a message..." FontFamily="Inter" FontSize="13"
-                            HeightRequest="100" AutoSize="Disabled"
-                            BackgroundColor="{DynamicResource EmBackground}"
-                            TextColor="{StaticResource BrushText}"
-                            PlaceholderColor="#80FFFFFF" />
-                    <Button Grid.Row="1" Text="Send" Command="{Binding SendMessageCommand}"
-                            HorizontalOptions="End" Margin="0,8,0,0"
-                            FontFamily="InterSemiBold" FontSize="12"
-                            BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
-                            CornerRadius="8" HeightRequest="32" Padding="12,0" />
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Border Grid.Column="0" BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 10" Padding="10,6">
+                            <Editor Text="{Binding MessageText, Mode=TwoWay}"
+                                    Placeholder="Write a message..." FontFamily="Inter" FontSize="13"
+                                    HeightRequest="72" AutoSize="Disabled"
+                                    BackgroundColor="Transparent"
+                                    TextColor="{StaticResource BrushText}"
+                                    PlaceholderColor="{DynamicResource TabChipInactiveText}" />
+                        </Border>
+                        <Button Grid.Column="1" Text="Send" Command="{Binding SendMessageCommand}"
+                                VerticalOptions="End"
+                                FontFamily="InterSemiBold" FontSize="13"
+                                BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
+                                CornerRadius="10" HeightRequest="40" WidthRequest="72" Padding="0" />
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>

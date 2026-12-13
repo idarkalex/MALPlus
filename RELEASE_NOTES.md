@@ -1,20 +1,22 @@
-# MAL+ v0.8.3
+# MAL+ v0.9.0
 
-Major Discover & Details redesign, theme-matched Android splash, Windows desktop polish, and .NET 11 performance upgrades.
+**16 New Dark & AMOLED Themes**, a huge **120Hz scrolling & startup performance** overhaul, **Windows Desktop** packaging, and the kickoff of our **Google Play Store publishing goal**!
 
-## ✨ New Discover Experience
-- **Discover Home:** Brand-new home screen with a daily **Today's Pick** hero, **Your Calendar** & **Global Schedule** shortcuts, **Random Roulette** (with filters for Anime & Manga), **Season OP/ED** & **Shuffle**, and **Because You Liked** recommendations.
-- **Full Bleed Android Layout:** Discover and Today's Pick now extend seamlessly behind the status bar without clipping on load, pull-to-refresh, or when returning from detail pages.
+## 🎨 16 New Dark & AMOLED Themes (Main Highlight)
+- **8 Handcrafted Palettes × 2 Modes:** Choose from **Midnight Blue**, **Crimson Night**, **Emerald Forest**, **Violet Dusk**, **Sakura Night**, **Amber Obsidian**, **Cyber Cyan**, and **Nordic Slate** — each available in both **Dark** and pure-black `#000000` **AMOLED** variants.
+- **Customize Your Look:** Live-preview themes, library layouts, and hero styles directly in the refreshed **Customize your look** setup and Settings.
+- **Consistent Dynamic Theme Tokens:** Unified `DynamicResource` styling across library cards, chips, details, and overlays.
 
-## 🎬 Anime & Manga Details Redesign
-- **Immersive Header Default:** Detail pages now default to the **Immersive** header with cleaner action buttons, 3-segment progress stepper, and smoother scrolling (switchable anytime between **Immersive**, **Poster**, and **Compact** in Settings).
-- **Episode Score Chart & OP/ED Playback:** Added an interactive episode rating curve with per-episode details, plus improved OP/ED theme video playback and fullscreen handling.
+## 🚀 Google Play Store Goal
+- **Road to Google Play:** We are officially starting our goal to publish MAL+ on the **Google Play Store** (a symbolic **$25** Ko-fi milestone solely for the Play Console registration fee — MAL+ remains 100% free, ad-free, and open-source forever, with De-Googled APK & Obtainium support untouched).
 
-## 🎨 Visual Polish & Platform Fixes
-- **Theme-Matched Android Splash:** The startup splash screen now matches your active theme (**Midnight Blue** or **Dark AMOLED**) cleanly from launch.
-- **Windows Desktop:** Added **History** to the sidebar and eliminated screen flicker when switching tabs.
-- **GitHub Star & Feedback:** Updated the GitHub support prompt (shown once on update) with direct Feedback and GitHub Issue actions, and refreshed icons in **More > Feedback**.
+## ⚡ 120Hz Scrolling & Performance Overhaul
+- **Android Thumbnail Cache:** Added an in-memory `Rgb565` downsampled thumbnail cache (`AndroidPosterThumbnailCache`) with ahead-of-scroll pre-decoding, eliminating scroll stutters and poster flashing while keeping full-resolution artwork on detail pages.
+- **List & Grid Fluidity:** Switched Detailed List rows to uniform `MeasureFirstItem` sizing, compiled `x:DataType` bindings across list cards, Search, Settings, and Details pages, and eliminated status-switch hydration stalls.
+- **Clean Scroll Reset:** Switching between Anime, Manga, Seasonal, Top, or status filters (Watching, Completed, Plan to Watch, All) now cleanly resets scroll to the top, while preserving position when returning from Details.
 
-## ⚡ Performance & Stability
-- **Platform Upgrade:** Migrated to **.NET 11 MAUI** for faster rendering and better memory stability.
-- **Smoother Navigation:** Faster initial opening for the **More** tab, reduced memory churn in Details, and general fixes across lists, themes, and video playback.
+## ✨ Features, Desktop & Reliability
+- **Music & OP/ED Search:** Search themes and music directly via `ThemeSearchQuery` with improved YouTube search fallback.
+- **Local Backup & Skipped Episodes:** Added `AppBackup` support and skipped-episode tracking (`DataCache.SkippedEpisodes`), plus pull/button refresh in Anime Details.
+- **Windows Desktop Edition:** Added Windows installer (`MALPlus-Setup-v0.9.0.exe`) and MSIX publishing scripts, smart-cropped hero banners, and desktop input polish.
+- **Test Suite:** Added `MALPlus.Tests` (103 unit tests covering matching, air-time calculations, URLs, themes, and scraping).

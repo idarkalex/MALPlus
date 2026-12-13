@@ -95,6 +95,14 @@ namespace MALPlus.XShared.Comm.Discovery
                 return;
 
             var key = user ?? CurrentUser;
+
+            // Never overwrite today's lock with a different pick: competing
+            // load emissions (provisional cached vs fresh racing in the same
+            // session) used to record a second pick 40ms after the first and
+            // flip the hero mid-day.
+            var existing = GetLockedPickIdForToday(key);
+            if (existing > 0 && existing != id)
+                return;
             ResourceLocator.ApplicationDataService[DailyLockKey(key)] = $"{CurrentLocalDay()}:{id}";
 
             var entries = Load(key);
@@ -117,9 +125,11 @@ namespace MALPlus.XShared.Comm.Discovery
             var lockedId = GetLockedPickIdForToday(effectiveUser);
             if (lockedId > 0)
             {
-                var lockedItem = items.FirstOrDefault(i => i != null && i.Id == lockedId);
-                if (lockedItem != null)
-                    return lockedItem;
+                // Locked for today but absent from this candidate batch (e.g.
+                // a provisional cached emission racing the fresh build):
+                // stay silent this round instead of picking a rival title,
+                // which a caller could then record over today's lock.
+                return items.FirstOrDefault(i => i != null && i.Id == lockedId);
             }
 
             var history = Load(effectiveUser);

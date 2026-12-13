@@ -127,13 +127,34 @@ namespace MALPlus.XShared.ViewModels.Main
         public int CatalogueScrollOffset { get; set; }
 
         private string _studioFilterQuery = string.Empty;
+        private bool _showAllStudios;
         private CancellationTokenSource _studioFilterCts;
         private List<SearchChoiceItem> _allStudioChoices;
+        private List<SearchChoiceItem> _popularStudioChoices;
         private readonly Dictionary<AnimeStudios, SearchChoiceItem> _studioChoiceMap = new();
         private List<SearchChoiceItem> _filteredStudioChoices = new();
 
         public IReadOnlyList<SearchChoiceItem> AllStudioChoices =>
             (IReadOnlyList<SearchChoiceItem>)_allStudioChoices ?? Array.Empty<SearchChoiceItem>();
+
+        public bool ShowAllStudios
+        {
+            get => _showAllStudios;
+            set
+            {
+                if (_showAllStudios == value)
+                    return;
+                _showAllStudios = value;
+                RaisePropertyChanged(() => ShowAllStudios);
+                RaisePropertyChanged(() => StudioModeToggleText);
+                RaisePropertyChanged(() => ShowStudiosFooterButton);
+                ScheduleStudioFilter(immediate: true);
+            }
+        }
+
+        public string StudioModeToggleText => _showAllStudios ? "Popular" : "Show all";
+
+        public bool ShowStudiosFooterButton => !_showAllStudios && string.IsNullOrWhiteSpace(_studioFilterQuery);
 
         public List<SearchChoiceItem> FilteredStudioChoices
         {
@@ -155,6 +176,7 @@ namespace MALPlus.XShared.ViewModels.Main
                     return;
                 _studioFilterQuery = next;
                 RaisePropertyChanged(() => StudioFilterQuery);
+                RaisePropertyChanged(() => ShowStudiosFooterButton);
                 ScheduleStudioFilter(immediate: string.IsNullOrWhiteSpace(next));
             }
         }
@@ -198,15 +220,26 @@ namespace MALPlus.XShared.ViewModels.Main
                     if (token.IsCancellationRequested)
                         return;
 
-                    var matches = StudioCatalog.Search(query);
-                    if (token.IsCancellationRequested)
-                        return;
-
-                    var filtered = new List<SearchChoiceItem>(matches.Count);
-                    foreach (var entry in matches)
+                    List<SearchChoiceItem> filtered;
+                    if (string.IsNullOrWhiteSpace(query) && !_showAllStudios)
                     {
-                        if (_studioChoiceMap.TryGetValue(entry.Studio, out var choice))
-                            filtered.Add(choice);
+                        var popular = await GetOrFetchPopularStudiosAsync().ConfigureAwait(false);
+                        filtered = popular.Count > 0
+                            ? popular
+                            : (_allStudioChoices ?? new List<SearchChoiceItem>()).Take(24).ToList();
+                    }
+                    else
+                    {
+                        var matches = StudioCatalog.Search(query);
+                        if (token.IsCancellationRequested)
+                            return;
+
+                        filtered = new List<SearchChoiceItem>(matches.Count);
+                        foreach (var entry in matches)
+                        {
+                            if (_studioChoiceMap.TryGetValue(entry.Studio, out var choice))
+                                filtered.Add(choice);
+                        }
                     }
 
                     if (token.IsCancellationRequested)
@@ -222,6 +255,86 @@ namespace MALPlus.XShared.ViewModels.Main
                 {
                 }
             }, token);
+        }
+
+        private async Task<List<SearchChoiceItem>> GetOrFetchPopularStudiosAsync()
+        {
+            if (_popularStudioChoices != null && _popularStudioChoices.Count > 0)
+                return _popularStudioChoices;
+
+            var list = new List<SearchChoiceItem>();
+            try
+            {
+                var (items, _) = await TenraiClient.GetPaginatedAsync("producers?order_by=favorites&sort=desc&limit=24").ConfigureAwait(false);
+                foreach (var entry in items)
+                {
+                    if (!entry.TryGetProperty("mal_id", out var idProp) || idProp.ValueKind != System.Text.Json.JsonValueKind.Number)
+                        continue;
+
+                    var malId = idProp.GetInt32();
+                    if (malId <= 0)
+                        continue;
+
+                    var title = ExtractProducerTitle(entry);
+                    var count = entry.TryGetProperty("count", out var cntProp) && cntProp.ValueKind == System.Text.Json.JsonValueKind.Number
+                        ? cntProp.GetInt32()
+                        : 0;
+                    var imgUrl = ExtractProducerImageUrl(entry);
+
+                    var studioEnum = (AnimeStudios)malId;
+                    if (_studioChoiceMap.TryGetValue(studioEnum, out var existing))
+                    {
+                        if (count > 0) existing.AnimeCount = count;
+                        if (string.IsNullOrEmpty(existing.IconUrl) && !string.IsNullOrEmpty(imgUrl))
+                            existing.IconUrl = imgUrl;
+                        list.Add(existing);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(title))
+                    {
+                        var created = new SearchChoiceItem(studioEnum, title)
+                        {
+                            MalId = malId,
+                            AnimeCount = count
+                        };
+                        if (!string.IsNullOrEmpty(imgUrl))
+                            created.IconUrl = imgUrl;
+                        list.Add(created);
+                    }
+                }
+            }
+            catch
+            {
+                // Fall back to local catalog slice when offline.
+            }
+
+            if (list.Count > 0)
+                _popularStudioChoices = list;
+
+            return list;
+        }
+
+        private static string ExtractProducerTitle(System.Text.Json.JsonElement entry)
+        {
+            if (entry.TryGetProperty("titles", out var titles) && titles.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var t in titles.EnumerateArray())
+                {
+                    if (t.TryGetProperty("title", out var tp) && tp.ValueKind == System.Text.Json.JsonValueKind.String)
+                        return tp.GetString();
+                }
+            }
+            return string.Empty;
+        }
+
+        private static string ExtractProducerImageUrl(System.Text.Json.JsonElement entry)
+        {
+            if (entry.TryGetProperty("images", out var images) && images.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                images.TryGetProperty("jpg", out var jpg) && jpg.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                jpg.TryGetProperty("image_url", out var url) && url.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                return url.GetString();
+            }
+            return string.Empty;
         }
         private List<SearchChoiceItem> _allGenreChoices;
 

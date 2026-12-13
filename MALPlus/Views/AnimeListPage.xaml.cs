@@ -97,6 +97,20 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         try { AnimeGrid?.InvalidateLayout(); }
         catch { }
     }
+
+    /// <summary>
+    ///     Puts keyboard focus back on the poster grid's platform view. A zoom
+    ///     relayout rebuilds the row elements, which can strand focus on a
+    ///     detached element — after that, routed key events (including the
+    ///     next Ctrl+Plus/Minus) never reach the desktop input handler.
+    /// </summary>
+    public void RefocusPosterGrid()
+    {
+#if WINDOWS
+        try { AnimeGrid?.FocusPlatformView(); }
+        catch { }
+#endif
+    }
     public string SourceUser { get; set; }
     private string _appliedUser;
 
@@ -167,6 +181,7 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
     internal int CurrentWorkMode => _lastMode >= 0 ? _lastMode : (int)(Vm?.WorkMode ?? AnimeListWorkModes.Anime);
     private bool _navConnected;
     private long _appliedSettingsRevision;
+    private double _lastAppearingGridWidth = -1d;
     /// <summary>
     ///     Set when this page pushes a details page, and consumed by the very next ApplyRoute.
     /// </summary>
@@ -478,7 +493,20 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
             _navConnected = true;
         }
 
-        AnimeGrid?.InvalidateLayout();
+        // Only force a grid layout pass when something it depends on really
+        // changed (first show, settings revision, or width). Reappearing
+        // with the same width/settings previously paid a full applylayout
+        // (measured up to ~550ms with an empty intermediate source) during
+        // Shell navigation, freezing the previous page on screen.
+        var settingsChangedForLayout = _appliedSettingsRevision != SettingsViewModelBase.SettingsRevision;
+        var gridWidthNow = AnimeGrid?.Width ?? 0d;
+        if (AnimeGrid != null &&
+            (_lastAppearingGridWidth < 0 || settingsChangedForLayout ||
+             Math.Abs(gridWidthNow - _lastAppearingGridWidth) > 1d))
+        {
+            _lastAppearingGridWidth = gridWidthNow;
+            AnimeGrid.InvalidateLayout();
+        }
 
         if (_appliedSettingsRevision != SettingsViewModelBase.SettingsRevision)
         {

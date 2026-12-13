@@ -68,7 +68,11 @@ public partial class AnimeDetailsPage
         if (ActionBar != null)
             ActionBar.IsVisible = !enabled;
         if (TabStripScroll != null)
-            TabStripScroll.Padding = enabled ? new Thickness(14, 12, 14, 8) : new Thickness(14, 0, 14, 8);
+        {
+            var nextPad = enabled ? new Thickness(14, 12, 14, 8) : new Thickness(14, 0, 14, 8);
+            if (TabStripScroll.Padding != nextPad)
+                TabStripScroll.Padding = nextPad;
+        }
 
         if (!enabled)
         {
@@ -121,7 +125,10 @@ public partial class AnimeDetailsPage
         {
             inset = GetTopInsetDp();
             // The insets are not guaranteed to be readable while the page is still being built.
-            if (inset <= 0 && _heroInsetRetry++ < 8)
+            // Never retry on Windows (inset is always 0 there): re-arming a
+            // DispatcherQueueTimer from inside its own tick can deadlock
+            // the UI thread against a queued COM-object writer.
+            if (inset <= 0 && _heroInsetRetry++ < 8 && !OperatingSystem.IsWindows())
                 Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100),
                     () => ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar));
         }
@@ -190,6 +197,11 @@ public partial class AnimeDetailsPage
     /// </summary>
     private void UpdateHeroGradientTheme()
     {
+        // Episode-range pills read the live accent but only re-notify on
+        // selection change; refresh them with the palette switch.
+        foreach (var range in EpisodeRanges)
+            range.NotifyThemeChanged();
+
         var sheet = MALPlus.Services.ThemeService.CurrentSheet;
 
         if (HeroBaseGradient?.Background is LinearGradientBrush baseBrush && baseBrush.GradientStops.Count >= 2)

@@ -124,7 +124,14 @@ public partial class AnimePosterGrid
             }
         }
 
-        private void OnRowMetricsChanged() => MainThread.BeginInvokeOnMainThread(ApplyChildMetrics);
+        private void OnRowMetricsChanged() => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            ApplyChildMetrics();
+            // The panel's cached uniform item height (MeasureFirstItem) must
+            // be dropped now that this row has its new height, or the row
+            // pitch keeps the previous size.
+            try { _owner.ItemsView.InvalidateMeasure(); } catch { }
+        });
 
         protected override void OnBindingContextChanged()
         {

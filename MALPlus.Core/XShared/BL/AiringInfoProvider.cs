@@ -542,6 +542,29 @@ namespace MALPlus.XShared.BL
 
         #endregion
 
+        /// <summary>
+        ///     Preview-only: registers a synthetic next-episode number for a
+        ///     fictive MAL id so a sample card can render its aired-episode
+        ///     badge (Visual Setup's detailed-list preview). The id must be
+        ///     outside the real MAL range and the registration removed when
+        ///     the preview goes away (UnregisterPreviewNextEpisode).
+        /// </summary>
+        public void RegisterPreviewNextEpisode(int malId, int nextEpisodeNumber)
+        {
+            lock (_nextAirMapLock)
+            {
+                _nextAirEpisodeByMalId[malId] = nextEpisodeNumber;
+            }
+        }
+
+        public void UnregisterPreviewNextEpisode(int malId)
+        {
+            lock (_nextAirMapLock)
+            {
+                _nextAirEpisodeByMalId.Remove(malId);
+            }
+        }
+
         public bool TryGetCurrentEpisode(int id, out int episode, DateTime? forDay = null)
         {
             episode = 0;
@@ -619,6 +642,55 @@ namespace MALPlus.XShared.BL
             }
 
             return 0;
+        }
+
+        public bool TryGetEpisodeOnLocalDay(int malId, DateTime localDay, out DateTime dateUtc, out bool hasEntry)
+        {
+            dateUtc = DateTime.MinValue;
+            hasEntry = false;
+            try
+            {
+                if (_lookupDictionary == null)
+                    return false;
+                var data = _lookupDictionary[malId];
+                if (data == null)
+                    return false;
+                hasEntry = true;
+
+                // Legacy feeds carried dated episodes; honour them when present.
+                if (data.Episodes != null && data.Episodes.Count > 0)
+                {
+                    var match = data.Episodes.FirstOrDefault(ep =>
+                        CalendarTimeZone.ToZone(Utilities.ConvertFromUnixTimestamp(ep.Timestamp),
+                            CalendarTimeZone.Resolved).Date == localDay.Date);
+                    if (match != null)
+                    {
+                        dateUtc = Utilities.ConvertFromUnixTimestamp(match.Timestamp);
+                        return true;
+                    }
+                }
+
+                // Current feed: no dated episodes, only the weekly slot in the
+                // calendar zone (the feed is fetched with time_zone=resolved).
+                // BroadcastDay is stored as a Monday-based index cast to
+                // DayOfWeek (Monday=0 in AnimeSchedulesQuery.DayNames), so the
+                // real weekday is one step up from the stored enum value.
+                if (data.BroadcastDay.HasValue && data.BroadcastTime.HasValue)
+                {
+                    var slotWeekday = (DayOfWeek)(((int)data.BroadcastDay.Value + 1) % 7);
+                    if (slotWeekday == localDay.DayOfWeek)
+                    {
+                        var localInstant = DateTime.SpecifyKind(localDay.Date.Add(data.BroadcastTime.Value), DateTimeKind.Unspecified);
+                        dateUtc = TimeZoneInfo.ConvertTimeToUtc(localInstant, CalendarTimeZone.Resolved);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public bool TryGetNextAirDate(int id, DateTime forDay, out DateTime date)

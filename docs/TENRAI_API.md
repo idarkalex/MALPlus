@@ -48,7 +48,7 @@ The following endpoints are currently active in MAL+ and mapped to their respect
 | `GET /anime/{id}` | Lightweight anime details (basic fields) | `AnimeDetailsMalQuery.FetchFromTenraiAsync` |
 | `GET /manga/{id}` | Lightweight manga details | `AnimeDetailsMalQuery` (manga path) |
 | `GET /anime/{id}/full` | Comprehensive anime details (includes themes, relations, streaming, external; add `include=relations` to populate `relations[].entry`) | `AnimeGeneralDetailsQuery.BuildFromFullData` & `AnimeDetailsMalQuery` |
-| `GET /anime/{id}/episodes` | Full episode list (with titles, air dates, filler/recap flags) | `AnimeEpisodesQuery` |
+| `GET /anime/{id}/episodes` | Full episode list (with titles, air dates, filler/recap flags); `/anime/{id}/episodes/{episode_id}?include=characters,staff` returns episode-specific characters & staff | `AnimeEpisodesQuery` |
 | `GET /anime/{id}/characters` | Character roster with voice actor credits | `AnimeCharactersStaffQuery` |
 | `GET /manga/{id}/characters` | Manga character roster | `AnimeCharactersStaffQuery` |
 | `GET /anime/{id}/staff` | Production staff and credited roles | `AnimeCharactersStaffQuery` |
@@ -64,6 +64,7 @@ The following endpoints are currently active in MAL+ and mapped to their respect
 | `GET /seasons` | Available seasons archive | `AnimeListViewModel` |
 | `GET /anime?producers={id}&order_by=score` | Anime filtered by studio or producer | `AnimeGenreStudioQuery` |
 | `GET /anime?genres={id}` | Anime filtered by genre | `AnimeGenreStudioQuery` |
+| `GET /anime/trending` | Dedicated top-100 trending anime ranking | `DiscoveryTrendingQuery` |
 
 #### Seasonal Anime Endpoints (`/seasons/*`) Improvements & Parameters
 Added to `/seasons/{year}/{season}`, `/seasons/now`, `/seasons/previous`, and `/seasons/upcoming`:
@@ -112,6 +113,8 @@ The following endpoints and capabilities are available in Tenrai API and can be 
 - **`GET /top/videos`**
   - Anime promotional videos (PVs) and creditless music videos ranked by YouTube statistics.
   - Replaces external video scrape routines.
+- **`GET /anime/{id}/videos/{youtube_id}/history`**
+  - Daily historical statistics from YouTube + Return YouTube Dislike (RYD) for all videos available on MAL: views, likes, estimated dislikes, and comment counts (useful for growth tracking and trending analysis).
 - **`GET /top/anime` & `GET /top/manga`**
   - Native paginated rankings with extended parameter filters:
     - `filter`: `airing`, `upcoming`, `bypopularity`, `favorite`
@@ -170,7 +173,7 @@ Added to `/top/manga`. Ranking order unchanged:
 - `published_after`, `published_before` — Filter by upload date.
 - `uploaded_within` — Only videos uploaded in the last `7d`, `30d`, or `90d`.
 - `max_per_anime` — Limit results to N videos per anime.
-- Sorting: `order_by` adds `duration`; `nulls` applies; `order_by=title` now puts untitled videos last.
+- Sorting: `order_by` adds `duration` and `views_gained_7d` (views gained over the last 7 complete UTC days, highest first); `nulls` applies; `order_by=title` now puts untitled videos last.
 
 #### 🆕 Top people parameter additions (Nov 2026)
 - `sfw`, `sfw-strict` — Filter out people who only worked on non-SFW entries.
@@ -206,6 +209,9 @@ Added to `/top/manga`. Ranking order unchanged:
     - `year`, `min_year`, `max_year`
     - Bounds: `min_members`, `max_members`, `min_volumes`, `max_volumes`, `min_chapters`, `max_chapters`, `min_scored_by`, `max_scored_by`, `min_favorites`, `max_favorites`, `min_reviews`, `max_reviews`.
     - Sorting: `order_by` (`title_english`, `title_japanese`, `nulls` handling).
+
+#### 🆕 Manga adaptation filter (`/manga`, `/top/manga`, `/random/manga`)
+- `adapted` — Use `true` for entries on MAL's *Adapted to Anime* list (the same set returned by `/manga/adapted`), or `false` for entries outside that list. Because MAL leaves novels and light novels off that list, `false` can also return those with an anime adaptation.
 
 ### 3. Schedules (`/schedules`)
 - **`GET /schedules`**
@@ -250,6 +256,10 @@ New parameters added to `/schedules`:
     - `id_type` — Set to `anidb`, `ann`, or `syoboi` to list the linked external IDs from that site for matching anime (each external ID appears once).
     - `include` — Use `anidb_ids`, `ann_ids`, or `syoboi_ids` to add a list of IDs from each selected site alongside the MAL ID.
 
+- **`/people/bulk`, `/producers/bulk` (Server Key only):** Bulk data endpoints available exclusively to key holders (`X-Server-Key`). Must **not** be used in the MAL+ mobile client.
+- **`GET /anime/{id}/episodes/{episode_id}` (Episode Credits):**
+  - `include` — Use `characters` for the episode's featured characters and voice actors, `staff` for episode-level credits (episode director, script writer, animation directors, etc.), or `include=characters,staff` for both. Entries use the same format as `/anime/{id}/characters` and `/anime/{id}/staff`, ordered per MAL's episode page (main characters first). Returns an empty list if MAL has no episode credits. **MAL+ Integration:** `AnimeEpisodesQuery.GetEpisodeCreditsAsync` & `EpisodeAnalyticsController`.
+
 ### 5. Advanced Search & Filtering Parameters
 Available on both `/anime` and `/manga`:
 - `ids` & `exclude_ids`: Restrict or exclude searches to a specific set of up to 1,000 IDs (ideal for list cross-referencing).
@@ -289,6 +299,11 @@ Available on both `/anime` and `/manga`:
 - **`GET /producers`:** Search studios by `role` (`studio`, `producer`, `licensor`), `worked_with`, `airing`, `min_anime`, `debut_after`, `established_after`.
 - **`GET /magazines`:**
   - `sfw`, `sfw-strict` — Count only manga that pass the SFW filter.
+
+- **Character & voice role/favorites filters (Dec 2026):**
+  - `role` (`main` | `supporting`) on `/anime/{id}/characters`, `/manga/{id}/characters`, `/people/{id}/voices`, `/characters/{id}/anime`, and `/characters/{id}/manga`.
+  - `min_favorites` on `/anime/{id}/characters`, `/manga/{id}/characters`, and `/people/{id}/voices` — filter out characters below a minimum MAL favorites count (e.g. `min_favorites=1` trims minor characters in long-runners).
+  - `order_by=favorites` on `/people/{id}/voices` — sort by the voice actor's most-favorited characters on MAL first (ties broken by newest anime).
 
 ### 7. Community Reviews, News & Articles
 - **`GET /news` & `GET /articles`:**
@@ -347,14 +362,33 @@ Thematic user-curated interest stacks from MyAnimeList:
 - `anime_ids`, `manga_ids`: Restrict stacks to those containing any of these anime or manga (`/stacks` only).
 - `order_by`: Adds `entry_count`, `title`, and `mal_id` (plus relevance).
 
-### 9. Trend Metrics & Momentum Sorting (Nov 2026)
+### 9. Trend Metrics, Momentum Sorting & Dedicated Trending Endpoints (Nov–Dec 2026)
 Added to `/anime`, `/manga`, `/manga/adapted`, `/schedules`, and all seasonal lists (`/seasons/{year}/{season}`, `/seasons/now`, `/seasons/previous`, `/seasons/upcoming`):
 
-- **`order_by=members_gained_7d`**: Net change in member count over the past 7 days. Reflects real-time community momentum and current viewing trends. (Integrated in MAL+ Discover Hub as the primary driver for "Trending this week").
+- **`order_by=members_gained_7d`**: Net change in member count over the past 7 days. Reflects real-time community momentum and current viewing trends.
 - **`order_by=score_change_30d`**: Net change in community rating over the past 30 days. Surfaces sleeper hits and rapidly improving series.
 - **`order_by=score_spread`**: Standard deviation of user ratings. Highlights controversial, divisive, or conversation-sparking titles.
 
 *Note: Trend metrics are computed daily from Tenrai's historical analytics database.*
+
+#### 🆕 Dedicated Trending Endpoints (`GET /anime/trending` & `GET /manga/trending`) (Dec 2026)
+Dedicated top-100 trending rankings computed from Tenrai's historical statistics database. Each returned entry includes a `trend` object (`filter`, `period`, `value`).
+
+- **Ranking modes (`filter`):**
+  - `trending` *(default)*: Most members gained (min +25 for `7d`, +100 for `30d`).
+  - `rising`: Most members gained relative to size (min 5,000 members).
+  - `breakout`: Biggest jump compared with the entry's usual week (min +300 members, `7d` only).
+  - `completions`: Most completions gained.
+  - `dropped`: Largest share of watchers/readers who dropped it.
+  - `reception`: Period's votes against the overall average.
+  - `score`: Largest change in average score.
+  - `discussion`: Most replies and poll votes in episode discussions (`/anime/trending`).
+  - `hot`: Most unusual overall activity across members, PTW, favorites, episode discussion, and trailer views compared with similar-sized titles (`7d` only).
+- **Period & Sorting:** `period` accepts `7d` *(default)* or `30d` (`breakout` and `hot` are `7d` only); `sort` accepts `desc` *(default)* or `asc` (on supported filters).
+- **Filters:**
+  - `/anime/trending`: `type`, `status`, `rating`, `streaming_service`, `genres`, `genres_exclude`, `exclude_ids`, `min_members`, `max_members`, `season`, `season_year`, `min_year`, `max_year`, `sfw`, `sfw-strict`, `page`, `limit`.
+  - `/manga/trending`: `type`, `status`, `genres`, `genres_exclude`, `exclude_ids`, `min_members`, `max_members`, `min_year`, `max_year`, `sfw`, `sfw-strict`, `page`, `limit`.
+- **MAL+ Integration:** `DiscoveryTrendingQuery` (`MALPlus.Core/XShared/Comm/Discovery/DiscoveryQueries.cs`) uses `GET /anime/trending` (and provides `GetMangaAsync` for `GET /manga/trending`), powering the Discover Hub's *"Trending This Week"* rail.
 
 ### 10. Random Pick Endpoints Overhaul (`/random/*`) (Nov 2026)
 Tenrai provides single-shot randomized discovery endpoints with full filter parity:
@@ -412,7 +446,7 @@ With recent Tenrai capabilities, the status of legacy scrapers is as follows:
 |---|---|---|---|
 | **News & Articles Reader** (`MalArticleQuery`) | HTML scraping (`div.news-container`) | `GET /news/{id}?format=html`<br>`GET /articles/{id}?format=html` | **Migrated & Integrated:** Tenrai provides clean, sanitized article HTML directly in `data.content.html` without loading heavy web pages. |
 | **Manga Adapted to Anime** (`AnimeAdaptedToAnimeQuery`) | HTML scraping | `GET /manga/adapted` | **Migrated & Integrated:** Tenrai REST API `GET /manga/adapted` completely replaces HTML scraping. Supports `filter=airing`, `filter=upcoming`, and all adapted manga with multi-status support and automatic SFW filtering. |
-| **Popular & Promotional Videos** (`PopularVideosQuery`) | HTML scraping (`/watch/promotion`) | `GET /v1/top/videos` | **Migrated & Integrated:** Calls `top/videos` first with HTML fallback. |
+| **Popular & Promotional Videos** (`PopularVideosQuery`) | HTML scraping (`/watch/promotion`) | `GET /v1/top/videos` (supports `order_by=views_gained_7d`) | **Migrated & Integrated:** Calls `top/videos` first with HTML fallback. |
 | **Community Recommendations** (`AnimeRecomendationsQuery`) | HTML scraping (`recommendations.php`) | `GET /top/recommendations` | **Migrated & Integrated:** Calls `top/recommendations` + `/full?ids=...` first with HTML fallback. |
 | **Weekly Airing Schedules** (`AiringInfoProvider`) | Third-party feeds | `GET /schedules` | **Migrated & Integrated:** `AnimeSchedulesQuery` fetches `schedules?page=...&time_zone=...`. |
 | **Interest Stacks Collections** | None / Web view | `GET /stacks`<br>`GET /anime/{id}/stacks`<br>`GET /manga/{id}/stacks` | **Ready for UI:** First-class API available for curated anime/manga stacks. |

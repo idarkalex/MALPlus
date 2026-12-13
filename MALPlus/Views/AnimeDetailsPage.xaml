@@ -91,10 +91,25 @@
                            FontFamily="InterBold" FontSize="14" TextColor="{DynamicResource EmAccent}"
                            VerticalOptions="Center" MinimumWidthRequest="52" MaxLines="1" />
                     <Label Grid.Column="1" Text="{Binding Title}" FontFamily="Inter" FontSize="14"
-                           TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation"
+                           TextColor="{StaticResource BrushText}" Opacity="{Binding TitleOpacity}"
+                           MaxLines="2" LineBreakMode="TailTruncation"
                            VerticalOptions="Center" />
-                    <Label Grid.Column="2" Text="✓" FontFamily="InterBold" FontSize="13" TextColor="#2E9E5B"
-                           MaxLines="1" VerticalOptions="Center" IsVisible="{Binding IsWatched}" />
+                    <Border Grid.Column="2"
+                            IsVisible="{Binding CanToggleWatched}"
+                            BackgroundColor="Transparent"
+                            StrokeThickness="0"
+                            WidthRequest="34" HeightRequest="32"
+                            VerticalOptions="Center"
+                            InputTransparent="False">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnEpisodeWatchedToggleTapped" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Label Text="{Binding WatchedToggleGlyph}" FontFamily="InterBold"
+                               FontSize="{Binding WatchedToggleFontSize}"
+                               TextColor="{Binding WatchedToggleColor}"
+                               HorizontalTextAlignment="Center" VerticalTextAlignment="Center"
+                               InputTransparent="True" />
+                    </Border>
                     <VerticalStackLayout Grid.Column="3" VerticalOptions="Center" HorizontalOptions="End" Spacing="3">
                         <Label Text="{Binding AiredLabel}" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
                                HorizontalTextAlignment="End" MaxLines="1" />
@@ -465,6 +480,11 @@
         </DataTemplate>
     </ContentPage.Resources>
 
+    <!-- RefreshView wraps the whole page (not just the ScrollView) so the
+         pull gesture also works when it starts over the hero overlay
+         (HeaderFlow), which sits above the ScrollView in the same grid. -->
+    <RefreshView x:Name="DetailsRefresh" Refreshing="OnDetailsRefreshing"
+                 RefreshColor="{DynamicResource EmAccent}">
     <Grid x:Name="PageRoot" BackgroundColor="{DynamicResource EmSheet}" SafeAreaEdges="Container,None,Container,Container">
         <ScrollView x:Name="PageScroll" SafeAreaEdges="None" Scrolled="OnPageScrolled"
                         SizeChanged="OnPageViewportSizeChanged"
@@ -1094,6 +1114,12 @@
                                              IsVisible="{Binding AnimeMode, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
                                              BindableLayout.ItemsSource="{Binding Source={x:Reference DetailsPage}, Path=DisplayedMangaCharacters}"
                                              BindableLayout.ItemTemplate="{StaticResource MangaCharacterTemplate}" />
+                        <Button Text="Show all characters"
+                                IsVisible="{Binding ShowAllCharactersButtonVisible}"
+                                Margin="12,10,12,4"
+                                HorizontalOptions="Center"
+                                Style="{StaticResource TabChipButtonStyle}"
+                                Clicked="OnShowAllCharactersClicked" />
                     </VerticalStackLayout>
 
                     <VerticalStackLayout x:Name="StaffPanel"
@@ -1129,6 +1155,12 @@
                                         JustifyContent="Start"
                                         AlignItems="Start"
                                         AlignContent="Start" />
+                            <Button Text="Show all staff"
+                                    IsVisible="{Binding ShowAllStaffButtonVisible}"
+                                    Margin="12,10,12,4"
+                                    HorizontalOptions="Center"
+                                    Style="{StaticResource TabChipButtonStyle}"
+                                    Clicked="OnShowAllStaffClicked" />
                         </VerticalStackLayout>
 
                         <!-- Manga mode: Rich Author / Authors cards -->
@@ -1223,10 +1255,10 @@
                 <Grid x:Name="HeroVisual" HeightRequest="460" IsClippedToBounds="True" VerticalOptions="Start" HorizontalOptions="Fill"
                       SafeAreaEdges="None"
                       InputTransparent="True" CascadeInputTransparent="False">
-                    <controls:BlurHeroView ImageUrl="{Binding DetailImage}" InputTransparent="True" />
+                    <controls:BlurHeroView ImageUrl="{Binding DetailBannerImage}" InputTransparent="True" />
                     <Border x:Name="PosterContainer"
                            HorizontalOptions="Center" VerticalOptions="Center"
-                           WidthRequest="340" HeightRequest="380" Padding="0"
+                           WidthRequest="360" HeightRequest="400" Padding="0"
                            BackgroundColor="Transparent" StrokeThickness="0" InputTransparent="True">
                         <Image Source="{Binding DetailImage, Converter={StaticResource ImageConverter}}"
                                Aspect="AspectFit" InputTransparent="True" />
@@ -1249,9 +1281,9 @@
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Color="#00030B14" Offset="0.0" />
                                 <GradientStop Color="#00030B14" Offset="0.42" />
-                                <GradientStop Color="#3D030B14" Offset="0.56" />
-                                <GradientStop Color="#8A030B14" Offset="0.70" />
-                                <GradientStop Color="#C7030B14" Offset="0.82" />
+                                <GradientStop Color="#2E030B14" Offset="0.56" />
+                                <GradientStop Color="#66030B14" Offset="0.70" />
+                                <GradientStop Color="#99030B14" Offset="0.82" />
                                 <GradientStop Color="#F20A1F2E" Offset="0.93" />
                                 <GradientStop Color="{DynamicResource EmSheet}" Offset="1.0" />
                             </LinearGradientBrush>
@@ -1308,7 +1340,7 @@
                                     IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                 <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4">
                                 <Border.IsVisible>
                                     <MultiBinding Converter="{StaticResource MultiAnd}">
                                         <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
@@ -1415,7 +1447,7 @@
                                     IsVisible="{Binding Status, Converter={StaticResource AiringStatus}}">
                                 <Label Text="AIRING" FontFamily="InterBold" FontSize="11" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                             </Border>
-                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="#FF0000" StrokeThickness="0" Margin="0,0,6,4">
+                            <Border Padding="8,2" StrokeShape="RoundRectangle 6" BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" Margin="0,0,6,4">
                                 <Border.IsVisible>
                                     <MultiBinding Converter="{StaticResource MultiAnd}">
                                         <Binding Path="Status" Converter="{StaticResource AiringStatus}" />
@@ -1452,6 +1484,37 @@
                             <Button BackgroundColor="Transparent" BorderWidth="0" Padding="0" CornerRadius="0"
                                     Command="{Binding ShowMoreCommand}" />
                         </Grid>
+
+                        <!-- Random controls: bare icons stacked under the three dots,
+                             inside the hero so they scroll away with it instead of
+                             floating over whatever passes underneath. -->
+                        <VerticalStackLayout x:Name="RandomFloatingControls"
+                                             HorizontalOptions="End" VerticalOptions="Start"
+                                             Margin="0,52,8,0" Spacing="2" ZIndex="10"
+                                             IsVisible="False">
+                            <Grid WidthRequest="44" HeightRequest="44" HorizontalOptions="End">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
+                                </Grid.GestureRecognizers>
+                                <Image Source="icon_settings.png" WidthRequest="20" HeightRequest="20"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
+                                    <Image.Shadow>
+                                        <Shadow Brush="#CC000000" Offset="0,2" Radius="6" Opacity="0.9" />
+                                    </Image.Shadow>
+                                </Image>
+                            </Grid>
+                            <Grid WidthRequest="44" HeightRequest="44" HorizontalOptions="End">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnRandomRerollTapped" />
+                                </Grid.GestureRecognizers>
+                                <Label Text="&#xf021;" FontFamily="FontAwesome" FontSize="18" TextColor="White"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True">
+                                    <Label.Shadow>
+                                        <Shadow Brush="#CC000000" Offset="0,2" Radius="6" Opacity="0.9" />
+                                    </Label.Shadow>
+                                </Label>
+                            </Grid>
+                        </VerticalStackLayout>
 
                         <VerticalStackLayout x:Name="HeroVariantCContent" VerticalOptions="End" Padding="20,0,20,12"
                                              ZIndex="5" InputTransparent="True" CascadeInputTransparent="False">
@@ -1930,39 +1993,6 @@
                 </Grid>
             </Border>
 
-            <!-- Random Anime / Manga floating top-right controls (settings gear + reroll button) -->
-            <HorizontalStackLayout x:Name="RandomFloatingControls"
-                                   ZIndex="90"
-                                   HorizontalOptions="End" VerticalOptions="Start"
-                                   Margin="0,16,16,0" Spacing="8"
-                                   IsVisible="False">
-                <Border x:Name="RandomFiltersButton"
-                        WidthRequest="40" HeightRequest="40"
-                        StrokeShape="RoundRectangle 20"
-                        BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF" StrokeThickness="1"
-                        Padding="0">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
-                    </Border.GestureRecognizers>
-                    <Image Source="icon_settings.png" WidthRequest="18" HeightRequest="18"
-                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
-                </Border>
-                <Border x:Name="RandomRerollButton"
-                        HeightRequest="40" Padding="14,0"
-                        StrokeShape="RoundRectangle 20"
-                        BackgroundColor="#E60066FF" Stroke="#4DFFFFFF" StrokeThickness="1">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnRandomRerollTapped" />
-                    </Border.GestureRecognizers>
-                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Start" VerticalOptions="Center" InputTransparent="True">
-                        <Label Text="↻" FontFamily="InterBold" FontSize="15" TextColor="White"
-                               VerticalOptions="Center" />
-                        <Label Text="Reroll" FontFamily="InterSemiBold" FontSize="12" TextColor="White"
-                               VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                </Border>
-            </HorizontalStackLayout>
-
             <!-- Episode Analytics / History Sheet Overlay -->
             <Grid x:Name="EpisodeAnalyticsOverlay" ZIndex="310" IsVisible="False" BackgroundColor="#99000000"
                   Padding="16,28">
@@ -1980,5 +2010,6 @@
             <controls:OptionsSheet x:Name="DetailsSheet" ZIndex="300" />
             <controls:ImageViewerOverlay x:Name="ImageViewer" ZIndex="400" />
         </Grid>
+    </RefreshView>
   </ContentPage>
 

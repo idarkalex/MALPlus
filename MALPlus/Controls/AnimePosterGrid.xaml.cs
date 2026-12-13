@@ -4,6 +4,8 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using MALPlus.XShared.ViewModels;
 using MALPlus.Services;
@@ -42,6 +44,15 @@ public partial class AnimePosterGrid : ContentView
     public const double DefaultCellHeight = 195d;
 
     /// <summary>
+    ///     Target cell width at the persisted poster zoom (75%..150% of the
+    ///     144dp list target). Surfaces that build poster cards by hand
+    ///     (Discover rails) size from this so their posters measure the same
+    ///     as in the library lists at the same zoom.
+    /// </summary>
+    public static double ZoomedListCellWidth =>
+        144d * MALPlus.XShared.Utils.Settings.PosterGridZoom;
+
+    /// <summary>
     ///     True when there is nothing to show, so the host can draw its own empty state (the
     ///     control has no CollectionView.EmptyView to lean on).
     /// </summary>
@@ -68,7 +79,7 @@ public partial class AnimePosterGrid : ContentView
 
     private bool UseWinRowGrid => OperatingSystem.IsWindows() && !FixedHeight && !IsDetailedListActive;
 
-    private bool IsDetailedListActive => DetailedListEnabled && MALPlus.XShared.Utils.Settings.PosterListLayoutMode == 1;
+    private bool IsDetailedListActive => DetailedListEnabled && MALPlus.XShared.Utils.Settings.PosterListLayoutMode >= 1;
 
     public int MapVisibleIndexToItemIndex(int visibleIndex)
     {
@@ -91,6 +102,96 @@ public partial class AnimePosterGrid : ContentView
     }
 
     /// <summary>
+    ///     Steps the persisted poster zoom (Ctrl+wheel / Ctrl+Plus/Minus on
+    ///     desktop, Settings row everywhere) between round values instead of
+    ///     accumulating float drift (1.21, 1.331...). Grids relayout through
+    ///     the PosterGridZoomChanged subscription; card chips scale along via
+    ///     the width tiers in AnimePosterCard.ApplyCardScale.
+    /// </summary>
+    private static readonly double[] PosterZoomSteps = { 0.75, 1.0, 1.25, 1.5 };
+
+    /// <summary>
+    ///     The factor labelled 100% (default). Physical poster sizes do not
+    ///     change per platform — only the tags do: on Windows the 1.25 factor
+    ///     reads as 100%, so the steps display as 60/80/100/120; Android keeps
+    ///     75/100/125/150 (1.0 = 100%).
+    /// </summary>
+    public static double DefaultPosterZoom => OperatingSystem.IsWindows() ? 1.25d : 1.0d;
+
+    public static int PosterZoomDisplayPercent(double zoom) =>
+        (int)Math.Round(zoom / DefaultPosterZoom * 100d);
+
+    // Debounce burst zoom input (wheel/trackpad notches arrive in flurries):
+    // accumulate the target step and apply once the input pauses, so a
+    // whole gesture repaints once instead of relayouting per notch.
+    private static double _pendingZoomTarget = -1d;
+    private static CancellationTokenSource _zoomDebounceCts;
+
+    public static void AdjustPosterZoom(double factor)
+    {
+        if (factor <= 0 || double.IsNaN(factor))
+            return;
+
+        var current = _pendingZoomTarget > 0
+            ? _pendingZoomTarget
+            : MALPlus.XShared.Utils.Settings.PosterGridZoom;
+        double next = current;
+        if (factor > 1)
+        {
+            foreach (var step in PosterZoomSteps)
+            {
+                if (step > current + 0.001)
+                {
+                    next = step;
+                    break;
+                }
+            }
+            if (next == current)
+                next = PosterZoomSteps[PosterZoomSteps.Length - 1];
+        }
+        else if (factor < 1)
+        {
+            for (int i = PosterZoomSteps.Length - 1; i >= 0; i--)
+            {
+                if (PosterZoomSteps[i] < current - 0.001)
+                {
+                    next = PosterZoomSteps[i];
+                    break;
+                }
+            }
+            if (next == current)
+                next = PosterZoomSteps[0];
+        }
+
+        if (Math.Abs(next - MALPlus.XShared.Utils.Settings.PosterGridZoom) < 0.001 &&
+            _pendingZoomTarget < 0)
+            return;
+
+        _pendingZoomTarget = next;
+        _zoomDebounceCts?.Cancel();
+        var cts = _zoomDebounceCts = new CancellationTokenSource();
+        var target = next;
+        _ = Task.Delay(120, cts.Token).ContinueWith(_ =>
+        {
+            if (cts.Token.IsCancellationRequested)
+                return;
+            Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
+            {
+                _pendingZoomTarget = -1d;
+                MALPlus.XShared.Utils.Settings.PosterGridZoom = target;
+            });
+        }, TaskScheduler.Default);
+    }
+
+    /// <summary>Resets the poster zoom to the labelled 100% immediately (Ctrl+0).</summary>
+    public static void ResetPosterZoom()
+    {
+        _zoomDebounceCts?.Cancel();
+        _pendingZoomTarget = -1d;
+        MALPlus.XShared.Utils.Settings.PosterGridZoom = DefaultPosterZoom;
+    }
+
+    /// <summary>
     ///     How many upcoming items get their countdown resolved ahead of the scroll.
     ///     A countdown is only free when the series is in the cached airing schedule; the rest cost
     ///     one request each. Resolving just the visible screenful meant everything below it waited
@@ -98,10 +199,11 @@ public partial class AnimePosterGrid : ContentView
     ///     seconds late. A window of thirty six covers a long screenful plus what the user
     ///     reaches while the next batch is already in flight.
     /// </summary>
-    private const int AirWarmWindow = 36;
+    private const int AirWarmWindow = 48;
 
     /// <summary>Index up to which countdowns have been asked for, in grid order.</summary>
     private int _airWarmed;
+    private int _airWarmTotal;
 
     public static readonly BindableProperty ItemsSourceProperty =
         BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(AnimePosterGrid),
@@ -226,8 +328,14 @@ public partial class AnimePosterGrid : ContentView
         if (_scrollSummaryPending)
             return;
         _scrollSummaryPending = true;
-        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), () =>
+        // Task.Delay, not Dispatcher.DispatchDelayed: this callback used to
+        // re-arm a DispatcherQueueTimer from inside its own tick, which can
+        // deadlock the UI thread (CreateTimer re-entering the dispatcher
+        // lock against a queued writer). See ApplyHeroInsets.
+        _ = Task.Delay(600).ContinueWith(_ =>
         {
+            Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
+            {
             _scrollSummaryPending = false;
             if (Environment.TickCount64 - _lastScrollTick < 550)
             {
@@ -250,7 +358,8 @@ public partial class AnimePosterGrid : ContentView
             _summaryResets = _ccResets;
             _summaryWarmCalls = _warmCalls;
             _summaryWarmMs = _warmMsTotal;
-        });
+            });
+        }, TaskScheduler.Default);
     }
 
     private void WarmAirTimesCore()
@@ -266,6 +375,7 @@ public partial class AnimePosterGrid : ContentView
         if (source is IList list)
         {
             var count = list.Count;
+            _airWarmTotal = count;
             if (count == 0 || _airWarmed >= count)
                 return;
 
@@ -281,7 +391,12 @@ public partial class AnimePosterGrid : ContentView
                     // Warm the poster file too: rows ahead of the viewport bind from
                     // the disk cache instead of starting their download mid-fling.
                     if (!string.IsNullOrWhiteSpace(item.ImgUrl))
+                    {
                         _ = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync(item.ImgUrl);
+#if ANDROID
+                        MALPlus.Services.AndroidPosterThumbnailCache.Prewarm(item.ImgUrl);
+#endif
+                    }
                 }
             }
             _airWarmed = target;
@@ -305,6 +420,7 @@ public partial class AnimePosterGrid : ContentView
                 index++;
             }
             _airWarmed = Math.Min(index, target);
+            _airWarmTotal = index;
         }
     }
 
@@ -312,11 +428,21 @@ public partial class AnimePosterGrid : ContentView
     ///     Grows the warm window as the user approaches its end, so a long grid keeps resolving
     ///     ahead of the scroll instead of one row at a time behind it.
     /// </summary>
+    /// <summary>
+    ///     Last visible logical item index from the most recent scroll event,
+    ///     already mapped out of WinUI rows. The page's own scroll handler
+    ///     sometimes receives a raw -1 last index on Windows; this tracked
+    ///     value is the fallback that keeps infinite scroll firing.
+    /// </summary>
+    public int LastVisibleMappedItemIndex { get; private set; } = -1;
+
     private void OnItemsScrolled(object sender, ItemsViewScrolledEventArgs e)
     {
         MALPlus.Services.UiWatchdog.Phase("poster-scroll");
         _lastScrollTick = Environment.TickCount64;
         ScheduleScrollSummary();
+        if (e.LastVisibleItemIndex >= 0)
+            LastVisibleMappedItemIndex = MapVisibleIndexToItemIndex(e.LastVisibleItemIndex);
         if (!_isResettingWinLayout && e.FirstVisibleItemIndex >= 0)
         {
             if (UseWinRowGrid)
@@ -329,7 +455,7 @@ public partial class AnimePosterGrid : ContentView
                 _firstVisibleItemIndex = e.FirstVisibleItemIndex;
             }
         }
-        if (e.LastVisibleItemIndex < 0 || _airWarmed == 0)
+        if (e.LastVisibleItemIndex < 0 || _airWarmed == 0 || _airWarmed >= _airWarmTotal)
             return;
         var lastItem = MapVisibleIndexToItemIndex(e.LastVisibleItemIndex);
         if (lastItem >= _airWarmed - AirWarmWindow / 2 && !_airWarmPending)
@@ -522,9 +648,16 @@ public partial class AnimePosterGrid : ContentView
         set => SetValue(FixedHeightProperty, value);
     }
 
+    // The settings-driven gap scales with the poster zoom so the
+    // spacing/poster proportion stays constant (8dp at 100% is 16dp at 200%,
+    // 4dp-ish at 50%) instead of staying fixed while posters grow/shrink.
+    // Grids with an explicit Spacing keep it verbatim at every zoom.
     private double EffectiveSpacing => Spacing > 0
         ? Spacing
-        : MALPlus.XShared.Utils.Settings.PosterGridSpacingDp;
+        : Math.Min(
+            MALPlus.XShared.Utils.Settings.PosterGridSpacingDp *
+                Math.Clamp(MALPlus.XShared.Utils.Settings.PosterGridZoom, 0.75, 1.5),
+            32d);
 
     public AnimePosterGrid()
     {
@@ -543,6 +676,10 @@ public partial class AnimePosterGrid : ContentView
 #if ANDROID
         ItemsView.HandlerChanged += OnItemsViewHandlerChanged;
 #endif
+#if WINDOWS
+        ItemsView.HandlerChanged += OnItemsViewHandlerChangedWindows;
+        HandlerChanged += OnItemsViewHandlerChangedWindows;
+#endif
         SubscribeLayoutSettings();
         ApplyLayout(force: true);
     }
@@ -557,6 +694,8 @@ public partial class AnimePosterGrid : ContentView
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged += OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged += OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterGridZoomChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterGridZoomChanged += OnGridLayoutSettingChanged;
     }
 
     private void UnsubscribeLayoutSettings()
@@ -565,6 +704,7 @@ public partial class AnimePosterGrid : ContentView
         MALPlus.XShared.Utils.Settings.PosterGridSpacingChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterTitleBelowChanged -= OnGridLayoutSettingChanged;
         MALPlus.XShared.Utils.Settings.PosterListLayoutModeChanged -= OnGridLayoutSettingChanged;
+        MALPlus.XShared.Utils.Settings.PosterGridZoomChanged -= OnGridLayoutSettingChanged;
     }
 
     private void OnGridLayoutSettingChanged()

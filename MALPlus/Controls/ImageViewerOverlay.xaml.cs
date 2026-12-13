@@ -88,6 +88,10 @@ public partial class ImageViewerOverlay : ContentView
         ResetZoom();
         IsVisible = true;
         Root.IsVisible = true;
+        Dispatcher.Dispatch(() =>
+        {
+            Console.WriteLine($"MALPLUS ImageViewerOverlay bounds={Bounds} rootBounds={Root.Bounds} parent={(Parent as VisualElement)?.Bounds}");
+        });
 
         var generation = ++_loadGeneration;
         _ = LoadSourceAspectAsync(best, generation);

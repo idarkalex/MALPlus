@@ -45,6 +45,8 @@ public partial class AnimeDetailedListCard : ContentView
     public AnimeDetailedListCard()
     {
         InitializeComponent();
+        Loaded += OnCardLoaded;
+        Unloaded += OnCardUnloaded;
 
         var longPress = new LongPressGestureRecognizer();
         longPress.LongPressed += OnLongPressed;
@@ -73,19 +75,39 @@ public partial class AnimeDetailedListCard : ContentView
             return;
 
         _appliedPosterUrl = url;
+        if (V2PosterImage == null)
+            return;
         if (string.IsNullOrWhiteSpace(url))
         {
-            PosterImage.Source = null;
+#if ANDROID
+            if (V2PosterImage.Handler?.PlatformView is Android.Widget.ImageView clearIv)
+                clearIv.SetImageDrawable(null);
+#endif
+            V2PosterImage.Source = null;
             return;
         }
 
 #if ANDROID
-        if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
+        if (MALPlus.Services.AndroidPosterThumbnailCache.TryApply(V2PosterImage, url, () => _appliedPosterUrl))
+            return;
+        if (V2PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
             iv.SetImageDrawable(null);
 #else
-        PosterImage.Source = null;
+        V2PosterImage.Source = null;
 #endif
-        PosterImage.Source = PosterImageConverter.Convert(url, typeof(ImageSource), null, CultureInfo.InvariantCulture) as ImageSource;
+        V2PosterImage.Source = PosterImageConverter.Convert(url, typeof(ImageSource), null, CultureInfo.InvariantCulture) as ImageSource;
+    }
+
+    private void OnCardLoaded(object sender, EventArgs e)
+    {
+        MALPlus.XShared.Utils.Settings.ShowPosterProgressBarChanged -= OnShowProgressBarSettingChanged;
+        MALPlus.XShared.Utils.Settings.ShowPosterProgressBarChanged += OnShowProgressBarSettingChanged;
+        UpdateProgressBars();
+    }
+
+    private void OnCardUnloaded(object sender, EventArgs e)
+    {
+        MALPlus.XShared.Utils.Settings.ShowPosterProgressBarChanged -= OnShowProgressBarSettingChanged;
     }
 
     protected override void OnBindingContextChanged()
@@ -112,54 +134,129 @@ public partial class AnimeDetailedListCard : ContentView
         if (BindingContext != null)
         {
             _hadNonNullBindingContext = true;
+            if (_appliedPosterUrl == null && V2PosterImage.Source == null &&
+                !string.IsNullOrWhiteSpace(PosterUrl))
+            {
+                UpdatePosterImage(PosterUrl);
+            }
             return;
         }
 
         if (_hadNonNullBindingContext)
         {
             _hadNonNullBindingContext = false;
-            UpdatePosterImage(null);
+            if (string.IsNullOrWhiteSpace(PosterUrl))
+                UpdatePosterImage(null);
+            else
+                _appliedPosterUrl = null;
         }
     }
 
     private void OnItemVmPropertyChanged(object sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AnimeItemViewModel.MyEpisodes) ||
+            e.PropertyName == nameof(AnimeItemViewModel.AllEpisodesFocused) ||
             e.PropertyName == nameof(AnimeItemViewModel.IncrementEpsVisibility) ||
             e.PropertyName == nameof(AnimeItemViewModel.DecrementEpsVisibility) ||
             e.PropertyName == nameof(AnimeItemViewModel.MyStatus) ||
             e.PropertyName == nameof(AnimeItemViewModel.IsOnMyList))
         {
-            MainThread.BeginInvokeOnMainThread(UpdateStepperButtons);
+            if (MainThread.IsMainThread)
+                UpdateStepperButtons();
+            else
+                MainThread.BeginInvokeOnMainThread(UpdateStepperButtons);
         }
     }
 
     private void UpdateStepperButtons()
     {
-        if (StepperLayout == null)
+        if (V2StepperLayout == null)
             return;
 
         var itemVm = BindingContext as AnimeItemViewModel;
         bool onList = IsStandalone || (itemVm != null && itemVm.IsOnMyList);
-        if (!onList)
-        {
-            StepperLayout.IsVisible = false;
-            return;
-        }
 
         bool canPlus = itemVm == null ||
                        (itemVm.IncrementEpsVisibility &&
                         (itemVm.AllEpisodesFocused == 0 || itemVm.MyEpisodesFocused < itemVm.AllEpisodesFocused));
         bool canMinus = itemVm == null || itemVm.MyEpisodesFocused > 0;
 
-        PlusButton.IsVisible = canPlus;
-        MinusButton.IsVisible = canMinus;
-        MinusButton.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle
-        {
-            CornerRadius = canPlus ? new CornerRadius(8, 0, 0, 0) : new CornerRadius(10, 0, 0, 12)
-        };
-        StepperLayout.IsVisible = canPlus || canMinus;
+        ApplyStepper(V2StepperLayout, V2PlusButton, V2MinusButton, onList, canPlus, canMinus);
+        UpdateProgressBars();
     }
+
+    // Both halves stay put (fixed stepper geometry); an unusable direction
+    // reads as disabled instead of vanishing and reflowing the row.
+    private static void ApplyStepper(View layout, View plus, View minus, bool onList, bool canPlus, bool canMinus)
+    {
+        if (layout == null)
+            return;
+        if (!onList)
+        {
+            if (layout.IsVisible)
+                layout.IsVisible = false;
+            return;
+        }
+
+        if (!layout.IsVisible)
+            layout.IsVisible = true;
+        if (plus != null)
+        {
+            if (!plus.IsVisible)
+                plus.IsVisible = true;
+            if (plus.IsEnabled != canPlus)
+                plus.IsEnabled = canPlus;
+            var plusOpacity = canPlus ? 1.0 : 0.35;
+            if (Math.Abs(plus.Opacity - plusOpacity) > 0.01)
+                plus.Opacity = plusOpacity;
+        }
+        if (minus != null)
+        {
+            if (!minus.IsVisible)
+                minus.IsVisible = true;
+            if (minus.IsEnabled != canMinus)
+                minus.IsEnabled = canMinus;
+            var minusOpacity = canMinus ? 1.0 : 0.35;
+            if (Math.Abs(minus.Opacity - minusOpacity) > 0.01)
+                minus.Opacity = minusOpacity;
+        }
+    }
+
+    // Same rule as the grid poster's bar: only in-progress entries (partially
+    // watched, Watching/OnHold/Dropped) and only when the setting is on.
+    private void UpdateProgressBars()
+    {
+        double fraction = 0;
+        if (MALPlus.XShared.Utils.Settings.ShowPosterProgressBar &&
+            BindingContext is AnimeItemViewModel itemVm)
+        {
+            int total = itemVm.AllEpisodesFocused;
+            int watched = itemVm.MyEpisodesFocused;
+            bool inProgress = total > 0 && watched > 0 && watched < total &&
+                              (itemVm.MyStatus == AnimeStatus.Watching ||
+                               itemVm.MyStatus == AnimeStatus.OnHold ||
+                               itemVm.MyStatus == AnimeStatus.Dropped);
+            if (inProgress)
+                fraction = Math.Min(1.0, (double)watched / total);
+        }
+
+        var bar = V2ProgressBar;
+        if (bar == null)
+            return;
+        if (fraction <= 0d)
+        {
+            if (bar.IsVisible)
+                bar.IsVisible = false;
+            return;
+        }
+        if (Math.Abs(bar.ScaleX - fraction) > 0.001)
+            bar.ScaleX = fraction;
+        if (!bar.IsVisible)
+            bar.IsVisible = true;
+    }
+
+    private void OnShowProgressBarSettingChanged()
+        => MainThread.BeginInvokeOnMainThread(UpdateProgressBars);
 
     private void OnPlusTapped(object sender, TappedEventArgs e)
     {

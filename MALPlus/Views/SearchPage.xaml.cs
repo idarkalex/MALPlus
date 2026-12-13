@@ -4,6 +4,7 @@ using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Favourites;
 using MALPlus.Models.Models.Search;
 using MALPlus.XShared.Comm.Anime;
+using MALPlus.XShared.Comm.Search;
 using MALPlus.XShared.NavArgs;
 using MALPlus.XShared.ViewModels;
 using MALPlus.XShared.ViewModels.Items;
@@ -57,6 +58,25 @@ public partial class SearchPage : ContentPage, ITabSwipeHost
         set { _charQuery = value; OnPropertyChanged(); }
     }
 
+    private string _musicQuery;
+    public string MusicQuery
+    {
+        get => _musicQuery;
+        set { _musicQuery = value; OnPropertyChanged(); }
+    }
+
+    private bool _musicLoading;
+    public bool MusicLoading
+    {
+        get => _musicLoading;
+        private set { _musicLoading = value; OnPropertyChanged(); }
+    }
+
+    private string _musicThemeType;
+    private WebView _videoWebView;
+    private VideoOverlayController _player;
+    public ObservableCollection<ThemeSearchResultItem> MusicResults { get; } = new();
+
     // Forwarded property for XAML binding (CharacterSearch VM lives separately)
     public System.Collections.IEnumerable CharacterResults => CharVm.FoundCharacters;
 
@@ -79,11 +99,16 @@ public partial class SearchPage : ContentPage, ITabSwipeHost
             // Scrolling the results means the user has moved on from the dropdown, and there is
             // no scrim to catch the tap any more, so the scroll itself has to dismiss it.
             ResultsGrid.Inner.Scrolled += OnResultsScrolled;
-// Studio logos arrive after the row that asked for one has already been bound, so the
-              // cache has to push them back in. One subscription for the whole list rather than
-              // one per studio. Subscribed on appearing and not in the constructor: StudioIconCache
-              // raises STATIC events, so a page that subscribes once and never leaves keeps the page
-              // itself alive for the whole process lifetime, and every later visit added another one.
+        _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice,
+            onWebViewClosed: wv =>
+            {
+                if (_videoWebView != null)
+                {
+                    VideoOverlay.Remove(_videoWebView);
+                    _videoWebView.Handler?.DisconnectHandler();
+                    _videoWebView = null;
+                }
+            });
           }
 
 protected override void OnDisappearing()
@@ -106,7 +131,36 @@ protected override void OnDisappearing()
           StudioIconCache.MapReady += OnStudioIconMapReady;
           ResultsGrid?.InvalidateLayout();
           if (_initialized)
+          {
+              // Back from a result: the view models kept the results and the
+              // tab, but the grid comes back at the top. Reapply the position
+              // remembered in OnResultsScrolled instead of dropping the user
+              // at the start of the list they were reading.
+              MainThread.BeginInvokeOnMainThread(() =>
+              {
+                  try
+                  {
+                      switch (SearchTabIndex)
+                      {
+                          case 1:
+                          case 2:
+                              RestoreSearchScroll();
+                              break;
+                          case 5:
+                              RestoreListScroll(GenreList, _genreListScrollIndex);
+                              break;
+                          case 6:
+                              RestoreListScroll(StudioList, _studioListScrollIndex);
+                              break;
+                      }
+                  }
+                  catch (Exception ex)
+                  {
+                      AppLog.Warn("Search", "MALPLUS scroll restore on appearing failed: " + ex.Message);
+                  }
+              });
               return;
+          }
         _initialized = true;
         try
         {
@@ -172,6 +226,7 @@ protected override void OnDisappearing()
         StudioSearchEntry?.Unfocus();
         GenreSearchEntry?.Unfocus();
         UserSearchEntry?.Unfocus();
+        MusicSearchEntry?.Unfocus();
         HideKeyboard();
         ScrollTabIntoView(idx);
         switch (idx)
@@ -184,23 +239,35 @@ protected override void OnDisappearing()
                 MainVm.GenreSelectionGridVisibility = false;
                 MainVm.AnimeSearch = true;
                 _catalogueOpen = false;
+                // A query typed on All is propagated into InternalQuery; landing
+                // on a tab runs it there instead of showing the empty state.
+                if (!string.IsNullOrWhiteSpace(MainVm.InternalQuery))
+                    MainVm.SearchCommand.Execute(null);
                 RestoreSearchScroll();
                 break;
             case 2:
                 MainVm.GenreSelectionGridVisibility = false;
                 MainVm.AnimeSearch = false;
                 _catalogueOpen = false;
+                if (!string.IsNullOrWhiteSpace(MainVm.InternalQuery))
+                    MainVm.SearchCommand.Execute(null);
                 RestoreSearchScroll();
                 break;
             case 3:
-                if (!string.IsNullOrEmpty(CharQuery))
+                if (!string.IsNullOrWhiteSpace(CharQuery))
+                    DoCharacterSearch();
+                else
                     CharVm.Init(new SearchPageNavArgsBase());
                 break;
             case 4:
+                if (!string.IsNullOrWhiteSpace(MusicQuery))
+                    _ = ExecuteMusicSearchAsync();
+                break;
+            case 5:
                 MainVm.EnsureGenresLoaded();
                 RestoreListScroll(GenreList, _genreListScrollIndex);
                 break;
-            case 5:
+            case 6:
                 MainVm.Init(new SearchPageNavigationArgs { ByStudio = true, Anime = true, IsCatalogue = true });
                 var studioIds = MainVm.AllStudioChoices
                     .Where(choice => choice.MalId > 0)
@@ -208,57 +275,329 @@ protected override void OnDisappearing()
                 StudioIconCache.WarmMap(studioIds);
                 RestoreListScroll(StudioList, _studioListScrollIndex);
                 break;
+            case 7:
+                if (!string.IsNullOrWhiteSpace(MainVm.UserQuery))
+                    _ = ExecuteUserSearchAsync();
+                break;
+        }
+    }
+
+    private int _tabStripGeneration;
+
+    private static async Task SafeScrollToAsync(ScrollView scroll, double x, double y, bool animated)
+    {
+        if (scroll == null)
+            return;
+        try
+        {
+            if (!MainThread.IsMainThread)
+            {
+                await MainThread.InvokeOnMainThreadAsync(async () =>
+                {
+                    try { await scroll.ScrollToAsync(x, y, animated); } catch { }
+                });
+            }
+            else
+            {
+                await scroll.ScrollToAsync(x, y, animated);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Search", $"[SafeScrollToAsync] Scroll failed: {ex.Message}");
         }
     }
 
     private void ScrollTabIntoView(int idx)
     {
-        Button target = idx switch
+        // Same measured approach as AnimeDetailsPage ScrollSelectedTabIntoView:
+        // ScrollToAsync(element, MakeVisible) measured against a moving strip
+        // snapped it back to the start during fast scrolls. A computed target
+        // clamped into range is deterministic, and the generation guard drops
+        // scrolls that queued up behind a newer tab change.
+        try
         {
-            0 => TabAll,
-            1 => TabAnime,
-            2 => TabManga,
-            3 => TabCharacters,
-            4 => TabGenres,
-            5 => TabStudios,
-            6 => TabUsers,
-            _ => null
-        };
-        if (target != null && TabStripScroll != null)
-        {
-            MainThread.BeginInvokeOnMainThread(async () =>
+            if (TabStripScroll == null || idx < 0)
+                return;
+
+            var buttons = new[] { TabAll, TabAnime, TabManga, TabCharacters, TabMusic, TabGenres, TabStudios, TabUsers };
+            if (idx >= buttons.Length)
+                return;
+
+            var generation = ++_tabStripGeneration;
+            MainThread.BeginInvokeOnMainThread(() =>
             {
-                try
+                if (generation != _tabStripGeneration)
+                    return;
+                var viewport = TabStripScroll.Width;
+                if (viewport <= 0)
+                    return;
+
+                var stack = TabStripScroll.Content as Layout;
+                if (stack == null)
+                    return;
+
+                var paddingLeft = TabStripScroll.Padding.Left;
+                var paddingRight = TabStripScroll.Padding.Right;
+                var contentWidth = stack.Width + paddingLeft + paddingRight;
+                if (contentWidth <= viewport)
+                    return;
+
+                var maxScroll = Math.Max(0, contentWidth - viewport);
+
+                var firstVisibleIndex = -1;
+                var lastVisibleIndex = -1;
+                for (var i = 0; i < buttons.Length; i++)
                 {
-                    await TabStripScroll.ScrollToAsync(target, ScrollToPosition.MakeVisible, true);
+                    if (buttons[i] != null && buttons[i].IsVisible)
+                    {
+                        if (firstVisibleIndex == -1) firstVisibleIndex = i;
+                        lastVisibleIndex = i;
+                    }
                 }
-                catch { }
+
+                double targetX;
+                if (idx == firstVisibleIndex || idx == 0)
+                {
+                    targetX = 0;
+                }
+                else if (idx == lastVisibleIndex || idx >= buttons.Length - 1)
+                {
+                    targetX = maxScroll;
+                }
+                else
+                {
+                    var btn = buttons[idx];
+                    if (btn == null || btn.Width <= 0)
+                        return;
+                    var btnCenter = paddingLeft + btn.X + (btn.Width / 2.0);
+                    targetX = Math.Clamp(btnCenter - (viewport / 2.0), 0, maxScroll);
+                }
+
+                _ = SafeScrollToAsync(TabStripScroll, targetX, 0, true);
             });
         }
+        catch { }
     }
 
     private void UpdateTabChipStyles()
     {
-        if (TabAll == null || TabAnime == null || TabManga == null || TabCharacters == null || TabGenres == null || TabStudios == null || TabUsers == null)
+        if (TabAll == null || TabAnime == null || TabManga == null || TabCharacters == null || TabGenres == null || TabStudios == null || TabUsers == null || TabMusic == null)
             return;
 
         TabChipHelper.ApplyStyle(TabAll, _searchTabIndex == 0);
         TabChipHelper.ApplyStyle(TabAnime, _searchTabIndex == 1);
         TabChipHelper.ApplyStyle(TabManga, _searchTabIndex == 2);
         TabChipHelper.ApplyStyle(TabCharacters, _searchTabIndex == 3);
-        TabChipHelper.ApplyStyle(TabGenres, _searchTabIndex == 4);
-        TabChipHelper.ApplyStyle(TabStudios, _searchTabIndex == 5);
-        TabChipHelper.ApplyStyle(TabUsers, _searchTabIndex == 6);
+        TabChipHelper.ApplyStyle(TabMusic, _searchTabIndex == 4);
+        TabChipHelper.ApplyStyle(TabGenres, _searchTabIndex == 5);
+        TabChipHelper.ApplyStyle(TabStudios, _searchTabIndex == 6);
+        TabChipHelper.ApplyStyle(TabUsers, _searchTabIndex == 7);
     }
 
     bool ITabSwipeHost.TrySwipe(int direction)
     {
         var next = _searchTabIndex + (direction > 0 ? 1 : -1);
-        if (next < 0 || next > 6)
+        if (next < 0 || next > 7)
             return false;
 
         SelectTab(next);
         return true;
+    }
+
+    private void OnMusicSearchCompleted(object sender, EventArgs e) => _ = ExecuteMusicSearchAsync();
+    private void OnMusicSearchClicked(object sender, EventArgs e) => _ = ExecuteMusicSearchAsync();
+
+    private void OnClearMusicQueryClicked(object sender, TappedEventArgs e)
+    {
+        MusicQuery = string.Empty;
+        MusicResults.Clear();
+    }
+
+    private void OnMusicTypeClicked(object sender, EventArgs e)
+    {
+        if (sender is Button btn && btn.CommandParameter is string type)
+        {
+            _musicThemeType = string.Equals(type, "all", StringComparison.OrdinalIgnoreCase) ? null : type;
+            TabChipHelper.ApplyStyle(MusicTypeAllBtn, _musicThemeType == null);
+            TabChipHelper.ApplyStyle(MusicTypeOpBtn, _musicThemeType == "opening");
+            TabChipHelper.ApplyStyle(MusicTypeEdBtn, _musicThemeType == "ending");
+            if (!string.IsNullOrWhiteSpace(MusicQuery))
+                _ = ExecuteMusicSearchAsync();
+        }
+    }
+
+    private async Task ExecuteMusicSearchAsync()
+    {
+        var q = (MusicQuery ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(q))
+            return;
+
+        MusicLoading = true;
+        try
+        {
+            var items = await ThemeSearchQuery.SearchAsync(q, _musicThemeType);
+            MusicResults.Clear();
+            foreach (var item in items)
+                MusicResults.Add(item);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Search", "MALPLUS Music search failed: " + ex.Message);
+        }
+        finally
+        {
+            MusicLoading = false;
+        }
+    }
+
+    private void OnToggleShowAllStudiosClicked(object sender, EventArgs e)
+    {
+        if (MainVm != null)
+            MainVm.ShowAllStudios = !MainVm.ShowAllStudios;
+    }
+
+    private void OnShowAllStudiosClicked(object sender, EventArgs e)
+    {
+        if (MainVm != null)
+            MainVm.ShowAllStudios = true;
+    }
+
+    private async void OnMusicItemTapped(object sender, TappedEventArgs e)
+    {
+        var item = (e?.Parameter as ThemeSearchResultItem)
+                   ?? (sender as BindableObject)?.BindingContext as ThemeSearchResultItem;
+        if (item == null || item.AnimeId <= 0)
+            return;
+
+        await PlayMusicThemeAsync(item);
+    }
+
+    private async void OnMusicOpenAnimeTapped(object sender, TappedEventArgs e)
+    {
+        var raw = e?.Parameter ?? (sender as BindableObject)?.BindingContext;
+        var item = raw as ThemeSearchResultItem ?? (raw as SearchEverywhereMusicItem)?.Theme;
+        if (item == null || item.AnimeId <= 0)
+            return;
+
+        await OpenMusicAnimeAsync(item);
+    }
+
+    private static string ExtractCleanSongTitle(string songText)
+    {
+        if (string.IsNullOrWhiteSpace(songText))
+            return string.Empty;
+        var s = songText.Trim();
+        var byIdx = s.IndexOf(" by ", StringComparison.OrdinalIgnoreCase);
+        if (byIdx > 0)
+            s = s.Substring(0, byIdx).Trim();
+        return s.Trim('"', ' ');
+    }
+
+    private async Task PlayMusicThemeAsync(ThemeSearchResultItem item)
+    {
+        try
+        {
+            var isOpening = !string.Equals(item.ThemeType, "ED", StringComparison.OrdinalIgnoreCase);
+            // Same construction as the details OP/ED rows: song/artist query for
+            // the YouTube fallback, full theme line for episode-range matching.
+            // (The long "AnimeTitle Song" query degraded the scrape to random hits.)
+            var cleanSong = AnimeThemesHelper.ExtractOpEdSong(item.SongText);
+            if (string.IsNullOrWhiteSpace(cleanSong))
+                cleanSong = ExtractCleanSongTitle(item.SongText);
+            var query = AnimeThemesHelper.BuildOpEdSearchQuery(item.SongText);
+            if (string.IsNullOrWhiteSpace(query))
+                query = $"{item.AnimeTitle} {cleanSong}".Trim();
+            var request = new ThemeRequest(item.AnimeId, isOpening, item.Sequence, query, cleanSong, item.SongText);
+
+            _player.HideFallbackNotice();
+            MusicLoading = true;
+            var resolution = await Task.Run(() => ThemeVideoResolver.ResolveAsync(request));
+            MusicLoading = false;
+
+            if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
+            {
+                await Launcher.Default.OpenAsync(new Uri(resolution.Url));
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(resolution.Url))
+            {
+                _player.Play(resolution.Url, (failed, reason) => FallbackMusicPlaybackAsync(request, failed));
+                if (resolution.IsFallback)
+                    _player.ShowFallbackNotice(resolution.Source);
+                return;
+            }
+
+            await Launcher.Default.OpenAsync(new Uri(
+                "https://www.youtube.com/results?search_query=" + System.Net.WebUtility.UrlEncode(query)));
+        }
+        catch (Exception ex)
+        {
+            MusicLoading = false;
+            AppLog.Warn("Search", "MALPLUS PlayMusicTheme failed: " + ex.Message);
+        }
+    }
+
+    private async Task<(string Url, bool IsFallback)> FallbackMusicPlaybackAsync(ThemeRequest request, string failedUrl)
+    {
+        var alternative = await ThemeVideoResolver.ResolveAlternativeAsync(request, failedUrl);
+        if (!string.IsNullOrEmpty(alternative.Url))
+            return (alternative.Url, false);
+
+        var resolution = await ThemeVideoResolver.ResolveAsync(request, skipAnimeThemes: true);
+        if (resolution.Source == ThemeSource.YouTubeSearch && !string.IsNullOrEmpty(resolution.Url))
+        {
+            _player.Close();
+            await Launcher.Default.OpenAsync(new Uri(resolution.Url));
+            return (null, false);
+        }
+
+        return (resolution.Url, resolution.IsFallback);
+    }
+
+    private void OnCloseVideoTapped(object sender, TappedEventArgs e) => _player?.Close();
+    private void OnVideoOverlayTapped(object sender, TappedEventArgs e) => _player?.RevealControls();
+
+    private WebView EnsureVideoWebView()
+    {
+        if (_videoWebView != null)
+            return _videoWebView;
+
+        _videoWebView = VideoWebViewHelper.CreatePlayerWebView();
+        _videoWebView.ZIndex = 1;
+#if WINDOWS
+        VideoWebViewHelper.AttachWindowsMediaBehavior(_videoWebView);
+#endif
+        VideoOverlay.Add(_videoWebView);
+#if ANDROID
+        _videoWebView.HandlerChanged += (s, e) =>
+        {
+            var pv = _videoWebView?.Handler?.PlatformView as global::Android.Views.View;
+            if (pv != null)
+                VideoWebViewHelper.ConfigurePlatformView(pv);
+        };
+        try
+        {
+            VideoWebViewHelper.ConfigurePlatformView(_videoWebView.Handler?.PlatformView as global::Android.Views.View);
+        }
+        catch { }
+#endif
+        return _videoWebView;
+    }
+
+    private async Task OpenMusicAnimeAsync(ThemeSearchResultItem item)
+    {
+        if (Shell.Current == null)
+            return;
+
+        var args = new AnimeDetailsPageNavigationArgs(item.AnimeId, item.AnimeTitle, null, null, null)
+        {
+            AnimeMode = true,
+            Source = PageIndex.PageSearch
+        };
+        MauiDetailsNavigationHandoff.Set(args);
+        await Shell.Current.GoToAsync($"animedetails?id={item.AnimeId}&title={Uri.EscapeDataString(item.AnimeTitle ?? string.Empty)}");
     }
 
     private void OnAllSearchCompleted(object sender, EventArgs e) => ExecuteAllSearch();
@@ -332,6 +671,7 @@ protected override void OnDisappearing()
             MainVm.InternalQuery = q;
             MainVm.UserQuery = q;
             CharQuery = q;
+            MusicQuery = q;
         }
     }
 
@@ -350,6 +690,8 @@ protected override void OnDisappearing()
             EverywhereVm.NavigateMangaDetails(manga);
         else if (item is SearchEverywhereCharacterItem ch)
             EverywhereVm.NavigateCharacterDetails(ch);
+        else if (item is SearchEverywhereMusicItem music && music.Theme != null)
+            await PlayMusicThemeAsync(music.Theme);
         else if (item is SearchEverywhereUserItem u)
             await NavigateToUserProfileAsync(u.Item?.Name);
         else if (item is SearchEverywherePersonItem p)

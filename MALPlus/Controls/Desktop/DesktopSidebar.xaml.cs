@@ -125,7 +125,11 @@ public partial class DesktopSidebar : ContentView
     }
 
 #if WINDOWS
-    private static void SuppressShellFrameTransitions(Shell shell)
+    private object _suppressedShellRef;
+    private Color _suppressedFrameBg;
+    private Microsoft.UI.Xaml.Media.SolidColorBrush _suppressedFrameBrush;
+
+    private void SuppressShellFrameTransitions(Shell shell)
     {
         try
         {
@@ -133,12 +137,23 @@ public partial class DesktopSidebar : ContentView
                 return;
 
             var bg = ThemeService.CurrentBackground;
-            var winBg = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+            // Walking the whole Shell tree + assigning frame backgrounds on
+            // EVERY navigation was a visible chunk of the tab-switch stall
+            // and flashed the sidebar. Once per shell+theme is enough:
+            // transitions stay cleared and the brush only changes with bg.
+            if (ReferenceEquals(_suppressedShellRef, shell) &&
+                _suppressedFrameBg != null && _suppressedFrameBg.Equals(bg) &&
+                _suppressedFrameBrush != null)
+                return;
+
+            var winBg = _suppressedFrameBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(
                 Windows.UI.Color.FromArgb(
                     (byte)(bg.Alpha * 255),
                     (byte)(bg.Red * 255),
                     (byte)(bg.Green * 255),
                     (byte)(bg.Blue * 255)));
+            _suppressedShellRef = shell;
+            _suppressedFrameBg = bg;
 
             var stack = new Stack<Microsoft.UI.Xaml.DependencyObject>();
             stack.Push(root);
@@ -198,6 +213,10 @@ public partial class DesktopSidebar : ContentView
 
     private static string _calendarContextKey = "cal_global";
     private string _activeSubKey;
+    private string _lastSelectionKey;
+    private string _lastSelectionSubKey;
+    private bool _lastSelectionParentHighlight;
+    private Color _lastSelectionAccent;
     private readonly Dictionary<string, (Border Row, Label Label)> _subItemMap = new(StringComparer.Ordinal);
 
     private void OnShellNavigated(object sender, ShellNavigatedEventArgs e)
@@ -235,6 +254,52 @@ public partial class DesktopSidebar : ContentView
         try
         {
             var key = !string.IsNullOrEmpty(ActiveKey) ? ActiveKey : ResolveActiveKeyFromShell();
+
+            // Derive the active sub-item from the VM (authoritative once its
+            // route has applied; AnimeListPage re-triggers this refresh right
+            // after applying its route). Shell.CurrentState.Location carries
+            // no query string, so route parsing cannot be used.Deriving here
+            // (before painting) is what makes intermediate navigation events
+            // harmless: they resolve to the previous key/sub-key and the
+            // final refresh after ApplyRoute corrects it in one paint.
+            if (key is "top_anime" or "top_manga" or "adapted")
+            {
+                if (Shell.Current?.CurrentPage is Views.AnimeListPage currentList &&
+                    currentList.BindingContext is MALPlus.XShared.ViewModels.Main.AnimeListViewModel currentVm)
+                {
+                    var expectedMode = key switch
+                    {
+                        "top_manga" => AnimeListWorkModes.TopManga,
+                        "top_anime" => AnimeListWorkModes.TopAnime,
+                        _ => AnimeListWorkModes.MangaAdapted
+                    };
+                    if (currentVm.WorkMode == expectedMode)
+                    {
+                        _activeSubKey = key + "_" + (key switch
+                        {
+                            "top_manga" => currentVm.MangaTopWorkMode.ToString(),
+                            "top_anime" => currentVm.TopAnimeWorkMode.ToString(),
+                            _ => currentVm.MangaAdaptedWorkMode.ToString()
+                        });
+                    }
+                }
+            }
+
+            // Idempotency: Navigated/appearing/theme events fire several
+            // refreshes per navigation; repainting identical colors still
+            // invalidates and flashes the sidebar. Skip when nothing applied
+            // would change (key, sub-key, parent highlight, accent).
+            var accentNow = ThemeService.CurrentAccent;
+            if (string.Equals(key, _lastSelectionKey, StringComparison.Ordinal) &&
+                string.Equals(_activeSubKey, _lastSelectionSubKey, StringComparison.Ordinal) &&
+                ParentHighlight == _lastSelectionParentHighlight &&
+               (_lastSelectionAccent != null && _lastSelectionAccent.Equals(accentNow)))
+                return;
+            _lastSelectionKey = key;
+            _lastSelectionSubKey = _activeSubKey;
+            _lastSelectionParentHighlight = ParentHighlight;
+            _lastSelectionAccent = accentNow;
+
             var items = new Dictionary<string, (Border Border, Label Label, Image Icon)>(StringComparer.Ordinal)
             {
                 ["anime_list"] = (NavAnimeList, LabelAnimeList, IconAnimeList),
@@ -281,8 +346,10 @@ public partial class DesktopSidebar : ContentView
             foreach (var (subKey, subEntry) in _subItemMap)
             {
                 var subActive = string.Equals(subKey, _activeSubKey, StringComparison.Ordinal);
-                subEntry.Row.BackgroundColor = subActive ? ParentFill : Colors.Transparent;
-                subEntry.Row.Stroke = subActive ? ParentStroke : Colors.Transparent;
+                // Solid accent like the main items: the 16%-alpha parent fill
+                // read as a faint outline and the active sub-item looked unmarked.
+                subEntry.Row.BackgroundColor = subActive ? ActiveFill : Colors.Transparent;
+                subEntry.Row.Stroke = Colors.Transparent;
                 subEntry.Label.TextColor = subActive ? Colors.White : DefaultLabelColor;
             }
         }
@@ -303,15 +370,29 @@ public partial class DesktopSidebar : ContentView
         }
         if (currentPage is Views.AnimeListPage listPage)
         {
-            return (AnimeListWorkModes)listPage.CurrentWorkMode switch
+            var mode = (AnimeListWorkModes)listPage.CurrentWorkMode;
+            switch (mode)
             {
-                AnimeListWorkModes.SeasonalAnime => "seasonal",
-                AnimeListWorkModes.TopAnime => "top_anime",
-                AnimeListWorkModes.TopManga => "top_manga",
-                AnimeListWorkModes.MangaAdapted => "adapted",
-                AnimeListWorkModes.Manga => "manga_list",
-                _ => "anime_list"
-            };
+                case AnimeListWorkModes.SeasonalAnime: return "seasonal";
+                case AnimeListWorkModes.TopAnime: return "top_anime";
+                case AnimeListWorkModes.TopManga: return "top_manga";
+                case AnimeListWorkModes.MangaAdapted: return "adapted";
+                case AnimeListWorkModes.Manga: return "manga_list";
+            }
+
+            // CurrentWorkMode lags the route on first appearance (the VM
+            // still defaults to Anime until ApplyRoute runs), so a plain
+            // mode read here marked the manga tab as anime_list. The
+            // instance's root route is set at creation and always correct.
+            if (string.Equals(listPage.RootRoute, "manga", StringComparison.OrdinalIgnoreCase))
+                return "manga_list";
+            if (string.Equals(listPage.RootRoute, "anime", StringComparison.OrdinalIgnoreCase))
+                return "anime_list";
+
+            var loc = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
+            if (loc.Contains("///manga", StringComparison.OrdinalIgnoreCase))
+                return "manga_list";
+            return "anime_list";
         }
 
         var location = Shell.Current?.CurrentState?.Location?.OriginalString ?? string.Empty;
@@ -424,8 +505,17 @@ public partial class DesktopSidebar : ContentView
         catch { }
     }
 
+    private string _appliedAvatarUrl;
+
     private void ApplyAvatar(string url)
     {
+        // Reassigning Source on every navigation re-decodes/reloads the same
+        // picture and flashed the header. Only touch the image when the URL
+        // actually changed (null included).
+        if (string.Equals(_appliedAvatarUrl, url, StringComparison.Ordinal))
+            return;
+        _appliedAvatarUrl = url;
+
         if (!string.IsNullOrWhiteSpace(url))
         {
             ProfileAvatarImage.Source = new UriImageSource
@@ -506,12 +596,11 @@ public partial class DesktopSidebar : ContentView
             try
             {
                 DismissActiveQuickInspector();
-                var shell = Shell.Current;
-                if (shell?.Navigation?.NavigationStack?.Count > 1)
-                {
-                    try { await shell.Navigation.PopToRootAsync(false); }
-                    catch { }
-                }
+                // No PopToRoot here: it rendered the section root (anime
+                // list) for a beat between peer pages (clubs -> forums).
+                // The locator now navigates with an absolute route on the
+                // desktop shell, replacing the stack in one transition;
+                // root-page targets still clear the stack internally.
 
                 if (fromMore && args is AnimeListPageNavigationArgs animeArgs)
                 {

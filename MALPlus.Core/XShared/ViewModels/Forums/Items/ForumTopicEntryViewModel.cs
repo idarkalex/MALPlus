@@ -20,17 +20,9 @@ namespace MALPlus.XShared.ViewModels.Forums.Items
         public bool IsPoll => Data?.IsPoll == true;
         public bool HasIndicator => IsSticky || IsLocked || IsPoll;
 
-        public string DisplayTitle
-        {
-            get
-            {
-                var prefix = "";
-                if (IsSticky) prefix += "📌 ";
-                if (IsLocked) prefix += "🔒 ";
-                if (IsPoll) prefix += "📊 ";
-                return prefix + (Data?.Title ?? string.Empty);
-            }
-        }
+        // Indicator glyphs (pin/lock/poll) are rendered as icons by the row
+        // template from IsSticky/IsLocked/IsPoll; the title stays clean text.
+        public string DisplayTitle => Data?.Title ?? string.Empty;
 
         public FontAwesomeIcon FontAwesomeIcon => TypeToIcon(Data?.Type);
 

@@ -49,7 +49,7 @@ public partial class AnimeListPage
             return false;
         if (_lastMode != (int)AnimeListWorkModes.Anime && _lastMode != (int)AnimeListWorkModes.Manga)
             return false;
-        if ((StatusDropdownOverlay?.IsVisible ?? false) || (PosterSheet?.IsVisible ?? false))
+        if (_openMenu != ContextMenuKind.None || (PosterSheet?.IsVisible ?? false))
             return false;
 
         var order = new[] { 0, 1, 2, 3, 4, 5 };

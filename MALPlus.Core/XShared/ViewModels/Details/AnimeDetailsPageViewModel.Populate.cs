@@ -115,6 +115,11 @@ namespace MALPlus.XShared.ViewModels.Details
             ViewModelLocator.GeneralMain.CurrentOffStatus = Title;
 
             DetailImage = _imgUrl;
+            // Keep an already-resolved banner; otherwise seed with the poster
+            // and (re)try the banner resolver against the final id.
+            if (string.IsNullOrEmpty(DetailBannerImage))
+                DetailBannerImage = _imgUrl;
+            ResolveDetailBannerAsync();
             LoadingGlobal = false;
 
             _ = PreloadTabsInOrderAsync();
@@ -332,6 +337,32 @@ namespace MALPlus.XShared.ViewModels.Details
 
         }
 
+        /// <summary>
+        ///     Pull-to-refresh path: reloads what the user is looking at now
+        ///     (details, already-loaded cast/staff) and refreshes the long-tail
+        ///     sections in the background. Awaiting every section made a pull
+        ///     on a huge series (One Piece: 1100+ episodes) spin for 30s+
+        ///     while episodes/reviews/recommendations crawled in sequence.
+        /// </summary>
+        public async Task RefreshEssentialsAsync()
+        {
+            await FetchData(true);
+            await LoadDetails(true);
+            if (_loadedCharacters)
+                try { await LoadCharacters(true); } catch { }
+
+            _ = RefreshInBackgroundAsync(() => LoadEpisodes(true));
+            _ = RefreshInBackgroundAsync(() => LoadRecommendations(true));
+            _ = RefreshInBackgroundAsync(() => LoadRelatedAnime(true));
+            _ = RefreshInBackgroundAsync(() => LoadReviews(true));
+            _ = RefreshAiringAsync();
+        }
+
+        private static async Task RefreshInBackgroundAsync(Func<Task> load)
+        {
+            try { await load(); } catch { }
+        }
+
         public async Task RefreshDataAsync()
         {
             await FetchData(true);
@@ -355,6 +386,13 @@ namespace MALPlus.XShared.ViewModels.Details
         /// </summary>
         private async Task RefreshAiringAsync()
         {
+            if (!AnimeMode)
+                return;
+            if (!string.IsNullOrWhiteSpace(Status) &&
+                !MALPlus.XShared.Utils.AirTimeUtils.IsCurrentlyAiringStatus(Status) &&
+                Status.IndexOf("Not yet", StringComparison.OrdinalIgnoreCase) < 0)
+                return;
+
             try
             {
                 if (MalId > 0)

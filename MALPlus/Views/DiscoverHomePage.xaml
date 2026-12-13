@@ -101,10 +101,9 @@
                                                IsVisible="True" />
 
                         <!-- Wide horizontal banner when available (AniList / Kitsu), layered above blur -->
-                        <Image x:Name="HeroBannerImage"
-                               Aspect="AspectFill"
-                               Opacity="0"
-                               IsVisible="True" />
+                        <controls:HeroBannerView x:Name="HeroBannerImage"
+                                                 Opacity="0"
+                                                 IsVisible="True" />
 
                         <!-- Top gradient: status-bar & search button legibility -->
                         <BoxView x:Name="HeroTopGradient"
@@ -121,7 +120,7 @@
 
                         <!-- Bottom gradient: content legibility -->
                         <BoxView VerticalOptions="End"
-                                 HeightRequest="175"
+                                 HeightRequest="115"
                                  InputTransparent="True">
                             <BoxView.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -381,7 +380,8 @@
 
                                             <Border Style="{StaticResource BentoActionBtnStyle}"
                                                     BackgroundColor="#30FFFFFF"
-                                                    HorizontalOptions="Start">
+                                                    Margin="0,6,0,0"
+                                                    HorizontalOptions="Fill">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="16" />
                                                 </Border.StrokeShape>
@@ -403,12 +403,12 @@
                                         <Grid Grid.Column="1"
                                               VerticalOptions="Center"
                                               HorizontalOptions="End"
-                                              Margin="0,0,2,0">
+                                              Margin="0,0,-6,0">
                                             <Border WidthRequest="34" HeightRequest="50"
                                                     StrokeThickness="1" Stroke="#59FFFFFF"
                                                     BackgroundColor="{DynamicResource EmSheet}"
                                                     HorizontalOptions="End"
-                                                    Margin="0,3,15,0"
+                                                    Margin="0,3,9,0"
                                                     Rotation="-9">
                                                 <Border.StrokeShape>
                                                     <RoundRectangle CornerRadius="5" />
@@ -483,7 +483,7 @@
                                                TextColor="{DynamicResource BrushTextSecondary}" />
                                     </VerticalStackLayout>
 
-                                    <Grid Grid.Row="1"
+                                    <Grid Grid.Row="1" x:Name="BentoEqBarsMobile"
                                           ColumnDefinitions="*,*,*,*,*,*,*,*,*,*,*,*,*,*"
                                           ColumnSpacing="3"
                                           HeightRequest="28"
@@ -773,7 +773,7 @@
                                                        FontFamily="Inter" FontSize="10.5"
                                                        TextColor="{DynamicResource BrushTextSecondary}" />
                                             </VerticalStackLayout>
-                                            <Grid Grid.Column="1"
+                                            <Grid Grid.Column="1" x:Name="BentoEqBarsWindows"
                                                   ColumnDefinitions="*,*,*,*,*,*"
                                                   ColumnSpacing="2"
                                                   WidthRequest="46" HeightRequest="26"
@@ -851,8 +851,8 @@
 
         <ActivityIndicator x:Name="ToolSpinner" Color="{DynamicResource EmAccent}"
                            WidthRequest="22" HeightRequest="22" IsRunning="False"
-                           HorizontalOptions="End" VerticalOptions="Start"
-                           Margin="0,10,16,0" ZIndex="10" InputTransparent="True" />
+                           HorizontalOptions="Start" VerticalOptions="Start"
+                           Margin="16,48,0,0" ZIndex="10" InputTransparent="True" />
     </Grid>
 
 </ContentPage>

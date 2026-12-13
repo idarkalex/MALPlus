@@ -7,6 +7,10 @@ namespace MALPlus.WinUI;
 /// </summary>
 public partial class App : MauiWinUIApplication
 {
+#if DEBUG
+    // Rooted for the process lifetime (file-driven smoke commands, see below).
+    private static System.IO.FileSystemWatcher _smokeWatcher;
+#endif
 	/// <summary>
 	/// Initializes the singleton application object. This is the first line of authored code
 	/// executed, and as such is the logical equivalent of main() or WinMain().
@@ -59,6 +63,42 @@ public partial class App : MauiWinUIApplication
 			}
 			catch { }
 		};
+#if DEBUG
+		// File-driven smoke commands on desktop (Debug only): write
+		// "cmd|arg|seq" to smoke_cmd.txt in the app-data dir and the
+		// DebugSmokeRunner executes it (results land in malplus.log as
+		// MALPLUS_SMOKE lines). Mirrors the Android broadcast entry point.
+		try
+		{
+			var dir = Microsoft.Maui.Storage.FileSystem.AppDataDirectory;
+			_smokeWatcher = new System.IO.FileSystemWatcher(dir, "smoke_cmd.txt")
+			{
+				EnableRaisingEvents = true
+			};
+			System.IO.FileSystemEventHandler onSmoke = (_, _) =>
+			{
+				try
+				{
+					System.Threading.Thread.Sleep(150);
+					var path = System.IO.Path.Combine(dir, "smoke_cmd.txt");
+					var text = System.IO.File.ReadAllText(path).Trim();
+					try { System.IO.File.Delete(path); } catch { }
+					var parts = text.Split('|');
+					if (parts.Length >= 1 && parts[0].Length > 0)
+					{
+						MALPlus.Services.DebugSmokeRunner.Execute(
+							parts[0].Trim(),
+							parts.Length > 1 ? parts[1].Trim() : string.Empty,
+							parts.Length > 2 ? parts[2].Trim() : "file");
+					}
+				}
+				catch { }
+			};
+			_smokeWatcher.Created += onSmoke;
+			_smokeWatcher.Changed += onSmoke;
+		}
+		catch { }
+#endif
 	}
 
 	protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();

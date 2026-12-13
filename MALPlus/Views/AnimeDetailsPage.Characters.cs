@@ -111,8 +111,41 @@ private async void OnJapaneseVoiceClicked(object sender, EventArgs e)
         }
     }
 
-    private void OnSeeAllCharactersClicked(object sender, EventArgs e) => _ = SelectTabAsync(6, 1);
-    private void OnSeeAllStaffClicked(object sender, EventArgs e) => _ = SelectTabAsync(7, 1);
+    private void OnSeeAllCharactersClicked(object sender, EventArgs e)
+    {
+        _ = SelectTabAsync(6, 1);
+        if (Vm != null)
+        {
+            _charactersShown = Math.Max(_charactersShown, 60);
+            _ = Vm.LoadFullCharactersAsync();
+        }
+    }
+
+    private void OnSeeAllStaffClicked(object sender, EventArgs e)
+    {
+        _ = SelectTabAsync(7, 1);
+        if (Vm != null)
+        {
+            _staffShown = Math.Max(_staffShown, 60);
+            _ = Vm.LoadFullStaffAsync();
+        }
+    }
+
+    private async void OnShowAllCharactersClicked(object sender, EventArgs e)
+    {
+        if (Vm == null)
+            return;
+        _charactersShown = MALPlus.XShared.Comm.Anime.AnimeCharactersStaffQuery.MaxCharacterPairs;
+        await Vm.LoadFullCharactersAsync();
+    }
+
+    private async void OnShowAllStaffClicked(object sender, EventArgs e)
+    {
+        if (Vm == null)
+            return;
+        _staffShown = MALPlus.XShared.Comm.Anime.AnimeCharactersStaffQuery.MaxStaff;
+        await Vm.LoadFullStaffAsync();
+    }
 
     private static int ResolveCharacterId(object item) => item switch
     {

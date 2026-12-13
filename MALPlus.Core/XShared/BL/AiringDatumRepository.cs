@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MALPlus.XShared.Comm;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
@@ -254,34 +256,30 @@ private static async Task<DateTime?> ResolveDeclaredNextAirAsync(int malId, bool
         }
 
         /// <summary>
-        ///     Is this entry actually still running? AniList first, because it answers fresh and its
-        ///     status field is what the schedule itself is derived from, then our own details cache
-        ///     as the fallback. Null means nobody could say, which the caller treats as "do not
-        ///     extrapolate" rather than as a yes.
-        ///
-        ///     The value is also written into the volatile cache, because LastKnownStatus being
-        ///     empty is what let a finished series keep a countdown: every guard in the app is
-        ///     conditional on that string being populated, and it was only ever written when the
-        ///     user happened to open the details page.
+        ///     Is this entry actually still running? Tenrai first (30-minute memory cache, no AniList
+        ///     round-trip just for a status string), then our own details cache as the fallback.
+        ///     Null means nobody could say, which the caller treats as "do not extrapolate" rather
+        ///     than as a yes.
         /// </summary>
         private static async Task<bool?> ResolveIsStillRunningAsync(int malId)
         {
-            if (AniListScheduleClient.Enabled)
+            try
             {
-                // The status, and only the status. This used to pull the whole schedule, two or three
-                // requests per series, to read one string: and it ran for every series WITHOUT an
-                // announced episode, which is to say for precisely the ones a library full of airing
-                // shows is made of. That is where the request storm came from, and it is what left the
-                // Episodes tab queued behind the limiter for the better part of a minute.
-                // The batched status query answers the same question in one request.
-                var statuses = await AniListAiringQuery.GetStatusAsync(new[] { malId });
-                if (statuses != null && statuses.TryGetValue(malId, out var anilistStatus) &&
-                    !string.IsNullOrWhiteSpace(anilistStatus))
+                var tenrai = await TenraiClient.GetDataAsync($"anime/{malId}");
+                if (tenrai.ValueKind == JsonValueKind.Object &&
+                    tenrai.TryGetProperty("status", out var statusProp) &&
+                    statusProp.ValueKind == JsonValueKind.String)
                 {
-                    var mapped = IsReleasingStatus(anilistStatus) ? "Currently Airing" : "Finished Airing";
-                    DataCache.UpdateVolatileStatus(malId, mapped);
-                    return IsReleasingStatus(anilistStatus);
+                    var status = statusProp.GetString();
+                    if (!string.IsNullOrWhiteSpace(status))
+                    {
+                        DataCache.UpdateVolatileStatus(malId, status);
+                        return AirTimeUtils.IsCurrentlyAiringStatus(status);
+                    }
                 }
+            }
+            catch
+            {
             }
 
             try
@@ -308,14 +306,5 @@ private static async Task<DateTime?> ResolveDeclaredNextAirAsync(int malId, bool
                 return null;
             }
         }
-
-        /// <summary>
-        ///     AniList's own spelling of "still running". Its status field is a handful of words and
-        ///     only RELEASING means episodes are still coming; everything else, including a series it
-        ///     has simply forgotten, is answered as not running so no countdown is invented for it.
-        /// </summary>
-        private static bool IsReleasingStatus(string status) =>
-            string.Equals(status, "RELEASING", StringComparison.OrdinalIgnoreCase) ||
-            MALPlus.XShared.Utils.AirTimeUtils.IsCurrentlyAiringStatus(status);
     }
 }

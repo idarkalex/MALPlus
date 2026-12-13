@@ -54,7 +54,11 @@ public partial class DiscoverHomePage
     private void ApplyHeroInsets()
     {
         var inset = GetTopInsetDp();
-        if (inset <= 0 && _heroInsetRetry++ < 8)
+        // Retry only where the inset can still arrive (Android). On Windows
+        // it is always 0, and re-arming a DispatcherQueueTimer from inside
+        // its own tick (CreateTimer re-entering the dispatcher lock) can
+        // deadlock the UI thread against a queued COM-object writer.
+        if (inset <= 0 && _heroInsetRetry++ < 8 && !OperatingSystem.IsWindows())
         {
             Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), ApplyHeroInsets);
             return;
@@ -114,8 +118,8 @@ public partial class DiscoverHomePage
         if (_railViews.Count == 0)
             return;
 
-        var posterHeight = AnimePosterGrid.DefaultCellHeight;
-        var cellWidth = Math.Round(posterHeight * AnimePosterGrid.PosterAspect);
+        var cellWidth = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
+        var posterHeight = cellWidth / AnimePosterGrid.PosterAspect;
         var targetHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
 
         foreach (var entry in _railViews.Values)
@@ -125,12 +129,19 @@ public partial class DiscoverHomePage
                 if (Math.Abs(entry.RailCollection.HeightRequest - (targetHeight + 6d)) > 0.5)
                     entry.RailCollection.HeightRequest = targetHeight + 6d;
 #if !WINDOWS
+                if (entry.RailCollection.ItemsLayout is LinearItemsLayout railLayout)
+                {
+                    var targetSpacing = 10d * Settings.PosterGridZoom;
+                    if (Math.Abs(railLayout.ItemSpacing - targetSpacing) > 0.5)
+                        railLayout.ItemSpacing = targetSpacing;
+                }
                 if (entry.RailCollection.ItemsSource is IEnumerable<DiscoverRailCardItem> items)
                 {
                     foreach (var it in items)
                     {
-                        if (Math.Abs(it.CardHeight - targetHeight) > 0.5)
+                        if (Math.Abs(it.CardHeight - targetHeight) > 0.5 || Math.Abs(it.CardWidth - cellWidth) > 0.5)
                         {
+                            it.CardWidth = cellWidth;
                             it.CardHeight = targetHeight;
                             it.NotifyAllChanged();
                         }
@@ -145,9 +156,109 @@ public partial class DiscoverHomePage
 
             foreach (var child in entry.CardsHost.Children)
             {
-                if (child is AnimePosterCard card && Math.Abs(card.HeightRequest - targetHeight) > 0.5)
-                    card.HeightRequest = targetHeight;
+                if (child is AnimePosterCard card)
+                {
+                    if (Math.Abs(card.HeightRequest - targetHeight) > 0.5)
+                        card.HeightRequest = targetHeight;
+                    if (Math.Abs(card.WidthRequest - cellWidth) > 0.5)
+                        card.WidthRequest = cellWidth;
+                }
             }
         }
     }
+
+    // The Explore bento tiles are fixed-size XAML, so the poster zoom never
+    // reached them. Scale the whole subtree proportionally (sizes, fonts,
+    // spacing, padding, absolute row/column definitions) by the ratio
+    // between the new zoom and the one last applied, tracking drift-free
+    // through _bentoAppliedZoom (zoom steps are the round picker values).
+    private double _bentoAppliedZoom = 1.0;
+
+    private void ApplyBentoZoom()
+    {
+        var zoom = Settings.PosterGridZoom;
+        if (Math.Abs(zoom - _bentoAppliedZoom) < 0.001)
+            return;
+
+        var ratio = zoom / _bentoAppliedZoom;
+        _bentoAppliedZoom = zoom;
+
+        if (ExploreBentoGrid != null)
+            ScaleBentoSubtree(ExploreBentoGrid, ratio);
+        if (ExploreScroll != null)
+            ScaleBentoSubtree(ExploreScroll, ratio);
+    }
+
+    private static void ScaleBentoSubtree(Element element, double ratio)
+    {
+        if (element is VisualElement ve)
+        {
+            if (ve.WidthRequest > 0)
+                ve.WidthRequest *= ratio;
+            if (ve.HeightRequest > 0)
+                ve.HeightRequest *= ratio;
+        }
+
+        if (element is View view)
+            view.Margin = ScaleThickness(view.Margin, ratio);
+
+        if (element is Layout layout)
+            layout.Padding = ScaleThickness(layout.Padding, ratio);
+        else if (element is Border borderForPadding)
+            borderForPadding.Padding = ScaleThickness(borderForPadding.Padding, ratio);
+        else if (element is ContentView contentViewForPadding)
+            contentViewForPadding.Padding = ScaleThickness(contentViewForPadding.Padding, ratio);
+
+        if (element is Label label && label.FontSize > 0)
+            label.FontSize *= ratio;
+
+        if (element is Microsoft.Maui.Controls.StackLayout stack && stack.Spacing > 0)
+            stack.Spacing *= ratio;
+
+        if (element is Grid grid)
+        {
+            if (grid.RowSpacing > 0)
+                grid.RowSpacing *= ratio;
+            if (grid.ColumnSpacing > 0)
+                grid.ColumnSpacing *= ratio;
+            foreach (var col in grid.ColumnDefinitions)
+            {
+                if (col.Width.GridUnitType == GridUnitType.Absolute && col.Width.Value > 0)
+                    col.Width = new GridLength(col.Width.Value * ratio, GridUnitType.Absolute);
+            }
+            foreach (var row in grid.RowDefinitions)
+            {
+                if (row.Height.GridUnitType == GridUnitType.Absolute && row.Height.Value > 0)
+                    row.Height = new GridLength(row.Height.Value * ratio, GridUnitType.Absolute);
+            }
+        }
+
+        if (element is Layout layoutView)
+        {
+            foreach (var child in layoutView.Children)
+            {
+                if (child is Element childElement)
+                    ScaleBentoSubtree(childElement, ratio);
+            }
+        }
+        else if (element is Border border && border.Content is Element borderContent)
+        {
+            ScaleBentoSubtree(borderContent, ratio);
+        }
+        else if (element is ContentView contentView && contentView.Content is Element content)
+        {
+            ScaleBentoSubtree(content, ratio);
+        }
+        else if (element is ScrollView scrollView && scrollView.Content is Element scrollContent)
+        {
+            ScaleBentoSubtree(scrollContent, ratio);
+        }
+    }
+
+    private static Thickness ScaleThickness(Thickness thickness, double ratio) =>
+        new Thickness(
+            thickness.Left * ratio,
+            thickness.Top * ratio,
+            thickness.Right * ratio,
+            thickness.Bottom * ratio);
 }

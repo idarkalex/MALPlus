@@ -15,6 +15,7 @@ using MALPlus.Models.Models.Favourites;
 using MALPlus.Models.Models.Notifications;
 using MALPlus.XShared.Delegates;
 using MALPlus.XShared.NavArgs;
+using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Utils;
 using MALPlus.XShared.Utils.Managers;
 
@@ -319,6 +320,55 @@ namespace MALPlus.XShared.ViewModels.Details
                 _detailImage = value;
                 RaisePropertyChanged(() => DetailImage);
             }
+        }
+
+        private string _detailBannerImage;
+
+        /// <summary>
+        ///     Wide banner used for the blurred hero backdrop. Starts as the
+        ///     poster (instant first paint) and swaps to the entry's real
+        ///     banner once AniList/Kitsu resolve it — the same source and
+        ///     cache Today's Pick uses, so most entries resolve from disk.
+        ///     Blurring a 225px poster across a desktop hero is what made
+        ///     the backdrop look smeared and pixelated.
+        /// </summary>
+        public string DetailBannerImage
+        {
+            get { return _detailBannerImage; }
+            set
+            {
+                _detailBannerImage = value;
+                RaisePropertyChanged(() => DetailBannerImage);
+            }
+        }
+
+        private int _bannerRequestId;
+
+        internal void ResolveDetailBannerAsync()
+        {
+            var forId = Id;
+            if (forId <= 0)
+                return;
+            var request = ++_bannerRequestId;
+            var isManga = !AnimeMode;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var banner = await AniListAiringQuery.GetBannerImageUrlAsync(forId, isManga).ConfigureAwait(false);
+                    if (string.IsNullOrWhiteSpace(banner))
+                        return;
+                    // Still showing the entry this banner belongs to?
+                    if (_bannerRequestId != request || Id != forId)
+                        return;
+                    ResourceLocator.DispatcherAdapter.Run(() =>
+                    {
+                        if (_bannerRequestId == request && Id == forId)
+                            DetailBannerImage = banner;
+                    });
+                }
+                catch { }
+            });
         }
 
         public bool AiringNotificationsButtonVisibility

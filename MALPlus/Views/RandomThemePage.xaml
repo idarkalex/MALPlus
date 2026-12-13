@@ -19,26 +19,28 @@
                 HeightRequest="52">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <Label Grid.Column="0" Text="Random theme" FontFamily="InterBold" FontSize="16"
-                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                       TextColor="{StaticResource BrushText}" VerticalOptions="Center"
+                       MaxLines="1" LineBreakMode="TailTruncation" />
                 <Border Grid.Column="1" x:Name="RerollButton" HeightRequest="32"
-                        StrokeShape="RoundRectangle 16" BackgroundColor="#260066FF"
-                        Stroke="#4D0066FF" StrokeThickness="1"
+                        StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                         Padding="12,0" VerticalOptions="Center">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnRerollTapped" />
                     </Border.GestureRecognizers>
                     <HorizontalStackLayout Spacing="5" VerticalOptions="Center" InputTransparent="True">
                         <ActivityIndicator x:Name="RerollSpinner" IsVisible="False" IsRunning="False"
-                                           WidthRequest="14" HeightRequest="14" Color="#80B4FF"
+                                           WidthRequest="14" HeightRequest="14" Color="{DynamicResource EmAccent}"
                                            VerticalOptions="Center" />
-                        <Label x:Name="RerollGlyph" Text="↻" FontFamily="InterBold" FontSize="14"
-                               TextColor="#80B4FF" VerticalOptions="Center" />
+                        <Label x:Name="RerollGlyph" Text="&#xf021;" FontFamily="FontAwesome" FontSize="12"
+                               TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
                         <Label Text="Reroll" FontFamily="InterSemiBold" FontSize="12"
-                               TextColor="#80B4FF" VerticalOptions="Center" />
+                               TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
                     </HorizontalStackLayout>
                 </Border>
                 <Border Grid.Column="2" WidthRequest="32" HeightRequest="32"
-                        StrokeShape="RoundRectangle 16" BackgroundColor="#14FFFFFF" Padding="0"
+                        StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" Padding="0"
                         VerticalOptions="Center">
                     <Image Source="icon_close.png" WidthRequest="18" HeightRequest="18"
                            HorizontalOptions="Center" VerticalOptions="Center" />
@@ -99,16 +101,16 @@
                                 <Label Text="{Binding MediaFormat}" FontFamily="InterBold" FontSize="11"
                                        TextColor="White" />
                             </Border>
-                            <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
+                            <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}"
                                    VerticalOptions="Center" Margin="6,0"
                                    IsVisible="{Binding HasYear}" />
                             <Label Text="{Binding AnimeYear}" FontFamily="Inter" FontSize="12"
-                                   TextColor="#CCFFFFFF" VerticalOptions="Center"
+                                   TextColor="{DynamicResource BrushTextSecondary}" VerticalOptions="Center"
                                    IsVisible="{Binding HasYear}" />
                         </HorizontalStackLayout>
 
                         <Label Text="{Binding AnimeSynopsis}" FontFamily="Inter" FontSize="12"
-                               TextColor="#A8C0D4" MaxLines="4" LineBreakMode="TailTruncation" />
+                               TextColor="{DynamicResource BrushTextSecondary}" MaxLines="4" LineBreakMode="TailTruncation" />
                     </VerticalStackLayout>
                 </Grid>
 
@@ -126,18 +128,18 @@
 
                 <Label x:Name="FallbackNotice" IsVisible="False"
                        Text="AnimeThemes is unavailable. Using YouTube instead."
-                       FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
+                       FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}"
                        BackgroundColor="#CC000000" Padding="8,4"
                        HorizontalOptions="Center" />
 
                 <VerticalStackLayout Padding="14" Spacing="10">
-                    <Label Text="THEME" FontFamily="InterBold" FontSize="11" TextColor="#A0FFFFFF" />
+                    <Label Text="THEME" FontFamily="InterBold" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}" />
                     <controls:OpEdRow Text="{Binding SongLine}" IsOpening="{Binding IsOpening}"
                                       Command="{Binding Source={RelativeSource AncestorType={x:Type local:RandomThemePage}}, Path=ThemeRowCommand}" />
 
                     <Label x:Name="VideoFailed" IsVisible="False"
                            Text="AnimeThemes returned no video for this theme."
-                           FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF" />
+                           FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

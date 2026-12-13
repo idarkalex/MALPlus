@@ -25,6 +25,7 @@ public sealed class VideoOverlayController : IDisposable
     private readonly Func<bool> _backHandler;
     private CancellationTokenSource _retryCts;
     private CancellationTokenSource _noticeCts;
+    private CancellationTokenSource _controlsAutoHideCts;
     private Microsoft.Maui.Controls.WebView _webView;
     private Func<string, string, Task<(string Url, bool ShowNotice)>> _fallbackProvider;
     private string _currentUrl;
@@ -126,8 +127,12 @@ public sealed class VideoOverlayController : IDisposable
         webView.IsVisible = true;
         if (_controls != null)
         {
+#if ANDROID
+            AttachAndroidTouch(webView);
+#endif
             VideoWebViewHelper.AttachDesktopAutoHideControls(_container, _controls, webView);
             VideoWebViewHelper.ShowDesktopControlsTemporarily(_controls);
+            ScheduleControlsAutoHide();
         }
         ResumeWebView(webView);
         VideoWebViewHelper.LoadLoadingHtml(webView);
@@ -170,8 +175,12 @@ public sealed class VideoOverlayController : IDisposable
         webView.IsVisible = true;
         if (_controls != null)
         {
+#if ANDROID
+            AttachAndroidTouch(webView);
+#endif
             VideoWebViewHelper.AttachDesktopAutoHideControls(_container, _controls, webView);
             VideoWebViewHelper.ShowDesktopControlsTemporarily(_controls);
+            ScheduleControlsAutoHide();
         }
         ResumeWebView(webView);
         ArmBackAndBars(webView);
@@ -258,6 +267,12 @@ public sealed class VideoOverlayController : IDisposable
 
     private void StopInternal(bool invokeClosed)
     {
+        CancelControlsAutoHide();
+        if (_controls != null)
+        {
+            _controls.Opacity = 1;
+            _controls.IsVisible = true;
+        }
         FullscreenVideo.Exit();
         OrientationPolicy.SetVideoActive(false);
         CancelRetries();
@@ -269,6 +284,9 @@ public sealed class VideoOverlayController : IDisposable
 
         if (_webView != null)
         {
+#if ANDROID
+            DetachAndroidTouch(_webView);
+#endif
             VideoWebViewHelper.StopMediaAndClear(_webView);
             _onWebViewClosed?.Invoke(_webView);
             _webView = null;
@@ -507,10 +525,113 @@ public sealed class VideoOverlayController : IDisposable
 #endif
     }
 
+    public void RevealControls() => ScheduleControlsAutoHide();
+
+#if ANDROID
+    private global::Android.Views.View _androidTouchTarget;
+
+    private void AttachAndroidTouch(Microsoft.Maui.Controls.WebView webView)
+    {
+        if (webView == null || _controls == null)
+            return;
+        if (webView.Handler?.PlatformView is global::Android.Views.View pv)
+            HookAndroidTouch(pv);
+        webView.HandlerChanged -= OnWebViewHandlerChangedForTouch;
+        webView.HandlerChanged += OnWebViewHandlerChangedForTouch;
+    }
+
+    private void OnWebViewHandlerChangedForTouch(object sender, EventArgs e)
+    {
+        if (sender is Microsoft.Maui.Controls.WebView wv && wv.Handler?.PlatformView is global::Android.Views.View pv)
+            HookAndroidTouch(pv);
+    }
+
+    private void HookAndroidTouch(global::Android.Views.View pv)
+    {
+        if (ReferenceEquals(_androidTouchTarget, pv))
+            return;
+        if (_androidTouchTarget != null)
+            _androidTouchTarget.Touch -= OnAndroidWebViewTouch;
+        _androidTouchTarget = pv;
+        _androidTouchTarget.Touch += OnAndroidWebViewTouch;
+    }
+
+    private void DetachAndroidTouch(Microsoft.Maui.Controls.WebView webView)
+    {
+        if (webView != null)
+            webView.HandlerChanged -= OnWebViewHandlerChangedForTouch;
+        if (_androidTouchTarget != null)
+        {
+            _androidTouchTarget.Touch -= OnAndroidWebViewTouch;
+            _androidTouchTarget = null;
+        }
+    }
+
+    private void OnAndroidWebViewTouch(object sender, global::Android.Views.View.TouchEventArgs e)
+    {
+        e.Handled = false;
+        if (e.Event?.ActionMasked == global::Android.Views.MotionEventActions.Down)
+            global::Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(ScheduleControlsAutoHide);
+    }
+#endif
+
+    private void ScheduleControlsAutoHide()
+    {
+        if (_controls == null)
+            return;
+
+        CancelControlsAutoHide();
+        _controls.Opacity = 1;
+        _controls.IsVisible = true;
+
+        var cts = new CancellationTokenSource();
+        _controlsAutoHideCts = cts;
+        _ = AutoHideControlsAfterDelayAsync(cts.Token);
+    }
+
+    private void CancelControlsAutoHide()
+    {
+        try
+        {
+            _controlsAutoHideCts?.Cancel();
+            _controlsAutoHideCts?.Dispose();
+            _controlsAutoHideCts = null;
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task AutoHideControlsAfterDelayAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), token);
+            if (token.IsCancellationRequested || _controls == null || _container == null || !_container.IsVisible)
+                return;
+
+            await global::Microsoft.Maui.ApplicationModel.MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                if (token.IsCancellationRequested || _controls == null || _container == null || !_container.IsVisible)
+                    return;
+                await _controls.FadeToAsync(0, 220);
+                if (!token.IsCancellationRequested && _controls != null)
+                    _controls.IsVisible = false;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch
+        {
+        }
+    }
+
     public void Dispose()
     {
         Detach();
         CancelRetries();
+        CancelControlsAutoHide();
         HideFallbackNotice();
     }
 }

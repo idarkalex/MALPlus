@@ -22,32 +22,32 @@
              x:Name="Root">
     <HorizontalStackLayout Spacing="16" VerticalOptions="Center">
         <HorizontalStackLayout Spacing="2" VerticalOptions="Center">
+            <HorizontalStackLayout.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnSeasonTapped" />
+            </HorizontalStackLayout.GestureRecognizers>
             <Label x:Name="SeasonLabel" Text="Fall"
-                   FontFamily="InterSemiBold" FontSize="16"
+                   FontFamily="InterSemiBold" FontSize="18"
                    TextColor="{StaticResource BrushText}"
                    VerticalOptions="Center" LineBreakMode="TailTruncation" />
-            <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
-                    BackgroundColor="#14FFFFFF" Padding="0" VerticalOptions="Center">
-                <Image Source="icon_arrow_down_solid" WidthRequest="28" HeightRequest="28"
+            <Border WidthRequest="28" HeightRequest="28" StrokeShape="RoundRectangle 14"
+                    BackgroundColor="Transparent" Padding="0" VerticalOptions="Center">
+                <Image Source="icon_arrow_down_solid" WidthRequest="20" HeightRequest="20" Opacity="0.85"
                        HorizontalOptions="Center" VerticalOptions="Center" />
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnSeasonTapped" />
-                </Border.GestureRecognizers>
             </Border>
         </HorizontalStackLayout>
 
         <HorizontalStackLayout Spacing="2" VerticalOptions="Center">
+            <HorizontalStackLayout.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnYearTapped" />
+            </HorizontalStackLayout.GestureRecognizers>
             <Label x:Name="YearLabel" Text="2026"
-                   FontFamily="InterSemiBold" FontSize="16"
+                   FontFamily="InterSemiBold" FontSize="18"
                    TextColor="{StaticResource BrushText}"
                    VerticalOptions="Center" />
-            <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
-                    BackgroundColor="#14FFFFFF" Padding="0" VerticalOptions="Center">
-                <Image Source="icon_arrow_down_solid" WidthRequest="28" HeightRequest="28"
+            <Border WidthRequest="28" HeightRequest="28" StrokeShape="RoundRectangle 14"
+                    BackgroundColor="Transparent" Padding="0" VerticalOptions="Center">
+                <Image Source="icon_arrow_down_solid" WidthRequest="20" HeightRequest="20" Opacity="0.85"
                        HorizontalOptions="Center" VerticalOptions="Center" />
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnYearTapped" />
-                </Border.GestureRecognizers>
             </Border>
         </HorizontalStackLayout>
     </HorizontalStackLayout>

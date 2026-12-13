@@ -41,28 +41,27 @@
         <Border x:Name="StatusBar" Grid.Row="1"
                 BackgroundColor="{DynamicResource EmBackground}" Padding="14,0" HeightRequest="52"
                 HorizontalOptions="Fill">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" HorizontalOptions="Fill">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" HorizontalOptions="Fill">
                 <HorizontalStackLayout x:Name="DesktopStatusPills" Grid.Column="0" Spacing="6"
                                        VerticalOptions="Center" IsVisible="False" />
-                <!-- Left aligned, chevron tucked against the word so the pair reads as one control
-                     instead of two things fighting for opposite ends of the bar. -->
+                <!-- The whole group is the control: the label takes whatever width the bar
+                     leaves it (truncating at the edge) and the tap target is the pair,
+                     not just the chevron. Hidden on a genre/studio panel: those name one
+                     filter and offer no other status to switch to; the sort button is the
+                     control that belongs there. -->
                 <HorizontalStackLayout x:Name="StatusWordGroup" Grid.Column="0" Spacing="2"
-                                       VerticalOptions="Center">
+                                       VerticalOptions="Center" HorizontalOptions="Fill">
+                    <HorizontalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnStatusDropdownTapped" />
+                    </HorizontalStackLayout.GestureRecognizers>
                     <Label x:Name="StatusLabel" Text="Watching"
-                           FontFamily="InterSemiBold" FontSize="16" TextColor="{StaticResource BrushText}"
-                           VerticalOptions="Center" LineBreakMode="TailTruncation" />
-                    <!-- A solid 28dp chevron inside a soft circle. It used to be the "▾" glyph at
-                         14sp in #A0FFFFFF, which read as a dim smudge next to a 16sp label.
-                         Hidden on a genre/studio panel: those name one filter and offer no other
-                         status to switch to; the sort button is the control that belongs there. -->
-                    <Border x:Name="StatusChevronButton" WidthRequest="32" HeightRequest="32"
-                            StrokeShape="RoundRectangle 16"
-                            BackgroundColor="#14FFFFFF" Padding="0" VerticalOptions="Center">
-                        <Image Source="icon_arrow_down_solid.png" WidthRequest="28" HeightRequest="28"
+                           FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource BrushText}"
+                           VerticalOptions="Center" LineBreakMode="TailTruncation" HorizontalOptions="FillAndExpand" />
+                    <Border x:Name="StatusChevronButton" WidthRequest="28" HeightRequest="28"
+                            StrokeShape="RoundRectangle 14"
+                            BackgroundColor="Transparent" Padding="0" VerticalOptions="Center">
+                        <Image Source="icon_arrow_down_solid.png" WidthRequest="20" HeightRequest="20" Opacity="0.85"
                                HorizontalOptions="Center" VerticalOptions="Center" />
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnStatusDropdownTapped" />
-                        </Border.GestureRecognizers>
                     </Border>
                 </HorizontalStackLayout>
 
@@ -82,17 +81,17 @@
                          pair, deliberately: it is the same bar with one control swapped out. -->
                     <HorizontalStackLayout x:Name="TypeSelector" Spacing="2"
                                            VerticalOptions="Center" IsVisible="False">
+                        <HorizontalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnTypeMenuTapped" />
+                        </HorizontalStackLayout.GestureRecognizers>
                         <Label x:Name="TypeLabel" Text="All time"
-                               FontFamily="InterSemiBold" FontSize="16"
+                               FontFamily="InterSemiBold" FontSize="18"
                                TextColor="{StaticResource BrushText}"
                                VerticalOptions="Center" LineBreakMode="TailTruncation" />
-                        <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
-                                BackgroundColor="#14FFFFFF" Padding="0" VerticalOptions="Center">
-                            <Image Source="icon_arrow_down_solid" WidthRequest="28" HeightRequest="28"
+                        <Border WidthRequest="28" HeightRequest="28" StrokeShape="RoundRectangle 14"
+                                BackgroundColor="Transparent" Padding="0" VerticalOptions="Center">
+                            <Image Source="icon_arrow_down_solid" WidthRequest="20" HeightRequest="20" Opacity="0.85"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnTypeMenuTapped" />
-                            </Border.GestureRecognizers>
                         </Border>
                     </HorizontalStackLayout>
 
@@ -107,17 +106,17 @@
                          ranking to take a band of. -->
                     <HorizontalStackLayout x:Name="RangeSelector" Spacing="2"
                                            VerticalOptions="Center" IsVisible="False">
+                        <HorizontalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnRangeMenuTapped" />
+                        </HorizontalStackLayout.GestureRecognizers>
                         <Label x:Name="RangeLabel" Text="1-250"
-                               FontFamily="InterSemiBold" FontSize="16"
+                               FontFamily="InterSemiBold" FontSize="18"
                                TextColor="{StaticResource BrushText}"
                                VerticalOptions="Center" LineBreakMode="TailTruncation" />
-                        <Border WidthRequest="32" HeightRequest="32" StrokeShape="RoundRectangle 16"
-                                BackgroundColor="#14FFFFFF" Padding="0" VerticalOptions="Center">
-                            <Image Source="icon_arrow_down_solid" WidthRequest="28" HeightRequest="28"
+                        <Border WidthRequest="28" HeightRequest="28" StrokeShape="RoundRectangle 14"
+                                BackgroundColor="Transparent" Padding="0" VerticalOptions="Center">
+                            <Image Source="icon_arrow_down_solid" WidthRequest="20" HeightRequest="20" Opacity="0.85"
                                    HorizontalOptions="Center" VerticalOptions="Center" />
-                            <Border.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnRangeMenuTapped" />
-                            </Border.GestureRecognizers>
                         </Border>
                     </HorizontalStackLayout>
                 </HorizontalStackLayout>
@@ -233,33 +232,6 @@
              two independent parts, so they live as two selectors in the single top bar instead and
              this row collapses to nothing. Left in place rather than removed so the row indices
              under it (the dropdown overlay and the poster sheet both span rows) stay put. -->
-
-        <!-- The dropdown hangs off the bar it belongs to, anchored to the START so it lines up with the word
-             in the bar rather than floating on the opposite side.
-
-             Two measured details are worth keeping. It has no left margin: with one, the poster grid
-             showed through in a vertical strip beside the panel, which read as a notch rather than as
-             a panel hanging off a bar. The 14dp that lines the rows up with the label moved into the
-             padding instead, where it costs nothing visually.
-
-             And it overlaps the bar by 3dp. Measured on the device, the bar ended at y=266 and the
-             panel began at y=269: a real 2px slit with the grid showing through, which is exactly
-             the pixel gap this is here to remove. Overlapping cannot leave a gap between two fills of
-             the same colour no matter what rounding the shape applies. -->
-        <Grid x:Name="StatusDropdownOverlay" Grid.Row="2" Grid.RowSpan="2" IsVisible="False"
-              InputTransparent="False">
-            <Grid BackgroundColor="Transparent">
-                <Grid.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnStatusDropdownDismissed" />
-                </Grid.GestureRecognizers>
-            </Grid>
-            <Border HorizontalOptions="Start" VerticalOptions="Start" WidthRequest="266"
-                    Margin="0,-3,0,0" Padding="0,6,0,6"
-                    StrokeThickness="0"
-                    BackgroundColor="{DynamicResource EmSheet}" StrokeShape="RoundRectangle 0">
-                <VerticalStackLayout x:Name="StatusDropdownList" Spacing="0" />
-            </Border>
-        </Grid>
 
         <controls:BottomNavBar x:Name="BottomNav" Grid.Row="4" />
 

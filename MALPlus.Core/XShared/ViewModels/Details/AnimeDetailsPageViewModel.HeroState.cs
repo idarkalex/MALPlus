@@ -110,6 +110,7 @@ namespace MALPlus.XShared.ViewModels.Details
                 RaisePropertyChanged(() => IsDecrementButtonEnabled);
                 RaisePropertyChanged(() => HeroProgressFraction);
                 RaisePropertyChanged(() => IsHeroProgressVisible);
+                RefreshEpisodesWatchedState();
             }
         }
 

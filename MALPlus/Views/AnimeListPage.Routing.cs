@@ -129,6 +129,18 @@ public partial class AnimeListPage
     }
 
     private string _lastShellRoute;
+
+    // The desktop sidebar derives its active sub-item from this page's VM
+    // (top type), which only becomes correct once the route above has been
+    // applied — refresh it now that it has, instead of relying on the
+    // Shell Navigated event that fired with the previous panel's values.
+    private void NotifySidebarSelectionRefresh()
+    {
+#if WINDOWS
+        try { (Shell.Current as AppShell)?.DesktopSidebar?.RefreshSelection(); }
+        catch { }
+#endif
+    }
 #if DEBUG
     private System.Diagnostics.Stopwatch _smokeSw;
     private readonly List<string> _smokeEvents = new();
@@ -268,7 +280,8 @@ Mode = null;
             }
             UpdateContextBars();
 
-            _ = InitAndObserveAsync(mode, status, openStatusMenu, routeSeason, routeYear);
+            _ = InitAndObserveAsync(mode, status, openStatusMenu, routeSeason, routeYear, !returningFromDetails);
+            NotifySidebarSelectionRefresh();
         }
         catch (Exception ex)
         {
@@ -325,7 +338,7 @@ Mode = null;
     }
 
     private async Task InitAndObserveAsync(int mode, int status, bool openStatusMenu,
-Season? routeSeason = null, int? routeYear = null)
+Season? routeSeason = null, int? routeYear = null, bool resetScroll = false)
     {
         try
         {
@@ -345,7 +358,7 @@ Season? routeSeason = null, int? routeYear = null)
             // panel reads again and opens at its first row. Left where the reader was, they would be
             // looking at row two hundred of a list that had just been replaced underneath them, and
             // that reads as a broken screen rather than as a setting having taken effect.
-            if (contentChanged)
+            if (contentChanged || resetScroll)
                 ScrollGridToFirstRow();
             // Init resets the season to the current one whenever the args do not carry it, so a
             // route that named a season has to be applied on top afterwards. Doing it here rather

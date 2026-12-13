@@ -1,10 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="maui_splash_color_midnight">#ff051522</color>
+    <color name="malplus_accent">#FF3B82F6</color>
+
+    <!-- App theme: MAUI's Material3 base plus our accent. Without colorAccent
+         the framework DatePickerDialog (start/finish date editing) renders its
+         OK/Cancel buttons in the dark default grey-blue on the dark dialog,
+         nearly invisible. -->
+    <style name="Theme.MalPlus" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/malplus_accent</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="android:colorAccent">@color/malplus_accent</item>
+        <item name="android:alertDialogStyle">@style/MalPlus.AlertDialog</item>
+    </style>
+
+    <!-- Framework dialogs (DatePickerDialog from MAUI's handler) resolve their
+         buttons through alertDialogStyle, not colorAccent alone: without this
+         the OK/Cancel text renders in the theme's dark primary text colour on
+         the dark dialog background and looks disabled. -->
+    <style name="MalPlus.AlertDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/malplus_accent</item>
+        <item name="android:textColorPrimary">@android:color/white</item>
+        <item name="android:buttonBarButtonStyle">@style/MalPlus.DialogButton</item>
+    </style>
+
+    <style name="MalPlus.DialogButton" parent="android:Widget.Material.Button">
+        <item name="android:textColor">@color/malplus_accent</item>
+    </style>
 
     <style name="Maui.SplashTheme.Midnight" parent="Maui.SplashTheme">
         <item name="android:windowBackground">@drawable/maui_splash_midnight</item>
         <item name="android:windowSplashScreenBackground">@color/maui_splash_color_midnight</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/maui_splash_image</item>
+        <!-- The activity theme the DatePickerDialog resolves against. -->
+        <item name="colorPrimary">@color/malplus_accent</item>
+        <item name="android:colorAccent">@color/malplus_accent</item>
+        <item name="android:alertDialogStyle">@style/MalPlus.AlertDialog</item>
     </style>
 </resources>

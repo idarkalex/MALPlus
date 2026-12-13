@@ -56,6 +56,9 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     private bool _isAppearing;
     private bool _initialized;
     private int _initializedId;
+    // Id a reroll is about to load: distinguishes the intentional new MalId
+    // from the stale route id Shell reapplies after a modal pops.
+    private int _pendingRandomId;
     private bool _initializedAnimeMode;
     private int _lastTabIndex = -1;
     private int _entryVersion;
@@ -132,6 +135,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
     private void AttachSubscriptions()
     {
         DetachSubscriptions();
+        MALPlus.Services.ThemeService.ThemeChanged += OnDetailsThemeChanged;
         if (BindingContext is AnimeDetailsPageViewModel vm)
         {
             _subscribedVm = vm;
@@ -149,6 +153,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
     private void DetachSubscriptions()
     {
+        MALPlus.Services.ThemeService.ThemeChanged -= OnDetailsThemeChanged;
         if (_subscribedVm == null)
             return;
         _subscribedVm.ShowMoreRequested -= OnShowMoreRequested;
@@ -161,6 +166,12 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         _subscribedVm.EDs.CollectionChanged -= OnAnyCollectionChanged;
         _subscribedVm.RequestVideoPlayback -= ShowVideoOverlay;
         _subscribedVm = null;
+    }
+
+    private void OnDetailsThemeChanged()
+    {
+        foreach (var range in EpisodeRanges)
+            range.NotifyThemeChanged();
     }
 
     private void EnsureInitialized()
@@ -182,6 +193,19 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
         var isManga = string.Equals(InitialIsManga, "true", StringComparison.OrdinalIgnoreCase);
         var handoff = MauiDetailsNavigationHandoff.Take(id, !isManga);
+        // Random mode: rerolling repurposes this instance for a new entry, but
+        // the route's original ?id= is still the page query. Shell reapplies
+        // it when a modal (the random filters sheet) pops, which used to
+        // bounce back to the first random anime and reload everything.
+        // A fresh navigation arrives on a new instance (_initialized false)
+        // or with a handoff, so the entry already loaded here wins.
+        if (IsRandomMode && handoff == null && _initialized && _initializedId > 0 && id != _initializedId && id != _pendingRandomId)
+        {
+            _malId = _initializedId.ToString();
+            id = _initializedId;
+            if (Vm != null)
+                Vm.LoadingGlobal = false;
+        }
         var args = handoff ?? new AnimeDetailsPageNavigationArgs(id, AnimeTitle, null, null, null)
         {
             SourceTabIndex = Math.Clamp(InitialTabIndex, 0, 7)
@@ -201,6 +225,8 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
 
         _initialized = true;
         _initializedId = args.Id;
+        if (_pendingRandomId == args.Id)
+            _pendingRandomId = 0;
         _initializedAnimeMode = args.AnimeMode;
         _entryVersion++;
         _episodesLoaded = _reviewsLoaded = _recommendationsLoaded = _relatedLoaded = _charactersLoaded = false;
@@ -261,6 +287,11 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         }
         if (e.PropertyName == nameof(AnimeDetailsPageViewModel.DetailsPivotSelectedIndex))
             ApplyTabActiveState();
+        if (string.IsNullOrEmpty(e.PropertyName) ||
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.HeroProgressFraction) ||
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.IsHeroProgressVisible) ||
+            e.PropertyName == nameof(AnimeDetailsPageViewModel.MyEpisodesBind))
+            UpdateHeroProgress();
         if (e.PropertyName == nameof(AnimeDetailsPageViewModel.OpEdVisible) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.Type) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.StaffTabTitle) ||
@@ -268,6 +299,26 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             ApplyTabStripVisibility();
 
         NotifyStateProperties();
+    }
+
+    private void OnHeroProgressHostSizeChanged(object sender, EventArgs e) => UpdateHeroProgress();
+
+    private void UpdateHeroProgress()
+    {
+        if (HeroProgressHost == null || HeroProgressFill == null)
+            return;
+        // The host shrink-wraps the fill (HorizontalOptions=Start), so its
+        // own Width is the *previous* wanted width after the first pass;
+        // the full hero width comes from the parent Grid.
+        var width = (HeroProgressHost.Parent as VisualElement)?.Width ?? 0;
+        if (width <= 0)
+            width = HeroProgressHost.Width;
+        if (width <= 0)
+            return;
+        var fraction = Math.Clamp(Vm?.HeroProgressFraction ?? 0, 0, 1);
+        var wanted = width * fraction;
+        if (Math.Abs(HeroProgressFill.WidthRequest - wanted) > 0.5)
+            HeroProgressFill.WidthRequest = wanted;
     }
 
     private void OnEpisodesChanged(object sender, NotifyCollectionChangedEventArgs e)
@@ -652,6 +703,15 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             ShowVideoOverlay(Vm.TrailerUrl);
     }
 
+    private static DateTime ParseEditableDate(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && value != "Not set" &&
+            DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed))
+            return parsed.Date;
+        return DateTime.Today;
+    }
+
     private void OnShowMoreRequested()
     {
         var vm = Vm;
@@ -677,8 +737,30 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             rows.Add(new OptionsSheetItem("Tags", "icon_tag", action: () =>
                 DetailsSheet.OpenPrompt("Tags", "Separate them with commas", vm.TagsText, "favorite, rewatching...", 200, false,
                     val => _ = vm.ChangeTagsAsync(val), null, keyboard: Keyboard.Text)));
+            rows.Add(new OptionsSheetItem(vm.AnimeMode ? "Start date" : "Start reading date", "icon_history", submenu: sheet =>
+            {
+                sheet.OpenDatePicker(vm.AnimeMode ? "Start date" : "Start reading date", "Pick a date",
+                    ParseEditableDate(vm.MyStartDate),
+                    picked => vm.StartDateTimeOffset = new DateTimeOffset(picked),
+                    onCancel: () => OnShowMoreRequested());
+                return true;
+            }, value: vm.MyStartDate));
+            rows.Add(new OptionsSheetItem(vm.AnimeMode ? "Finish date" : "Finish reading date", "icon_history", submenu: sheet =>
+            {
+                sheet.OpenDatePicker(vm.AnimeMode ? "Finish date" : "Finish reading date", "Pick a date",
+                    ParseEditableDate(vm.MyEndDate),
+                    picked => vm.EndDateTimeOffset = new DateTimeOffset(picked),
+                    onCancel: () => OnShowMoreRequested());
+                return true;
+            }, value: vm.MyEndDate));
         }
 
+        rows.Add(new OptionsSheetItem("Share", "icon_share", action: () =>
+        {
+            DetailsSheet.Dismiss();
+            OpenShareSheet();
+        }));
+        rows.Add(new OptionsSheetItem("Refresh", "icon_history", vm.RefreshCommand));
         rows.Add(new OptionsSheetItem("Open in browser", "icon_search", vm.OpenInMalCommand));
         if (onList)
             rows.Add(new OptionsSheetItem("Remove from my list", "icon_list", vm.RemoveAnimeCommand, destructive: true));
@@ -686,7 +768,12 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         DetailsSheet.Open("More", vm.Title, rows);
     }
 
-    private void OnShareButtonTapped(object sender, TappedEventArgs e)
+    private void OnShareButtonTapped(object sender, TappedEventArgs e) => OpenShareSheet();
+
+    // Shared by the old share button and the ⋯ menu's Share entry (Android's
+    // hero carries share inside its overflow menu, so desktop does too now
+    // that the strip button is gone).
+    private void OpenShareSheet()
     {
         var vm = Vm;
         if (vm == null || DetailsSheet == null)
@@ -895,6 +982,13 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             await EpisodeAnalyticsController.OpenForumAsync(ep);
         else if (ep.HasScore)
             if (Vm != null) await Analytics.OpenAsync(ep, Vm.Id);
+    }
+
+    private void OnEpisodeWatchedToggleTapped(object sender, TappedEventArgs e)
+    {
+        if (e.Parameter is not AnimeEpisode ep)
+            return;
+        Vm?.ToggleEpisodeWatched(ep);
     }
 
     private void OnReviewMoreClicked(object sender, EventArgs e)
@@ -1111,6 +1205,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             AnimeTitle = item.Title ?? string.Empty;
             InitialTabIndex = 0;
             _lastTabIndex = 0;
+            _pendingRandomId = item.Id;
             MalId = item.Id.ToString();
         }
         finally

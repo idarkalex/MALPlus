@@ -1,10 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using MALPlus.Controls;
 using MALPlus.Services;
+using MALPlus.XShared.Utils;
 using MALPlus.XShared.ViewModels;
 using Microsoft.Maui.ApplicationModel;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
+using Microsoft.Maui.Storage;
 
 namespace MALPlus.Views;
 
@@ -149,37 +154,44 @@ public partial class SettingsPage : ContentPage
 
             bool isGrid = vm.PosterListLayoutModeIndex == 0;
 
-            // 2. Score chip on posters
+            // 2. Score chip on posters (applies in grid and detailed list alike)
             if (ScoreChipValueLabel != null)
             {
-                if (!isGrid)
+                var idx = vm.PosterScoreDisplayIndex;
+                ScoreChipValueLabel.Text = idx switch
                 {
-                    ScoreChipValueLabel.Text = "Both";
-                }
-                else
-                {
-                    var idx = vm.PosterScoreDisplayIndex;
-                    ScoreChipValueLabel.Text = idx switch
-                    {
-                        0 => "Community score",
-                        1 => "Personal score",
-                        2 => "Hidden",
-                        3 => "Both",
-                        _ => "Community score"
-                    };
-                }
+                    0 => "Community score",
+                    1 => "Personal score",
+                    2 => "Hidden",
+                    3 => "Both",
+                    _ => "Community score"
+                };
+            }
+
+            if (PosterZoomValueLabel != null)
+            {
+                // Labels only: on Windows the 1.25 factor is the 100% default,
+                // so the same physical steps read 60/80/100/120 (Android: 75/100/125/150).
+                var zoom = MALPlus.XShared.Utils.Settings.PosterGridZoom;
+                var zoomPct = MALPlus.Controls.AnimePosterGrid.PosterZoomDisplayPercent(zoom);
+                PosterZoomValueLabel.Text =
+                    Math.Abs(zoom - MALPlus.Controls.AnimePosterGrid.DefaultPosterZoom) < 0.01
+                        ? $"{zoomPct}% (default)"
+                        : $"{zoomPct}%";
             }
 
             // Library list layout
             if (ListLayoutModeValueLabel != null)
             {
-                ListLayoutModeValueLabel.Text = vm.PosterListLayoutModeIndex == 1 ? "Detailed List" : "Grid";
+                ListLayoutModeValueLabel.Text = vm.PosterListLayoutModeOptions[
+                    Math.Clamp(vm.PosterListLayoutModeIndex, 0, vm.PosterListLayoutModeOptions.Length - 1)];
             }
 
             ApplyGridRestriction(GridColumnsRow, isGrid);
             ApplyGridRestriction(GridSpacingRow, isGrid);
             ApplyGridRestriction(TitleBelowRow, isGrid);
-            ApplyGridRestriction(ScoreChipRow, isGrid);
+            // Score chip is NOT grid-restricted: it applies in list modes too
+            // (the detailed-list cards bind the same settings-driven props).
             ApplyGridRestriction(QuickStepModeRow, isGrid);
 
             // Quick +/- buttons on posters
@@ -291,22 +303,10 @@ public partial class SettingsPage : ContentPage
             var vm = Vm;
             if (vm == null) return;
             var current = vm.AppThemeIndex;
-            var rows = Services.ThemeService.Palettes.Select((p, idx) =>
-                new OptionsSheetItem(
-                    p.Name,
-                    icon: null,
-                    description: p.Description,
-                    value: idx == current ? "✓" : null,
-                    swatchPrimary: p.Background,
-                    swatchSecondary: p.Accent)
-            ).ToList();
-            var picked = await OptionsSheetHost.PickAsync("Theme",
-                "Color palette and OLED black level", rows);
-            if (string.IsNullOrEmpty(picked)) return;
-            var newIndex = vm.AppThemeOptions.IndexOf(picked);
-            if (newIndex >= 0 && newIndex != current)
+            var newIndex = await Services.ThemeService.PickThemeAsync(current);
+            if (newIndex.HasValue && newIndex.Value != current)
             {
-                vm.AppThemeIndex = newIndex;
+                vm.AppThemeIndex = newIndex.Value;
                 UpdateSelectorLabels();
             }
         }
@@ -339,6 +339,38 @@ public partial class SettingsPage : ContentPage
         catch (Exception ex)
         {
             AppLog.Warn("Settings", "MALPLUS OnPickScoreChipClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickPosterZoomClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            // Same steps the desktop wheel / Ctrl+wheel zoom snaps to. The
+            // labels are relative to the platform default (Windows: 1.25 =
+            // 100%, so 60/80/100/120; Android: 1.0 = 100%).
+            var values = new[] { 0.75, 1.0, 1.25, 1.5 };
+            var options = values.Select(v =>
+                $"{MALPlus.Controls.AnimePosterGrid.PosterZoomDisplayPercent(v)}%" +
+                (Math.Abs(v - MALPlus.Controls.AnimePosterGrid.DefaultPosterZoom) < 0.01 ? " (default)" : "")
+            ).ToArray();
+            var current = MALPlus.XShared.Utils.Settings.PosterGridZoom;
+            var rows = options.Select((opt, idx) =>
+                new OptionsSheetItem(opt, null, value: Math.Abs(values[idx] - current) < 0.01 ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Poster zoom",
+                "Poster size in library grids. On desktop you can also use Ctrl + mouse wheel or Ctrl + / - over a list", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = Array.IndexOf(options, picked);
+            if (newIndex >= 0)
+            {
+                MALPlus.XShared.Utils.Settings.PosterGridZoom = values[newIndex];
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Settings", "MALPLUS OnPickPosterZoomClicked failed: " + ex.Message);
         }
     }
 
@@ -845,6 +877,63 @@ public partial class SettingsPage : ContentPage
         }
     }
 
+    private async void OnExportBackupClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var json = AppBackupService.ExportToJson();
+            var path = Path.Combine(FileSystem.CacheDirectory, $"malplus_backup_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+            await File.WriteAllTextAsync(path, json);
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = "MAL+ backup",
+                File = new ShareFile(path)
+            });
+        }
+        catch (Exception ex)
+        {
+            await OptionsSheetHost.ConfirmAsync("Backup", $"Error: {ex.Message}", "OK");
+        }
+    }
+
+    private async void OnImportBackupClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var ok = await OptionsSheetHost.ConfirmAsync("Import backup",
+                "This replaces your current settings and marked episodes with the ones in the file. Sign-in is kept as it is. Continue?",
+                "Import", destructive: true, cancelLabel: "Cancel");
+            if (!ok)
+                return;
+
+            var result = await FilePicker.Default.PickAsync(new PickOptions
+            {
+                PickerTitle = "Select MAL+ backup",
+                FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                {
+                    { DevicePlatform.Android, new[] { "application/json", "text/plain" } },
+                    { DevicePlatform.WinUI, new[] { "*.json" } },
+                    { DevicePlatform.iOS, new[] { "public.json" } },
+                })
+            });
+            if (result == null)
+                return;
+
+            using var stream = await result.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+
+            if (AppBackupService.TryImportFromJson(json, out var error, out var applied))
+                await OptionsSheetHost.ConfirmAsync("Backup", $"Backup imported ({applied} settings). Restart the app to apply everything.", "OK");
+            else
+                await OptionsSheetHost.ConfirmAsync("Backup", error ?? "Could not import that file.", "OK");
+        }
+        catch (Exception ex)
+        {
+            await OptionsSheetHost.ConfirmAsync("Backup", $"Error: {ex.Message}", "OK");
+        }
+    }
+
     private async void OnClearLogsClicked(object sender, EventArgs e)
     {
         try
@@ -874,6 +963,8 @@ public partial class SettingsPage : ContentPage
         await AppUpdateService.ShowCurrentChangelogAsync();
     }
 
+    // About & Support lives in More on mobile; on Windows (no More page) the
+    // same section is shown in this hub instead, so these handlers exist here too.
     private async void OnGitHubStarClicked(object sender, EventArgs e)
     {
         await MALPlus.Services.GitHubStarService.OpenGitHubForStarAsync();
@@ -886,7 +977,16 @@ public partial class SettingsPage : ContentPage
 
     private async void OnSendFeedbackClicked(object sender, EventArgs e)
     {
-        await MALPlus.Services.GitHubStarService.SendFeedbackEmailAsync();
+        await MALPlus.Services.GitHubStarService.SendFeedbackAsync();
+    }
+
+    private async void OnDonateClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            await Launcher.OpenAsync(new Uri("https://ko-fi.com/idarkalex"));
+        }
+        catch { }
     }
 
     #region Category Navigation (Option 1 Subcategories)

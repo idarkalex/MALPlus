@@ -221,7 +221,20 @@ public class MauiPasswordVault : IPasswordVault
             if (Cache.TryGetValue(domain, out var cached))
                 return cached;
             if (FailedDomains.Contains(domain))
+            {
+                // A read that failed before the fallback mirror existed (or
+                // before legacy-data migration landed it) must not poison
+                // this domain for the rest of the process: re-check the
+                // mirror file once before giving up.
+                var retry = TryReadFallbackFile(domain);
+                if (retry != null)
+                {
+                    FailedDomains.Remove(domain);
+                    Cache[domain] = retry;
+                    return retry;
+                }
                 throw new Exception("Credential not found.");
+            }
         }
 
         // The encrypted mirror is a plain file in the app sandbox and answers in microseconds,

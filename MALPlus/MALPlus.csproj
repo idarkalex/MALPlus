@@ -11,14 +11,19 @@
     <Nullable>disable</Nullable>
     <ApplicationTitle>MAL+</ApplicationTitle>
     <ApplicationId>com.idarkalex.malplus</ApplicationId>
-    <ApplicationDisplayVersion>0.8.3</ApplicationDisplayVersion>
-    <ApplicationVersion>218</ApplicationVersion>
+    <ApplicationDisplayVersion>0.9.0</ApplicationDisplayVersion>
+    <ApplicationVersion>219</ApplicationVersion>
 
     <!-- MAUI servicing release (SR1). -->
     <MauiVersion>11.0.10</MauiVersion>
 
     <!-- Android platform properties -->
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+    <!-- The android37.0 workload defaults targetSdk to 37, which makes
+         Android 16 show its "not compatible with the latest Android
+         version" launch dialog. Target 36 (current stable) instead:
+         no dialog on Android 16, still runs on newer releases. -->
+    <ApplicationTargetSdkVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">36</ApplicationTargetSdkVersion>
     <RuntimeIdentifier Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>
     <AndroidPackageFormats Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">apk</AndroidPackageFormats>
     <AndroidIncludeDebugSymbols Condition="'$(Configuration)' == 'Release' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">false</AndroidIncludeDebugSymbols>
@@ -41,6 +46,15 @@
     <!-- Remaining suppressions: CA1416/CA1422 (platform APIs called behind #if guards in shared code) and CS8632 (? annotations used as documentation with Nullable disabled by design). -->
     <NoWarn>$(NoWarn);CA1416;CA1422;CS8632</NoWarn>
   </PropertyGroup>
+
+  <!-- MSIX test publishes drop whole package folders under AppPackages\
+       (~200 MB each). They are build outputs, not app content: without this
+       exclusion PublishSingleFile bundles every accumulated test package
+       (once produced a 1.7 GB single-file exe). -->
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <None Remove="AppPackages\**\*" />
+    <Content Remove="AppPackages\**\*" />
+  </ItemGroup>
 
   <ItemGroup>
     <MauiFont Include="Resources\Fonts\*" />
@@ -69,5 +83,37 @@
     </ItemGroup>
     <Copy SourceFiles="@(_AllImageFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_AllImageFiles)" DestinationFolder="$(TargetDir)Assets\" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- WindowsAppSDK ships AI components (ONNX Runtime, DirectML and the
+       SemanticIndex compatibility shim, ~42MB) that this app never calls:
+       drop their native binaries from build and publish output so the
+       unpackaged distribution stays lean. The app must not gain any
+       Windows.AI / ML / SemanticIndex usage without removing this. -->
+  <Target Name="RemoveWindowsAppSdkAiBinaries" AfterTargets="Build" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <ItemGroup>
+      <_WindowsAiFiles Include="$(TargetDir)onnxruntime.dll" />
+      <_WindowsAiFiles Include="$(TargetDir)DirectML.dll" />
+      <_WindowsAiFiles Include="$(TargetDir)Microsoft.Asg.SemanticIndex.AiFabric.Compatibility.dll" />
+    </ItemGroup>
+    <Delete Files="@(_WindowsAiFiles)" />
+  </Target>
+
+  <Target Name="RemoveWindowsAppSdkAiBinariesFromPublish" AfterTargets="Publish" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' AND '$(PublishDir)' != ''">
+    <ItemGroup>
+      <_WindowsAiPublishFiles Include="$(PublishDir)onnxruntime.dll" />
+      <_WindowsAiPublishFiles Include="$(PublishDir)DirectML.dll" />
+      <_WindowsAiPublishFiles Include="$(PublishDir)Microsoft.Asg.SemanticIndex.AiFabric.Compatibility.dll" />
+    </ItemGroup>
+    <Delete Files="@(_WindowsAiPublishFiles)" />
+  </Target>
+
+  <!-- Package PDBs (Skia/WinUI natives alone are ~222MB) are copied into the
+       publish folder by default; they are useless in a shipped build. -->
+  <Target Name="RemovePdbFilesFromPublish" AfterTargets="Publish" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' AND '$(PublishDir)' != ''">
+    <ItemGroup>
+      <_PublishPdbFiles Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_PublishPdbFiles)" />
   </Target>
 </Project>

@@ -327,7 +327,23 @@ public class MauiMainViewModel : MainViewModelBase
                     }
                     else
                     {
-                        await Shell.Current.GoToAsync(final);
+                        // Desktop shell: navigate with an absolute route so
+                        // moving between pushed sibling pages (clubs ->
+                        // forums) replaces the stack in ONE Shell transition
+                        // instead of popping to the section root first
+                        // (which flashed the anime list between peer pages).
+                        // Android keeps relative pushes from MainTabsPage.
+                        var target = final;
+                        if (!target.StartsWith("/", StringComparison.Ordinal) &&
+                            Shell.Current.CurrentPage is not Views.MainTabsPage)
+                        {
+                            var loc = Shell.Current.CurrentState?.Location?.OriginalString;
+                            var segments = loc?.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                            if (segments != null && segments.Length > 0)
+                                target = $"//{segments[0]}/{final}";
+                        }
+
+                        await Shell.Current.GoToAsync(target);
                         if (Shell.Current.CurrentPage is Views.AnimeListPage listPage)
                             listPage.ApplyRouteFromShell(final);
                         else

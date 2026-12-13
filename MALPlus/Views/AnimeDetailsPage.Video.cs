@@ -119,6 +119,7 @@ public partial class AnimeDetailsPage
             AnimeTitle = item.Title ?? string.Empty;
             InitialTabIndex = 0;
             _lastTabIndex = 0;
+            _pendingRandomId = item.Id;
             MalId = item.Id.ToString();
         }
         catch (Exception ex)

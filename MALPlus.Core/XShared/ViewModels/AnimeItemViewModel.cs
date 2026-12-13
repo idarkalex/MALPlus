@@ -189,6 +189,7 @@ namespace MALPlus.XShared.ViewModels
                  // its own right. Notifying only the source is what leaves a recycled card showing
                  // the tag icon of whatever entry used to occupy it.
                  RaisePropertyChanged(() => HasTags);
+                 RaisePropertyChanged(() => HasTagsOrNote);
              }
          }
 
@@ -203,6 +204,7 @@ namespace MALPlus.XShared.ViewModels
                  ParentAbstraction.Comment = value;
                  RaisePropertyChanged(() => Comment);
                  RaisePropertyChanged(() => HasNote);
+                 RaisePropertyChanged(() => HasTagsOrNote);
              }
          }
 
@@ -211,6 +213,9 @@ namespace MALPlus.XShared.ViewModels
 
         /// <summary>True when the entry carries a note. Bound by the poster card.</summary>
         public bool HasNote => !string.IsNullOrWhiteSpace(Comment);
+
+        /// <summary>True when the entry carries either tags or a note. Bound by the detailed list card.</summary>
+        public bool HasTagsOrNote => HasTags || HasNote;
 
         /// <summary>True when tag/note indicators should be shown (only for authenticated anime library items).</summary>
         public bool ShowEntryIndicators => ParentAbstraction?.RepresentsAnime == true && Auth;
@@ -515,8 +520,13 @@ namespace MALPlus.XShared.ViewModels
         public string MyScoreBindShort
             => MyScore == 0 ? "N/A" : $"{MyScore}/{(Settings.SelectedApiType == ApiType.Mal ? "10" : "5")}";
 
-        public bool HasMyScore => MyScore > 0;
-        public bool HasGlobalScore => GlobalScore > 0;
+        // Detailed-list score chip follows PosterScoreDisplay like the grid
+        // tag does (0=Community, 1=Personal, 2=Hidden, 3=Both), so the mode
+        // is choosable in both layouts instead of being forced to "both".
+        public bool HasMyScore => MyScore > 0 &&
+                                  (Settings.PosterScoreDisplay == 1 || Settings.PosterScoreDisplay == 3);
+        public bool HasGlobalScore => GlobalScore > 0 &&
+                                      (Settings.PosterScoreDisplay == 0 || Settings.PosterScoreDisplay == 3);
         public bool HasBothScores => HasGlobalScore && HasMyScore;
         public bool HasAnyScore => HasGlobalScore || HasMyScore;
 

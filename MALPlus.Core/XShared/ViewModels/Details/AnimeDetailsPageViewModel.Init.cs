@@ -58,7 +58,7 @@ namespace MALPlus.XShared.ViewModels.Details
             var sameEntry = Id > 0 && Id == param.Id && AnimeMode == param.AnimeMode;
             if (!sameEntry)
             {
-                _loadedDetails = _loadedEpisodes = _loadedReviews = _loadedRecomm = _loadedRelated = _loadedVideos = _loadedCharacters = false;
+                _loadedDetails = _loadedEpisodes = _loadedReviews = _loadedRecomm = _loadedRelated = _loadedVideos = _loadedCharacters = _loadedFullCharacters = _loadedFullStaff = false;
                 DetailsAvailable = false;
                 DetailedDataVisibility = false;
                 NoRecommDataNoticeVisibility = false;
@@ -144,6 +144,7 @@ RaisePropertyChanged(() => GeneralSeason);
             RaisePropertyChanged(() => HasTrailer);
             RaisePropertyChanged(() => TrailerUrl);
             RaisePropertyChanged(() => DetailImage);
+            RaisePropertyChanged(() => DetailBannerImage);
             }
             var t1Reset = t0.ElapsedMilliseconds;
 
@@ -171,6 +172,7 @@ RaisePropertyChanged(() => GeneralSeason);
             {
                 _imgUrl = MalImageUrl.Normalize(heroVm.ImgUrl);
                 DetailImage = _imgUrl;
+                DetailBannerImage = _imgUrl;
                 RaisePropertyChanged(() => DetailImage);
                 RaisePropertyChanged(() => Title);
             }
@@ -183,6 +185,7 @@ RaisePropertyChanged(() => GeneralSeason);
             RaisePropertyChanged(() => TimeTillNextAir);
             AnimeMode = param.AnimeMode;
             Id = param.Id;
+            ResolveDetailBannerAsync();
             Title = param.Title;
             if (Settings.SelectedApiType == ApiType.Mal)
                 MalId = Id;

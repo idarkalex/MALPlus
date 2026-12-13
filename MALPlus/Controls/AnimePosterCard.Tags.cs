@@ -249,7 +249,7 @@ public partial class AnimePosterCard
         if (IndicatorsLayout == null)
             return;
 
-        double side = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
+        double side = 6 * _currentScale;
         double bottom;
         if (QuickStepLayout != null && QuickStepLayout.IsVisible)
         {
@@ -257,13 +257,13 @@ public partial class AnimePosterCard
                 QuickPlusButton != null && QuickPlusButton.IsVisible ? QuickPlusButton.HeightRequest : 0,
                 QuickMinusButton != null && QuickMinusButton.IsVisible ? QuickMinusButton.HeightRequest : 0);
             if (quickH <= 0)
-                quickH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
-            double baseH = ShowBelowTitle ? quickH : Math.Max(quickH, TitleLabel?.HeightRequest ?? 32);
+                quickH = 32 * _currentScale;
+            double baseH = ShowBelowTitle ? quickH : Math.Max(quickH, TitleLabel?.HeightRequest ?? 32 * _currentScale);
             bottom = baseH + side;
         }
         else if (!ShowBelowTitle)
         {
-            double titleH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 38 : 32);
+            double titleH = TitleLabel?.HeightRequest > 0 ? TitleLabel.HeightRequest : 32 * _currentScale;
             bottom = titleH + side;
         }
         else
@@ -319,12 +319,12 @@ public partial class AnimePosterCard
     {
         if (LeftChipsLayout == null)
             return;
-        double side = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
-        bool pushDown = _currentScaleMode <= 1 &&
+        double side = 6 * _currentScale;
+        bool pushDown = _currentScale < 1.15 &&
                         HasBadge &&
                         HasBothScoreTags &&
                         string.IsNullOrWhiteSpace(TypeTag);
-        double top = pushDown ? side + (_currentScaleMode == 0 ? 18 : 22) : side;
+        double top = pushDown ? side + 22 * _currentScale : side;
         var nextMargin = new Thickness(side, top, 0, 0);
         if (LeftChipsLayout.Margin != nextMargin)
             LeftChipsLayout.Margin = nextMargin;
@@ -342,18 +342,18 @@ public partial class AnimePosterCard
 
         if (DiscoverBottomBadgesLayout != null)
         {
-            double side = _currentScaleMode == 0 ? 4 : (_currentScaleMode == 2 ? 8 : 6);
+            double side = 6 * _currentScale;
             bool titleBelow = ShowBelowTitle;
             double bottomOffset;
             if (titleBelow)
             {
                 bool hasTwoQuickBtns = QuickStepEnabled && Settings.PosterQuickStepMode >= 2;
-                double quickH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 36 : 32);
+                double quickH = 32 * _currentScale;
                 bottomOffset = hasTwoQuickBtns ? quickH + side : side;
             }
             else
             {
-                double titleH = _currentScaleMode == 0 ? 26 : (_currentScaleMode == 2 ? 38 : 32);
+                double titleH = TitleLabel?.HeightRequest > 0 ? TitleLabel.HeightRequest : 32 * _currentScale;
                 bottomOffset = titleH + side;
             }
 
@@ -395,11 +395,16 @@ public partial class AnimePosterCard
     /// </summary>
     public static double GetTitleFooterHeight(double cardWidth)
     {
-        if (cardWidth > 0 && cardWidth < 110d)
-            return 32d;
-        if (cardWidth >= 155d)
-            return 44d;
-        return 38d;
+        // Continuous with the card's chip scale: the reserve must cover the
+        // below-title label at the same scale (34dp label + 6dp margins
+        // = 40dp at the classic 135dp cell). The old three tiers reserved
+        // too little height once zoomed in, clipping the under-poster title
+        // into the next row, and too little at small cells, truncating it
+        // to one line.
+        if (cardWidth <= 0)
+            return 40d;
+        var s = Math.Clamp(cardWidth / 135d, 0.7, 2.4);
+        return Math.Clamp(40d * s, 32d, 96d);
     }
 
     public static readonly BindableProperty CornerRadiusProperty =

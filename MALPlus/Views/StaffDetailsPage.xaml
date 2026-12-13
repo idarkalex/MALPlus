@@ -210,13 +210,18 @@
                 </ScrollView>
 
                 <!-- VOICE ROLES TAB -->
-                <Grid x:Name="VoiceRolesTab" IsVisible="False" RowDefinitions="Auto,*">
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="2,2,2,10">
+                <Grid x:Name="VoiceRolesTab" IsVisible="False" RowDefinitions="Auto,Auto,*">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="2,2,2,8">
                         <Label Text="VOICE ACTING ROLES" Style="{StaticResource SectionLabelStyle}" Margin="0" VerticalOptions="Center" />
-                        <Label Grid.Column="1" Text="{Binding Data.ShowCharacterPairs.Count}" FontFamily="InterSemiBold"
+                        <Label x:Name="VoiceRolesCountLabel" Grid.Column="1" Text="{Binding Data.ShowCharacterPairs.Count}" FontFamily="InterSemiBold"
                                    FontSize="11" TextColor="{DynamicResource TabChipInactiveText}" />
                     </Grid>
-                    <CollectionView Grid.Row="1" x:Name="VoiceRolesList"
+                    <HorizontalStackLayout Grid.Row="1" Spacing="8" Margin="0,0,0,10">
+                        <Button x:Name="VoiceRoleAllBtn" Text="All" Style="{StaticResource TabChipActiveButtonStyle}" Clicked="OnVoiceRoleFilterClicked" CommandParameter="All" />
+                        <Button x:Name="VoiceRoleMainBtn" Text="Main" Style="{StaticResource TabChipButtonStyle}" Clicked="OnVoiceRoleFilterClicked" CommandParameter="Main" />
+                        <Button x:Name="VoiceRoleSupportingBtn" Text="Supporting" Style="{StaticResource TabChipButtonStyle}" Clicked="OnVoiceRoleFilterClicked" CommandParameter="Supporting" />
+                    </HorizontalStackLayout>
+                    <CollectionView Grid.Row="2" x:Name="VoiceRolesList"
                                     ItemsSource="{Binding Data.ShowCharacterPairs}"
                                     ItemTemplate="{StaticResource StaffVoiceRoleTemplate}"
                                     ItemSizingStrategy="MeasureFirstItem">

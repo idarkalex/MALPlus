@@ -38,7 +38,8 @@ param(
     [switch]$SkipBuild,
     [switch]$SkipInstall,
     [switch]$NoLaunch,
-    [switch]$FastDeploy
+    [switch]$FastDeploy,
+    [switch]$NoRestore
 )
 
 # adb writes informational text to stderr (e.g. `monkey` echoes its parsed args),
@@ -249,6 +250,7 @@ $buildArguments = @(
     # Release/CI is where warnings are meant to be read; flooding the dev loop only hides real errors.
     "-clp:ErrorsOnly"
 )
+if ($NoRestore) { $buildArguments += "--no-restore" }
 
 $releaseKeystore = $null
 $keystoreCandidates = @(

@@ -81,12 +81,13 @@ namespace MALPlus.XShared.Utils
 
         public static int AppTheme
         {
-            get => (int)(ApplicationDataService[nameof(AppTheme)] ?? (DarkThemeAmoled ? (DarkThemeAmoledRealDark ? 2 : 1) : 0));
+            get => (int)(ApplicationDataService[nameof(AppTheme)] ?? (DarkThemeAmoled ? 1 : 0));
             set
             {
                 ApplicationDataService[nameof(AppTheme)] = value;
-                DarkThemeAmoled = value == 1 || value == 2 || value == 3;
-                DarkThemeAmoledRealDark = value == 2;
+                var isAmoled = value >= 0 && (value % 2 == 1);
+                DarkThemeAmoled = isAmoled;
+                DarkThemeAmoledRealDark = isAmoled;
             }
         }
 

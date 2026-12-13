@@ -74,7 +74,10 @@ public partial class ForumsIndexPage : ContentPage, ITabSwipeHost
             return;
         host.Children.Remove(child);
         var refresh = new RefreshView { Content = child };
-        refresh.SetBinding(RefreshView.IsRefreshingProperty, new Binding(nameof(ForumIndexViewModel.LoadingSideContentVisibility)) { FallbackValue = false });
+        // OneWay on purpose: the default TwoWay binding let the pull gesture
+        // write true into the VM flag before Refreshing fired, which could
+        // strand the spinner forever (same bug fixed on the board page).
+        refresh.SetBinding(RefreshView.IsRefreshingProperty, new Binding(nameof(ForumIndexViewModel.LoadingSideContentVisibility), BindingMode.OneWay) { FallbackValue = false });
         refresh.Refreshing += OnRefreshing;
         host.Children.Add(refresh);
     }

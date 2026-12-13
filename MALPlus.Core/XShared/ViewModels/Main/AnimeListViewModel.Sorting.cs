@@ -54,10 +54,12 @@ namespace MALPlus.XShared.ViewModels.Main
                 var saved = WorkMode == AnimeListWorkModes.Manga ? Settings.MangaSortOrder : Settings.AnimeSortOrder;
                 if (WorkMode == AnimeListWorkModes.SeasonalAnime)
                     option = SortOptions.SortScore;
-                else if (WorkMode == AnimeListWorkModes.TopManga || WorkMode == AnimeListWorkModes.MangaAdapted)
+                else if (WorkMode == AnimeListWorkModes.TopAnime || WorkMode == AnimeListWorkModes.TopManga || WorkMode == AnimeListWorkModes.MangaAdapted)
                 {
-                    option = SortOptions.SortNothing;
-                    _sortDescending = false;
+                    // Tops are ranked by score: highest community score first
+                    // (the AutoDescending block below also forces descending).
+                    option = SortOptions.SortGlobalScore;
+                    _sortDescending = true;
                 }
                 else
                     option = saved;
@@ -212,7 +214,10 @@ namespace MALPlus.XShared.ViewModels.Main
                                .ThenBy(item => item.Title ?? string.Empty);
                     break;
                 case SortOptions.SortWatched:
-                    if (workMode == AnimeListWorkModes.SeasonalAnime || workMode == AnimeListWorkModes.AnimeByStudio || workMode == AnimeListWorkModes.AnimeByGenre)
+                    // The Top panels label this sort "Index": it must order by
+                    // the ranking index, not by episodes/title (which read as
+                    // alphabetical with the rank chips jumping all over).
+                    if (workMode == AnimeListWorkModes.SeasonalAnime || workMode == AnimeListWorkModes.AnimeByStudio || workMode == AnimeListWorkModes.AnimeByGenre || workMode == AnimeListWorkModes.TopAnime || workMode == AnimeListWorkModes.TopManga || workMode == AnimeListWorkModes.MangaAdapted)
                         items = items.OrderBy(item => item.Index);
                     else
                         items = sortDescending

@@ -237,7 +237,7 @@ namespace MALPlus.XShared.ViewModels.Forums
         }
 
         public bool CanReply => CurrentTopicData != null && !CurrentTopicData.IsLocked;
-        public string ReplyButtonText => CurrentTopicData?.IsLocked == true ? "Locked 🔒" : "Reply";
+        public string ReplyButtonText => CurrentTopicData?.IsLocked == true ? "Locked" : "Reply";
 
         public string PageHtml
         {

@@ -183,9 +183,11 @@ namespace MALPlus.XShared.ViewModels
         public string TypeTag => !Settings.ShowFormatTag ? "" : FormatTypeLabel(poster: true);
 
         /// <summary>
-        ///     Format label for Detailed List rows regardless of Grid chip visibility settings.
+        ///     Format label for Detailed List rows. Follows the same visibility
+        ///     setting as the grid's format chip, so toggling it in Visual Setup
+        ///     (or Settings) affects both layouts identically.
         /// </summary>
-        public string DetailedFormatTag => FormatTypeLabel();
+        public string DetailedFormatTag => !Settings.ShowFormatTag ? "" : FormatTypeLabel();
 
         private string FormatTypeLabel(bool poster = false)
         {
@@ -225,9 +227,11 @@ namespace MALPlus.XShared.ViewModels
         public string BottomAirTag => BuildAirTag(Settings.ShowAiredEpisodes, Settings.ShowAiringCountdown);
 
         /// <summary>
-        ///     Broadcast badge for Detailed List rows regardless of Grid chip visibility settings.
+        ///     Broadcast badge for Detailed List rows. Follows the same aired /
+        ///     countdown visibility settings as the grid's bottom air tag, so
+        ///     the Visual Setup toggles activate it in both layouts.
         /// </summary>
-        public string DetailedAirTag => BuildAirTag(true, true);
+        public string DetailedAirTag => BuildAirTag(Settings.ShowAiredEpisodes, Settings.ShowAiringCountdown);
 
         private string BuildAirTag(bool showEps, bool showCountdown)
         {
@@ -323,11 +327,16 @@ namespace MALPlus.XShared.ViewModels
                 RaisePropertyChanged(nameof(Title));
             }
             RaisePropertyChanged(nameof(TypeTag));
+            RaisePropertyChanged(nameof(DetailedFormatTag));
             RaisePropertyChanged(nameof(BottomAirTag));
             RaisePropertyChanged(nameof(DetailedAirTag));
             RaisePropertyChanged(nameof(Type));
             RaisePropertyChanged(nameof(CardScore));
             RaisePropertyChanged(nameof(GlobalScoreBind));
+            RaisePropertyChanged(nameof(HasGlobalScore));
+            RaisePropertyChanged(nameof(HasMyScore));
+            RaisePropertyChanged(nameof(HasBothScores));
+            RaisePropertyChanged(nameof(HasAnyScore));
             RaisePropertyChanged(nameof(SeasonTag));
             RaisePropertyChanged(nameof(LibraryBadgeAccent));
             RaisePropertyChanged(nameof(LibraryBadgeAccentColor));
@@ -335,6 +344,7 @@ namespace MALPlus.XShared.ViewModels
             RaisePropertyChanged(nameof(AirDayTillBind));
             RaisePropertyChanged(nameof(HasTags));
             RaisePropertyChanged(nameof(HasNote));
+            RaisePropertyChanged(nameof(HasTagsOrNote));
             RaisePropertyChanged(nameof(ShowEntryIndicators));
         }
 

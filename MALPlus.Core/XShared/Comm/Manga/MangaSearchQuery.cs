@@ -12,10 +12,33 @@ namespace MALPlus.XShared.Comm.Manga
     public class MangaSearchQuery : Query
     {
         private readonly string _query;
+        private readonly bool? _adapted;
+        private readonly bool? _unknownChapters;
+        private readonly bool? _unknownVolumes;
 
-        public MangaSearchQuery(string query)
+        public MangaSearchQuery(string query, bool? adapted = null, bool? unknownChapters = null, bool? unknownVolumes = null)
         {
             _query = query;
+            _adapted = adapted;
+            _unknownChapters = unknownChapters;
+            _unknownVolumes = unknownVolumes;
+        }
+
+        public static string BuildTenraiEndpoint(string query, bool? adapted = null, bool? unknownChapters = null, bool? unknownVolumes = null)
+        {
+            var parts = new List<string>
+            {
+                $"q={Uri.EscapeDataString(Utilities.CleanAnimeTitle(query))}",
+                "order_by=popularity",
+                "sort=asc"
+            };
+            if (adapted.HasValue)
+                parts.Add($"adapted={(adapted.Value ? "true" : "false")}");
+            if (unknownChapters.HasValue)
+                parts.Add($"unknown_chapters={(unknownChapters.Value ? "true" : "false")}");
+            if (unknownVolumes.HasValue)
+                parts.Add($"unknown_volumes={(unknownVolumes.Value ? "true" : "false")}");
+            return "manga?" + string.Join("&", parts);
         }
 
         public async Task<List<AnimeGeneralDetailsData>> GetSearchResults()
@@ -24,7 +47,8 @@ namespace MALPlus.XShared.Comm.Manga
 
             try
             {
-                var (items, _) = await TenraiClient.GetPaginatedAsync(ContentFilter.Query($"manga?q={Uri.EscapeDataString(Utilities.CleanAnimeTitle(_query))}&order_by=popularity&sort=asc"));
+                var endpoint = BuildTenraiEndpoint(_query, _adapted, _unknownChapters, _unknownVolumes);
+                var (items, _) = await TenraiClient.GetPaginatedAsync(ContentFilter.Query(endpoint));
 
                 foreach (var result in items)
                 {

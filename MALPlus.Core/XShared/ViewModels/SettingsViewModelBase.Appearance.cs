@@ -130,16 +130,21 @@ namespace MALPlus.XShared.ViewModels
         public List<string> AppThemeOptions { get; } = new()
         {
             "Midnight Blue",
-            "Dark AMOLED",
-            "Real Dark AMOLED",
-            "AMOLED Crimson",
+            "Midnight AMOLED",
             "Crimson Night",
+            "Crimson AMOLED",
             "Emerald Forest",
+            "Emerald AMOLED",
             "Violet Dusk",
+            "Violet AMOLED",
             "Sakura Night",
+            "Sakura AMOLED",
             "Amber Obsidian",
+            "Amber AMOLED",
             "Cyber Cyan",
-            "Nordic Slate"
+            "Cyan AMOLED",
+            "Nordic Slate",
+            "Slate AMOLED"
         };
 
         public int AppThemeIndex

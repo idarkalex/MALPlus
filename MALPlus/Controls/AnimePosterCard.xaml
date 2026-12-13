@@ -104,21 +104,22 @@
                 </HorizontalStackLayout>
             </Border>
 
-            <!-- 2. Airing / Rank badges (hidden when moved to bottom-left) -->
+            <!-- 2. Rank / Airing badges (hidden when moved to bottom-left).
+                 Rank goes first: in Top panels it leads, ahead of the release chip. -->
             <HorizontalStackLayout x:Name="BottomBadgesLayout"
                                    HorizontalOptions="End" Spacing="4"
                                    IsVisible="False">
-                <Border x:Name="BottomAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                        BackgroundColor="#E11D48" Stroke="Transparent"
-                        IsVisible="{Binding HasBottomAirTag}">
-                    <Label x:Name="BottomAirLabel" Text="{Binding EffectiveBottomAirText}"
-                           FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-                </Border>
-
                 <Border x:Name="RankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
                         BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
                         IsVisible="{Binding HasRank}">
                     <Label x:Name="RankLabel" Text="{Binding RankTag}"
+                           FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                </Border>
+
+                <Border x:Name="BottomAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
+                        BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
+                        IsVisible="{Binding HasBottomAirTag}">
+                    <Label x:Name="BottomAirLabel" Text="{Binding EffectiveBottomAirText}"
                            FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
                 </Border>
             </HorizontalStackLayout>
@@ -177,23 +178,23 @@
             </Border>
         </HorizontalStackLayout>
 
-        <!-- Bottom-right Airing / Rank badges used on Discover (when QuickStepEnabled=False) -->
+        <!-- Bottom-left Rank / Airing badges (rank leads, ahead of the release chip) -->
         <HorizontalStackLayout x:Name="DiscoverBottomBadgesLayout"
                                HorizontalOptions="End" VerticalOptions="End"
                                Margin="0,0,6,32" Spacing="4"
                                IsVisible="False"
                                InputTransparent="True">
-            <Border x:Name="DiscoverAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
-                    BackgroundColor="#E11D48" Stroke="Transparent"
-                    IsVisible="{Binding HasBottomAirTag}">
-                <Label x:Name="DiscoverAirLabel" Text="{Binding EffectiveBottomAirText}"
-                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
-            </Border>
-
             <Border x:Name="DiscoverRankBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
                     BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
                     IsVisible="{Binding HasRank}">
                 <Label x:Name="DiscoverRankLabel" Text="{Binding RankTag}"
+                       FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+            </Border>
+
+            <Border x:Name="DiscoverAirBorder" Padding="6,2" StrokeShape="RoundRectangle 6"
+                    BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
+                    IsVisible="{Binding HasBottomAirTag}">
+                <Label x:Name="DiscoverAirLabel" Text="{Binding EffectiveBottomAirText}"
                        FontFamily="InterBold" FontSize="9" TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
             </Border>
         </HorizontalStackLayout>

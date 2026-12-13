@@ -97,6 +97,7 @@ namespace MALPlus.XShared.ViewModels.Details
             RaisePropertyChanged(() => IsDecrementButtonEnabled);
             RaisePropertyChanged(() => IsRewatching);
             RaisePropertyChanged(() => IsRewatchingButtonVisibility);
+            RefreshEpisodesWatchedState();
         }
 
 

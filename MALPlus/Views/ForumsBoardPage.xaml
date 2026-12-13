@@ -17,7 +17,7 @@
         <!-- Loading spinner overlay -->
         <Grid IsVisible="{Binding LoadingTopics}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
-                               WidthRequest="36" HeightRequest="36" />
+                               WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
         </Grid>
 
         <Grid RowDefinitions="Auto,*,Auto">
@@ -28,7 +28,7 @@
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnBackTapped" />
                     </Border.GestureRecognizers>
-                    <Label Text="←" FontFamily="InterBold" FontSize="18" TextColor="{StaticResource BrushText}"
+                    <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14" TextColor="{StaticResource BrushText}"
                            InputTransparent="True"
                            HorizontalOptions="Center" VerticalOptions="Center" />
                 </Border>
@@ -60,7 +60,7 @@
                 <Label Text="Could not load this board" FontFamily="InterSemiBold" FontSize="16"
                        TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
                 <Label Text="MyAnimeList did not return the topic list. Check your connection or retry."
-                       FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF"
+                       FontFamily="Inter" FontSize="12" TextColor="{DynamicResource TabChipInactiveText}"
                        HorizontalOptions="Center" HorizontalTextAlignment="Center" />
                 <Border StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource EmAccent}"
                         Padding="20,10" HorizontalOptions="Center" Margin="0,8,0,0">
@@ -73,35 +73,59 @@
 
             <!-- Topics Collection -->
             <Grid x:Name="BoardTopicsHost" Grid.Row="1">
-                <RefreshView x:Name="BoardRefreshView" IsRefreshing="{Binding LoadingTopics}" Refreshing="OnRefreshing">
+                <RefreshView x:Name="BoardRefreshView" IsRefreshing="{Binding LoadingTopics, Mode=OneWay}" Refreshing="OnRefreshing">
                     <CollectionView ItemsSource="{Binding Topics}">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="14" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.EmptyView>
+                        <Label Text="No topics" FontFamily="Inter" FontSize="13"
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="mforumsitems:ForumTopicEntryViewModel">
-                            <Border Margin="12,4" BackgroundColor="{DynamicResource EmSheet}"
+                            <Border Margin="12,2" BackgroundColor="{DynamicResource EmSheet}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 14" Padding="12">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnTopicRowTapped" CommandParameter="{Binding .}" />
                                 </Border.GestureRecognizers>
-                                <Grid RowDefinitions="Auto,Auto" RowSpacing="6">
-                                    <!-- Title Row with inline Pin / Lock / Poll icons -->
-                                    <Label Grid.Row="0" Text="{Binding DisplayTitle}" FontFamily="InterBold" FontSize="14"
-                                           TextColor="{StaticResource BrushText}" MaxLines="2"
-                                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                <VerticalStackLayout Spacing="6">
+                                    <!-- Indicators consecutive, immediately before the title.
+                                         The margin lives on the stack itself so a row
+                                         without indicators has no leftover gutter. -->
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <HorizontalStackLayout Grid.Column="0" Spacing="5" Margin="0,0,6,0"
+                                                             VerticalOptions="Center"
+                                                             IsVisible="{Binding HasIndicator, Converter={StaticResource BoolVis}}">
+                                            <Label Text="&#xf08d;" FontFamily="FontAwesome" FontSize="11"
+                                                   TextColor="{DynamicResource EmAccent}" VerticalOptions="Center"
+                                                   IsVisible="{Binding IsSticky, Converter={StaticResource BoolVis}}" />
+                                            <Label Text="&#xf023;" FontFamily="FontAwesome" FontSize="11"
+                                                   TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center"
+                                                   IsVisible="{Binding IsLocked, Converter={StaticResource BoolVis}}" />
+                                            <Label Text="&#xf080;" FontFamily="FontAwesome" FontSize="11"
+                                                   TextColor="{DynamicResource EmAccent}" VerticalOptions="Center"
+                                                   IsVisible="{Binding IsPoll, Converter={StaticResource BoolVis}}" />
+                                        </HorizontalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding DisplayTitle}" FontFamily="InterBold" FontSize="14"
+                                               TextColor="{StaticResource BrushText}" MaxLines="2"
+                                               LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                    </Grid>
 
                                     <!-- Metadata Row -->
-                                    <HorizontalStackLayout Grid.Row="1" Spacing="8">
+                                    <HorizontalStackLayout Spacing="8">
                                         <Label Text="{Binding Data.Op}" FontFamily="Inter" FontSize="11"
                                                TextColor="{DynamicResource EmAccent}" />
-                                        <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF" />
+                                        <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}" />
                                         <Label Text="{Binding Data.Replies}" FontFamily="Inter" FontSize="11"
-                                               TextColor="#80FFFFFF" />
-                                        <Label Text="replies" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF" />
-                                        <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF" />
+                                               TextColor="{DynamicResource TabChipInactiveText}" />
+                                        <Label Text="replies" FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}" />
+                                        <Label Text="·" FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}" />
                                         <Label Text="{Binding Data.LastPostDate}" FontFamily="Inter" FontSize="11"
-                                               TextColor="#80FFFFFF" MaxLines="1" />
+                                               TextColor="{DynamicResource TabChipInactiveText}" MaxLines="1" />
                                     </HorizontalStackLayout>
-                                </Grid>
+                                </VerticalStackLayout>
                             </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>

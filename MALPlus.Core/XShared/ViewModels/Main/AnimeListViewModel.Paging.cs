@@ -60,7 +60,7 @@ namespace MALPlus.XShared.ViewModels.Main
             if (_animeItemsSet.Count > 0)
             {
                 var countSw = Stopwatch.StartNew();
-                var count = Math.Max(24, GetGridItemsToLoad());
+                var count = Math.Max(36, GetGridItemsToLoad());
                 var items = _animeItemsSet.Take(count).ToList();
                 _animeItemsSet.RemoveRange(0, items.Count);
                 var loadVmSw = Stopwatch.StartNew();
@@ -88,10 +88,22 @@ namespace MALPlus.XShared.ViewModels.Main
             var added = 0;
             var iterations = 0;
             const int FullPage = 25;
+            CoreLog.Info("AnimeList", $"loadmore-fetch start mode={WorkMode} page={CurrentPage} items={AnimeItems.Count} queue={_animeItemsSet.Count} fetching={_fetchingSeasonal}");
             while (CanLoadMore && CurrentPage < MaxPage && added < FullPage * 2 && iterations < 4)
             {
+                // FetchSeasonalData silently no-ops while another fetch is
+                // running. Advancing the counter anyway burned pages: the
+                // loop walked 2,3,4... over zero rows and the panel stopped
+                // at twenty five with the counter past the data. Stop here;
+                // the in-flight fetch lands and the next scroll retries.
+                if (_fetchingSeasonal)
+                {
+                    CoreLog.Info("AnimeList", $"loadmore-fetch deferred (fetch in flight) mode={WorkMode} page={CurrentPage}");
+                    break;
+                }
                 CurrentPage++;
                 await FetchSeasonalData(true, CurrentPage);
+                CoreLog.Info("AnimeList", $"loadmore-fetch page={CurrentPage} items={AnimeItems.Count} queue={_animeItemsSet.Count} canLoadMore={CanLoadMore}");
                 var nowCount = AnimeItems.Count + _animeItemsSet.Count;
                 added += Math.Max(0, nowCount - prevCount);
                 prevCount = nowCount;
@@ -158,12 +170,37 @@ namespace MALPlus.XShared.ViewModels.Main
             // take the original clear-and-rebuild path exactly as before.
             var queued = _animeItemsSet;
             var skip = 0;
+            bool isPaginatedMode = WorkMode.GetAttribute<EnumUtilities.AnimeListWorkModeEnumMember>().AllowLoadingMore;
             if (AnimeItems == null)
+            {
                 AnimeItems = new SmartObservableCollection<AnimeItemViewModel>();
-            else if (!_drainWholeList && AreDrawnRowsTheHeadOf(queued.Select(abstraction => abstraction.ViewModel).ToList()))
-                skip = AnimeItems.Count;
+            }
+            else if (!_drainWholeList && isPaginatedMode && AnimeItems.Count > 0 && queued.Count >= AnimeItems.Count)
+            {
+                int mismatch = -1;
+                for (var i = 0; i < AnimeItems.Count; i++)
+                {
+                    if (AnimeItems[i].Id != queued[i].Id)
+                    {
+                        mismatch = i;
+                        break;
+                    }
+                }
+                if (mismatch < 0)
+                {
+                    skip = AnimeItems.Count;
+                }
+                else
+                {
+                    CoreLog.Info("AnimeList", $"extension-prefix-failed mode={WorkMode} drawn={AnimeItems.Count} queued={queued.Count} mismatch={mismatch} drawnId={AnimeItems[mismatch].Id} queuedId={queued[mismatch].Id} firstDrawn={AnimeItems[0].Id} firstQueued={queued[0].Id}");
+                    _drainWholeList = true;
+                    AnimeItems.Clear();
+                }
+            }
             else
+            {
                 AnimeItems.Clear();
+            }
             _lastOffset = 0;
             RaisePropertyChanged(() => DisplayMode);
             var minItems = GetGridItemsToLoad();
@@ -172,7 +209,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 // included the rows already on screen and pointed past the end of the list, so the
                 // grid was asked to scroll into a row that does not exist and lost its position.
                 CurrentIndexPosition = skip > 0 ? -1 : _animeItemsSet.Count + AnimeItems.Count - 1;
-            minItems = minItems < 24 ? 24 : minItems;
+            minItems = minItems < 48 ? 48 : minItems;
             var minimumIndex = CurrentIndexPosition == -1
                 ? minItems
                 : CurrentIndexPosition + 1 <= minItems ? minItems : CurrentIndexPosition + 1;
@@ -252,19 +289,22 @@ namespace MALPlus.XShared.ViewModels.Main
             var generation = _pageSetupGeneration;
             try
             {
+                await Task.Delay(120);
+                if (generation != _pageSetupGeneration)
+                    return;
                 var snapshot = _animeItemsSet.ToList();
-                for (int i = 0; i < snapshot.Count; i += 20)
+                for (int i = 0; i < snapshot.Count; i += 8)
                 {
                     if (generation != _pageSetupGeneration)
                         return;
-                    var end = Math.Min(snapshot.Count, i + 20);
+                    var end = Math.Min(snapshot.Count, i + 8);
                     for (int j = i; j < end; j++)
                     {
                         // Touching the getter builds and caches the VM on the abstraction.
                         _ = snapshot[j].ViewModel;
                     }
                     if (end < snapshot.Count)
-                        await Task.Delay(16);
+                        await Task.Delay(32);
                 }
             }
             catch { }

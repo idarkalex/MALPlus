@@ -90,6 +90,21 @@ public partial class AnimeDetailsPage
 
             var isManga = string.Equals(InitialIsManga, "true", StringComparison.OrdinalIgnoreCase);
             var handoff = MauiDetailsNavigationHandoff.Take(id, !isManga);
+            // Random mode: rerolling repurposes this instance for a new entry, but
+            // the route's original ?id= is still the page query. Shell reapplies
+            // it when a modal (the random filters sheet) pops, which used to
+            // bounce back to the first random anime and reload everything.
+            // A fresh navigation arrives on a new instance (_initialized false)
+            // or with a handoff, so the entry already loaded here wins.
+            if (IsRandomMode && handoff == null && _initialized && _initializedId > 0 && id != _initializedId && id != _pendingRandomId)
+            {
+                _malId = _initializedId.ToString();
+                id = _initializedId;
+                // No load is starting for the entry already on screen, so a
+                // reroll's spinner must not be left spinning over it.
+                if (Vm != null)
+                    Vm.LoadingGlobal = false;
+            }
             var args = handoff ?? new AnimeDetailsPageNavigationArgs(id, AnimeTitle, null, null, null)
             {
                 SourceTabIndex = Math.Clamp(InitialTabIndex, 0, 7)
@@ -117,6 +132,8 @@ public partial class AnimeDetailsPage
 
             _initialized = true;
             _initializedId = args.Id;
+            if (_pendingRandomId == args.Id)
+                _pendingRandomId = 0;
             _initializedAnimeMode = args.AnimeMode;
             _entryVersion++;
             MALPlus.Services.UiWatchdog.Phase("details-init");
@@ -390,7 +407,13 @@ public partial class AnimeDetailsPage
             e.PropertyName == nameof(AnimeDetailsPageViewModel.AnimeStaffData) ||
             e.PropertyName == nameof(AnimeDetailsPageViewModel.MangaCharacterData))
         {
+            var prevTab = Vm.DetailsPivotSelectedIndex;
             ApplyTabStripVisibility();
+            if (IsTabVisible(prevTab) && Vm.DetailsPivotSelectedIndex != prevTab)
+            {
+                Vm.DetailsPivotSelectedIndex = prevTab;
+                _lastTabIndex = prevTab;
+            }
             ApplyCharacterStaffBindings();
         }
         if (e.PropertyName == nameof(AnimeDetailsPageViewModel.OpEdVisible) ||
@@ -523,6 +546,8 @@ public partial class AnimeDetailsPage
 
     private void ResetTabLoadedFlags()
     {
+        _lastScrolledTabIndex = -1;
+        _lastAppliedActiveTab = -1;
         _episodesLoaded = false;
         _reviewsLoaded = false;
         _charactersLoaded = false;

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using MALPlus.Controls;
 using MALPlus.XShared.Utils;
 using Microsoft.Maui.Controls;
@@ -44,15 +46,15 @@ public static class ThemeService
 
         new(
             Id: 1,
-            Name: "Dark AMOLED",
-            Description: "OLED black with elevated charcoal sheets",
+            Name: "Midnight AMOLED",
+            Description: "Pure black with electric blue",
             Background: Color.FromArgb("#000000"),
-            Sheet: Color.FromArgb("#0D0D0D"),
-            Border: Color.FromArgb("#262626"),
-            ChipBg: Color.FromArgb("#161616"),
+            Sheet: Color.FromArgb("#0A0A0A"),
+            Border: Color.FromArgb("#242424"),
+            ChipBg: Color.FromArgb("#141414"),
             ChipText: Color.FromArgb("#8FA8C0"),
             SunkenBg: Color.FromArgb("#050505"),
-            SunkenBorder: Color.FromArgb("#1F1F1F"),
+            SunkenBorder: Color.FromArgb("#1C1C1C"),
             Accent: Color.FromArgb("#0066FF"),
             AccentPressed: Color.FromArgb("#0052CC"),
             AccentSoft: Color.FromArgb("#1F0066FF"),
@@ -60,38 +62,6 @@ public static class ThemeService
 
         new(
             Id: 2,
-            Name: "Real Dark AMOLED",
-            Description: "Pure black everywhere, border-delineated",
-            Background: Color.FromArgb("#000000"),
-            Sheet: Color.FromArgb("#000000"),
-            Border: Color.FromArgb("#282828"),
-            ChipBg: Color.FromArgb("#121212"),
-            ChipText: Color.FromArgb("#8FA8C0"),
-            SunkenBg: Color.FromArgb("#050505"),
-            SunkenBorder: Color.FromArgb("#222222"),
-            Accent: Color.FromArgb("#0066FF"),
-            AccentPressed: Color.FromArgb("#0052CC"),
-            AccentSoft: Color.FromArgb("#1F0066FF"),
-            IsAmoled: true),
-
-        new(
-            Id: 3,
-            Name: "AMOLED Crimson",
-            Description: "OLED black with crimson red accents",
-            Background: Color.FromArgb("#000000"),
-            Sheet: Color.FromArgb("#0B0709"),
-            Border: Color.FromArgb("#2B181F"),
-            ChipBg: Color.FromArgb("#180F13"),
-            ChipText: Color.FromArgb("#C295A1"),
-            SunkenBg: Color.FromArgb("#050304"),
-            SunkenBorder: Color.FromArgb("#221218"),
-            Accent: Color.FromArgb("#E53955"),
-            AccentPressed: Color.FromArgb("#B82840"),
-            AccentSoft: Color.FromArgb("#24E53955"),
-            IsAmoled: true),
-
-        new(
-            Id: 4,
             Name: "Crimson Night",
             Description: "Deep burgundy obsidian with vivid crimson",
             Background: Color.FromArgb("#14070B"),
@@ -106,7 +76,23 @@ public static class ThemeService
             AccentSoft: Color.FromArgb("#24FF3B5C")),
 
         new(
-            Id: 5,
+            Id: 3,
+            Name: "Crimson AMOLED",
+            Description: "Pure black with vivid crimson",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#0A0608"),
+            Border: Color.FromArgb("#2B181F"),
+            ChipBg: Color.FromArgb("#160C10"),
+            ChipText: Color.FromArgb("#C798A6"),
+            SunkenBg: Color.FromArgb("#050304"),
+            SunkenBorder: Color.FromArgb("#221218"),
+            Accent: Color.FromArgb("#FF3B5C"),
+            AccentPressed: Color.FromArgb("#CC2945"),
+            AccentSoft: Color.FromArgb("#24FF3B5C"),
+            IsAmoled: true),
+
+        new(
+            Id: 4,
             Name: "Emerald Forest",
             Description: "Deep pine slate with emerald green",
             Background: Color.FromArgb("#051410"),
@@ -119,6 +105,22 @@ public static class ThemeService
             Accent: Color.FromArgb("#10B981"),
             AccentPressed: Color.FromArgb("#059669"),
             AccentSoft: Color.FromArgb("#2410B981")),
+
+        new(
+            Id: 5,
+            Name: "Emerald AMOLED",
+            Description: "Pure black with emerald green",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#060B09"),
+            Border: Color.FromArgb("#162E25"),
+            ChipBg: Color.FromArgb("#0D1914"),
+            ChipText: Color.FromArgb("#8CC2B0"),
+            SunkenBg: Color.FromArgb("#030605"),
+            SunkenBorder: Color.FromArgb("#12261E"),
+            Accent: Color.FromArgb("#10B981"),
+            AccentPressed: Color.FromArgb("#059669"),
+            AccentSoft: Color.FromArgb("#2410B981"),
+            IsAmoled: true),
 
         new(
             Id: 6,
@@ -137,6 +139,22 @@ public static class ThemeService
 
         new(
             Id: 7,
+            Name: "Violet AMOLED",
+            Description: "Pure black with vivid violet",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#08060E"),
+            Border: Color.FromArgb("#23193D"),
+            ChipBg: Color.FromArgb("#110C1F"),
+            ChipText: Color.FromArgb("#AC9BD1"),
+            SunkenBg: Color.FromArgb("#040307"),
+            SunkenBorder: Color.FromArgb("#1C1430"),
+            Accent: Color.FromArgb("#8B5CF6"),
+            AccentPressed: Color.FromArgb("#7C3AED"),
+            AccentSoft: Color.FromArgb("#248B5CF6"),
+            IsAmoled: true),
+
+        new(
+            Id: 8,
             Name: "Sakura Night",
             Description: "Dark plum charcoal with sakura rose",
             Background: Color.FromArgb("#130912"),
@@ -151,7 +169,23 @@ public static class ThemeService
             AccentSoft: Color.FromArgb("#24EC4899")),
 
         new(
-            Id: 8,
+            Id: 9,
+            Name: "Sakura AMOLED",
+            Description: "Pure black with sakura rose",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#0B060B"),
+            Border: Color.FromArgb("#2E182B"),
+            ChipBg: Color.FromArgb("#170C16"),
+            ChipText: Color.FromArgb("#CCA0C7"),
+            SunkenBg: Color.FromArgb("#050305"),
+            SunkenBorder: Color.FromArgb("#241322"),
+            Accent: Color.FromArgb("#EC4899"),
+            AccentPressed: Color.FromArgb("#DB2777"),
+            AccentSoft: Color.FromArgb("#24EC4899"),
+            IsAmoled: true),
+
+        new(
+            Id: 10,
             Name: "Amber Obsidian",
             Description: "Warm obsidian with golden amber",
             Background: Color.FromArgb("#100D08"),
@@ -166,7 +200,23 @@ public static class ThemeService
             AccentSoft: Color.FromArgb("#24F59E0B")),
 
         new(
-            Id: 9,
+            Id: 11,
+            Name: "Amber AMOLED",
+            Description: "Pure black with golden amber",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#0A0805"),
+            Border: Color.FromArgb("#2B2216"),
+            ChipBg: Color.FromArgb("#16110A"),
+            ChipText: Color.FromArgb("#C7B697"),
+            SunkenBg: Color.FromArgb("#050402"),
+            SunkenBorder: Color.FromArgb("#221B11"),
+            Accent: Color.FromArgb("#F59E0B"),
+            AccentPressed: Color.FromArgb("#D97706"),
+            AccentSoft: Color.FromArgb("#24F59E0B"),
+            IsAmoled: true),
+
+        new(
+            Id: 12,
             Name: "Cyber Cyan",
             Description: "Deep abyssal teal with neon cyan",
             Background: Color.FromArgb("#041218"),
@@ -181,7 +231,23 @@ public static class ThemeService
             AccentSoft: Color.FromArgb("#2406B6D4")),
 
         new(
-            Id: 10,
+            Id: 13,
+            Name: "Cyan AMOLED",
+            Description: "Pure black with neon cyan",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#050A0C"),
+            Border: Color.FromArgb("#142D38"),
+            ChipBg: Color.FromArgb("#0A171C"),
+            ChipText: Color.FromArgb("#87BAC9"),
+            SunkenBg: Color.FromArgb("#020506"),
+            SunkenBorder: Color.FromArgb("#10242D"),
+            Accent: Color.FromArgb("#06B6D4"),
+            AccentPressed: Color.FromArgb("#0891B2"),
+            AccentSoft: Color.FromArgb("#2406B6D4"),
+            IsAmoled: true),
+
+        new(
+            Id: 14,
             Name: "Nordic Slate",
             Description: "Cool slate gray with ice blue",
             Background: Color.FromArgb("#0E1117"),
@@ -193,7 +259,23 @@ public static class ThemeService
             SunkenBorder: Color.FromArgb("#232A34"),
             Accent: Color.FromArgb("#3B82F6"),
             AccentPressed: Color.FromArgb("#2563EB"),
-            AccentSoft: Color.FromArgb("#243B82F6"))
+            AccentSoft: Color.FromArgb("#243B82F6")),
+
+        new(
+            Id: 15,
+            Name: "Slate AMOLED",
+            Description: "Pure black with ice blue",
+            Background: Color.FromArgb("#000000"),
+            Sheet: Color.FromArgb("#080A0D"),
+            Border: Color.FromArgb("#212730"),
+            ChipBg: Color.FromArgb("#11151B"),
+            ChipText: Color.FromArgb("#98A6B8"),
+            SunkenBg: Color.FromArgb("#040507"),
+            SunkenBorder: Color.FromArgb("#1A1F26"),
+            Accent: Color.FromArgb("#3B82F6"),
+            AccentPressed: Color.FromArgb("#2563EB"),
+            AccentSoft: Color.FromArgb("#243B82F6"),
+            IsAmoled: true)
     };
 
     // Legacy static color fields kept for backwards compatibility
@@ -213,13 +295,13 @@ public static class ThemeService
     public static readonly Color CharcoalSunkenBg = Palettes[1].SunkenBg;
     public static readonly Color CharcoalSunkenBorder = Palettes[1].SunkenBorder;
 
-    public static readonly Color RealDarkBackground = Palettes[2].Background;
-    public static readonly Color RealDarkSheet = Palettes[2].Sheet;
-    public static readonly Color RealDarkBorder = Palettes[2].Border;
-    public static readonly Color RealDarkChipBg = Palettes[2].ChipBg;
-    public static readonly Color RealDarkChipText = Palettes[2].ChipText;
-    public static readonly Color RealDarkSunkenBg = Palettes[2].SunkenBg;
-    public static readonly Color RealDarkSunkenBorder = Palettes[2].SunkenBorder;
+    public static readonly Color RealDarkBackground = Color.FromArgb("#000000");
+    public static readonly Color RealDarkSheet = Color.FromArgb("#000000");
+    public static readonly Color RealDarkBorder = Color.FromArgb("#282828");
+    public static readonly Color RealDarkChipBg = Color.FromArgb("#121212");
+    public static readonly Color RealDarkChipText = Palettes[1].ChipText;
+    public static readonly Color RealDarkSunkenBg = Color.FromArgb("#050505");
+    public static readonly Color RealDarkSunkenBorder = Color.FromArgb("#222222");
 
     public static Color AmoledBackground => RealDarkBackground;
     public static Color AmoledSheet => IsRealDark ? RealDarkSheet : CharcoalSheet;
@@ -228,7 +310,7 @@ public static class ThemeService
     public static Color AmoledChipText => RealDarkChipText;
 
     public static bool IsAmoled => CurrentPalette.IsAmoled;
-    public static bool IsRealDark => Settings.AppTheme == 2;
+    public static bool IsRealDark => CurrentPalette.IsAmoled;
 
     public static ThemePalette GetPalette(int themeId) =>
         themeId >= 0 && themeId < Palettes.Count ? Palettes[themeId] : Palettes[0];
@@ -307,6 +389,9 @@ public static class ThemeService
         CssManagerBase.ThemeSheetHex = sheet.ToArgbHex();
         CssManagerBase.ThemeBorderHex = border.ToArgbHex();
         CssManagerBase.ThemeAccentHex = accent.ToArgbHex();
+        CssManagerBase.ThemeTextHex = "#FFFFFF";
+        CssManagerBase.ThemeBodyTextHex = Lighten(chipText, 0.55f).ToArgbHex();
+        CssManagerBase.ThemeSecondaryHex = chipText.ToArgbHex();
 
         // Notify Shell pager / host bar
         if (Shell.Current is AppShell shell)
@@ -329,5 +414,36 @@ public static class ThemeService
     {
         Settings.DarkThemeAmoled = isAmoled;
         ApplyTheme();
+    }
+
+    public static async Task<int?> PickThemeAsync(int currentThemeId)
+    {
+        var rows = Palettes.Select((p, idx) =>
+        {
+            var darkSwatch = p.IsAmoled
+                ? Colors.Black
+                : Color.FromRgba(
+                    p.Border.Red + (p.Accent.Red - p.Border.Red) * 0.18f,
+                    p.Border.Green + (p.Accent.Green - p.Border.Green) * 0.18f,
+                    p.Border.Blue + (p.Accent.Blue - p.Border.Blue) * 0.18f,
+                    1f);
+            return new OptionsSheetItem(
+                p.Name,
+                icon: null,
+                value: idx == currentThemeId ? "✓" : null,
+                swatchPrimary: p.Accent,
+                swatchSecondary: darkSwatch);
+        }).ToList();
+
+        var picked = await OptionsSheetHost.PickAsync("Theme", "Colorful & AMOLED palettes", rows, columns: 2);
+        if (string.IsNullOrEmpty(picked))
+            return null;
+
+        for (int i = 0; i < Palettes.Count; i++)
+        {
+            if (Palettes[i].Name == picked)
+                return i;
+        }
+        return null;
     }
 }

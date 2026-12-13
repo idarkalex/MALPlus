@@ -51,6 +51,58 @@ namespace MALPlus.XShared.Utils
             set => PosterGridSpacingDp = value ? 8 : 0;
         }
 
+        public static event Action PosterGridZoomChanged;
+
+        /// <summary>
+        ///     Poster size multiplier for library grids (1.0 = default). Adjusted
+        ///     with Ctrl+wheel / Ctrl+Plus/Minus on desktop and from Settings
+        ///     everywhere. Stored through the typed service format ("14:x"), so
+        ///     the getter unwraps that prefix (the service parses it back to a
+        ///     raw string, not a double).
+        /// </summary>
+        public static double PosterGridZoom
+        {
+            get
+            {
+                try
+                {
+                    var raw = ApplicationDataService[nameof(PosterGridZoom)]?.ToString();
+                    if (!string.IsNullOrEmpty(raw))
+                    {
+                        if (raw.StartsWith("14:", StringComparison.Ordinal))
+                            raw = raw.Substring(3);
+                        // The storage service concatenates with the current culture,
+                        // so on es-ES the value lands as "1,25": normalize first.
+                        raw = raw.Replace(',', '.');
+                        if (double.TryParse(raw, System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                            return Math.Clamp(parsed, 0.75, 1.5);
+                    }
+                }
+                catch { }
+                return 1.0;
+            }
+            set
+            {
+                // Deliberately bounded: 75%..150% keeps posters in the usable
+                // size band (108..216dp target on desktop) instead of tiny
+                // thumbnails or screen-filling crops.
+                var clamped = Math.Clamp(value, 0.75, 1.5);
+                if (Math.Abs(PosterGridZoom - clamped) < 0.001)
+                    return;
+
+                ApplicationDataService[nameof(PosterGridZoom)] = clamped;
+                try
+                {
+                    PosterGridZoomChanged?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[Settings] PosterGridZoomChanged error: {ex.Message}");
+                }
+            }
+        }
+
         public static event Action RoundedPostersChanged;
 
         public static bool RoundedPosters
@@ -150,11 +202,24 @@ namespace MALPlus.XShared.Utils
         public static event Action PosterListLayoutModeChanged;
 
         /// <summary>
-        ///     0 = Poster Grid (default), 1 = Detailed List (Anime/Manga library lists only).
+        ///     0 = Poster Grid (default), 1 = Detailed List (Anime/Manga library
+        ///     lists only). Values 2-4 from the retired test variants in existing
+        ///     installs normalize to 1 on read.
         /// </summary>
         public static int PosterListLayoutMode
         {
-            get => (int)(ApplicationDataService[nameof(PosterListLayoutMode)] ?? 0);
+            get
+            {
+                try
+                {
+                    var raw = ApplicationDataService[nameof(PosterListLayoutMode)] ?? 0;
+                    return Convert.ToInt32(raw) >= 1 ? 1 : 0;
+                }
+                catch
+                {
+                    return 0;
+                }
+            }
             set
             {
                 var clamped = Math.Clamp(value, 0, 1);

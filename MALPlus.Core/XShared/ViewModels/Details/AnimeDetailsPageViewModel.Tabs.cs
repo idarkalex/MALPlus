@@ -142,7 +142,7 @@ namespace MALPlus.XShared.ViewModels.Details
         /// </summary>
         private async Task PreloadEpisodesHeadAsync()
         {
-            if (!AnimeMode)
+            if (!AnimeMode || _loadedEpisodes || Episodes.Count > 0)
                 return;
             var currentAnimeId = MalId;
             if (currentAnimeId <= 0)
@@ -152,11 +152,11 @@ namespace MALPlus.XShared.ViewModels.Details
                 return;
             try
             {
+                await DataCache.EnsureSkippedEpisodesLoadedAsync();
                 var head = await new AnimeEpisodesQuery().GetLastEpisodesWithScheduleAsync(currentAnimeId);
-                if (head == null || head.Count == 0 || MalId != currentAnimeId)
+                if (head == null || head.Count == 0 || MalId != currentAnimeId || _loadedEpisodes || Episodes.Count > 0)
                     return;
-                foreach (var ep in head)
-                    ep.IsWatched = ep.EpisodeId > 0 && ep.EpisodeId <= MyEpisodes;
+                ApplyEpisodesWatchedState(head);
                 PublishEpisodes(head);
             }
             catch

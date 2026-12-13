@@ -15,6 +15,7 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
     private bool _initialized;
     private int _loadedId = -1;
     private int _selectedTab;
+    private string _voiceRoleFilter = "All";
     private readonly List<int> _visibleTabs = new() { 0 };
 
     public string StaffId { get; set; }
@@ -100,10 +101,13 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
 
         if (resetToFirstTab || !_visibleTabs.Contains(_selectedTab))
         {
+            _voiceRoleFilter = "All";
+            ApplyVoiceRoleFilter();
             _ = SelectTabAsync(_visibleTabs[0], false, forceApply: true);
         }
         else
         {
+            ApplyVoiceRoleFilter();
             UpdateTabVisuals();
         }
     }
@@ -191,6 +195,34 @@ public partial class StaffDetailsPage : ContentPage, ITabSwipeHost
         }
         await TabContentHost.TranslateToAsync(0, 0, 140, Easing.CubicOut);
         TabContentHost.TranslationX = 0;
+    }
+
+    private void OnVoiceRoleFilterClicked(object sender, EventArgs e)
+    {
+        if (sender is Button btn && btn.CommandParameter is string role && !string.IsNullOrWhiteSpace(role))
+        {
+            _voiceRoleFilter = role;
+            ApplyVoiceRoleFilter();
+        }
+    }
+
+    private void ApplyVoiceRoleFilter()
+    {
+        TabChipHelper.ApplyStyle(VoiceRoleAllBtn, _voiceRoleFilter == "All");
+        TabChipHelper.ApplyStyle(VoiceRoleMainBtn, _voiceRoleFilter == "Main");
+        TabChipHelper.ApplyStyle(VoiceRoleSupportingBtn, _voiceRoleFilter == "Supporting");
+
+        var allPairs = Vm?.Data?.ShowCharacterPairs;
+        if (allPairs == null || VoiceRolesList == null)
+            return;
+
+        var filtered = _voiceRoleFilter == "All"
+            ? allPairs
+            : allPairs.Where(p => string.Equals(p?.AnimeCharacter?.Notes?.Trim(), _voiceRoleFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        VoiceRolesList.ItemsSource = filtered;
+        if (VoiceRolesCountLabel != null)
+            VoiceRolesCountLabel.Text = filtered.Count.ToString();
     }
 
     private void UpdateTabVisuals()

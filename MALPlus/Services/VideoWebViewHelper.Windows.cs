@@ -211,6 +211,12 @@ public static partial class VideoWebViewHelper
 
         MainThread.BeginInvokeOnMainThread(() =>
         {
+            // IsVisible must be restored here too: the controller's auto-hide
+            // fades the controls out and then sets IsVisible=false, and
+            // opacity alone never brings them back (the desktop X stayed
+            // gone after mouse-move/focus, unlike Android's touch path,
+            // which goes through ScheduleControlsAutoHide).
+            controls.IsVisible = true;
             controls.InputTransparent = false;
             controls.Opacity = 1;
         });
@@ -271,6 +277,7 @@ public static partial class VideoWebViewHelper
                     st.HideCts?.Cancel();
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
+                        controls.IsVisible = true;
                         controls.InputTransparent = false;
                         controls.Opacity = 1;
                     });
@@ -286,6 +293,7 @@ public static partial class VideoWebViewHelper
                     st.HideCts?.Cancel();
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
+                        controls.IsVisible = true;
                         controls.InputTransparent = false;
                         controls.Opacity = 1;
                     });

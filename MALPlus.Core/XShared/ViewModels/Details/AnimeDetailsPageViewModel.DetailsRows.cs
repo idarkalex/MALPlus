@@ -204,10 +204,13 @@ namespace MALPlus.XShared.ViewModels.Details
             UserDateRows.Clear();
             if (!AddAnimeVisibility)
             {
-                if (!string.IsNullOrWhiteSpace(MyStartDate) && MyStartDate != "Not set")
-                    UserDateRows.Add(new Tuple<string, string>(AnimeMode ? "Watched from" : "Read from", MyStartDate));
-                if (!string.IsNullOrWhiteSpace(MyEndDate) && MyEndDate != "Not set")
-                    UserDateRows.Add(new Tuple<string, string>(AnimeMode ? "Watched until" : "Read until", MyEndDate));
+                // Both rows always shown for on-list entries (with "Not set" when
+                // unset) so the dates are visible from outside the edit menu
+                // on both platforms, and setting one updates the panel in place.
+                UserDateRows.Add(new Tuple<string, string>(AnimeMode ? "Watched from" : "Read from",
+                    string.IsNullOrWhiteSpace(MyStartDate) ? "Not set" : MyStartDate));
+                UserDateRows.Add(new Tuple<string, string>(AnimeMode ? "Watched until" : "Read until",
+                    string.IsNullOrWhiteSpace(MyEndDate) ? "Not set" : MyEndDate));
             }
             RaisePropertyChanged(() => UserDatesVisible);
         }

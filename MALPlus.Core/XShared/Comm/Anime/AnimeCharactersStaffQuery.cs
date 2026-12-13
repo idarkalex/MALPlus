@@ -35,6 +35,19 @@ namespace MALPlus.XShared.Comm.Anime
     /// </summary>
     public const int MaxCharacterPairs = 200;
     public const int MaxStaff = 200;
+    public const int MaxRelevantCharacters = 20;
+    public const int MaxRelevantStaff = 15;
+
+        public static string BuildTenraiCharactersEndpoint(int id, bool anime = true, string role = null, int? minFavorites = null)
+        {
+            var resource = anime ? $"anime/{id}/characters" : $"manga/{id}/characters";
+            var query = new List<string>();
+            if (!string.IsNullOrWhiteSpace(role))
+                query.Add($"role={Uri.EscapeDataString(role.Trim().ToLowerInvariant())}");
+            if (minFavorites.HasValue && minFavorites.Value > 0)
+                query.Add($"min_favorites={minFavorites.Value}");
+            return query.Count > 0 ? $"{resource}?{string.Join("&", query)}" : resource;
+        }
 
         private readonly int _animeId;
         private readonly bool _animeMode;
@@ -49,29 +62,34 @@ namespace MALPlus.XShared.Comm.Anime
             _animeMode = anime;
         }
 
-    public async Task<AnimeStaffData> GetCharStaffData(bool force = false)
+    public async Task<AnimeStaffData> GetCharStaffData(bool force = false, int? minFavorites = null, bool relevantOnly = false)
     {
         if (!_animeMode)
             throw new InvalidOperationException("Umm you said it's going to be manga...");
+        var cacheKey = relevantOnly
+            ? $"staff_rel_v2_{_animeId}"
+            : (minFavorites.HasValue && minFavorites.Value > 0 ? $"staff_fav{minFavorites.Value}_v1_{_animeId}" : $"staff_v12_{_animeId}");
         var output = force
             ? new AnimeStaffData()
-            : await DataCache.RetrieveData<AnimeStaffData>($"staff_v12_{_animeId}", "AnimeDetails", 7) ??
+            : await DataCache.RetrieveData<AnimeStaffData>(cacheKey, "AnimeDetails", 7) ??
                   new AnimeStaffData();
         if (HasData(output) && !force) return output;
 
         AnimeStaffData structured = null;
         try
         {
-            structured = await GetCharStaffDataStructuredAsync();
+            var effectiveMinFav = relevantOnly && !minFavorites.HasValue ? 1 : minFavorites;
+            structured = await GetCharStaffDataStructuredAsync(effectiveMinFav, relevantOnly);
+            if ((structured?.AnimeCharacterPairs?.Count ?? 0) == 0 && effectiveMinFav.HasValue && effectiveMinFav.Value > 0)
+                structured = await GetCharStaffDataStructuredAsync(null, relevantOnly);
         }
         catch (Exception)
         {
         }
 
-        // If structured data is missing or if any character in structured has no voice actor,
-        // fetch HTML to complete/fill the voice actors (MAL HTML is canonical and has all of them).
+        // Skip slow multi-MB MAL HTML scraping on initial relevant-only load when Tenrai already returned data.
         var needsHtml = structured == null || !HasData(structured) ||
-                        structured.AnimeCharacterPairs.Any(p => p.AnimeStaffPerson.IsUnknown || string.IsNullOrEmpty(p.AnimeStaffPerson.Name));
+                        (!relevantOnly && structured.AnimeCharacterPairs.Any(p => p.AnimeStaffPerson.IsUnknown || string.IsNullOrEmpty(p.AnimeStaffPerson.Name)));
 
         if (needsHtml)
         {
@@ -107,12 +125,12 @@ namespace MALPlus.XShared.Comm.Anime
                         }
                     }
 
-                    await DataCache.SaveData(structured, $"staff_v12_{_animeId}", "AnimeDetails");
+                    await DataCache.SaveData(structured, cacheKey, "AnimeDetails");
                     return structured;
                 }
                 else if (HasData(htmlResult))
                 {
-                    await DataCache.SaveData(htmlResult, $"staff_v12_{_animeId}", "AnimeDetails");
+                    await DataCache.SaveData(htmlResult, cacheKey, "AnimeDetails");
                     return htmlResult;
                 }
             }
@@ -123,18 +141,21 @@ namespace MALPlus.XShared.Comm.Anime
 
         if (HasData(structured))
         {
-            await DataCache.SaveData(structured, $"staff_v12_{_animeId}", "AnimeDetails");
+            await DataCache.SaveData(structured, cacheKey, "AnimeDetails");
             return structured;
         }
 
         return output;
     }
 
-        private async Task<AnimeStaffData> GetCharStaffDataStructuredAsync()
+        private async Task<AnimeStaffData> GetCharStaffDataStructuredAsync(int? minFavorites = null, bool relevantOnly = false)
         {
             var output = new AnimeStaffData();
+            var charCap = relevantOnly ? MaxRelevantCharacters : MaxCharacterPairs;
+            var staffCap = relevantOnly ? MaxRelevantStaff : MaxStaff;
 
-            var charsData = await TenraiClient.GetDataArrayAsync($"anime/{_animeId}/characters");
+            var charsData = await TenraiClient.GetDataArrayAsync(
+                BuildTenraiCharactersEndpoint(_animeId, anime: true, minFavorites: minFavorites));
             if (charsData.ValueKind != JsonValueKind.Array)
                 return null;
             var allPairs = new List<AnimeCharacterStaffModel>();
@@ -183,7 +204,7 @@ namespace MALPlus.XShared.Comm.Anime
             output.AnimeCharacterPairs = allPairs
                 .OrderBy(p => p.AnimeCharacter.Role == "Main" ? 0 : (p.AnimeCharacter.Role == "Supporting" ? 1 : 2))
                 .ThenByDescending(p => p.AnimeCharacter.Favorites)
-                .Take(MaxCharacterPairs)
+                .Take(charCap)
                 .ToList();
 
             var staffData = await TenraiClient.GetDataArrayAsync($"anime/{_animeId}/staff");
@@ -231,7 +252,7 @@ namespace MALPlus.XShared.Comm.Anime
 
             output.AnimeStaff = allStaff
                 .OrderBy(GetStaffPriority)
-                .Take(MaxStaff)
+                .Take(staffCap)
                 .ToList();
 
             return HasData(output) ? output : null;
@@ -286,21 +307,30 @@ namespace MALPlus.XShared.Comm.Anime
             return min;
         }
 
-        public async Task<AnimeStaffData> GetMangaCharStaffData(bool force = false)
+        public async Task<AnimeStaffData> GetMangaCharStaffData(bool force = false, int? minFavorites = null, bool relevantOnly = false)
         {
             if (_animeMode)
                 throw new InvalidOperationException("You fed constructor with anime, remember?");
 
+            var cacheKey = relevantOnly
+                ? $"staff_rel_v5_{_animeId}"
+                : (minFavorites.HasValue && minFavorites.Value > 0 ? $"staff_fav{minFavorites.Value}_v5_{_animeId}" : $"staff_v5_{_animeId}");
             var cached = force
                 ? null
-                : await DataCache.RetrieveData<AnimeStaffData>($"staff_v5_{_animeId}", "MangaDetails", 7).ConfigureAwait(false);
+                : await DataCache.RetrieveData<AnimeStaffData>(cacheKey, "MangaDetails", 7).ConfigureAwait(false);
             if (cached != null && (cached.AnimeCharacterPairs?.Count ?? 0) > 0)
                 return cached;
 
             var output = new AnimeStaffData();
+            var charCap = relevantOnly ? MaxRelevantCharacters : MaxCharacterPairs;
             try
             {
-                var charsData = await TenraiClient.GetDataArrayAsync($"manga/{_animeId}/characters").ConfigureAwait(false);
+                var effectiveMinFav = relevantOnly && !minFavorites.HasValue ? 1 : minFavorites;
+                var charsData = await TenraiClient.GetDataArrayAsync(
+                    BuildTenraiCharactersEndpoint(_animeId, anime: false, minFavorites: effectiveMinFav)).ConfigureAwait(false);
+                if (charsData.ValueKind != JsonValueKind.Array || (charsData.GetArrayLength() == 0 && effectiveMinFav.HasValue && effectiveMinFav.Value > 0))
+                    charsData = await TenraiClient.GetDataArrayAsync(
+                        BuildTenraiCharactersEndpoint(_animeId, anime: false)).ConfigureAwait(false);
                 if (charsData.ValueKind != JsonValueKind.Array)
                     return output;
                 var allMangaPairs = new List<AnimeCharacterStaffModel>();
@@ -335,7 +365,7 @@ namespace MALPlus.XShared.Comm.Anime
                 output.AnimeCharacterPairs = allMangaPairs
                     .OrderBy(p => p.AnimeCharacter.Role == "Main" ? 0 : (p.AnimeCharacter.Role == "Supporting" ? 1 : 2))
                     .ThenByDescending(p => p.AnimeCharacter.Favorites)
-                    .Take(MaxCharacterPairs)
+                    .Take(charCap)
                     .ToList();
             }
             catch (Exception)
@@ -344,7 +374,7 @@ namespace MALPlus.XShared.Comm.Anime
             }
 
             if (output.AnimeCharacterPairs.Count > 0)
-                await DataCache.SaveData(output, $"staff_v5_{_animeId}", "MangaDetails").ConfigureAwait(false);
+                await DataCache.SaveData(output, cacheKey, "MangaDetails").ConfigureAwait(false);
             return output;
         }
 

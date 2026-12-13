@@ -91,8 +91,8 @@ public partial class DiscoverHomePage
         var accent = ThemeColor("EmAccent", "#0066FF");
 
 #if !WINDOWS
-        var posterHeight = AnimePosterGrid.DefaultCellHeight;
-        var cellWidth = Math.Round(posterHeight * AnimePosterGrid.PosterAspect);
+        var cellWidth = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
+        var posterHeight = cellWidth / AnimePosterGrid.PosterAspect;
         var cellHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
         var railItems = BuildDiscoverRailItems(rail.Items);
 
@@ -104,7 +104,7 @@ public partial class DiscoverHomePage
             ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem,
             ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Horizontal)
             {
-                ItemSpacing = 10
+                ItemSpacing = 10d * Settings.PosterGridZoom
             },
             ItemTemplate = CreateDiscoverRailCardTemplate(),
             ItemsSource = railItems
@@ -463,7 +463,7 @@ public partial class DiscoverHomePage
         if (viewportW <= 0)
             return;
 
-        var cardStep = Math.Round(AnimePosterGrid.DefaultCellHeight * AnimePosterGrid.PosterAspect) + 10d;
+        var cardStep = Math.Round(AnimePosterGrid.ZoomedListCellWidth) + 10d * Settings.PosterGridZoom;
         // Only what the viewport can show (plus a small margin): the rest is appended on scroll.
         var needed = (int)Math.Ceiling((viewportW + 60d) / cardStep);
 #if WINDOWS

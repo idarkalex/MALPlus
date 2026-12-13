@@ -128,6 +128,9 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
     public int InitialTabIndex { get; set; }
     public string RandomMode { get; set; }
     private bool _randomBusy;
+    // Id a reroll is about to load: distinguishes the intentional new MalId
+    // from the stale route id Shell reapplies after a modal pops.
+    private int _pendingRandomId;
     private bool IsRandomMode => string.Equals(RandomMode, "true", StringComparison.OrdinalIgnoreCase);
 
 
@@ -451,6 +454,20 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         public Color BackgroundColor => IsSelected ? Services.ThemeService.CurrentAccent : MALPlus.Controls.TabChipHelper.InactiveBackground;
         public Color StrokeColor => IsSelected ? Services.ThemeService.CurrentAccent : MALPlus.Controls.TabChipHelper.InactiveBorder;
         public Color TextColor => IsSelected ? Colors.White : MALPlus.Controls.TabChipHelper.InactiveText;
+
+        /// <summary>
+        ///     Re-raises the brush/color properties after a theme change: they
+        ///     read the current accent live, but nothing notified the bound
+        ///     chips, so the selected range pill kept the previous palette.
+        /// </summary>
+        public void NotifyThemeChanged()
+        {
+            OnPropertyChanged(nameof(BackgroundBrush));
+            OnPropertyChanged(nameof(StrokeBrush));
+            OnPropertyChanged(nameof(BackgroundColor));
+            OnPropertyChanged(nameof(StrokeColor));
+            OnPropertyChanged(nameof(TextColor));
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

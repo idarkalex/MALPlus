@@ -12,12 +12,20 @@
         <converters:StringToImageSourceConverter x:Key="ImageConverter" />
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
         <converters:HtmlSourceConverter x:Key="HtmlSource" />
+
+        <Style x:Key="ClubSectionHeader" TargetType="Label">
+            <Setter Property="FontFamily" Value="InterBold" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="CharacterSpacing" Value="1.2" />
+            <Setter Property="TextColor" Value="{DynamicResource TabChipInactiveText}" />
+            <Setter Property="Margin" Value="2,0,0,8" />
+        </Style>
     </ContentPage.Resources>
 
     <Grid>
         <Grid IsVisible="{Binding Loading}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
-                               WidthRequest="36" HeightRequest="36" />
+                               WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
         </Grid>
 
         <VerticalStackLayout IsVisible="{Binding LoadErrorVisibility}" ZIndex="98"
@@ -25,12 +33,12 @@
             <Label Text="Could not load this club" FontFamily="InterSemiBold" FontSize="16"
                    TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
             <Label Text="It may have been removed, or is no longer public." FontFamily="Inter"
-                   FontSize="12" TextColor="#B3FFFFFF" HorizontalOptions="Center" />
+                   FontSize="12" TextColor="{DynamicResource BrushTextSecondary}" HorizontalOptions="Center" />
         </VerticalStackLayout>
 
         <ScrollView IsVisible="{Binding Loading, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
             <VerticalStackLayout Padding="16,12,16,32" Spacing="14">
-                <Grid ColumnDefinitions="80,*" ColumnSpacing="14">
+                <Grid ColumnDefinitions="80,*,Auto" ColumnSpacing="14">
                     <Border Grid.Column="0" WidthRequest="72" HeightRequest="72"
                             StrokeShape="RoundRectangle 12"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
@@ -41,70 +49,91 @@
                         <Label Text="{Binding Details.Name}" FontFamily="InterBold" FontSize="18"
                                TextColor="{StaticResource BrushText}" MaxLines="3"
                                LineBreakMode="TailTruncation" />
-                        <Label Text="{Binding Details.MemberCount, StringFormat='{0} members'}"
-                               FontFamily="Inter" FontSize="12" TextColor="#80FFFFFF" />
+                        <HorizontalStackLayout Spacing="4">
+                            <Label Text="{Binding Details.MemberCount, StringFormat='{0} members'}"
+                                   FontFamily="Inter" FontSize="12" TextColor="{DynamicResource BrushTextSecondary}" />
+                            <Label Text="· Joined" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{DynamicResource EmAccent}"
+                                   IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}}" />
+                        </HorizontalStackLayout>
                     </VerticalStackLayout>
-                </Grid>
-
-                <!-- Join / Leave: the commands existed on the view model but nothing
-                     in the UI invoked them, so clubs could never be joined. -->
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                    <Button Grid.Column="0" Text="Join club" Command="{Binding JoinClubCommand}"
-                            IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
-                            FontFamily="InterSemiBold" FontSize="14"
-                            BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
-                            BorderWidth="0" CornerRadius="8" HeightRequest="44" />
-                    <Button Grid.Column="0" Text="Leave club" Command="{Binding LeaveClubCommand}"
+                    <!-- Members do not need a giant Leave button: a compact one
+                         at the top right, with the Joined state said by the
+                         quiet caption under the member count. -->
+                    <Button Grid.Column="2" Text="Leave" Command="{Binding LeaveClubCommand}"
                             IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}}"
-                            FontFamily="InterSemiBold" FontSize="14"
+                            FontFamily="InterSemiBold" FontSize="12"
                             BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="#FF6B6B"
-                            BorderColor="{DynamicResource EmBorder}" BorderWidth="1" CornerRadius="8" HeightRequest="44" />
-                    <Label Grid.Column="1" Text="Joined" VerticalOptions="Center"
-                           FontFamily="InterSemiBold" FontSize="13" TextColor="{DynamicResource EmAccent}"
-                           IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}}" />
+                            BorderColor="{DynamicResource EmBorder}" BorderWidth="1"
+                            CornerRadius="16" HeightRequest="32" Padding="12,0" VerticalOptions="Start" />
                 </Grid>
 
+                <!-- Join is the primary action for non-members and keeps the
+                     full-width button; members get the small Leave above. -->
+                <Button Text="Join club" Command="{Binding JoinClubCommand}"
+                        IsVisible="{Binding Details.Joined, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
+                        FontFamily="InterSemiBold" FontSize="14"
+                        BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
+                        BorderWidth="0" CornerRadius="8" HeightRequest="44" />
+
+                <!-- Native text, not an embedded browser: the old fixed-height
+                     WebView clipped the description, nested-scroll fought the page
+                     scroll and its white background broke the theme. -->
                 <Border BackgroundColor="{DynamicResource EmSheet}"
                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 14" Padding="14">
-                    <WebView Source="{Binding Details.DescriptionHtml, Converter={StaticResource HtmlSource}}"
-                             HeightRequest="240" />
+                        StrokeShape="RoundRectangle 14" Padding="14"
+                        IsVisible="{Binding Details.DescriptionBlocks.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Details.DescriptionBlocks}" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate
+                            x:DataType="tmalspecific:ClubDescriptionBlock">
+                                <Grid>
+                                    <Label Text="{Binding Text}" IsVisible="{Binding IsText}"
+                                           FontFamily="Inter" FontSize="13" LineHeight="1.35"
+                                           TextColor="{StaticResource BrushText}" />
+                                    <Image Source="{Binding ImageUrl, Converter={StaticResource ImageConverter}}"
+                                           Aspect="AspectFit" HorizontalOptions="Fill"
+                                           IsVisible="{Binding IsImage}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
                 </Border>
 
                 <Border BackgroundColor="{DynamicResource EmSheet}"
                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 8" Padding="14"
+                        StrokeShape="RoundRectangle 14" Padding="14"
                         IsVisible="{Binding Details.MembersPeek.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="MEMBERS" FontFamily="InterBold" FontSize="10"
-                               TextColor="#A0FFFFFF" />
-                        <CollectionView ItemsSource="{Binding Details.MembersPeek}" HeightRequest="200"
-                                        SelectionMode="None">
-                            <CollectionView.ItemTemplate>
+                        <Label Text="MEMBERS" Style="{StaticResource ClubSectionHeader}" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Details.MembersPeek}" Spacing="0">
+                            <BindableLayout.ItemTemplate>
                                 <DataTemplate
                                 x:DataType="tmodels:MalUser">
                                     <Grid ColumnDefinitions="32,*" ColumnSpacing="8" Padding="0,4">
-                                        <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                               Aspect="AspectFill" WidthRequest="28" HeightRequest="28" />
+                                        <Border Grid.Column="0" WidthRequest="28" HeightRequest="28"
+                                                StrokeShape="RoundRectangle 8"
+                                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
+                                            <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
+                                                   Aspect="AspectFill" />
+                                        </Border>
                                         <Label Grid.Column="1" Text="{Binding Name}" FontFamily="Inter" FontSize="13"
                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
                                     </Grid>
                                 </DataTemplate>
-                            </CollectionView.ItemTemplate>
-                        </CollectionView>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 
                 <Border BackgroundColor="{DynamicResource EmSheet}"
                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 8" Padding="14"
+                        StrokeShape="RoundRectangle 14" Padding="14"
                         IsVisible="{Binding Details.RecentComments.Count, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="COMMENTS" FontFamily="InterBold" FontSize="10"
-                               TextColor="#A0FFFFFF" />
-                        <CollectionView ItemsSource="{Binding Details.RecentComments}" HeightRequest="200"
-                                        SelectionMode="None">
-                            <CollectionView.ItemTemplate>
+                        <Label Text="COMMENTS" Style="{StaticResource ClubSectionHeader}" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Details.RecentComments}" Spacing="0">
+                            <BindableLayout.ItemTemplate>
                                 <DataTemplate
                                 x:DataType="tmalspecific:MalClubComment">
                                     <Border Margin="0,4" BackgroundColor="{DynamicResource EmBackground}"
@@ -114,12 +143,12 @@
                                             <Label Text="{Binding User.Name}" FontFamily="InterBold" FontSize="13"
                                                    TextColor="{StaticResource BrushText}" />
                                             <Label Text="{Binding Content}" FontFamily="Inter" FontSize="12"
-                                                   TextColor="#C0FFFFFF" />
+                                                   TextColor="{StaticResource BrushText}" />
                                         </VerticalStackLayout>
                                     </Border>
                                 </DataTemplate>
-                            </CollectionView.ItemTemplate>
-                        </CollectionView>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>

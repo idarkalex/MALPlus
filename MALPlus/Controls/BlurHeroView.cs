@@ -114,7 +114,10 @@ public class BlurHeroView : SKCanvasView
             SKBitmap src = null;
             try
             {
-                src = DecodeScaled(bytes, 400);
+                // Banners (the wide hero art) decode at 900px so the blurred
+                // backdrop stays smooth across a desktop hero; posters are
+                // only ~225px wide and decode at native size anyway.
+                src = DecodeScaled(bytes, 900);
                 if (src == null)
                     return;
                 var baked = BakeBlurred(src);
@@ -171,7 +174,15 @@ public class BlurHeroView : SKCanvasView
 
     private static SKImage BakeBlurred(SKBitmap src)
     {
-        const int bakedWidth = 400;
+        // Bake at (up to) the decoded width: a fixed 400px bake upscaled to
+        // a full desktop hero is what made the backdrop look smeared.
+        // Posters decode small and stay at the 400 floor; banners keep
+        // their ~900px, and the blur sigma scales with the bake width so
+        // the softness looks the same at both resolutions.
+        var bakedWidth = Math.Clamp(src.Width, 400, 900);
+        // Gentle blur: enough to make the banner a backdrop, not enough to
+        // melt it into an unidentifiable wash (34 was too much).
+        var blurSigma = bakedWidth >= 800 ? 20f : 16f;
         const int pad = 64;
         var bakedHeight = Math.Max(1, (int)(bakedWidth * (float)src.Height / src.Width));
         using var padded = new SKBitmap(bakedWidth + pad * 2, bakedHeight + pad * 2);
@@ -185,7 +196,7 @@ public class BlurHeroView : SKCanvasView
 
         using var blurredPadded = new SKBitmap(padded.Width, padded.Height);
         using (var blurCanvas = new SKCanvas(blurredPadded))
-        using (var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(25, 25) })
+        using (var paint = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(blurSigma, blurSigma) })
         {
             blurCanvas.DrawBitmap(padded, new SKRect(0, 0, padded.Width, padded.Height), paint);
         }
@@ -219,7 +230,10 @@ public class BlurHeroView : SKCanvasView
         float scale = Math.Max((float)dst.Width / img.Width, (float)dst.Height / img.Height);
         float w = img.Width * scale;
         float h = img.Height * scale;
+        // Medium filter quality: upscaling the blurred bake with the
+        // default (nearest-ish on some backends) showed blocky steps.
+        using var upscalePaint = new SKPaint { FilterQuality = SKFilterQuality.Medium };
         canvas.DrawImage(img, new SKRect((dst.Width - w) / 2f, (dst.Height - h) / 2f,
-            (dst.Width + w) / 2f, (dst.Height + h) / 2f));
+            (dst.Width + w) / 2f, (dst.Height + h) / 2f), upscalePaint);
     }
 }

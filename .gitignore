@@ -74,3 +74,6 @@ packaging/windows/singlefile*
 packaging/windows/output/
 packaging/windows/*.exe
 packaging/windows/*.log
+dist/
+MALPlus/AppPackages/
+MALPlus/BundleArtifacts/

@@ -13,7 +13,7 @@ public static class VideoOverlayInsets
 {
     public static void Apply(Microsoft.Maui.Controls.View leftButton, Microsoft.Maui.Controls.View rightButton)
     {
-        WindowInsetsHelper.ApplyTop(leftButton, rightButton);
+        WindowInsetsHelper.ApplyTop(leftButton, rightButton, baseMarginPx: 8);
     }
 
     public static void ExtendUnderBars(Microsoft.Maui.Controls.View overlay)

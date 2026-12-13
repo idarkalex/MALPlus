@@ -31,6 +31,8 @@ public partial class AnimePosterCard
         }
 
 #if ANDROID
+        if (MALPlus.Services.AndroidPosterThumbnailCache.TryApply(PosterImage, url, () => _appliedPosterUrl))
+            return;
         // Clear any recycled native drawable synchronously without triggering a second MAUI Source pass.
         if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
             iv.SetImageDrawable(null);
@@ -87,6 +89,16 @@ public partial class AnimePosterCard
         if (BindingContext != null)
         {
             _hadNonNullBindingContext = true;
+            // A pool reset (below) clears the applied url and the image, but
+            // if the recycled card rebinds to an item whose PosterUrl equals
+            // the surviving property value, no change callback fires to
+            // restore it — the poster stays blank until the next resize.
+            // Reapply explicitly when the applied state was cleared.
+            if (_appliedPosterUrl == null && PosterImage.Source == null &&
+                !string.IsNullOrWhiteSpace(PosterUrl))
+            {
+                UpdatePosterImage(PosterUrl);
+            }
             return;
         }
 
@@ -95,7 +107,20 @@ public partial class AnimePosterCard
         if (_hadNonNullBindingContext)
         {
             _hadNonNullBindingContext = false;
-            UpdatePosterImage(null);
+            if (string.IsNullOrWhiteSpace(PosterUrl))
+            {
+                UpdatePosterImage(null);
+            }
+            else
+            {
+                // Keep the current pixels: container teardown can arrive
+                // deferred, after the card was already rebound to its next
+                // item (e.g. a zoom reset nulls and reassigns the source in
+                // one pass) — clearing here blanked the poster with no
+                // later callback to restore it. Forgetting the applied url
+                // forces a reapply on the next bind if the source was lost.
+                _appliedPosterUrl = null;
+            }
         }
     }
 

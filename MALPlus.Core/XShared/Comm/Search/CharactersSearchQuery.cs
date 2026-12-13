@@ -11,16 +11,68 @@ using MALPlus.XShared.Utils;
 
 namespace MALPlus.XShared.Comm.Search
 {
+    public sealed class CharacterSearchFilters
+    {
+        public string Birthday { get; set; }
+        public string Zodiac { get; set; }
+        public string BloodType { get; set; }
+        public int? MinAge { get; set; }
+        public int? MaxAge { get; set; }
+        public string Birthplace { get; set; }
+    }
+
     public class CharactersSearchQuery : Query
     {
         private readonly string _query;
+        private readonly CharacterSearchFilters _filters;
 
-        public CharactersSearchQuery(string query)
+        public CharactersSearchQuery(string query, CharacterSearchFilters filters = null)
         {
             _query = query;
+            _filters = filters;
             Request =
                 new Uri(
                     $"https://myanimelist.net/character.php?q={Uri.EscapeDataString(query ?? string.Empty)}");
+        }
+
+        public static string BuildTenraiEndpoint(string query, CharacterSearchFilters filters = null)
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(query))
+                parts.Add($"q={Uri.EscapeDataString(query.Trim())}");
+            if (filters != null)
+            {
+                if (!string.IsNullOrWhiteSpace(filters.Birthday))
+                    parts.Add($"birthday={Uri.EscapeDataString(filters.Birthday.Trim().ToLowerInvariant())}");
+                if (!string.IsNullOrWhiteSpace(filters.Zodiac))
+                    parts.Add($"zodiac={Uri.EscapeDataString(filters.Zodiac.Trim().ToLowerInvariant())}");
+                if (!string.IsNullOrWhiteSpace(filters.BloodType))
+                    parts.Add($"blood_type={Uri.EscapeDataString(filters.BloodType.Trim().ToUpperInvariant())}");
+                if (filters.MinAge.HasValue && filters.MinAge.Value >= 0)
+                    parts.Add($"min_age={filters.MinAge.Value}");
+                if (filters.MaxAge.HasValue && filters.MaxAge.Value >= 0)
+                    parts.Add($"max_age={filters.MaxAge.Value}");
+            }
+            return parts.Count > 0 ? "characters?" + string.Join("&", parts) : "characters";
+        }
+
+        public static string BuildTenraiPeopleEndpoint(string query, CharacterSearchFilters filters = null)
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(query))
+                parts.Add($"q={Uri.EscapeDataString(query.Trim())}");
+            if (filters != null)
+            {
+                if (!string.IsNullOrWhiteSpace(filters.Birthday))
+                    parts.Add($"birthday={Uri.EscapeDataString(filters.Birthday.Trim().ToLowerInvariant())}");
+                if (!string.IsNullOrWhiteSpace(filters.Zodiac))
+                    parts.Add($"zodiac={Uri.EscapeDataString(filters.Zodiac.Trim().ToLowerInvariant())}");
+                if (!string.IsNullOrWhiteSpace(filters.BloodType))
+                    parts.Add($"blood_type={Uri.EscapeDataString(filters.BloodType.Trim().ToUpperInvariant())}");
+                if (!string.IsNullOrWhiteSpace(filters.Birthplace))
+                    parts.Add($"birthplace={Uri.EscapeDataString(filters.Birthplace.Trim())}");
+            }
+            return parts.Count > 0 ? "people?" + string.Join("&", parts) : "people";
         }
 
         public async Task<List<AnimeCharacter>> GetSearchResults()
@@ -78,7 +130,7 @@ namespace MALPlus.XShared.Comm.Search
         {
             try
             {
-                var (items, _) = await TenraiClient.GetPaginatedAsync($"characters?q={Uri.EscapeDataString(_query)}");
+                var (items, _) = await TenraiClient.GetPaginatedAsync(BuildTenraiEndpoint(_query, _filters));
                 var output = new List<AnimeCharacter>();
                 foreach (var item in items)
                 {

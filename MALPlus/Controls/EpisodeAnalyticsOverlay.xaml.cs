@@ -83,6 +83,10 @@ public partial class EpisodeAnalyticsOverlay : ContentView
     public VerticalStackLayout VoteBars => EpStatsVoteBars;
     public View HistorySection => EpStatsHistorySection;
     public VerticalStackLayout HistoryRows => EpStatsHistoryRows;
+    public View CharactersSection => EpStatsCharactersSection;
+    public HorizontalStackLayout CharactersRow => EpStatsCharactersRow;
+    public View StaffSection => EpStatsStaffSection;
+    public VerticalStackLayout StaffRows => EpStatsStaffRows;
     public Label EmptyLabel => EpStatsEmptyLabel;
     public Label SynopsisLabel => EpStatsSynopsisLabel;
     public View ForumButton => EpStatsForumButton;

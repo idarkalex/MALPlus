@@ -20,17 +20,21 @@
         <DataTemplate x:Key="BoardItemTemplate">
             <Border BackgroundColor="{DynamicResource EmSheet}"
                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 14" Padding="14,12" Margin="12,3">
+                    StrokeShape="RoundRectangle 14" Padding="14,12" Margin="12,2">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnBoardTapped" CommandParameter="{Binding .}" />
                 </Border.GestureRecognizers>
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="{Binding Entry.Name}" FontFamily="InterBold" FontSize="14"
-                           TextColor="{StaticResource BrushText}" />
-                    <Label Text="{Binding Entry.Description}" FontFamily="Inter" FontSize="12"
-                           TextColor="#80FFFFFF" MaxLines="2"
-                           LineBreakMode="TailTruncation" />
-                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Grid.Column="0" Spacing="4">
+                        <Label Text="{Binding Entry.Name}" FontFamily="InterBold" FontSize="14"
+                               TextColor="{StaticResource BrushText}" />
+                        <Label Text="{Binding Entry.Description}" FontFamily="Inter" FontSize="12"
+                               TextColor="{DynamicResource TabChipInactiveText}" MaxLines="2"
+                               LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="1" Text="›" FontFamily="InterBold" FontSize="18"
+                           TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
+                </Grid>
             </Border>
         </DataTemplate>
 
@@ -42,7 +46,7 @@
     <Grid>
         <Grid IsVisible="{Binding LoadingSideContentVisibility, FallbackValue=false}" BackgroundColor="{DynamicResource EmBackground}" ZIndex="99">
             <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
-                               WidthRequest="36" HeightRequest="36" />
+                               WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
         </Grid>
 
         <Grid RowDefinitions="Auto,*">
@@ -57,7 +61,15 @@
                 <CollectionView x:Name="BoardsCollectionView"
                                 ItemsSource="{Binding Source={x:Reference ForumsPageRoot}, Path=FlatBoards}"
                                 ItemTemplate="{StaticResource BoardTemplateSelector}"
-                                SelectionMode="None" />
+                                SelectionMode="None">
+                    <!-- ItemSpacing, not template margins: vertical margins on the
+                         template root are not honored by the Windows
+                         CollectionView layout (measured: identical pixels at
+                         margin 5 and 8). -->
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
+                    </CollectionView.ItemsLayout>
+                </CollectionView>
             </Grid>
 
             <!-- Recent Posts tab -->
@@ -67,13 +79,16 @@
                                 ItemsSource="{Binding RecentPosts}"
                                 SelectionMode="Single"
                                 SelectionChanged="OnRecentPostTapped">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="12" />
+                    </CollectionView.ItemsLayout>
                     <CollectionView.EmptyView>
                         <Label Text="No recent posts" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="12,3" BackgroundColor="{DynamicResource EmSheet}"
+                            <Border Margin="12,2" BackgroundColor="{DynamicResource EmSheet}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 14" Padding="12,10">
                                 <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="5">

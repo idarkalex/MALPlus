@@ -152,6 +152,52 @@ public static class DesktopInputHandler
                 return;
             }
 
+            // Poster zoom on library pages: Ctrl+Plus/Minus steps the persisted
+            // grid zoom, Ctrl+0 resets it (Ctrl+wheel is handled by the grid
+            // itself). VirtualKey.Add/Subtract are the numpad keys; the main
+            // keyboard +/- arrive as the OEM codes 0xBB/0xBD, so match raw too.
+            // The zoom relayout rebuilds the grid rows; if focus was on one of
+            // them it gets stranded on a detached element and every following
+            // key event stops reaching this handler, so put focus back on the
+            // grid's platform view once the relayout has run.
+            var zoomPage = Shell.Current?.CurrentPage;
+            if (ctrlDown && !inTextInput && !inWebView &&
+                (zoomPage is Views.AnimeListPage or Views.DiscoverHomePage or Views.SearchPage or Views.CalendarPage))
+            {
+                int vk = (int)key;
+                string zoomAction = null;
+                if (key == VirtualKey.Add || vk == 0xBB)
+                {
+                    MALPlus.Controls.AnimePosterGrid.AdjustPosterZoom(1.15);
+                    zoomAction = "in";
+                }
+                else if (key == VirtualKey.Subtract || vk == 0xBD)
+                {
+                    MALPlus.Controls.AnimePosterGrid.AdjustPosterZoom(1d / 1.15d);
+                    zoomAction = "out";
+                }
+                else if (vk == 0x30 || vk == 0x60)
+                {
+                    MALPlus.Controls.AnimePosterGrid.ResetPosterZoom();
+                    zoomAction = "reset";
+                }
+
+                if (zoomAction != null)
+                {
+                    AppLog.Info("PosterGrid",
+                        $"ctrl-key zoom {zoomAction} vk=0x{vk:X} focus={focused?.GetType().Name} " +
+                        $"zoom={MALPlus.XShared.Utils.Settings.PosterGridZoom:0.00}");
+                    e.Handled = true;
+                    if (zoomPage is Views.AnimeListPage listPage)
+                    {
+                        root.DispatcherQueue?.TryEnqueue(
+                            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                            () => listPage.RefocusPosterGrid());
+                    }
+                    return;
+                }
+            }
+
             if (inTextInput || inWebView || ctrlDown || altDown)
                 return;
 

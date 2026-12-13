@@ -116,7 +116,13 @@ public partial class OptionsSheet
                 iconColor: null,
                 titleText: "GitHub Issue",
                 subtitleText: "Bug or feature",
-                onTap: () => onIssue?.Invoke()), 0, 0);
+                onTap: () =>
+                {
+                    ClosingByChoice = true;
+                    Dismiss();
+                    ClosingByChoice = false;
+                    onIssue?.Invoke();
+                }), 0, 0);
 
             supportRow.Add(BuildSupportCard(
                 iconGlyph: "\uf0e0",
@@ -126,7 +132,13 @@ public partial class OptionsSheet
                 iconColor: Services.ThemeService.CurrentAccent,
                 titleText: "Feedback",
                 subtitleText: "Send email",
-                onTap: () => onFeedback?.Invoke()), 1, 0);
+                onTap: () =>
+                {
+                    ClosingByChoice = true;
+                    Dismiss();
+                    ClosingByChoice = false;
+                    onFeedback?.Invoke();
+                }), 1, 0);
 
             ItemsHost.Add(supportRow);
 
@@ -154,7 +166,7 @@ public partial class OptionsSheet
                 Dismiss();
                 ClosingByChoice = false;
                 onDismiss?.Invoke();
-            }, ActionButtonKind.Secondary);
+            }, ActionButtonKind.Ghost);
 
             ItemsHost.Add(CreateActionPair(laterBtn, dismissBtn));
             IsVisible = true;
