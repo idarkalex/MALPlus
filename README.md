@@ -113,16 +113,20 @@
 
 ## Windows Desktop Edition
 
-MAL+ brings a **native desktop interface** to Windows 10/11, built for widescreen displays with a persistent navigation sidebar, widescreen Today's Pick hero, Explore bento cards, and high-density grids:
+MAL+ brings a **native desktop interface** to Windows 10/11 (x64), built for widescreen displays with a persistent navigation sidebar, widescreen Today's Pick hero, Quick Inspector, 16 Dark & AMOLED themes, and high-density grids:
 
-- **High-Density Desktop Grid:** Browse your entire watching and reading collections with responsive multi-column layouts (up to 8+ posters per row) and instant status filter chips.
+- **High-Density Desktop Grid & Quick Inspector:** Browse your entire watching and reading collections with responsive multi-column layouts (up to 8+ posters per row), instant status filter chips, and an inline Quick Inspector panel.
 - **Widescreen Discover Hub:** Full-width *Today's Pick* hero banner, *Continue Watching* with live new-episode pills, *Explore* bento shortcuts and *Picked For You*.
-- **Redesigned Details & Theme Player:** Rich anime/manga details with franchise relations, airing countdowns and native AnimeThemes OP/ED playback.
+- **2-Column Details & OP/ED Player:** Rich anime/manga details with smart-cropped panoramic hero banners, franchise relations, airing countdowns, and integrated AnimeThemes OP/ED playback.
 
 <table align="center">
   <tr>
     <td align="center"><img src="images/preview-windows-discover.png" alt="MAL+ Windows Discover Hub" width="380px" /><br><sub><b>Widescreen Discover Hub</b></sub></td>
     <td align="center"><img src="images/preview-windows-library.png" alt="MAL+ Windows Library Grid" width="380px" /><br><sub><b>Desktop Library Grid</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="images/preview-windows-details.png" alt="MAL+ Windows Anime Details" width="380px" /><br><sub><b>2-Column Details &amp; Relations</b></sub></td>
+    <td align="center"><img src="images/preview-windows-player.png" alt="MAL+ Windows OP/ED Player" width="380px" /><br><sub><b>Integrated OP/ED Player</b></sub></td>
   </tr>
 </table>
 
