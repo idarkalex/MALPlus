@@ -55,6 +55,24 @@ namespace MALPlus.XShared.ViewModels
 
         public static IEnglishTitlesProvider EnglishTitlesProvider => AppServices.Get<IEnglishTitlesProvider>();
 
+        public static INotificationsTaskManager NotificationsTaskManager => TryGetOptional<INotificationsTaskManager>();
+
+        public static IPinTileService PinTileService => TryGetOptional<IPinTileService>();
+
+        public static ICalendarExportProvider CalendarExportProvider => TryGetOptional<ICalendarExportProvider>();
+
+        private static T TryGetOptional<T>() where T : class
+        {
+            try
+            {
+                return AppServices.Get<T>();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         /// <summary>
         ///     Null until a platform registers one, which is why every caller null-checks it: a
         ///     sign-out has to work on platforms that have no cookie jar at all.

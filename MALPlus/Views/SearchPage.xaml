@@ -468,6 +468,7 @@
                                     <controls:AnimePosterCard
                                         WidthRequest="{Binding CellWidth, Source={x:Reference ResultsGrid}}"
                                         HeightRequest="{Binding CellHeight, Source={x:Reference ResultsGrid}}"
+                                        TargetCardWidth="{Binding CellWidth, Source={x:Reference ResultsGrid}}"
                                         PosterUrl="{Binding ImgUrl}"
                                         Title="{Binding Title}"
                                         TitleOverlay="True"

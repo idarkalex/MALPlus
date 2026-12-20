@@ -583,6 +583,14 @@ public partial class AnimeDetailsPage
         private int _lastScrolledTabIndex = -1;
         private int _lastAppliedActiveTab = -1;
 
+        private Button[] GetTabButtons()
+        {
+            if (TabGeneral == null || TabEpisodes == null || TabOpEd == null || TabReviews == null ||
+                TabRecs == null || TabRelated == null || TabCharacters == null || TabStaff == null)
+                return null;
+            return new[] { TabGeneral, TabEpisodes, TabOpEd, TabReviews, TabRecs, TabRelated, TabCharacters, TabStaff };
+        }
+
         private void ApplyTabActiveState()
         {
             var selected = Vm?.DetailsPivotSelectedIndex ?? 0;
@@ -590,13 +598,12 @@ public partial class AnimeDetailsPage
             if (_lastAppliedActiveTab == selected)
                 return;
 
-            if (TabGeneral == null || TabEpisodes == null || TabOpEd == null || TabReviews == null ||
-                TabRecs == null || TabRelated == null || TabCharacters == null || TabStaff == null)
+            var buttons = GetTabButtons();
+            if (buttons == null)
                 return;
             _lastAppliedActiveTab = selected;
-            var buttons = new[] { TabGeneral, TabEpisodes, TabOpEd, TabReviews, TabRecs, TabRelated, TabCharacters, TabStaff };
             for (var index = 0; index < buttons.Length; index++)
-                TabChipHelper.ApplyStyle(buttons[index], index == selected);
+                TabChipHelper.ApplyStyle(buttons[index], index == selected, _pageScale);
             if (_lastScrolledTabIndex != selected)
             {
                 _lastScrolledTabIndex = selected;

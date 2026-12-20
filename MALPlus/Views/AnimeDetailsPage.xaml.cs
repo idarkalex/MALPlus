@@ -182,6 +182,12 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             DetailsSheet.Closed += OnDetailsSheetClosed;
             ApplyTabActiveState();
             UpdateHeroMetaLayout();
+            if (HeroCompactTitle != null)
+                HeroCompactTitle.SizeChanged += OnCompactHeroContentSizeChanged;
+            if (HeroCompactChips != null)
+                HeroCompactChips.SizeChanged += OnCompactHeroContentSizeChanged;
+            if (HeroCompactBottom != null)
+                HeroCompactBottom.SizeChanged += OnCompactHeroContentSizeChanged;
         }
         catch (Exception)
         {
@@ -385,6 +391,18 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
             rows.Add(new MALPlus.Controls.OptionsSheetItem("Open in browser", "icon_search",
                 vm.OpenInMalCommand));
 
+            if (vm.AnimeMode && TryResolveNextAirUtc(vm.Id, out var nextAirUtc))
+            {
+                rows.Add(new MALPlus.Controls.OptionsSheetItem("Add to calendar", "icon_calendar",
+                    action: () => _ = ExportAnimeToCalendarAsync(vm, nextAirUtc)));
+            }
+
+            if (ResourceLocator.PinTileService?.IsSupported == true)
+            {
+                rows.Add(new MALPlus.Controls.OptionsSheetItem("Pin to home screen", "icon_go",
+                    action: () => _ = PinAnimeShortcutAsync(vm)));
+            }
+
             if (onList)
                 rows.Add(new MALPlus.Controls.OptionsSheetItem("Remove from my list", "icon_list",
                     vm.RemoveAnimeCommand, destructive: true));
@@ -395,6 +413,61 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         catch (Exception ex)
         {
             AppLog.Warn("AnimeDetails", "MALPLUS OnShowMoreRequested failed: " + ex.GetType().Name);
+        }
+    }
+
+    private static bool TryResolveNextAirUtc(int malId, out DateTime airUtc)
+    {
+        var airing = ResourceLocator.AiringInfoProvider;
+        if (airing.TryGetDeclaredNextAirDate(malId, out airUtc))
+            return true;
+        if (airing.TryGetNextAirDate(malId, DateTime.Today, out var localDate))
+        {
+            airUtc = DateTime.SpecifyKind(localDate, DateTimeKind.Local).ToUniversalTime();
+            return true;
+        }
+        airUtc = default;
+        return false;
+    }
+
+    private async Task ExportAnimeToCalendarAsync(AnimeDetailsPageViewModel vm, DateTime startUtc)
+    {
+        try
+        {
+            DetailsSheet.Dismiss();
+            var exporter = ResourceLocator.CalendarExportProvider;
+            if (exporter == null) return;
+
+            ResourceLocator.AiringInfoProvider.TryGetCurrentEpisode(vm.Id, out var ep, startUtc.ToLocalTime());
+            var epLabel = ep > 0 ? $" (Ep {ep})" : string.Empty;
+            await exporter.ExportToCalendarAsync(new MALPlus.Adapters.CalendarExportEvent
+            {
+                MalId = vm.Id,
+                Title = $"{vm.Title}{epLabel}",
+                Description = $"MAL+ broadcast schedule for {vm.Title}",
+                StartUtc = startUtc,
+                EndUtc = startUtc.AddMinutes(25),
+                IsWeekly = true
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("AnimeDetails", "ExportAnimeToCalendarAsync failed: " + ex.Message);
+        }
+    }
+
+    private async Task PinAnimeShortcutAsync(AnimeDetailsPageViewModel vm)
+    {
+        try
+        {
+            DetailsSheet.Dismiss();
+            var pin = ResourceLocator.PinTileService;
+            if (pin == null) return;
+            await pin.PinAnimeAsync(vm.Id, vm.Title, vm.DetailImage, !vm.AnimeMode);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("AnimeDetails", "PinAnimeShortcutAsync failed: " + ex.Message);
         }
     }
 

@@ -42,12 +42,56 @@ public partial class AnimeDetailsPage
                 imageAspect = Aspect.AspectFill;
                 break;
             case HeroLayoutVariant.Compact:
+                // HeroCompactContent is laid out in reference coordinates (393 dp wide) and
+                // scaled as a unit by ApplyCompactHeroScale, so everything here is in those
+                // reference units: the poster takes 30% of the reference width and can never
+                // spill into the title/actions column because the whole block scales together.
+                ApplyCompactHeroScale();
                 if (HeroCompactPosterContainer != null)
                 {
-                    var targetH = Math.Max(180, CompactHeroExpandedHeight - 22);
-                    var compactW = Math.Clamp(targetH * aspect, 118, 145);
-                    HeroCompactPosterContainer.WidthRequest = compactW;
-                    HeroCompactPosterContainer.HeightRequest = -1;
+                    var compactW = Math.Round(CompactHeroRefWidth * 0.30);
+                    var maxPosterH = CompactHeroRefHeight - CompactHeroPaddingV;
+                    var compactH = Math.Round(compactW / aspect);
+                    if (compactH > maxPosterH)
+                    {
+                        compactH = maxPosterH;
+                        compactW = Math.Round(compactH * aspect);
+                    }
+
+                    if (HeroCompactContent != null && HeroCompactContent.ColumnDefinitions.Count > 0)
+                    {
+                        HeroCompactContent.ColumnDefinitions[0].Width = new GridLength(compactW, GridUnitType.Absolute);
+                        HeroCompactContent.ColumnSpacing = 12;
+                    }
+
+                    // The right column (title + chips + status/actions) and the poster share
+                    // the same vertical bounds: inner height = tallest of both, so nothing
+                    // sticks out above the poster top or below its bottom. The hero height
+                    // follows that instead of staying at a fixed 218 dp.
+                    var rightWidth = Math.Max(60, CompactHeroRefWidth - CompactHeroPaddingLeftRight - 12 - compactW);
+                    var rightH = MeasureCompactRightHeight(rightWidth);
+                    var innerH = Math.Clamp(Math.Round(Math.Max(compactH, rightH)), 120, 260);
+                    var nextRefHeight = innerH + CompactHeroPaddingV;
+                    if (Math.Abs(_compactHeroRefHeight - nextRefHeight) > 0.01)
+                    {
+                        _compactHeroRefHeight = nextRefHeight;
+
+                        HeroCompactPosterContainer.WidthRequest = compactW;
+                        HeroCompactPosterContainer.HeightRequest = innerH;
+                        HeroCompactPosterContainer.MaximumWidthRequest = compactW;
+                        HeroCompactPosterContainer.VerticalOptions = LayoutOptions.Fill;
+                        if (HeroCompactPosterContainer.Content is Image compactImg)
+                        {
+                            compactImg.WidthRequest = compactW;
+                            compactImg.HeightRequest = innerH;
+                            compactImg.Aspect = Aspect.AspectFill;
+                            compactImg.HorizontalOptions = LayoutOptions.Fill;
+                            compactImg.VerticalOptions = LayoutOptions.Fill;
+                        }
+
+                        ApplyCompactHeroScale();
+                        ApplyCompactHeroHeight();
+                    }
                 }
                 return;
             default: // FramedPoster

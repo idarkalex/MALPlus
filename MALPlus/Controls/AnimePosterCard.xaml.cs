@@ -24,6 +24,8 @@ public partial class AnimePosterCard : ContentView
             propertyChanged: OnPosterUrlChanged);
 
     private string _appliedPosterUrl;
+    private int _posterLoadSeq;
+    private object _lastBindingContext;
     private bool _hadNonNullBindingContext;
     private AnimeItemViewModel _subscribedItemVm;
 
@@ -32,6 +34,21 @@ public partial class AnimePosterCard : ContentView
     ///     from a parent container never clears their explicit PosterUrl artwork.
     /// </summary>
     public bool IsStandalone { get; set; }
+
+    public static readonly BindableProperty TargetCardWidthProperty =
+        BindableProperty.Create(nameof(TargetCardWidth), typeof(double), typeof(AnimePosterCard), 0d,
+            propertyChanged: (b, _, n) => ((AnimePosterCard)b).ApplyTargetCardWidth((double)n, invalidateChildren: false));
+
+    /// <summary>
+    ///     Expected card width (dp) supplied by the hosting grid/rail before first layout so
+    ///     chips, margins and the below-title footer paint at their final scale on frame 1
+    ///     instead of resizing inside OnSizeAllocated.
+    /// </summary>
+    public double TargetCardWidth
+    {
+        get => (double)GetValue(TargetCardWidthProperty);
+        set => SetValue(TargetCardWidthProperty, value);
+    }
 
     public static readonly BindableProperty QuickStepEnabledProperty =
         BindableProperty.Create(nameof(QuickStepEnabled), typeof(bool), typeof(AnimePosterCard), true,

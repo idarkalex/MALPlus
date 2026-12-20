@@ -183,6 +183,51 @@ public static class OptionsSheetHost
     }
 
     /// <summary>
+    ///     Displays the polished What's New release announcement card for the given version.
+    /// </summary>
+    public static async Task<WhatsNewChoice> ShowWhatsNewAsync(string version)
+    {
+        var answered = new TaskCompletionSource<WhatsNewChoice>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var page = new OptionsSheetPage();
+        var popTask = Task.CompletedTask;
+
+        await Gate.WaitAsync();
+        try
+        {
+            page.Bind();
+            page.Dismissed += (_, _) =>
+            {
+                if (answered.TrySetResult(WhatsNewChoice.Dismiss))
+                    popTask = PopAsync(page);
+            };
+            page.Sheet.OpenWhatsNew(
+                version,
+                onChoice: c =>
+                {
+                    if (answered.TrySetResult(c))
+                        popTask = PopAsync(page);
+                });
+
+            await PushAsync(page);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("OptionsSheetHost", "MALPLUS ShowWhatsNewAsync failed: " + ex.Message);
+            await PopAsync(page);
+            return WhatsNewChoice.Dismiss;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+
+        var choice = await answered.Task;
+        try { await popTask; } catch { }
+        return choice;
+    }
+
+    /// <summary>
     ///     The feedback composer: write in-app, then either send it directly
     ///     or hand the same text to the device mail app.
     /// </summary>

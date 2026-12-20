@@ -38,8 +38,15 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
                         return output;
                     var scriptBegin = doc.Substring(scriptBeginPos);
                     var startPos = scriptBegin.IndexOf('=');
-                    var endPos = scriptBegin.IndexOf("};");
-                    var json = scriptBegin.Substring(startPos+1, endPos-startPos);
+                    if (startPos < 0)
+                        return output;
+                    var jsonStart = scriptBegin.IndexOf('{', startPos + 1);
+                    if (jsonStart < 0)
+                        return output;
+                    var jsonEnd = FindMatchingBrace(scriptBegin, jsonStart);
+                    if (jsonEnd < 0)
+                        return output;
+                    var json = scriptBegin.Substring(jsonStart, jsonEnd - jsonStart + 1);
                     var notifications =
                         JsonSerializer.Deserialize<MalScrappedRootNotification>(json, AppJson.Options);
 
@@ -90,6 +97,45 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
             }
         }
 
+
+        private static int FindMatchingBrace(string text, int openIndex)
+        {
+            var depth = 0;
+            var inString = false;
+            var escaped = false;
+            for (var i = openIndex; i < text.Length; i++)
+            {
+                var ch = text[i];
+                if (inString)
+                {
+                    if (escaped)
+                    {
+                        escaped = false;
+                    }
+                    else if (ch == '\\')
+                    {
+                        escaped = true;
+                    }
+                    else if (ch == '"')
+                    {
+                        inString = false;
+                    }
+                    continue;
+                }
+
+                if (ch == '"')
+                    inString = true;
+                else if (ch == '{')
+                    depth++;
+                else if (ch == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                        return i;
+                }
+            }
+            return -1;
+        }
 
         private class ReadNotificationDTO
         {

@@ -118,6 +118,10 @@ namespace MALPlus.XShared.Comm
                                                 $"media_type," +
                                                 $"num_episodes," +
                                                 $"mean," +
+                                                $"genres," +
+                                                $"studios," +
+                                                $"average_episode_duration," +
+                                                $"source," +
                                                 $"list_status{{start_date," +
                                                 $"tags," +
                                                 $"finish_date," +
@@ -125,7 +129,7 @@ namespace MALPlus.XShared.Comm
                                                 $"priority," +
                                                 $"num_episodes_rewatched," +
                                                 $"num_times_rewatched," +
-                                                $"list_updated_at}}&limit=1000&offset={offset}&nsfw={ContentFilter.NsfwFlag}", cts.Token);
+                                                $"updated_at}}&limit=1000&offset={offset}&nsfw={ContentFilter.NsfwFlag}", cts.Token);
 
                                             rawAnime = await animeResponse.Content.ReadAsStringAsync();
 
@@ -201,7 +205,7 @@ namespace MALPlus.XShared.Comm
                                                     {
                                                         Title = title,
                                                         ImgUrl =
-                                                            item?.main_picture?.medium ?? item?.main_picture?.large,
+                                                            item?.main_picture?.large ?? item?.main_picture?.medium,
                                                         Type = (int) GetMediaType(),
                                                         MalId = item.id,
                                                         MyStatus = ParseAnimeStatus(node.list_status.status),
@@ -219,6 +223,10 @@ namespace MALPlus.XShared.Comm
                                                         Priority = (AnimePriority)node.list_status?.priority,
                                                         AirStartDate = airStartDate,
                                                         RewatchingCount = node.list_status.num_times_rewatched,
+                                                        Genres = item.genres?.Where(g => !string.IsNullOrWhiteSpace(g?.name)).Select(g => g.name).ToList() ?? new List<string>(),
+                                                        Studios = item.studios?.Where(s => !string.IsNullOrWhiteSpace(s?.name)).Select(s => s.name).ToList() ?? new List<string>(),
+                                                        AverageEpisodeDurationSeconds = item.average_episode_duration,
+                                                        Source = item.source,
                                                     });
 
                                                     if (!string.IsNullOrEmpty(airStartDate))
@@ -260,6 +268,7 @@ namespace MALPlus.XShared.Comm
                                                 $"num_chapters," +
                                                 $"num_volumes," +
                                                 $"mean," +
+                                                $"genres," +
                                                 $"list_status{{start_date," +
                                                 $"tags," +
                                                 $"finish_date," +
@@ -326,7 +335,7 @@ namespace MALPlus.XShared.Comm
                                                     {
                                                         Title = title,
                                                         ImgUrl =
-                                                            item?.main_picture?.medium ?? item?.main_picture?.large,
+                                                            item?.main_picture?.large ?? item?.main_picture?.medium,
                                                         Id = item.id,
                                                         AllEpisodes = item.num_chapters,
                                                         MyEpisodes = node.list_status.num_chapters_read,
@@ -347,6 +356,7 @@ namespace MALPlus.XShared.Comm
                                                         Priority = (AnimePriority)node.list_status.priority,
                                                         AirStartDate = item.start_date,
                                                         RewatchingCount = node.list_status.num_times_reread,
+                                                        Genres = item.genres?.Where(g => !string.IsNullOrWhiteSpace(g?.name)).Select(g => g.name).ToList() ?? new List<string>(),
                                                     });
                                                 }
                                                 catch (Exception e)
@@ -782,6 +792,12 @@ namespace MALPlus.XShared.Comm
             public string season { get; set; }
         }
 
+        public class NamedEntity
+        {
+            public int id { get; set; }
+            public string name { get; set; }
+        }
+
         public class Node
         {
             public int id { get; set; }
@@ -795,6 +811,10 @@ namespace MALPlus.XShared.Comm
             public int num_volumes { get; set; }
             public string start_date { get; set; }
             public StartSeason start_season { get; set; }
+            public List<NamedEntity> genres { get; set; }
+            public List<NamedEntity> studios { get; set; }
+            public int average_episode_duration { get; set; }
+            public string source { get; set; }
 
             /// <summary>
             ///     Community mean, requested through fields=. Without it the payload carries no score at

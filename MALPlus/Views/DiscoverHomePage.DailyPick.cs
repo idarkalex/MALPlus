@@ -169,7 +169,7 @@ public partial class DiscoverHomePage
 
         if (!string.IsNullOrWhiteSpace(item.Type))
         {
-            HeroTypeChip.Text = item.Type.ToUpperInvariant();
+            HeroTypeChip.Text = item.Type;
             HeroTypeChip.IsVisible = true;
         }
         else
@@ -180,7 +180,7 @@ public partial class DiscoverHomePage
         var seasonText = BuildSeasonLabel(item);
         if (!string.IsNullOrWhiteSpace(seasonText))
         {
-            HeroSeasonChip.Text = seasonText.ToUpperInvariant();
+            HeroSeasonChip.Text = seasonText;
             HeroSeasonChip.IsVisible = true;
         }
         else
@@ -190,7 +190,7 @@ public partial class DiscoverHomePage
 
         if (item.AllEpisodes > 0 && !string.Equals(item.Type, "Movie", StringComparison.OrdinalIgnoreCase))
         {
-            HeroEpsChip.Text = item.AllEpisodes == 1 ? "1 EP" : $"{item.AllEpisodes} EPS";
+            HeroEpsChip.Text = item.AllEpisodes == 1 ? "1 ep" : $"{item.AllEpisodes} eps";
             HeroEpsChip.IsVisible = true;
         }
         else
@@ -208,6 +208,8 @@ public partial class DiscoverHomePage
         {
             HeroSynopsisLabel.IsVisible = false;
         }
+
+        TryMarkDiscoverReady();
     }
 
     private static string BuildSeasonLabel(DiscoveryItem item)
@@ -324,7 +326,7 @@ public partial class DiscoverHomePage
         {
             _drainingRailQueue = false;
             SyncGemPresentation();
-            InitializationRoutines.MarkPrimaryTabReady();
+            TryMarkDiscoverReady();
             return;
         }
 
@@ -338,7 +340,7 @@ public partial class DiscoverHomePage
         {
             _drainingRailQueue = false;
             SyncGemPresentation();
-            InitializationRoutines.MarkPrimaryTabReady();
+            TryMarkDiscoverReady();
         }
     }
 }

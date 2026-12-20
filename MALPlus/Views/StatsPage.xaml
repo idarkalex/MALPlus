@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:skia="clr-namespace:SkiaSharp.Views.Maui.Controls;assembly=SkiaSharp.Views.Maui.Controls"
+             xmlns:bl="clr-namespace:MALPlus.XShared.BL;assembly=MALPlus.Core"
+             x:Class="MALPlus.Views.StatsPage"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="{DynamicResource EmBackground}">
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Style x:Key="StatsSectionLabel" TargetType="Label">
+                <Setter Property="FontFamily" Value="InterBold" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="CharacterSpacing" Value="1.1" />
+                <Setter Property="TextColor" Value="{DynamicResource EmAccent}" />
+                <Setter Property="Margin" Value="4,18,4,8" />
+            </Style>
+            <Style x:Key="StatsCard" TargetType="Border" BasedOn="{StaticResource PanelStyle}">
+                <Setter Property="Padding" Value="16,14" />
+                <Setter Property="Margin" Value="0" />
+            </Style>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" Padding="14,12,14,8" ColumnSpacing="10">
+            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
+                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnBackTapped" />
+                </Border.GestureRecognizers>
+                <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14"
+                       TextColor="{StaticResource BrushText}"
+                       HorizontalOptions="Center" VerticalOptions="Center" />
+            </Border>
+
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                <Label Text="Stats" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource BrushText}" />
+                <Label x:Name="SubtitleLabel" Text="All-Time" FontFamily="Inter" FontSize="11.5" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
+            </VerticalStackLayout>
+
+            <Border Grid.Column="2" WidthRequest="38" HeightRequest="38"
+                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                    StrokeShape="RoundRectangle 12" VerticalOptions="Center">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnRefreshTapped" />
+                </Border.GestureRecognizers>
+                <Label Text="&#xf021;" FontFamily="FontAwesome" FontSize="14"
+                       TextColor="{DynamicResource EmAccent}"
+                       HorizontalOptions="Center" VerticalOptions="Center" />
+            </Border>
+
+            <Button Grid.Column="3" x:Name="OpenRecapButton" Text="Wrapped"
+                    Clicked="OnShareWrappedClicked"
+                    Style="{StaticResource TabChipActiveButtonStyle}"
+                    HeightRequest="38" CornerRadius="12" Padding="14,0" FontSize="12"
+                    VerticalOptions="Center" />
+        </Grid>
+
+        <!-- Year / Scope Pill Strip -->
+        <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="14,2,14,10">
+            <HorizontalStackLayout x:Name="ScopeChipsStack" Spacing="8" />
+        </ScrollView>
+
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout Padding="16,4,16,32" Spacing="10">
+                <ActivityIndicator x:Name="LoadingIndicator" IsRunning="True" IsVisible="True"
+                                   Color="{DynamicResource EmAccent}" Margin="0,24" />
+
+                <!-- Empty State (no anime & no manga in selected scope) -->
+                <Border x:Name="EmptyStateCard" Style="{StaticResource StatsCard}" IsVisible="False" Margin="0,18,0,0" Padding="24,28">
+                    <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                        <Label Text="&#xf080;" FontFamily="FontAwesome" FontSize="30"
+                               TextColor="{DynamicResource EmAccent}" HorizontalOptions="Center" />
+                        <Label x:Name="EmptyStateTitle" Text="No activity yet"
+                               FontFamily="InterBold" FontSize="17" TextColor="{StaticResource BrushText}"
+                               HorizontalTextAlignment="Center" />
+                        <Label x:Name="EmptyStateMessage"
+                               Text="Add anime or manga to your list to see stats and your Wrapped recap."
+                               FontFamily="Inter" FontSize="13" TextColor="{StaticResource BrushTextSecondary}"
+                               HorizontalTextAlignment="Center" LineHeight="1.35" />
+                        <Button x:Name="EmptySwitchAllTimeButton" Text="View All-Time"
+                                Clicked="OnViewAllTimeClicked"
+                                Style="{StaticResource TabChipActiveButtonStyle}"
+                                IsVisible="False" HorizontalOptions="Center" Margin="0,6,0,0" Padding="18,0" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout x:Name="ContentStack" IsVisible="False" Spacing="10">
+                    <!-- KPI GRID -->
+                    <VerticalStackLayout Spacing="0">
+                        <Label Text="OVERVIEW" Style="{StaticResource StatsSectionLabel}" Margin="4,8,4,8" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource StatsCard}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label x:Name="EpisodesValueLabel" Text="0" FontFamily="InterBold" FontSize="22" TextColor="{StaticResource BrushText}" />
+                                    <Label x:Name="EpisodesCaptionLabel" Text="Episodes watched" FontFamily="Inter" FontSize="12" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource StatsCard}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label x:Name="HoursValueLabel" Text="0 h" FontFamily="InterBold" FontSize="22" TextColor="{StaticResource BrushText}" />
+                                    <Label x:Name="HoursSubtitleLabel" Text="Watch time" FontFamily="Inter" FontSize="12" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource StatsCard}">
+                                <VerticalStackLayout Spacing="3">
+                                    <Label x:Name="CompletedValueLabel" Text="0" FontFamily="InterBold" FontSize="22" TextColor="{StaticResource BrushText}" />
+                                    <Label x:Name="CompletedCaptionLabel" Text="Completed anime" FontFamily="Inter" FontSize="12" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource StatsCard}">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label x:Name="MeanScoreValueLabel" Text="—" FontFamily="InterBold" FontSize="22" TextColor="{StaticResource BrushText}" />
+                                    <Label x:Name="MeanScoreCaptionLabel" Text="Mean score" FontFamily="Inter" FontSize="12" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="CommunityBiasLabel" Text="" IsVisible="False" FontFamily="InterMedium" FontSize="10.5" TextColor="{DynamicResource EmAccent}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <!-- LIBRARY SUMMARY & MANGA -->
+                    <Border Style="{StaticResource StatsCard}">
+                        <Grid ColumnDefinitions="*,*,*">
+                            <VerticalStackLayout Grid.Column="0" HorizontalOptions="Center" Spacing="2">
+                                <Label x:Name="CompletionRateLabel" Text="—" FontFamily="InterBold" FontSize="16" TextColor="{DynamicResource EmAccent}" HorizontalTextAlignment="Center" />
+                                <Label Text="Completion rate" FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center" Spacing="2">
+                                <Label x:Name="OnHoldValueLabel" Text="0" FontFamily="InterBold" FontSize="16" TextColor="{StaticResource BrushText}" HorizontalTextAlignment="Center" />
+                                <Label Text="On hold" FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" HorizontalOptions="Center" Spacing="2">
+                                <Label x:Name="RewatchedValueLabel" Text="0" FontFamily="InterBold" FontSize="16" TextColor="{StaticResource BrushText}" HorizontalTextAlignment="Center" />
+                                <Label x:Name="ThirdSummaryCaptionLabel" Text="Rewatches" FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" HorizontalTextAlignment="Center" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <Label x:Name="YearEstimateNoteLabel" IsVisible="False"
+                           Text=""
+                           FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}"
+                           Margin="4,-2,4,0" LineHeight="1.3" />
+
+                    <Border x:Name="MangaStatsCard" Style="{StaticResource StatsCard}" IsVisible="False">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="MANGA" FontFamily="InterBold" FontSize="10" CharacterSpacing="1.0" TextColor="{DynamicResource EmAccent}" />
+                            <Label x:Name="MangaSummaryLabel" Text="" FontFamily="InterSemiBold" FontSize="14" TextColor="{StaticResource BrushText}" />
+                            <Label x:Name="MangaMetaLabel" Text="" FontFamily="Inter" FontSize="12" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- TASTE VS COMMUNITY (HIDDEN GEM & HOT TAKE) -->
+                    <VerticalStackLayout x:Name="CommunitySection" IsVisible="False" Spacing="0">
+                        <Label Text="TASTE VS COMMUNITY" Style="{StaticResource StatsSectionLabel}" />
+                        <Grid x:Name="CommunityGrid" ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Border x:Name="HiddenGemCard" Grid.Column="0" Style="{StaticResource StatsCard}" IsVisible="False">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnHiddenGemTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="4" InputTransparent="True">
+                                    <Label Grid.Row="0" Text="HIDDEN GEM" FontFamily="InterBold" FontSize="10" CharacterSpacing="1.0" TextColor="#6EE7B7" />
+                                    <Label Grid.Row="1" x:Name="HiddenGemTitle" Text="" FontFamily="InterBold" FontSize="13" TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Start" />
+                                    <Label Grid.Row="2" x:Name="HiddenGemMeta" Text="" FontFamily="InterSemiBold" FontSize="11" TextColor="#6EE7B7" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </Grid>
+                            </Border>
+                            <Border x:Name="HotTakeCard" Grid.Column="1" Style="{StaticResource StatsCard}" IsVisible="False">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnHotTakeTapped" />
+                                </Border.GestureRecognizers>
+                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="4" InputTransparent="True">
+                                    <Label Grid.Row="0" Text="HOT TAKE" FontFamily="InterBold" FontSize="10" CharacterSpacing="1.0" TextColor="#FCA5A5" />
+                                    <Label Grid.Row="1" x:Name="HotTakeTitle" Text="" FontFamily="InterBold" FontSize="13" TextColor="{StaticResource BrushText}" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Start" />
+                                    <Label Grid.Row="2" x:Name="HotTakeMeta" Text="" FontFamily="InterSemiBold" FontSize="11" TextColor="#FCA5A5" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <!-- TOP GENRES -->
+                    <VerticalStackLayout x:Name="GenresSection" IsVisible="False" Spacing="0">
+                        <Label x:Name="GenresHeaderLabel" Text="TOP GENRES" Style="{StaticResource StatsSectionLabel}" />
+                        <Border Style="{StaticResource StatsCard}">
+                            <VerticalStackLayout x:Name="GenresStack" Spacing="12" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- TOP STUDIOS -->
+                    <VerticalStackLayout x:Name="StudiosSection" IsVisible="False" Spacing="0">
+                        <Label Text="TOP STUDIOS" Style="{StaticResource StatsSectionLabel}" />
+                        <Border Style="{StaticResource StatsCard}">
+                            <VerticalStackLayout x:Name="StudiosStack" Spacing="11" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- RELEASE DECADES -->
+                    <VerticalStackLayout x:Name="DecadesSection" IsVisible="False" Spacing="0">
+                        <Grid ColumnDefinitions="*,Auto" Margin="4,18,4,8">
+                            <Label Grid.Column="0" Text="RELEASE DECADES" FontFamily="InterBold" FontSize="12" CharacterSpacing="1.1" TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" x:Name="FavoriteSeasonLabel" Text="" FontFamily="InterMedium" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" IsVisible="False" />
+                        </Grid>
+                        <Border Style="{StaticResource StatsCard}">
+                            <skia:SKCanvasView x:Name="DecadeChartCanvas"
+                                               HeightRequest="146"
+                                               PaintSurface="OnPaintDecadeChart" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- ACTIVITY HEATMAP & STREAKS -->
+                    <VerticalStackLayout Spacing="0">
+                        <Label Text="ACTIVITY HEATMAP &amp; STREAKS" Style="{StaticResource StatsSectionLabel}" />
+                        <Border Style="{StaticResource StatsCard}">
+                            <VerticalStackLayout Spacing="12">
+                                <Grid ColumnDefinitions="*,*,*">
+                                    <VerticalStackLayout Grid.Column="0" HorizontalOptions="Center" Spacing="2">
+                                        <Label x:Name="CurrentStreakLabel" Text="0 d" FontFamily="InterBold" FontSize="17" TextColor="{DynamicResource EmAccent}" HorizontalTextAlignment="Center" />
+                                        <Label Text="Current streak" FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" HorizontalTextAlignment="Center" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center" Spacing="2">
+                                        <Label x:Name="LongestStreakLabel" Text="0 d" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource BrushText}" HorizontalTextAlignment="Center" />
+                                        <Label Text="Longest streak" FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" HorizontalTextAlignment="Center" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="2" HorizontalOptions="Center" Spacing="2">
+                                        <Label x:Name="ActiveDaysLabel" Text="0" FontFamily="InterBold" FontSize="17" TextColor="{StaticResource BrushText}" HorizontalTextAlignment="Center" />
+                                        <Label Text="Active days" FontFamily="Inter" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" HorizontalTextAlignment="Center" />
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <skia:SKCanvasView x:Name="HeatmapCanvas"
+                                                   HeightRequest="118"
+                                                   PaintSurface="OnPaintHeatmap" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Grid.Column="0" x:Name="HeatmapCaptionLabel" Text="Last 26 weeks of activity" FontFamily="Inter" FontSize="11"
+                                           TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                                        <Label Text="Less" FontFamily="Inter" FontSize="10" TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" />
+                                        <BoxView WidthRequest="9" HeightRequest="9" CornerRadius="2" Color="#18FFFFFF" VerticalOptions="Center" />
+                                        <BoxView WidthRequest="9" HeightRequest="9" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.35" VerticalOptions="Center" />
+                                        <BoxView WidthRequest="9" HeightRequest="9" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.65" VerticalOptions="Center" />
+                                        <BoxView WidthRequest="9" HeightRequest="9" CornerRadius="2" Color="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                                        <Label Text="More" FontFamily="Inter" FontSize="10" TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- SCORE DISTRIBUTION -->
+                    <VerticalStackLayout x:Name="ScoreSection" Spacing="0">
+                        <Grid ColumnDefinitions="*,Auto" Margin="4,18,4,8">
+                            <Label Grid.Column="0" x:Name="ScoreHeaderLabel" Text="SCORE DISTRIBUTION (1–10)" FontFamily="InterBold" FontSize="12" CharacterSpacing="1.1" TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" x:Name="ScoreCountLabel" Text="" IsVisible="False" FontFamily="InterMedium" FontSize="11" TextColor="{StaticResource BrushTextSecondary}" VerticalOptions="Center" />
+                        </Grid>
+                        <Border Style="{StaticResource StatsCard}">
+                            <Grid>
+                                <skia:SKCanvasView x:Name="ScoreChartCanvas"
+                                                   HeightRequest="154"
+                                                   PaintSurface="OnPaintScoreChart" />
+                                <Label x:Name="ScoreEmptyLabel" Text="No rated titles in this period"
+                                       FontFamily="Inter" FontSize="13" TextColor="{StaticResource BrushTextSecondary}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- FORMATS & SOURCES -->
+                    <VerticalStackLayout x:Name="FormatsSourcesSection" IsVisible="False" Spacing="0">
+                        <Label Text="FORMATS &amp; SOURCES" Style="{StaticResource StatsSectionLabel}" />
+                        <Border Style="{StaticResource StatsCard}" Padding="16,14">
+                            <VerticalStackLayout Spacing="14">
+                                <VerticalStackLayout x:Name="FormatsGroup" Spacing="10" IsVisible="False">
+                                    <Label Text="FORMATS" FontFamily="InterBold" FontSize="10" CharacterSpacing="1.0" TextColor="{StaticResource BrushTextSecondary}" />
+                                    <VerticalStackLayout x:Name="FormatsStack" Spacing="10" />
+                                </VerticalStackLayout>
+                                <BoxView x:Name="FormatsSourcesDivider" HeightRequest="1" Color="#18FFFFFF" IsVisible="False" />
+                                <VerticalStackLayout x:Name="SourcesGroup" Spacing="10" IsVisible="False">
+                                    <Label Text="SOURCES" FontFamily="InterBold" FontSize="10" CharacterSpacing="1.0" TextColor="{StaticResource BrushTextSecondary}" />
+                                    <VerticalStackLayout x:Name="SourcesStack" Spacing="10" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

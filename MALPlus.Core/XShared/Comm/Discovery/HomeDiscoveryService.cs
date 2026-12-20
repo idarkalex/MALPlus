@@ -170,7 +170,8 @@ namespace MALPlus.XShared.Comm.Discovery
                     return DeduplicateKeepFallback(source, shownIds, minCount, markShown: true);
             }
 
-            // Start all disk cache probes immediately in parallel so Today's Pick & For You emit ASAP.
+            // Start all disk cache probes immediately in parallel so Today's Pick emits FIRST.
+            var dailyPickCacheKey = $"daily_pick_{tag}";
             var personalizedCacheKey = $"personalized_{dayKey}_{tag}";
             var personalizedLatestKey = $"personalized_latest_{tag}";
             var trendingCacheKey = $"rail_trending_{tag}";
@@ -178,36 +179,37 @@ namespace MALPlus.XShared.Comm.Discovery
             var spotlightLatestKey = $"rail_spotlight_latest_{tag}";
             var risingCacheKey = $"rail_rising_{tag}";
 
+            var cachedPickTask = !forceRefresh ? SafeRetrieveCacheAsync<DiscoveryItem>(dailyPickCacheKey) : Task.FromResult<HomeCacheEnvelope<DiscoveryItem>>(null);
             var cachedPersTask = SafeRetrieveCacheAsync<HomePersonalizedResult>(personalizedCacheKey);
+            var cachedPersLatestTask = !forceRefresh ? SafeRetrieveCacheAsync<HomePersonalizedResult>(personalizedLatestKey) : Task.FromResult<HomeCacheEnvelope<HomePersonalizedResult>>(null);
+            var cachedAiringTask = animeLibrary != null && animeLibrary.Count > 0
+                ? TryGetCachedLibraryAiringInfoAsync(animeLibrary)
+                : Task.FromResult(new Dictionary<int, LibraryAiringInfo>());
             var cachedTrendTask = !forceRefresh ? SafeRetrieveCacheAsync<HomeRail>(trendingCacheKey) : Task.FromResult<HomeCacheEnvelope<HomeRail>>(null);
             var cachedSpotTask = SafeRetrieveCacheAsync<HomeRail>(spotlightCacheKey);
             var cachedRiseTask = !forceRefresh ? SafeRetrieveCacheAsync<HomeRail>(risingCacheKey) : Task.FromResult<HomeCacheEnvelope<HomeRail>>(null);
 
-            // 1. Instant local Continue Watching rail seeded with cached airing info so it doesn't reorder later
-            var continueRail = new HomeRail { Id = "continue", Items = new List<DiscoveryItem>() };
-            if (animeLibrary != null && animeLibrary.Count > 0)
+            bool emittedDailyPick = false;
+            bool emittedProvisionalDailyPick = false;
+            bool emittedPickedForYou = false;
+
+            // 1. Fast-path Today's Pick FIRST (tiny single-item cache) before Continue Watching or other rails
+            var lockedTodayId = TodayPickCache.GetLockedPickIdForToday();
+            var cachedPickEnv = await cachedPickTask.ConfigureAwait(false);
+            if (ct.IsCancellationRequested)
+                return;
+            if (lockedTodayId > 0 &&
+                cachedPickEnv?.Payload != null &&
+                cachedPickEnv.Payload.Id == lockedTodayId &&
+                !quickExcludeSet.Contains(cachedPickEnv.Payload.Id) &&
+                !sequelGate.IsBlocked(cachedPickEnv.Payload))
             {
-                var cachedAiring = await TryGetCachedLibraryAiringInfoAsync(animeLibrary).ConfigureAwait(false);
-                continueRail = BuildContinueWatchingRail(animeLibrary, cachedAiring.Count > 0 ? cachedAiring : null);
-                if (continueRail.Items.Count > 0)
-                    onRailReady?.Invoke(continueRail);
+                TryClaimShown(cachedPickEnv.Payload.Id);
+                emittedDailyPick = true;
+                await EmitDailyPickAsync(cachedPickEnv.Payload, onDailyMatchReady, ct, recordForToday: false).ConfigureAwait(false);
             }
 
-            // 2. Emit cached Daily Gem immediately
-            var cachedGem = DiscoveryGemQuery.GetCachedGem();
-            if (cachedGem != null)
-            {
-                if (string.IsNullOrWhiteSpace(cachedGem.Synopsis) || cachedGem.Year <= 0 || cachedGem.AllEpisodes <= 0)
-                    await TryEnrichItemDetailsFromCacheOnlyAsync(cachedGem).ConfigureAwait(false);
-
-                if (!sequelGate.IsBlocked(cachedGem))
-                {
-                    TryClaimShown(cachedGem.Id);
-                    onDailyGemReady?.Invoke(cachedGem);
-                }
-            }
-
-            // 3. Emit Today's Pick & Picked For You as soon as personalized cache is ready (without waiting for Trending/Spotlight/Rising)
+            // 2. If not emitted via fast-path, resolve Today's Pick from personalized cache BEFORE Continue Watching
             await cachedPersTask.ConfigureAwait(false);
             if (ct.IsCancellationRequested)
                 return;
@@ -217,15 +219,12 @@ namespace MALPlus.XShared.Comm.Discovery
             bool trendStale = false;
             bool spotStale = false;
             bool riseStale = false;
-            bool emittedDailyPick = false;
-            bool emittedProvisionalDailyPick = false;
-            bool emittedPickedForYou = false;
 
             var cachedPers = cachedPersTask.Result;
             var persFresh = cachedPers?.Payload != null && (DateTime.UtcNow - cachedPers.FetchedUtc).TotalHours < DailyRailTtlHours;
             if (!persFresh && !forceRefresh)
             {
-                var latestPers = await SafeRetrieveCacheAsync<HomePersonalizedResult>(personalizedLatestKey).ConfigureAwait(false);
+                var latestPers = await cachedPersLatestTask.ConfigureAwait(false);
                 if (latestPers?.Payload != null && latestPers.Payload.ForYouItems?.Count > 0)
                 {
                     cachedPers = latestPers;
@@ -245,68 +244,110 @@ namespace MALPlus.XShared.Comm.Discovery
                 if (cachedPers.Payload.ForYouItems.Count > 0)
                 {
                     preloadedPersonalized = cachedPers.Payload;
-                    if (persFresh)
+                    var hasLibrary = animeLibrary != null && animeLibrary.Count > 0;
+                    if (!emittedDailyPick)
                     {
-                        var pick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
-                                   ?? (TodayPickCache.GetLockedPickIdForToday() > 0
-                                       ? null
-                                       : cachedPers.Payload.ForYouItems[0]);
-                        if (pick != null)
+                        if (persFresh || hasLibrary)
                         {
-                            TryClaimShown(pick.Id);
-                            emittedDailyPick = true;
-                            await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
-                        }
-                    }
-                    else if (persStale)
-                    {
-                        // Day rollover: today's personalized cache is always a miss, so
-                        // waiting for the fresh build left the hero blank for the whole
-                        // rebuild (anchor recommendations + full-details enrichment,
-                        // easily 10-15s on Android). Show yesterday's list pick instantly
-                        // as a provisional hero instead; it is NOT recorded as today's
-                        // lock, and the fresh build below replaces it when ready.
-                        var provisionalPick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
-                                              ?? cachedPers.Payload.ForYouItems[0];
-                        TryClaimShown(provisionalPick.Id);
-                        emittedProvisionalDailyPick = true;
-                        await EmitDailyPickAsync(provisionalPick, onDailyMatchReady, ct, recordForToday: false).ConfigureAwait(false);
-                    }
-
-                    var forYouRailItems = DedupItems(cachedPers.Payload.ForYouItems, minCount: 6);
-                    if (forYouRailItems.Count > 0)
-                    {
-                        ClearRailItemLabels(forYouRailItems);
-                        emittedPickedForYou = true;
-                        onRailReady?.Invoke(new HomeRail
-                        {
-                            Id = "foryou",
-                            Title = "Picked For You",
-                            Subtitle = null,
-                            AccentHex = "#A855F7",
-                            DisplayOrder = 1,
-                            Items = forYouRailItems
-                        });
-                    }
-
-                    // Stale anchor rails are not painted at rollover: today's rebuild
-                    // emits its own anchor rails below, and painting yesterday's here
-                    // would leave orphan rails behind (ApplyRail only replaces by Id).
-                    // If the rebuild cannot run, the stale anchors are emitted there.
-                    if (!persStale)
-                    {
-                        int cachedAnchorOrder = 3;
-                        foreach (var anchorRail in cachedPers.Payload.AnchorRails)
-                        {
-                            var items = DedupItems(anchorRail.Items, minCount: 4);
-                            if (items.Count >= 3)
+                            var pick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
+                                       ?? (TodayPickCache.GetLockedPickIdForToday() > 0
+                                           ? null
+                                           : cachedPers.Payload.ForYouItems[0]);
+                            if (pick != null)
                             {
-                                anchorRail.Items = items;
-                                anchorRail.DisplayOrder = cachedAnchorOrder++;
-                                onRailReady?.Invoke(anchorRail);
+                                TryClaimShown(pick.Id);
+                                emittedDailyPick = true;
+                                await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
                             }
                         }
+                        else if (persStale)
+                        {
+                            // Cold-start before library hydration: show yesterday's list pick
+                            // provisionally without locking it, so the post-hydrate load can
+                            // filter against the full library and record today's definitive pick.
+                            var provisionalPick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
+                                                  ?? cachedPers.Payload.ForYouItems[0];
+                            TryClaimShown(provisionalPick.Id);
+                            emittedProvisionalDailyPick = true;
+                            await EmitDailyPickAsync(provisionalPick, onDailyMatchReady, ct, recordForToday: false).ConfigureAwait(false);
+                        }
                     }
+                }
+            }
+
+            // 3. Continue Watching rail SECOND (seeded with cached airing info) + parallel live airing refresh
+            var continueRail = new HomeRail { Id = "continue", Items = new List<DiscoveryItem>() };
+            if (animeLibrary != null && animeLibrary.Count > 0)
+            {
+                var cachedAiring = await cachedAiringTask.ConfigureAwait(false);
+                continueRail = BuildContinueWatchingRail(animeLibrary, cachedAiring.Count > 0 ? cachedAiring : null);
+                if (continueRail.Items.Count > 0)
+                    onRailReady?.Invoke(continueRail);
+            }
+
+            var airingTask = continueRail?.Items?.Count > 0
+                ? Task.Run(async () =>
+                {
+                    var airing = await TryGetLibraryAiringInfoAsync(animeLibrary, ct).ConfigureAwait(false);
+                    if (airing.Count > 0 && !ct.IsCancellationRequested)
+                    {
+                        var updated = BuildContinueWatchingRail(animeLibrary, airing);
+                        if (ContinueRailChanged(continueRail, updated))
+                            onRailReady?.Invoke(updated);
+                    }
+                }, ct)
+                : Task.CompletedTask;
+
+            // 4. Emit Picked For You & Anchor rails from personalized cache
+            if (preloadedPersonalized != null)
+            {
+                var forYouRailItems = DedupItems(preloadedPersonalized.ForYouItems, minCount: 6);
+                if (forYouRailItems.Count > 0)
+                {
+                    ClearRailItemLabels(forYouRailItems);
+                    emittedPickedForYou = true;
+                    onRailReady?.Invoke(new HomeRail
+                    {
+                        Id = "foryou",
+                        Title = "Picked For You",
+                        Subtitle = null,
+                        AccentHex = "#A855F7",
+                        DisplayOrder = 1,
+                        Items = forYouRailItems
+                    });
+                }
+
+                // Stale anchor rails are not painted at rollover: today's rebuild
+                // emits its own anchor rails below, and painting yesterday's here
+                // would leave orphan rails behind (ApplyRail only replaces by Id).
+                // If the rebuild cannot run, the stale anchors are emitted there.
+                if (!persStale)
+                {
+                    int cachedAnchorOrder = 3;
+                    foreach (var anchorRail in preloadedPersonalized.AnchorRails)
+                    {
+                        var items = DedupItems(anchorRail.Items, minCount: 4);
+                        if (items.Count >= 3)
+                        {
+                            anchorRail.Items = items;
+                            anchorRail.DisplayOrder = cachedAnchorOrder++;
+                            onRailReady?.Invoke(anchorRail);
+                        }
+                    }
+                }
+            }
+
+            // 5. Emit cached Daily Gem (folds into Rising rail below the fold)
+            var cachedGem = DiscoveryGemQuery.GetCachedGem();
+            if (cachedGem != null)
+            {
+                if (string.IsNullOrWhiteSpace(cachedGem.Synopsis) || cachedGem.Year <= 0 || cachedGem.AllEpisodes <= 0)
+                    await TryEnrichItemDetailsFromCacheOnlyAsync(cachedGem).ConfigureAwait(false);
+
+                if (!sequelGate.IsBlocked(cachedGem))
+                {
+                    TryClaimShown(cachedGem.Id);
+                    onDailyGemReady?.Invoke(cachedGem);
                 }
             }
 
@@ -433,21 +474,6 @@ namespace MALPlus.XShared.Comm.Discovery
 
             if (allRailsCached && !forceRefresh)
             {
-                // Still refresh the real airing badges silently without delaying initial render
-                if (continueRail?.Items?.Count > 0)
-                {
-                    _ = Task.Run(async () =>
-                    {
-                        var airing = await TryGetLibraryAiringInfoAsync(animeLibrary, ct).ConfigureAwait(false);
-                        if (airing.Count > 0 && !ct.IsCancellationRequested)
-                        {
-                            var updated = BuildContinueWatchingRail(animeLibrary, airing);
-                            if (ContinueRailChanged(continueRail, updated))
-                                onRailReady?.Invoke(updated);
-                        }
-                    }, ct);
-                }
-
                 await StartGemTask().ConfigureAwait(false);
                 if ((persStale || trendStale || spotStale || riseStale) && !ct.IsCancellationRequested)
                 {
@@ -649,20 +675,7 @@ namespace MALPlus.XShared.Comm.Discovery
             // blocking the remaining rails (and the trending hero fallback).
             var gemTaskStarted = StartGemTask();
 
-            // 5. Launch remaining non-cached rails + Airing Today in parallel
-            var airingTask = continueRail?.Items?.Count > 0
-                ? Task.Run(async () =>
-                {
-                    var airing = await TryGetLibraryAiringInfoAsync(animeLibrary, ct).ConfigureAwait(false);
-                    if (airing.Count > 0 && !ct.IsCancellationRequested)
-                    {
-                        var updated = BuildContinueWatchingRail(animeLibrary, airing);
-                        if (ContinueRailChanged(continueRail, updated))
-                            onRailReady?.Invoke(updated);
-                    }
-                }, ct)
-                : Task.CompletedTask;
-
+            // 5. Launch remaining non-cached rails in parallel
             var trendingTask = preloadedTrending != null
                 ? Task.FromResult(preloadedTrending)
                 : BuildOrLoadTrendingRailAsync(excludeSet, sequelGate, forceRefresh, ct);

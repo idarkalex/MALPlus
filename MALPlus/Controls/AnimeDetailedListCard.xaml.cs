@@ -14,6 +14,8 @@ public partial class AnimeDetailedListCard : ContentView
 {
     private static readonly StringToImageSourceConverter PosterImageConverter = new();
     private string _appliedPosterUrl;
+    private int _posterLoadSeq;
+    private object _lastBindingContext;
     private bool _hadNonNullBindingContext;
     private AnimeItemViewModel _subscribedItemVm;
 
@@ -45,6 +47,7 @@ public partial class AnimeDetailedListCard : ContentView
     public AnimeDetailedListCard()
     {
         InitializeComponent();
+        V2PosterImage.HandlerChanged += OnPosterImageHandlerChanged;
         Loaded += OnCardLoaded;
         Unloaded += OnCardUnloaded;
 
@@ -69,12 +72,26 @@ public partial class AnimeDetailedListCard : ContentView
         ((AnimeDetailedListCard)bindable).UpdatePosterImage(newValue as string);
     }
 
-    private void UpdatePosterImage(string url)
+    private bool _posterRequestedWithHandler;
+
+    private void OnPosterImageHandlerChanged(object sender, EventArgs e)
     {
-        if (string.Equals(_appliedPosterUrl, url, StringComparison.Ordinal))
+        if (V2PosterImage?.Handler?.PlatformView == null)
+            return;
+        if (_posterRequestedWithHandler)
+            return;
+        if ((IsStandalone || BindingContext != null) && !string.IsNullOrWhiteSpace(PosterUrl))
+            UpdatePosterImage(PosterUrl, force: true);
+    }
+
+    private void UpdatePosterImage(string url, bool force = false)
+    {
+        if (!force && string.Equals(_appliedPosterUrl, url, StringComparison.Ordinal))
             return;
 
+        var seq = ++_posterLoadSeq;
         _appliedPosterUrl = url;
+        _posterRequestedWithHandler = V2PosterImage?.Handler?.PlatformView != null;
         if (V2PosterImage == null)
             return;
         if (string.IsNullOrWhiteSpace(url))
@@ -83,18 +100,22 @@ public partial class AnimeDetailedListCard : ContentView
             if (V2PosterImage.Handler?.PlatformView is Android.Widget.ImageView clearIv)
                 clearIv.SetImageDrawable(null);
 #endif
-            V2PosterImage.Source = null;
+            if (V2PosterImage.Source != null)
+                V2PosterImage.Source = null;
             return;
         }
 
 #if ANDROID
-        if (MALPlus.Services.AndroidPosterThumbnailCache.TryApply(V2PosterImage, url, () => _appliedPosterUrl))
+        if (MALPlus.Services.AndroidPosterThumbnailCache.Apply(
+                V2PosterImage,
+                url,
+                () => _posterLoadSeq == seq && string.Equals(_appliedPosterUrl, url, StringComparison.Ordinal)))
+        {
             return;
-        if (V2PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
-            iv.SetImageDrawable(null);
-#else
-        V2PosterImage.Source = null;
+        }
 #endif
+        if (V2PosterImage.Source != null)
+            V2PosterImage.Source = null;
         V2PosterImage.Source = PosterImageConverter.Convert(url, typeof(ImageSource), null, CultureInfo.InvariantCulture) as ImageSource;
     }
 
@@ -112,6 +133,23 @@ public partial class AnimeDetailedListCard : ContentView
 
     protected override void OnBindingContextChanged()
     {
+        if (!IsStandalone && !ReferenceEquals(_lastBindingContext, BindingContext))
+        {
+            _lastBindingContext = BindingContext;
+            _posterLoadSeq++;
+            _appliedPosterUrl = null;
+            _posterRequestedWithHandler = false;
+            if (BindingContext == null && V2PosterImage != null)
+            {
+                if (V2PosterImage.Source != null)
+                    V2PosterImage.Source = null;
+#if ANDROID
+                if (V2PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
+                    iv.SetImageDrawable(null);
+#endif
+            }
+        }
+
         base.OnBindingContextChanged();
 
         if (_subscribedItemVm != null)
@@ -134,21 +172,25 @@ public partial class AnimeDetailedListCard : ContentView
         if (BindingContext != null)
         {
             _hadNonNullBindingContext = true;
-            if (_appliedPosterUrl == null && V2PosterImage.Source == null &&
-                !string.IsNullOrWhiteSpace(PosterUrl))
-            {
-                UpdatePosterImage(PosterUrl);
-            }
+            if (_appliedPosterUrl == null && !string.IsNullOrWhiteSpace(PosterUrl))
+                UpdatePosterImage(PosterUrl, force: true);
             return;
         }
 
         if (_hadNonNullBindingContext)
         {
             _hadNonNullBindingContext = false;
-            if (string.IsNullOrWhiteSpace(PosterUrl))
-                UpdatePosterImage(null);
-            else
-                _appliedPosterUrl = null;
+            _posterLoadSeq++;
+            _appliedPosterUrl = null;
+            if (V2PosterImage != null)
+            {
+                if (V2PosterImage.Source != null)
+                    V2PosterImage.Source = null;
+#if ANDROID
+                if (V2PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
+                    iv.SetImageDrawable(null);
+#endif
+            }
         }
     }
 
@@ -272,7 +314,13 @@ public partial class AnimeDetailedListCard : ContentView
 
     private async void OnStatusPickerTapped(object sender, TappedEventArgs e)
     {
-        if (BindingContext is not AnimeItemViewModel vm)
+        if (BindingContext is AnimeItemViewModel vm)
+            await ShowStatusPickerAsync(vm);
+    }
+
+    internal static async System.Threading.Tasks.Task ShowStatusPickerAsync(AnimeItemViewModel vm)
+    {
+        if (vm == null)
             return;
 
         bool isAnime = vm.ParentAbstraction?.RepresentsAnime ?? true;
@@ -306,7 +354,13 @@ public partial class AnimeDetailedListCard : ContentView
 
     private async void OnProgressBadgeTapped(object sender, TappedEventArgs e)
     {
-        if (BindingContext is not AnimeItemViewModel vm)
+        if (BindingContext is AnimeItemViewModel vm)
+            await ShowProgressPromptAsync(vm);
+    }
+
+    internal static async System.Threading.Tasks.Task ShowProgressPromptAsync(AnimeItemViewModel vm)
+    {
+        if (vm == null)
             return;
 
         bool isAnime = vm.ParentAbstraction?.RepresentsAnime ?? true;

@@ -163,14 +163,20 @@ public partial class AnimeListPage
         // whatever had been fetched by then (observed: three pages, with the counter stuck at
         // queued=0 page=1). Listening to the scroll putsthe trigger back where the scroll is.
         _grid.Scrolled += OnGridScrolled;
+        AnimeGrid.NativeScrolled += OnNativeGridScrolled;
         AnimeGrid.ItemTapped += OnGridItemTapped;
         AnimeGrid.ItemLongPressed += OnGridItemLongPressed;
 #if ANDROID
+        ListRefresh.HandlerChanged += OnRefreshOrGridHandlerChanged;
+        _grid.HandlerChanged += OnRefreshOrGridHandlerChanged;
         SetupChildScrollCallback();
 #endif
     }
 
 #if ANDROID
+    private void OnRefreshOrGridHandlerChanged(object sender, EventArgs e)
+        => SetupChildScrollCallback();
+
     private void SetupChildScrollCallback()
     {
         try
@@ -214,37 +220,39 @@ public partial class AnimeListPage
     /// </remarks>
     private long _lastScrollLogTick;
 
+    private void OnNativeGridScrolled(int firstVisible, int lastVisible)
+    {
+        MALPlus.Services.UiWatchdog.Phase("list-scroll");
+        CheckLoadMore(lastVisible);
+    }
+
     private void OnGridScrolled(object sender, ItemsViewScrolledEventArgs e)
     {
         MALPlus.Services.UiWatchdog.Phase("list-scroll");
+        var lastItemIndex = e.LastVisibleItemIndex >= 0
+            ? (AnimeGrid?.MapVisibleIndexToItemIndex(e.LastVisibleItemIndex) ?? e.LastVisibleItemIndex)
+            : (AnimeGrid?.LastVisibleMappedItemIndex ?? -1);
+        CheckLoadMore(lastItemIndex, e.LastVisibleItemIndex);
+    }
+
+    private void CheckLoadMore(int lastItemIndex, int rawLast = -1)
+    {
         try
         {
-            if (Vm == null)
+            if (Vm == null || lastItemIndex < 0)
                 return;
             var items = Vm.DisplayedItems;
             if (items == null)
-                return;
-            // Windows sometimes reports LastVisibleItemIndex = -1 on scroll
-            // events (the row grid nests logos, so the raw index it hands the
-            // page is not always usable). The trigger used to bail on -1 and
-            // the panel stopped at its first page until some other layout
-            // pass happened to fire a usable event — precisely the "resize
-            // brings more items" report. Fall back to the last mapped index
-            // the grid itself tracked.
-            var lastItemIndex = e.LastVisibleItemIndex >= 0
-                ? (AnimeGrid?.MapVisibleIndexToItemIndex(e.LastVisibleItemIndex) ?? e.LastVisibleItemIndex)
-                : (AnimeGrid?.LastVisibleMappedItemIndex ?? -1);
-            if (lastItemIndex < 0)
                 return;
             var remaining = items.Count - lastItemIndex - 1;
             var now = Environment.TickCount64;
             if (now - _lastScrollLogTick > 1000)
             {
                 _lastScrollLogTick = now;
-                MALPlus.Services.AppLog.Info("AnimeList", $"scroll-gate count={items.Count} last={lastItemIndex} remaining={remaining} canLoadMore={Vm.CanLoadMore} rawLast={e.LastVisibleItemIndex} mode={Vm.WorkMode}");
+                MALPlus.Services.AppLog.Info("AnimeList", $"scroll-gate count={items.Count} last={lastItemIndex} remaining={remaining} canLoadMore={Vm.CanLoadMore} rawLast={rawLast} mode={Vm.WorkMode}");
             }
             var threshold = (AnimeGrid?.DetailedListEnabled == true && Settings.PosterListLayoutMode >= 1) ? 12 : 36;
-            if (remaining <= threshold && Vm.CanLoadMore)
+            if (remaining <= threshold && (Vm.CanLoadMore || Vm.HasQueuedItems))
                 Vm.LoadMoreCommand?.Execute(null);
         }
         catch

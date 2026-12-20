@@ -38,5 +38,9 @@ namespace MALPlus.Models.Models.Library
         string AlternateTitle { get; set; }
         AnimePriority Priority { get; set; }
         int RewatchingCount { get; set; }
+        System.Collections.Generic.List<string> Genres { get; set; }
+        System.Collections.Generic.List<string> Studios { get; set; }
+        int AverageEpisodeDurationSeconds { get; set; }
+        string Source { get; set; }
     }
 }

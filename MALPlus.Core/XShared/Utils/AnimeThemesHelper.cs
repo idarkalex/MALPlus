@@ -50,6 +50,7 @@ namespace MALPlus.XShared.Utils
             public string Type { get; set; }
             public int Sequence { get; set; }
             public string Url { get; set; }
+            public string AudioUrl { get; set; }
             public string AnimeSlug { get; set; }
             public string SongTitle { get; set; }
 
@@ -463,7 +464,7 @@ namespace MALPlus.XShared.Utils
 
             try
             {
-                var query = "{ findAnimeByExternalSite(site: MAL, id: " + malId + ") { slug animethemes { type sequence song { title { romaji native } } animethemeentries { episodes videos { nodes { basename link size resolution } } } } } }";
+                var query = "{ findAnimeByExternalSite(site: MAL, id: " + malId + ") { slug animethemes { type sequence song { title { romaji native } } animethemeentries { episodes videos { nodes { basename link size resolution audio { link } } } } } } }";
                 var body = "{\"query\":\"" + query.Replace("\"", "\\\"") + "\"}";
                 using var cts = new CancellationTokenSource(RequestTimeout);
 
@@ -533,11 +534,19 @@ namespace MALPlus.XShared.Utils
                                 int resolution = node.TryGetProperty("resolution", out var resProp) && resProp.ValueKind == JsonValueKind.Number
                                     ? resProp.GetInt32() : 0;
 
+                                string audioUrl = null;
+                                if (node.TryGetProperty("audio", out var audioObj) && audioObj.ValueKind == JsonValueKind.Object &&
+                                    audioObj.TryGetProperty("link", out var audioLinkProp) && audioLinkProp.ValueKind == JsonValueKind.String)
+                                {
+                                    audioUrl = audioLinkProp.GetString();
+                                }
+
                                 result.Add(new ThemeVideo
                                 {
                                     Type = type,
                                     Sequence = sequence,
                                     Url = link,
+                                    AudioUrl = audioUrl,
                                     AnimeSlug = slug,
                                     SongTitle = songTitle,
                                     MalId = malId,

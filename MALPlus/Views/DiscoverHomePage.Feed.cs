@@ -59,91 +59,68 @@ public partial class DiscoverHomePage
 
         try
         {
-            var animeLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
+            IReadOnlyList<AnimeItemAbstraction> animeLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions;
             var mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
             if (ct.IsCancellationRequested)
                 return;
 
-            if (animeLib != null && animeLib.Count > 0)
+            // On cold start when Discover is the initial tab, wait for session/init and
+            // hydrate the Anime library BEFORE running LoadHomeFeedAsync so we only load
+            // and paint the feed ONCE (no empty-library pass followed by a full reload/reorder).
+            if ((animeLib == null || animeLib.Count == 0) && !ct.IsCancellationRequested)
             {
-                TryLoadBentoAiringCount(animeLib);
-            }
-            else if (!ct.IsCancellationRequested)
-            {
-                // Start hydrating the Anime library immediately in parallel with LoadHomeFeedAsync
-                // so Calendar & Continue Watching land ASAP instead of waiting for feedDone.
-                _ = Task.Run(async () =>
+                try
                 {
-                    if (ct.IsCancellationRequested)
-                        return;
+                    await Task.WhenAny(InitializationRoutines.AwaitableCompletion.Task, Task.Delay(5000, ct)).ConfigureAwait(false);
+                }
+                catch { }
 
-                    // Cold start on Windows: Discover is the first page and the
-                    // library fetch can run before Credentials.Init finishes, so
-                    // EnsureAnimeLibraryAsync saw "not authenticated" and returned
-                    // empty — the bento/compare rails then never painted ("—").
-                    // Wait for init, then poll briefly instead of giving up once.
-                    try
-                    {
-                        await Task.WhenAny(InitializationRoutines.AwaitableCompletion.Task, Task.Delay(15000)).ConfigureAwait(false);
-                    }
-                    catch { }
-                    IReadOnlyList<AnimeItemAbstraction> loadedLib = null;
-                    for (int attempt = 0; attempt < 8; attempt++)
+                if (!ct.IsCancellationRequested && Credentials.Authenticated && !string.IsNullOrWhiteSpace(Credentials.UserName))
+                {
+                    for (int attempt = 0; attempt < 5; attempt++)
                     {
                         if (ct.IsCancellationRequested)
                             return;
-                        loadedLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
-                        if (loadedLib != null && loadedLib.Count > 0)
+                        animeLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
+                        if (animeLib != null && animeLib.Count > 0)
                             break;
-                        await Task.Delay(1500, ct).ConfigureAwait(false);
+                        await Task.Delay(400, ct).ConfigureAwait(false);
                     }
+                    mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
+                }
 #if DEBUG
-                    RecordSmokeEvent($"hydrateLib({loadedLib?.Count ?? 0})");
+                RecordSmokeEvent($"hydrateLib({animeLib?.Count ?? 0})");
 #endif
-                    if (ct.IsCancellationRequested || loadedLib == null || loadedLib.Count == 0)
-                        return;
-                    TryLoadBentoAiringCount(loadedLib);
-                    var cachedAiring = await HomeDiscoveryService.TryGetCachedLibraryAiringInfoAsync(loadedLib).ConfigureAwait(false);
-                    var immediateContinue = HomeDiscoveryService.BuildContinueWatchingRail(loadedLib, cachedAiring.Count > 0 ? cachedAiring : null);
-                    if (immediateContinue.Items.Count > 0 && !ct.IsCancellationRequested)
-                        MainThread.BeginInvokeOnMainThread(() => EnqueueRail(immediateContinue));
-
-                    var airing = await HomeDiscoveryService.TryGetLibraryAiringInfoAsync(loadedLib, CancellationToken.None).ConfigureAwait(false);
-                    var continueRail = HomeDiscoveryService.BuildContinueWatchingRail(loadedLib, airing.Count > 0 ? airing : null);
-                    if (continueRail.Items.Count > 0 && !ct.IsCancellationRequested)
-                        MainThread.BeginInvokeOnMainThread(() => EnqueueRail(continueRail));
-
-                    if (!ct.IsCancellationRequested &&
-                        (string.Equals(_dailyPickItem?.ReasonBadge, "TODAY'S TOP", StringComparison.OrdinalIgnoreCase) ||
-                         _dailyPickItem == null ||
-                         !await HomeDiscoveryService.HasFreshDailyPickAsync().ConfigureAwait(false)))
-                    {
-                        await HomeDiscoveryService.LoadHomeFeedAsync(
-                            loadedLib,
-                            ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions,
-                            forceRefresh: false,
-                            rail => MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail)),
-                            pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
-                            gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
-                            ct).ConfigureAwait(false);
-                    }
-                }, ct);
             }
 
             await HomeDiscoveryService.LoadHomeFeedAsync(
                 animeLib,
                 mangaLib,
                 forceRefresh,
-                rail => MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail)),
-                pick => MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick)),
+                rail =>
+                {
+                    MainThread.BeginInvokeOnMainThread(() => EnqueueRail(rail));
+                    if (rail?.Id == "continue" && animeLib != null && animeLib.Count > 0)
+                        TryLoadBentoAiringCount(animeLib);
+                },
+                pick =>
+                {
+                    MainThread.BeginInvokeOnMainThread(() => RenderDailyPick(pick));
+                    if (animeLib != null && animeLib.Count > 0)
+                        TryLoadBentoAiringCount(animeLib);
+                },
                 gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
                 ct);
+
+            if (animeLib != null && animeLib.Count > 0)
+                TryLoadBentoAiringCount(animeLib);
             perfFetchMs = perfSw.ElapsedMilliseconds;
 #if DEBUG
             RecordSmokeEvent("feedDone");
 #endif
 
             _hasLoadedOnce = true;
+            _feedCompleted = true;
         }
         catch (Exception ex)
         {
@@ -155,7 +132,7 @@ public partial class DiscoverHomePage
                 AppLog.Warn("Perf", $"discover-load total={perfSw.ElapsedMilliseconds}ms fetch={perfFetchMs}ms force={forceRefresh}");
             _isLoading = false;
             if (!_drainingRailQueue)
-                InitializationRoutines.MarkPrimaryTabReady();
+                TryMarkDiscoverReady();
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 HomeRefreshView.IsRefreshing = false;
@@ -165,6 +142,23 @@ public partial class DiscoverHomePage
 
     // ── Airing-today count for the Calendar bento card ──────────────────────
     private bool _airingCountLoaded;
+    private bool _bentoAiringPainted;
+    private bool _feedCompleted;
+
+    private void TryMarkDiscoverReady()
+    {
+        if (InitializationRoutines.PrimaryTabReady.Task.IsCompleted)
+            return;
+
+        var hasPick = _dailyPickItem != null || _feedCompleted;
+        var hasLib = (ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions?.Count ?? 0) > 0;
+        var bentoReady = _bentoAiringPainted || (!hasLib && _feedCompleted);
+        var continueReady = !hasLib || _railViews.ContainsKey("continue") || _feedCompleted;
+        var forYouReady = _railViews.ContainsKey("foryou") || _feedCompleted;
+
+        if (hasPick && bentoReady && continueReady && forYouReady)
+            InitializationRoutines.MarkPrimaryTabReady();
+    }
 
     private void TryLoadBentoAiringCount(IReadOnlyList<AnimeItemAbstraction> lib)
     {
@@ -256,10 +250,14 @@ public partial class DiscoverHomePage
                 {
                     if (BentoAiringCount != null)
                         BentoAiringCount.Text = display;
-                    if (WinBentoAiringCount != null)
-                        WinBentoAiringCount.Text = display;
+#if WINDOWS
+                    if (_winBentoAiringCount != null)
+                        _winBentoAiringCount.Text = display;
+#endif
 
                     ApplyCalendarFan(fanUrls);
+                    _bentoAiringPainted = true;
+                    TryMarkDiscoverReady();
 #if DEBUG
                     RecordSmokeEvent($"bentoCal({display},fan={fanUrls.Count})");
 #endif
@@ -287,10 +285,12 @@ public partial class DiscoverHomePage
             (BentoCalPosterFrame1, BentoCalPoster1),
             (BentoCalPosterFrame2, BentoCalPoster2),
             (BentoCalPosterFrame3, BentoCalPoster3));
-        ApplyCalendarFanToTargets(WinBentoCalendarFan, urls,
-            (WinBentoCalPosterFrame1, WinBentoCalPoster1),
-            (WinBentoCalPosterFrame2, WinBentoCalPoster2),
-            (WinBentoCalPosterFrame3, WinBentoCalPoster3));
+#if WINDOWS
+        ApplyCalendarFanToTargets(_winBentoCalendarFan, urls,
+            (_winBentoCalPosterFrame1, _winBentoCalPoster1),
+            (_winBentoCalPosterFrame2, _winBentoCalPoster2),
+            (_winBentoCalPosterFrame3, _winBentoCalPoster3));
+#endif
     }
 
     private static void ApplyCalendarFanToTargets(Grid fanGrid, List<string> urls, params (Border Frame, Image Img)[] targets)

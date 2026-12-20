@@ -119,6 +119,29 @@ namespace MALPlus.Models.Models.Anime
             }
         }
 
+        public static Func<bool> HideSpoilersEnabledProvider { get; set; }
+
+        [JsonIgnore] private bool _spoilerRevealed;
+        [JsonIgnore]
+        public bool SpoilerRevealed
+        {
+            get => _spoilerRevealed;
+            set
+            {
+                if (_spoilerRevealed == value) return;
+                _spoilerRevealed = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsSpoilerHidden));
+                OnPropertyChanged(nameof(DisplayTitle));
+            }
+        }
+
+        [JsonIgnore]
+        public bool IsSpoilerHidden => (HideSpoilersEnabledProvider?.Invoke() ?? false) && !IsWatched && !IsSkipped && !SpoilerRevealed;
+
+        [JsonIgnore]
+        public string DisplayTitle => IsSpoilerHidden ? $"Episode {EpisodeId}" : Title;
+
         public void RaiseWatchedVisualChanged()
         {
             OnPropertyChanged(nameof(CanToggleWatched));
@@ -126,6 +149,8 @@ namespace MALPlus.Models.Models.Anime
             OnPropertyChanged(nameof(WatchedToggleColor));
             OnPropertyChanged(nameof(WatchedToggleFontSize));
             OnPropertyChanged(nameof(TitleOpacity));
+            OnPropertyChanged(nameof(IsSpoilerHidden));
+            OnPropertyChanged(nameof(DisplayTitle));
         }
 
         [JsonIgnore]

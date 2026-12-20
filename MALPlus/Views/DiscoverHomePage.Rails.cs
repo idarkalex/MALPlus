@@ -51,10 +51,21 @@ public partial class DiscoverHomePage
 
             var oldItems = existing.Rail?.Items;
             existing.Rail = rail;
-#if !WINDOWS
+#if ANDROID
+            if (existing.NativeRailAdapter != null)
+            {
+                var updatedItems = BuildDiscoverRailItems(rail.Items, rail.IsFromLibrary);
+                existing.NativeItems = updatedItems;
+                var d = (float)GetDisplayDensity();
+                var cw = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
+                var ch = cw / AnimePosterGrid.PosterAspect + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cw) : 0d);
+                existing.NativeRailAdapter.Update(updatedItems, (int)Math.Round(cw * d), (int)Math.Round(ch * d));
+                return;
+            }
+#elif !WINDOWS
             if (existing.RailCollection != null)
             {
-                existing.RailCollection.ItemsSource = BuildDiscoverRailItems(rail.Items);
+                existing.RailCollection.ItemsSource = BuildDiscoverRailItems(rail.Items, rail.IsFromLibrary);
                 return;
             }
 #endif
@@ -94,13 +105,14 @@ public partial class DiscoverHomePage
         var cellWidth = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
         var posterHeight = cellWidth / AnimePosterGrid.PosterAspect;
         var cellHeight = posterHeight + (Settings.PosterTitleBelow ? AnimePosterCard.GetTitleFooterHeight(cellWidth) : 0d);
-        var railItems = BuildDiscoverRailItems(rail.Items);
+        var railItems = BuildDiscoverRailItems(rail.Items, rail.IsFromLibrary);
 
         var railCollection = new CollectionView
         {
             HeightRequest = cellHeight + 6d,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
             SelectionMode = SelectionMode.None,
+#if !ANDROID
             ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem,
             ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Horizontal)
             {
@@ -108,7 +120,68 @@ public partial class DiscoverHomePage
             },
             ItemTemplate = CreateDiscoverRailCardTemplate(),
             ItemsSource = railItems
+#endif
         };
+
+#if ANDROID
+        var nativeRailAdapter = new MALPlus.Platforms.Android.Cards.NativeHorizontalRailAdapter(
+            binder: obj =>
+            {
+                var ci = obj as DiscoverRailCardItem;
+                if (ci == null)
+                    return default;
+                return new MALPlus.Platforms.Android.Cards.PosterCardData
+                {
+                    PosterUrl = ci.PosterUrl,
+                    Title = ci.Title ?? string.Empty,
+                    TypeTag = ci.TypeTag,
+                    ScoreTag = ci.ScoreTag,
+                    SeasonTag = ci.SeasonTag,
+                    BottomAirTag = ci.BottomAirTag,
+                    BadgeAccent = ci.BadgeAccent,
+                    BadgeMain = ci.BadgeMain,
+                    QuickStepEnabled = false,
+                    TitleOverlay = true,
+                    ExplicitCornerRadiusDp = 10f,
+                    Tag = ci,
+                    Vm = ci.Vm
+                };
+            },
+            vmGetter: obj => (obj as DiscoverRailCardItem)?.Vm,
+            onTap: async obj =>
+            {
+                if (Environment.TickCount64 < _suppressCardTapUntilTick)
+                    return;
+                if (obj is DiscoverRailCardItem cardItem)
+                    await NavigateToDetailsAsync(cardItem.Item);
+            },
+            onLongPress: async obj =>
+            {
+                if (obj is DiscoverRailCardItem cardItem)
+                    await HandleCardLongPressAsync(cardItem.Item, cardItem.Vm);
+            });
+        var nativeRailSpacing = new MALPlus.Platforms.Android.Cards.NativeHorizontalSpacingDecoration();
+        var densityF = (float)GetDisplayDensity();
+        nativeRailSpacing.SpacingPx = (int)Math.Round(10d * Settings.PosterGridZoom * densityF);
+        nativeRailAdapter.Update(railItems, (int)Math.Round(cellWidth * densityF), (int)Math.Round(cellHeight * densityF));
+
+        railCollection.HandlerChanged += (_, _) =>
+        {
+            if (railCollection.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
+            {
+                rv.HasFixedSize = true;
+                rv.SetItemViewCacheSize(8);
+                rv.GetRecycledViewPool()?.SetMaxRecycledViews(0, 12);
+                rv.SetItemAnimator(null);
+                rv.OverScrollMode = Android.Views.OverScrollMode.Never;
+                rv.SetLayoutManager(new AndroidX.RecyclerView.Widget.LinearLayoutManager(rv.Context, AndroidX.RecyclerView.Widget.LinearLayoutManager.Horizontal, false));
+                while (rv.ItemDecorationCount > 0)
+                    rv.RemoveItemDecorationAt(0);
+                rv.AddItemDecoration(nativeRailSpacing);
+                rv.SetAdapter(nativeRailAdapter);
+            }
+        };
+#endif
 
         var titleLabel = new Label
         {
@@ -152,15 +225,27 @@ public partial class DiscoverHomePage
         {
             Root = root,
             RailCollection = railCollection,
+#if ANDROID
+            NativeRailAdapter = nativeRailAdapter,
+            NativeRailSpacing = nativeRailSpacing,
+            NativeItems = railItems,
+#endif
             Rail = rail,
             RenderedCount = railItems.Count
         };
 
         _railViews[rail.Id] = state;
         if (rail.Id == "continue")
+        {
             ContinueHost.Children.Add(root);
+            TryMarkDiscoverReady();
+        }
         else
+        {
             InsertRailSorted(root);
+            if (rail.Id == "foryou")
+                TryMarkDiscoverReady();
+        }
 #else
         var cardsHost = new HorizontalStackLayout
         {
@@ -240,9 +325,16 @@ public partial class DiscoverHomePage
 
         _railViews[rail.Id] = state;
         if (rail.Id == "continue")
+        {
             ContinueHost.Children.Add(root);
+            TryMarkDiscoverReady();
+        }
         else
+        {
             InsertRailSorted(root);
+            if (rail.Id == "foryou")
+                TryMarkDiscoverReady();
+        }
         EnsureRailFillsViewport(state);
 #endif
     }

@@ -7,7 +7,22 @@ namespace MALPlus.Views;
 public partial class AnimeDetailsPage
 {
     private const double DefaultHeroExpandedHeight = 460;
-    private const double CompactHeroExpandedHeight = 218;
+    // The compact hero is designed at a reference width (393 dp) and the whole content is
+    // scaled uniformly to the actual page width, so every phone shows the same proportions
+    // instead of squeezing the action row and re-wrapping the chips on narrower screens.
+    private const double CompactHeroRefWidth = 393;
+    private const double CompactHeroRefHeight = 218;
+    private const double CompactHeroPaddingTop = 10;
+    private const double CompactHeroPaddingBottom = 12;
+    private const double CompactHeroPaddingV = CompactHeroPaddingTop + CompactHeroPaddingBottom;
+    private const double CompactHeroPaddingLeftRight = 28;
+    private const double CompactHeroMinScale = 0.80;
+    private const double CompactHeroMaxScale = 1.35;
+    private double _pageScale = 1;
+    private double _pageVisualScale = 1;
+    private double _compactHeroRefHeight = CompactHeroRefHeight;
+    private bool _compactHeroReflowQueued;
+    private double CompactHeroExpandedHeight => _compactHeroRefHeight * _pageScale;
     private double HeroExpandedHeight => HeroLayout.Current == HeroLayoutVariant.Compact
         ? CompactHeroExpandedHeight
         : DefaultHeroExpandedHeight;
@@ -15,6 +30,141 @@ public partial class AnimeDetailsPage
     private double HeroVisualHeight => HeroExpandedHeight + _heroInsetDp;
     private double HeroCollapsedHeight => GetHeroCollapsedHeight();
     private double HeroCollapseRange => HeroVisualHeight - HeroCollapsedHeight;
+
+    /// <summary>
+    ///     Reference-width scale for inner details controls (compact hero, tab strip).
+    ///     On phones (width &lt;= 600 dp), ScaledPageHost already scales the entire page uniformly
+    ///     to the 393 dp virtual viewport, so inner controls must stay at 1.0 to avoid
+    ///     double-scaling and mismatched text/box sizes across tabs and resolutions.
+    ///     Wide desktop/tablet windows keep the unscaled dp layout (1.0).
+    /// </summary>
+    private static double GetPageScaleFactor() => 1;
+
+    /// <summary>
+    ///     Sizes HeroCompactContent in reference coordinates (393 x 218) and scales it to the
+    ///     actual width. The hero container grows by the same factor, so poster, title, chips,
+    ///     buttons and spacing keep their relative proportions on every resolution.
+    /// </summary>
+    private void ApplyCompactHeroScale()
+    {
+        if (HeroCompactContent == null)
+            return;
+
+        _pageScale = GetPageScaleFactor();
+
+        if (Math.Abs(HeroCompactContent.WidthRequest - CompactHeroRefWidth) > 0.01)
+            HeroCompactContent.WidthRequest = CompactHeroRefWidth;
+        if (Math.Abs(HeroCompactContent.HeightRequest - _compactHeroRefHeight) > 0.01)
+            HeroCompactContent.HeightRequest = _compactHeroRefHeight;
+        if (HeroCompactContent.HorizontalOptions != LayoutOptions.Start)
+            HeroCompactContent.HorizontalOptions = LayoutOptions.Start;
+        if (HeroCompactContent.VerticalOptions != LayoutOptions.Start)
+            HeroCompactContent.VerticalOptions = LayoutOptions.Start;
+        if (HeroCompactContent.AnchorX != 0)
+            HeroCompactContent.AnchorX = 0;
+        if (HeroCompactContent.AnchorY != 0)
+            HeroCompactContent.AnchorY = 0;
+        if (Math.Abs(HeroCompactContent.Scale - _pageScale) > 0.0001)
+            HeroCompactContent.Scale = _pageScale;
+    }
+
+    /// <summary>
+    ///     Scales the tab strip with the same factor as the compact hero. Metrics are applied in
+    ///     real dp (font, chip height, padding, spacing) instead of a render Scale so the
+    ///     horizontal ScrollView measures and scrolls in real coordinates.
+    /// </summary>
+    private void ApplyCompactHeroHeight()
+    {
+        var heroHeight = HeroExpandedHeight + _heroInsetDp;
+        if (HeroContainer != null)
+            HeroContainer.HeightRequest = heroHeight;
+        if (HeroVisual != null)
+            HeroVisual.HeightRequest = heroHeight;
+        if (HeroRedesign != null)
+            HeroRedesign.HeightRequest = heroHeight;
+        if (HeaderFlow != null)
+        {
+            _lastHeroProgress = double.NaN;
+            ApplyHeroState(PageScroll?.ScrollY ?? 0);
+        }
+        Dispatcher.Dispatch(UpdateHeaderSpacer);
+    }
+
+    /// <summary>
+    ///     Compact hero: the right column drives the inner height so title, chips and buttons
+    ///     always sit between the poster's top and bottom edges. The poster fills that height
+    ///     (AspectFill) and the hero itself shrinks to match instead of keeping 218 dp of
+    ///     overflow above/below the poster.
+    /// </summary>
+    private double MeasureCompactRightHeight(double width)
+    {
+        try
+        {
+            double total = 0;
+            var title = HeroCompactTitle?.Measure(width, double.PositiveInfinity).Height ?? 0;
+            var chips = HeroCompactChips?.Measure(width, double.PositiveInfinity).Height ?? 0;
+            var bottom = HeroCompactBottom?.Measure(width, double.PositiveInfinity).Height ?? 0;
+            if (double.IsNaN(title) || double.IsInfinity(title) || title < 0) title = 0;
+            if (double.IsNaN(chips) || double.IsInfinity(chips) || chips < 0) chips = 0;
+            if (double.IsNaN(bottom) || double.IsInfinity(bottom) || bottom < 0) bottom = 0;
+            total = title + chips + bottom + 12; // 3 row gaps of 4 dp
+            return total > 0 ? Math.Ceiling(total) : CompactHeroRefHeight - CompactHeroPaddingV;
+        }
+        catch
+        {
+            return CompactHeroRefHeight - CompactHeroPaddingV;
+        }
+    }
+
+    private void OnCompactHeroContentSizeChanged(object sender, EventArgs e)
+    {
+        if (_compactHeroReflowQueued || HeroLayout.Current != HeroLayoutVariant.Compact)
+            return;
+        _compactHeroReflowQueued = true;
+        Dispatcher.Dispatch(() =>
+        {
+            _compactHeroReflowQueued = false;
+            if (HeroLayout.Current == HeroLayoutVariant.Compact)
+                ApplyHeroPosterSize(HeroLayoutVariant.Compact);
+        });
+    }
+
+    private void ApplyTabStripScale()
+    {
+        _pageScale = GetPageScaleFactor();
+        var scale = _pageScale;
+
+        if (TabStripStack != null)
+        {
+            var spacing = 8 * scale;
+            if (Math.Abs(TabStripStack.Spacing - spacing) > 0.01)
+                TabStripStack.Spacing = spacing;
+        }
+
+        if (TabStripScroll != null)
+        {
+            var pad = new Thickness(
+                14 * scale,
+                (HeroLayout.Enabled ? 12 : 0) * scale,
+                14 * scale,
+                8 * scale);
+            if (Math.Abs(TabStripScroll.Padding.Left - pad.Left) > 0.01 ||
+                Math.Abs(TabStripScroll.Padding.Top - pad.Top) > 0.01 ||
+                Math.Abs(TabStripScroll.Padding.Right - pad.Right) > 0.01 ||
+                Math.Abs(TabStripScroll.Padding.Bottom - pad.Bottom) > 0.01)
+            {
+                TabStripScroll.Padding = pad;
+            }
+        }
+
+        var selected = Vm?.DetailsPivotSelectedIndex ?? 0;
+        var buttons = GetTabButtons();
+        if (buttons != null)
+        {
+            for (var i = 0; i < buttons.Length; i++)
+                MALPlus.Controls.TabChipHelper.ApplyStyle(buttons[i], i == selected, scale);
+        }
+    }
 
     private double GetHeroCollapsedHeight()
     {
@@ -67,12 +217,8 @@ public partial class AnimeDetailsPage
             TitleSection.IsVisible = !enabled;
         if (ActionBar != null)
             ActionBar.IsVisible = !enabled;
-        if (TabStripScroll != null)
-        {
-            var nextPad = enabled ? new Thickness(14, 12, 14, 8) : new Thickness(14, 0, 14, 8);
-            if (TabStripScroll.Padding != nextPad)
-                TabStripScroll.Padding = nextPad;
-        }
+        // Re-applies the strip padding/height for the current hero mode and page scale.
+        ApplyTabStripScale();
 
         if (!enabled)
         {
@@ -138,6 +284,8 @@ public partial class AnimeDetailsPage
         }
 
         _heroInsetDp = inset;
+        if (HeroLayout.Current == HeroLayoutVariant.Compact)
+            ApplyCompactHeroScale();
         var heroHeight = HeroExpandedHeight + inset;
 
         if (HeroContainer != null)
@@ -171,16 +319,24 @@ public partial class AnimeDetailsPage
         if (HeroPlayLeftC != null)
             HeroPlayLeftC.Margin = new Thickness(8, -2 + cInset, 0, 0);
         if (HeroCompactContent != null)
-            HeroCompactContent.Padding = new Thickness(16, 10 + cInset, 16, 12);
+        {
+            // Padding stays in reference units so it scales with the content; the status-bar
+            // inset is a physical dp offset and is applied outside the scale.
+            HeroCompactContent.Padding = new Thickness(14, 10, 14, 12);
+            HeroCompactContent.TranslationY = cInset;
+        }
 
         Dispatcher.Dispatch(UpdateHeaderSpacer);
     }
 
-    private static double GetTopInsetDp()
+    private double GetTopInsetDp()
     {
         try
         {
-            return Services.WindowInsetsHelper.Insets().Top / GetDisplayDensity();
+            var actual = Services.WindowInsetsHelper.Insets().Top / GetDisplayDensity();
+            // The page content lives in a virtual 393-dp viewport scaled by _pageVisualScale,
+            // so the physical inset has to be pre-divided to land at the real status bar height.
+            return _pageVisualScale > 0 ? actual / _pageVisualScale : actual;
         }
         catch
         {

@@ -42,6 +42,18 @@ namespace MALPlus.XShared.ViewModels
         public static long SettingsRevision { get; private set; } = 1;
         public static bool ResetDataOnNextAppearance { get; set; }
 
+        public bool HideUnwatchedSpoilers
+        {
+            get => Settings.HideUnwatchedSpoilers;
+            set
+            {
+                if (Settings.HideUnwatchedSpoilers == value)
+                    return;
+                Settings.HideUnwatchedSpoilers = value;
+                RaisePropertyChanged(() => HideUnwatchedSpoilers);
+            }
+        }
+
         public static void InvalidateSettings(bool resetData = false, bool refreshTitles = false)
         {
             SettingsRevision++;

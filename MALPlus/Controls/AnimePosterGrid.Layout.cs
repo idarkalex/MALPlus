@@ -15,12 +15,19 @@ public partial class AnimePosterGrid
     private void OnGridLoaded(object sender, EventArgs e)
     {
         SubscribeLayoutSettings();
+#if ANDROID
+        if (UseNativeAndroidGrid)
+            EnsureNativeAdapterAttached();
+#endif
         ScheduleApplyLayout(force: true);
     }
 
     private void OnGridUnloaded(object sender, EventArgs e)
     {
         UnsubscribeLayoutSettings();
+#if ANDROID
+        _nativeAdapter?.UnsubscribeSettings();
+#endif
     }
 
     public new void InvalidateLayout()
@@ -46,17 +53,218 @@ public partial class AnimePosterGrid
     }
 
 #if ANDROID
+    private sealed class NativeScrollForwarder : AndroidX.RecyclerView.Widget.RecyclerView.OnScrollListener
+    {
+        private readonly WeakReference<AnimePosterGrid> _owner;
+        public NativeScrollForwarder(AnimePosterGrid owner) => _owner = new WeakReference<AnimePosterGrid>(owner);
+
+        public override void OnScrolled(AndroidX.RecyclerView.Widget.RecyclerView rv, int dx, int dy)
+        {
+            if (!_owner.TryGetTarget(out var grid))
+                return;
+            if (rv.GetLayoutManager() is AndroidX.RecyclerView.Widget.LinearLayoutManager llm)
+            {
+                int first = llm.FindFirstVisibleItemPosition();
+                int last = llm.FindLastVisibleItemPosition();
+                grid.HandleNativeScrolled(first, last);
+            }
+        }
+    }
+
+    private void HandleNativeScrolled(int firstVisible, int lastVisible)
+    {
+        MALPlus.Services.UiWatchdog.Phase("poster-scroll");
+        _lastScrollTick = Environment.TickCount64;
+        if (lastVisible >= 0)
+            LastVisibleMappedItemIndex = lastVisible;
+        if (firstVisible >= 0)
+            _firstVisibleItemIndex = firstVisible;
+
+        NativeScrolled?.Invoke(firstVisible, lastVisible);
+
+        if (lastVisible < 0 || _airWarmed == 0 || _airWarmed >= _airWarmTotal)
+            return;
+        if (lastVisible >= _airWarmed - AirWarmWindow / 2 && !_airWarmPending)
+        {
+            _airWarmPending = true;
+            Dispatcher.Dispatch(() =>
+            {
+                _airWarmPending = false;
+                WarmAirTimes();
+            });
+        }
+    }
+
+    private void EnsureNativeAdapterAttached()
+    {
+        if (!UseNativeAndroidGrid)
+            return;
+        if (ItemsView.Handler?.PlatformView is not AndroidX.RecyclerView.Widget.RecyclerView rv)
+            return;
+
+        if (_nativeAdapter == null)
+        {
+            _nativeAdapter = new MALPlus.Platforms.Android.Cards.NativePosterRecyclerAdapter(
+                onTap: item =>
+                {
+                    if (item != null)
+                        ItemTapped?.Invoke(this, item);
+                },
+                onLongPress: item =>
+                {
+                    if (item != null)
+                        ItemLongPressed?.Invoke(this, item);
+                },
+                onStyleChanged: () => ScheduleApplyLayout(force: true, refreshAdapter: true));
+        }
+        else
+        {
+            _nativeAdapter.EnsureSubscribed();
+        }
+
+        if (_nativeSpacingDecoration == null)
+            _nativeSpacingDecoration = new MALPlus.Platforms.Android.Cards.NativeGridSpacingDecoration();
+
+        if (_nativeScrollListener == null)
+        {
+            _nativeScrollListener = new NativeScrollForwarder(this);
+            rv.AddOnScrollListener(_nativeScrollListener);
+        }
+
+        if (!ReferenceEquals(rv.GetAdapter(), _nativeAdapter))
+            rv.SetAdapter(_nativeAdapter);
+    }
+
     private void OnItemsViewHandlerChanged(object sender, EventArgs e)
     {
         if (ItemsView.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
         {
             rv.HasFixedSize = true;
-            rv.SetItemViewCacheSize(24);
-            rv.GetRecycledViewPool()?.SetMaxRecycledViews(0, 24);
-            rv.GetRecycledViewPool()?.SetMaxRecycledViews(1, 24);
+            rv.SetItemViewCacheSize(UseNativeAndroidGrid ? 18 : 24);
+            rv.GetRecycledViewPool()?.SetMaxRecycledViews(0, UseNativeAndroidGrid ? 18 : 24);
+            rv.GetRecycledViewPool()?.SetMaxRecycledViews(1, UseNativeAndroidGrid ? 12 : 24);
             rv.SetItemAnimator(null);
             rv.OverScrollMode = Android.Views.OverScrollMode.Never;
+            if (UseNativeAndroidGrid)
+            {
+                _nativeDecorationAdded = false;
+                _nativeScrollListener = null;
+                EnsureNativeAdapterAttached();
+                ScheduleApplyLayout(force: true);
+            }
         }
+    }
+
+    private void ApplyNativeAndroidLayout(double availableWidth, bool refreshAdapter)
+    {
+        if (Padding != Thickness.Zero)
+            Padding = Thickness.Zero;
+
+        if (ItemsView.ItemsSource != null)
+            ItemsView.ItemsSource = null;
+
+        if (ItemsView.Handler?.PlatformView is not AndroidX.RecyclerView.Widget.RecyclerView rv)
+            return;
+
+        EnsureNativeAdapterAttached();
+        if (_nativeAdapter == null)
+            return;
+
+        var density = rv.Resources?.DisplayMetrics?.Density ?? 1f;
+        bool detailed = IsDetailedListActive;
+        var gap = detailed ? 0d : EffectiveSpacing;
+        int span = detailed ? 1 : EffectiveSpan(availableWidth);
+        _appliedSpan = span;
+        _spanApplied = true;
+
+        int rvWidthPx = rv.Width > 0 ? rv.Width : (int)Math.Round(availableWidth * density);
+        int gapPx = detailed ? 0 : Math.Max(0, (int)Math.Round(gap * density));
+
+        int cellWidthPx = 0;
+        int cellHeightPx = 0;
+        if (!detailed)
+        {
+            int innerW = Math.Max(1, rvWidthPx - gapPx * 2);
+            cellWidthPx = Math.Max(1, (innerW - (span - 1) * gapPx) / span);
+            int posterHPx = (int)Math.Round(cellWidthPx * 1.5d);
+            int footerPx = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+                ? (int)Math.Round(AnimePosterCard.GetTitleFooterHeight(cellWidthPx / density) * density)
+                : 0;
+            cellHeightPx = posterHPx + footerPx;
+
+            // Keep DP metrics aligned for MaybeFireEndVisibleLoadMore and diagnostics
+            double cwDp = cellWidthPx / density;
+            double chDp = cellHeightPx / density;
+            double rhDp = chDp + gap;
+            if (Math.Abs(CellWidth - cwDp) > 0.5) CellWidth = cwDp;
+            if (Math.Abs(_appliedCellHeight - chDp) > 0.5 || Math.Abs(CellHeight - chDp) > 0.5)
+            {
+                _appliedCellHeight = chDp;
+                CellHeight = chDp;
+            }
+            if (Math.Abs(RowHeight - rhDp) > 0.5) RowHeight = rhDp;
+        }
+        else
+        {
+            int rowHPx = (int)Math.Round(154f * density);
+            double rhDp = rowHPx / density;
+            if (Math.Abs(RowHeight - rhDp) > 0.5) RowHeight = rhDp;
+        }
+
+        if (rv.PaddingLeft != gapPx || rv.PaddingTop != gapPx || rv.PaddingRight != gapPx || rv.PaddingBottom != gapPx)
+        {
+            rv.SetPadding(gapPx, gapPx, gapPx, gapPx);
+            rv.SetClipToPadding(false);
+        }
+
+        if (detailed)
+        {
+            if (rv.GetLayoutManager() is not AndroidX.RecyclerView.Widget.LinearLayoutManager existingLlm ||
+                existingLlm is AndroidX.RecyclerView.Widget.GridLayoutManager)
+            {
+                rv.SetLayoutManager(new AndroidX.RecyclerView.Widget.LinearLayoutManager(rv.Context)
+                {
+                    SmoothScrollbarEnabled = false
+                });
+            }
+            else if (existingLlm.SmoothScrollbarEnabled)
+            {
+                existingLlm.SmoothScrollbarEnabled = false;
+            }
+        }
+        else
+        {
+            if (rv.GetLayoutManager() is not AndroidX.RecyclerView.Widget.GridLayoutManager existingGlm)
+            {
+                rv.SetLayoutManager(new AndroidX.RecyclerView.Widget.GridLayoutManager(rv.Context, span)
+                {
+                    SmoothScrollbarEnabled = false
+                });
+            }
+            else
+            {
+                if (existingGlm.SpanCount != span)
+                    existingGlm.SpanCount = span;
+                if (existingGlm.SmoothScrollbarEnabled)
+                    existingGlm.SmoothScrollbarEnabled = false;
+            }
+        }
+
+        if (!_nativeDecorationAdded || rv.ItemDecorationCount != 1)
+        {
+            while (rv.ItemDecorationCount > 0)
+                rv.RemoveItemDecorationAt(0);
+            rv.AddItemDecoration(_nativeSpacingDecoration);
+            _nativeDecorationAdded = true;
+        }
+        _nativeSpacingDecoration.Span = span;
+        _nativeSpacingDecoration.GapPx = gapPx;
+        rv.InvalidateItemDecorations();
+
+        _nativeAdapter.SetOptions(detailed, ShowEntryIndicators, QuickStepEnabled, CenterTitle, cellWidthPx, cellHeightPx);
+        _nativeAdapter.SetSource(_logicalItemsSource);
+        if (refreshAdapter)
+            _nativeAdapter.NotifyDataSetChanged();
     }
 #endif
 
@@ -372,6 +580,7 @@ public partial class AnimePosterGrid
 
     private void ApplyLayout(bool force, bool refreshAdapter = false)
     {
+#if DEBUG
         var sw = System.Diagnostics.Stopwatch.StartNew();
         try
         {
@@ -385,6 +594,10 @@ public partial class AnimePosterGrid
             if (sw.ElapsedMilliseconds > 40)
                 MALPlus.Services.AppLog.Warn("Perf", $"postergrid-applylayout {sw.ElapsedMilliseconds}ms force={force} count={CountItems(_logicalItemsSource ?? ItemsView.ItemsSource)} span={_appliedSpan}");
         }
+#else
+        ApplyLayoutCore(force, refreshAdapter);
+        MaybeFireEndVisibleLoadMore();
+#endif
     }
 
     private string _lastEndVisibleFireSig;
@@ -453,6 +666,14 @@ public partial class AnimePosterGrid
             }
             catch { }
         }
+
+#if ANDROID
+        if (UseNativeAndroidGrid)
+        {
+            ApplyNativeAndroidLayout(availableWidth, refreshAdapter);
+            return;
+        }
+#endif
 
         if (IsDetailedListActive)
         {

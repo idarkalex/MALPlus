@@ -332,6 +332,20 @@ public partial class MorePage : ContentPage
         NavigateTo(PageIndex.PageHistory, null);
     }
 
+    private async void OnStatsTapped(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            if (Shell.Current != null)
+                await Shell.Current.Navigation.PushAsync(new StatsPage());
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("MorePage", "OnStatsTapped failed: " + ex.Message);
+            MALPlus.XShared.ViewModels.ResourceLocator.SnackbarProvider?.ShowText("Could not open Stats: " + ex.Message);
+        }
+    }
+
     private void OnSettingsTapped(object sender, TappedEventArgs e)
     {
         NavigateTo(PageIndex.PageSettings, null);

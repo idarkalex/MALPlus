@@ -33,6 +33,7 @@ public partial class DiscoverHomePage
         };
         posterCard.SetBinding(VisualElement.WidthRequestProperty, nameof(DiscoverRailCardItem.CardWidth));
         posterCard.SetBinding(VisualElement.HeightRequestProperty, nameof(DiscoverRailCardItem.CardHeight));
+        posterCard.SetBinding(AnimePosterCard.TargetCardWidthProperty, nameof(DiscoverRailCardItem.CardWidth));
         posterCard.SetBinding(AnimePosterCard.PosterUrlProperty, nameof(DiscoverRailCardItem.PosterUrl));
         posterCard.SetBinding(AnimePosterCard.TitleProperty, nameof(DiscoverRailCardItem.Title));
         posterCard.SetBinding(AnimePosterCard.TypeTagProperty, nameof(DiscoverRailCardItem.TypeTag));
@@ -61,7 +62,7 @@ public partial class DiscoverHomePage
         return posterCard;
     });
 
-    private List<DiscoverRailCardItem> BuildDiscoverRailItems(IReadOnlyList<DiscoveryItem> items)
+    private List<DiscoverRailCardItem> BuildDiscoverRailItems(IReadOnlyList<DiscoveryItem> items, bool isFromLibrary)
     {
         var cellWidth = Math.Round(AnimePosterGrid.ZoomedListCellWidth);
         var posterHeight = cellWidth / AnimePosterGrid.PosterAspect;
@@ -70,7 +71,7 @@ public partial class DiscoverHomePage
 
         foreach (var item in items)
         {
-            var vm = AnimeItemFactory.CreateFromDiscovery(item);
+            var vm = isFromLibrary ? AnimeItemFactory.CreateFromDiscovery(item) : null;
             if (vm != null && (vm.Airing || string.Equals(item.ReasonBadge, "Airing today", StringComparison.OrdinalIgnoreCase) || vm.MyStatus == AnimeStatus.Watching))
                 vm.RefreshTimeTillNextAirInBackground();
 
@@ -122,7 +123,7 @@ public partial class DiscoverHomePage
                             {
                                 cardItem.BadgeAccentColor = updatedColor;
                             }
-                            cardItem.NotifyAllChanged();
+                            cardItem.NotifyTagChanged();
                         });
                     }
                 };
@@ -150,6 +151,7 @@ public partial class DiscoverHomePage
             CornerRadius = 10,
             WidthRequest = cellWidth,
             HeightRequest = cellHeight,
+            TargetCardWidth = cellWidth,
             TitleOverlay = true,
             BadgeVisible = true
         };

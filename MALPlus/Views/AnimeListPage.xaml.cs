@@ -72,7 +72,6 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
 
             _watchedFirstItems = false;
             WatchFirstItems();
-            TryBindLive();
         }
     }
 
@@ -319,6 +318,9 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         if (Vm == null)
             return;
 
+        if (HostedContent != null && !HostedContent.IsVisible)
+            return;
+
         if (!IsModeForRoot(Vm.DisplayedMode, RootRoute))
             return;
 
@@ -339,6 +341,8 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
     private void ApplyPreview(bool manga)
     {
         _liveBound = false;
+        if (HostedContent != null && !HostedContent.IsVisible)
+            return;
         var preview = Vm?.GetLibraryPreview(manga);
 #if DEBUG
         RecordSmokeEvent($"preview({preview?.Count ?? 0})");
@@ -411,16 +415,29 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
         }
 
     private bool _watchedFirstItems;
+    private System.ComponentModel.INotifyPropertyChanged _watchedVm;
+    private System.ComponentModel.PropertyChangedEventHandler _watchedVmHandler;
 
     // The moment the grid has something in it is the moment the user stops looking at
     // an empty screen, so that is the one startup number worth having.
     private void WatchFirstItems()
     {
-        if (_watchedFirstItems || Vm is not System.ComponentModel.INotifyPropertyChanged vm)
+        if (_watchedFirstItems)
+            return;
+
+        if (_watchedVm != null && _watchedVmHandler != null)
+        {
+            _watchedVm.PropertyChanged -= _watchedVmHandler;
+            _watchedVm = null;
+            _watchedVmHandler = null;
+        }
+
+        if (Vm is not System.ComponentModel.INotifyPropertyChanged vm)
             return;
 
         _watchedFirstItems = true;
-        vm.PropertyChanged += (_, e) =>
+        _watchedVm = vm;
+        _watchedVmHandler = (_, e) =>
         {
             if (e.PropertyName == nameof(AnimeListViewModel.DisplayedMode) ||
                 e.PropertyName == nameof(AnimeListViewModel.DisplayedItems) ||
@@ -429,19 +446,28 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
                 TryBindLive();
             }
 
-            if (e.PropertyName != nameof(AnimeListViewModel.AnimeItems) && e.PropertyName != null)
+            if (e.PropertyName != nameof(AnimeListViewModel.AnimeItems) &&
+                e.PropertyName != nameof(AnimeListViewModel.Loading) &&
+                e.PropertyName != null)
                 return;
 
-            if ((Vm.AnimeItems?.Count ?? 0) <= 0)
+            var hasItems = (Vm?.AnimeItems?.Count ?? 0) > 0;
+            var finishedEmpty = Vm != null && !Vm.Loading && Vm.AnimeItems != null;
+            if (!hasItems && !finishedEmpty)
                 return;
 
-            StartupTrace.Mark("first-items-visible");
-            StartupTrace.LogSummary();
-            InitializationRoutines.MarkPrimaryTabReady();
+            // Only the active primary tab should release the startup splash.
+            if (HostedContent == null || HostedContent.IsVisible)
+            {
+                StartupTrace.Mark("first-items-visible");
+                StartupTrace.LogSummary();
+                InitializationRoutines.MarkPrimaryTabReady();
+            }
 #if DEBUG
-            RecordSmokeEvent($"firstItems({Vm.AnimeItems?.Count ?? 0})");
+            RecordSmokeEvent($"firstItems({Vm?.AnimeItems?.Count ?? 0})");
 #endif
         };
+        _watchedVm.PropertyChanged += _watchedVmHandler;
     }
 
     protected override void OnAppearing()
@@ -507,6 +533,9 @@ public partial class AnimeListPage : ContentPage, ITabSwipeHost
             _lastAppearingGridWidth = gridWidthNow;
             AnimeGrid.InvalidateLayout();
         }
+
+        if (_liveLibrary && !_liveBound)
+            TryBindLive();
 
         if (_appliedSettingsRevision != SettingsViewModelBase.SettingsRevision)
         {

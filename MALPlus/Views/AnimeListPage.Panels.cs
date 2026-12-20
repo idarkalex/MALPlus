@@ -296,7 +296,9 @@ public partial class AnimeListPage
                     ("Community score (Highest first)", SortOptions.SortGlobalScore, true),
                     ("Last updated (Most recent first)", SortOptions.SortLastWatched, true),
                     ($"{unitsLabel} (Most first)", SortOptions.SortWatched, true),
-                    ("Start date (Newest first)", SortOptions.SortStartDate, true),
+                    ("Airing date (Newest first)", SortOptions.SortSeason, true),
+                    ("Airing date (Oldest first)", SortOptions.SortSeason, false),
+                    ("My start date (Newest first)", SortOptions.SortStartDate, true),
                     ("Completion date (Newest first)", SortOptions.SortEndDate, true)
                 };
 

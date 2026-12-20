@@ -105,9 +105,16 @@ namespace MALPlus.XShared.BL
                             await Task.Delay(300).ConfigureAwait(false);
                             await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
                         }
+                        else if (defaultTab == "discover")
+                        {
+                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
+                            await AwaitPrimaryTabReadyAsync(5000).ConfigureAwait(false);
+                            await Task.Delay(250).ConfigureAwait(false);
+                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
+                        }
                         else
                         {
-                            await AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
+                            await AwaitPrimaryTabReadyAsync(5000).ConfigureAwait(false);
                             await Task.Delay(250).ConfigureAwait(false);
                             var animeTask = new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
                             var mangaTask = new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
@@ -130,7 +137,30 @@ namespace MALPlus.XShared.BL
                 {
                     await ResourceLocator.AiringInfoProvider.Init(cacheOnly: false, forceAiring);
                     ResourceLocator.AiringInfoProvider.NotifyUpdated();
+                    await NotificationCheckService.RefreshWidgetSnapshotAsync().ConfigureAwait(false);
                 } catch { }
+
+                try
+                {
+                    var notifMgr = ResourceLocator.NotificationsTaskManager;
+                    if (notifMgr != null)
+                    {
+                        if (Settings.EnableNotifications)
+                        {
+                            notifMgr.StartNotificationsTask();
+                            if (Settings.NotificationCheckInRuntime)
+                                await notifMgr.RunNotificationsCheckNowAsync(false).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            notifMgr.StopNotificationsTask();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    CoreLog.Warn("InitializationRoutines", "Notifications init failed: " + ex.Message);
+                }
             });
 
             ResourceLocator.HandyDataStorage.Init();

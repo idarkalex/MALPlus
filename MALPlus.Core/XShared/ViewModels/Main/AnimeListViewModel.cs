@@ -297,7 +297,7 @@ namespace MALPlus.XShared.ViewModels.Main
                 // entry change from a plain back-nav re-entry (see ResetForInit).
                 _pendingWipe = true;
                 _randomedIds = new List<int>();
-                _fetching = _fetchingSeasonal = false;
+                _fetchingSeasonal = false;
 
                 if (args != null && args.ResetBackNav && !args.FromMore)
                     ViewModelLocator.NavMgr.ResetMainBackNav();
@@ -746,21 +746,20 @@ namespace MALPlus.XShared.ViewModels.Main
             _drainWholeList = !_isPageExtension;
             _isPageExtension = false;
 
-            // Recorded here, at the one point every reuse of this page goes through, so the early
-            // return in FetchDataCore can tell "already on screen" from "already fetched". A panel
-            // repainting this grid is exactly what invalidates the fetch memo.
-            _displayedMode = WorkMode;
-            _displayedStatus = (int)status;
-            _prevSortOption = SortOption;
-            _prevSortDescending = SortDescending;
-            RaisePropertyChanged(nameof(DisplayedMode));
-
-            //});
             //If we have items then we should hide EmptyNotice
             EmptyNoticeVisibility = _animeItemsSet.Count == 0;
 
             UpdatePageSetup();
             UpdateUpperStatus();
+
+            // Recorded here, after UpdatePageSetup has populated AnimeItems/DisplayedItems,
+            // so TryBindLive() triggered by DisplayedMode never binds an empty collection
+            // and FetchDataCore can tell "already on screen" from "already fetched".
+            _displayedMode = WorkMode;
+            _displayedStatus = (int)status;
+            _prevSortOption = SortOption;
+            _prevSortDescending = SortDescending;
+            RaisePropertyChanged(nameof(DisplayedMode));
         }
 
 

@@ -27,6 +27,11 @@ public partial class DiscoverHomePage : ContentPage
         public HorizontalStackLayout CardsHost { get; init; }
         public ScrollView Scroll { get; init; }
         public CollectionView RailCollection { get; init; }
+#if ANDROID
+        public MALPlus.Platforms.Android.Cards.NativeHorizontalRailAdapter NativeRailAdapter { get; set; }
+        public MALPlus.Platforms.Android.Cards.NativeHorizontalSpacingDecoration NativeRailSpacing { get; set; }
+        public List<DiscoverRailCardItem> NativeItems { get; set; }
+#endif
         public HomeRail Rail { get; set; }
         public int RenderedCount { get; set; }
         public bool Appending { get; set; }
@@ -51,7 +56,19 @@ public partial class DiscoverHomePage : ContentPage
         public Color BadgeAccentColor { get; set; }
         public string BadgeMain { get; set; }
 
-        public void NotifyAllChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        public void NotifyTagChanged()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BottomAirTag)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeAccent)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeAccentColor)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BadgeMain)));
+        }
+
+        public void NotifySizeChanged()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardWidth)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardHeight)));
+        }
     }
 #endif
 
@@ -134,6 +151,21 @@ public partial class DiscoverHomePage : ContentPage
     private const string IconicAnimeCoverUrl = "https://cdn.myanimelist.net/images/anime/1208/94745.jpg"; // Fullmetal Alchemist: Brotherhood
     private const string IconicMangaCoverUrl = "https://cdn.myanimelist.net/images/manga/1/157897.jpg";  // Berserk
 
+#if WINDOWS
+    private ScrollView _exploreScroll;
+    private Label _winBentoAiringCount;
+    private Grid _winBentoCalendarFan;
+    private Border _winBentoCalPosterFrame1;
+    private Image _winBentoCalPoster1;
+    private Border _winBentoCalPosterFrame2;
+    private Image _winBentoCalPoster2;
+    private Border _winBentoCalPosterFrame3;
+    private Image _winBentoCalPoster3;
+    private Image _winBentoRouletteAnimePoster;
+    private Image _winBentoRouletteMangaPoster;
+    private Grid _bentoEqBarsWindows;
+#endif
+
     public DiscoverHomePage()
     {
         InitializeComponent();
@@ -141,15 +173,36 @@ public partial class DiscoverHomePage : ContentPage
         HomeRefreshView.Content = null;
         PageRootGrid.Children.Remove(HomeRefreshView);
         PageRootGrid.Children.Insert(0, MainScroll);
+        if (WinExploreHost != null &&
+            Resources.TryGetValue("WinExploreTemplate", out var tplObj) &&
+            tplObj is DataTemplate winExploreTemplate &&
+            winExploreTemplate.CreateContent() is View winExploreView)
+        {
+            WinExploreHost.Content = winExploreView;
+            _exploreScroll = winExploreView as ScrollView ?? winExploreView.FindByName<ScrollView>("ExploreScroll");
+            _winBentoAiringCount = winExploreView.FindByName<Label>("WinBentoAiringCount");
+            _winBentoCalendarFan = winExploreView.FindByName<Grid>("WinBentoCalendarFan");
+            _winBentoCalPosterFrame1 = winExploreView.FindByName<Border>("WinBentoCalPosterFrame1");
+            _winBentoCalPoster1 = winExploreView.FindByName<Image>("WinBentoCalPoster1");
+            _winBentoCalPosterFrame2 = winExploreView.FindByName<Border>("WinBentoCalPosterFrame2");
+            _winBentoCalPoster2 = winExploreView.FindByName<Image>("WinBentoCalPoster2");
+            _winBentoCalPosterFrame3 = winExploreView.FindByName<Border>("WinBentoCalPosterFrame3");
+            _winBentoCalPoster3 = winExploreView.FindByName<Image>("WinBentoCalPoster3");
+            _winBentoRouletteAnimePoster = winExploreView.FindByName<Image>("WinBentoRouletteAnimePoster");
+            _winBentoRouletteMangaPoster = winExploreView.FindByName<Image>("WinBentoRouletteMangaPoster");
+            _bentoEqBarsWindows = winExploreView.FindByName<Grid>("BentoEqBarsWindows");
+        }
 #endif
         if (BentoRouletteMangaPoster != null)
             BentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
         if (BentoRouletteAnimePoster != null)
             BentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
-        if (WinBentoRouletteMangaPoster != null)
-            WinBentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
-        if (WinBentoRouletteAnimePoster != null)
-            WinBentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
+#if WINDOWS
+        if (_winBentoRouletteMangaPoster != null)
+            _winBentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
+        if (_winBentoRouletteAnimePoster != null)
+            _winBentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
+#endif
 #if ANDROID
         if (HomeRefreshView != null)
             HomeRefreshView.HandlerChanged += OnHomeRefreshHandlerChanged;
@@ -157,7 +210,7 @@ public partial class DiscoverHomePage : ContentPage
 #if WINDOWS
         // The Explore rail scrolls sideways exactly like a poster shelf, so it needs the same
         // wheel/drag handling (and the same "a drag is not a tap" guard).
-        AttachDesktopCarouselHandlers(ExploreScroll);
+        AttachDesktopCarouselHandlers(_exploreScroll);
 #endif
         ApplyHeroInsets();
 
@@ -221,71 +274,73 @@ public partial class DiscoverHomePage : ContentPage
         StartBentoEqAnimation();
     }
 
-    // Season OP/ED equalizer: animate ScaleY (transform only, no layout
-    // passes, no GIF asset — MAUI GIF animation is unreliable on Android
-    // and cannot be tinted with the theme accent). AnchorY=1 pins the
-    // shrink to the baseline. Runs only while Discover is visible.
-    private CancellationTokenSource _eqAnimationCts;
+    // Season OP/ED equalizer: single repeating Animation driving ScaleY across all
+    // bars at ~30fps (1 callback total instead of 14 ScaleYTo loops/TaskCompletionSources).
+    private const string BentoEqAnimationName = "BentoEqPulse";
     private List<BoxView> _eqBars;
+    private Grid _eqHost;
+    private double[] _eqPhases;
+    private double[] _eqSpeeds;
 
     private void StartBentoEqAnimation()
     {
         StopBentoEqAnimation();
+        _eqHost ??=
+#if WINDOWS
+            _bentoEqBarsWindows;
+#else
+            BentoEqBarsMobile;
+#endif
         _eqBars ??= CollectBentoEqBars();
-        if (_eqBars.Count == 0)
+        if (_eqHost == null || _eqBars.Count == 0)
             return;
-        foreach (var bar in _eqBars)
-            bar.AnchorY = 1;
-        var cts = _eqAnimationCts = new CancellationTokenSource();
-        // One platform-driven animation per bar (ScaleYTo interpolates on
-        // vsync): smooth at any frame rate, unlike a Task.Delay loop
-        // stepping ScaleY at ~11fps, which read as laggy/jittery.
-        for (int i = 0; i < _eqBars.Count; i++)
-            _ = AnimateBentoEqBarAsync(_eqBars[i], cts.Token, i);
+
+        if (_eqPhases == null || _eqPhases.Length != _eqBars.Count)
+        {
+            var rnd = new Random(7919);
+            _eqPhases = new double[_eqBars.Count];
+            _eqSpeeds = new double[_eqBars.Count];
+            for (int i = 0; i < _eqBars.Count; i++)
+            {
+                _eqBars[i].AnchorY = 1;
+                _eqPhases[i] = rnd.NextDouble() * Math.PI * 2d;
+                _eqSpeeds[i] = 2d + (i % 3); // integer cycles per loop for seamless wrap
+            }
+        }
+
+        var anim = new Animation(v =>
+        {
+            var angle = v * Math.PI * 2d;
+            for (int i = 0; i < _eqBars.Count; i++)
+            {
+                var wave = 0.5d + 0.5d * Math.Sin(angle * _eqSpeeds[i] + _eqPhases[i]);
+                _eqBars[i].ScaleY = 0.40d + wave * 0.60d;
+            }
+        }, 0d, 1d);
+        anim.Commit(_eqHost, BentoEqAnimationName, rate: 33, length: 2800, repeat: () => true);
     }
 
     private void StopBentoEqAnimation()
     {
-        _eqAnimationCts?.Cancel();
+        if (_eqHost != null)
+        {
+            try { _eqHost.AbortAnimation(BentoEqAnimationName); } catch { }
+        }
         if (_eqBars != null)
         {
             foreach (var bar in _eqBars)
             {
-                try { bar.CancelAnimations(); } catch { }
+                try { bar.ScaleY = 1; } catch { }
             }
         }
-        _eqAnimationCts?.Dispose();
-        _eqAnimationCts = null;
     }
 
     private List<BoxView> CollectBentoEqBars()
     {
         var bars = new List<BoxView>();
-        var host = OperatingSystem.IsWindows() ? BentoEqBarsWindows : BentoEqBarsMobile;
-        if (host != null)
-            bars.AddRange(host.Children.OfType<BoxView>());
+        if (_eqHost != null)
+            bars.AddRange(_eqHost.Children.OfType<BoxView>());
         return bars;
-    }
-
-    private async Task AnimateBentoEqBarAsync(BoxView bar, CancellationToken token, int index)
-    {
-        var rnd = new Random(7919 + index * 104729);
-        try
-        {
-            while (!token.IsCancellationRequested)
-            {
-                var target = 0.45d + rnd.NextDouble() * 0.55d;
-                var duration = (uint)(380d + rnd.NextDouble() * 420d);
-                await bar.ScaleYTo(target, duration, Easing.SinInOut);
-            }
-        }
-        catch (Exception)
-        {
-        }
-        finally
-        {
-            try { bar.ScaleY = 1; } catch { }
-        }
     }
 
     protected override void OnDisappearing()

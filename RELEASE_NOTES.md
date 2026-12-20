@@ -1,3 +1,23 @@
+# MAL+ v0.9.1
+
+This update brings **Stats, Wrapped, Notifications & Home Screen Widgets**, along with much smoother scrolling on Android and visual polish across Android and Windows.
+
+> **Experimental Features:** Notifications, Stats, Wrapped, and Widgets are still **experimental**. Notifications are **off by default** — you can enable them in **Settings → Notifications**. If you spot any bugs or weird numbers, please let us know on [GitHub Issues](https://github.com/idarkalex/MALPlus/issues).
+
+## ✨ What's New
+- **Wrapped:** Relive your anime & manga year in an animated story recap with background music, shareable images, and 1080p MP4 video export. Launch it right from the **What's New** popup or **Stats**.
+- **Stats:** Explore your **All-Time** and yearly library analytics — watch time, mean score vs MAL, top genres & studios, score distribution, release decades, formats, sources, and activity streaks.
+- **Notifications (off by default):** Get alerted when new episodes air or when you have new MAL notifications. Old notifications won't spam you when turning them on.
+- **Android Home Screen Widgets:** Two new widgets to track **Airing Today / Calendar** and **Continue Watching** straight from your home screen.
+
+## ⚡ Performance & Fixes
+- **Much smoother 120Hz scrolling on Android:** Redesigned native poster & list cards make scrolling noticeably faster and lighter on memory.
+- **Faster & fuller lists:** Fixed slow loading on **Seasonal Anime** and unlocked full results on **Adapted to Anime**.
+- **Better layout & consistency:** Improved **Compact Hero** alignment and spacing across different screen sizes, fixed **Discover** chip formatting (`Movie`) and rounded-rectangle poster chips on both Android and Windows.
+- **Wrapped audio & export fixes:** Lightweight cached audio for smoother playback, fixed missing score symbols and truncated ratings on shared recap images.
+
+---
+
 # MAL+ v0.9.0
 
 **16 New Dark & AMOLED Themes**, a huge **120Hz scrolling & startup performance** overhaul, **Windows Desktop** packaging, and the kickoff of our **Google Play Store publishing goal**!

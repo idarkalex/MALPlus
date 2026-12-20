@@ -148,11 +148,13 @@ public class StringToImageSourceConverter : IValueConverter
 
     public static event Action<string> ImageDownloaded;
 
-    private static string CleanCacheKeyUrl(string url)
+    internal static string StripCacheBuster(string url)
     {
         var idx = url.IndexOf("#_r=", StringComparison.Ordinal);
         return idx >= 0 ? url.Substring(0, idx) : url;
     }
+
+    private static string CleanCacheKeyUrl(string url) => StripCacheBuster(url);
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {

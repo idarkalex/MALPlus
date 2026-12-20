@@ -35,8 +35,8 @@ public sealed class PosterChip : Border
         SetDynamicResource(BackgroundColorProperty, "EmAccent");
         Stroke = Colors.Transparent;
         StrokeThickness = 0;
-        StrokeShape = new RoundRectangle { CornerRadius = 6 };
-        Padding = new Thickness(6, 2);
+        StrokeShape = new RoundRectangle { CornerRadius = 4.5 };
+        Padding = new Thickness(6.5, 2.5);
         HorizontalOptions = LayoutOptions.Start;
         VerticalOptions = LayoutOptions.Center;
 

@@ -116,7 +116,7 @@ namespace MALPlus.XShared.Utils
                 return
                     await
                         DataCacheService.RetrieveData<List<RelatedAnimeData>>($"related_anime_v4_{animeId}.json",
-                            anime ? "AnimeDetails" : "MangaDetails", 14);
+                            anime ? "AnimeDetails" : "MangaDetails", 90);
             }
             catch (Exception)
             {
@@ -136,7 +136,7 @@ namespace MALPlus.XShared.Utils
     ///     again, and no schema change could ever reach it. Sixty days costs one request per
     ///     finished entry every couple of months and lets both drift and new fields settle in.
     /// </summary>
-    private const int FinishedDetailsTtlDays = 60;
+    private const int FinishedDetailsTtlDays = 365;
 
     /// <summary>
     ///     Airing schedules are cached on disk too, not just in memory, because AniList is rate

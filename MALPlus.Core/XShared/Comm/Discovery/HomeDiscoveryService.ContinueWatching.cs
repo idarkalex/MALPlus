@@ -42,6 +42,7 @@ namespace MALPlus.XShared.Comm.Discovery
 
             var nowUtc = DateTime.UtcNow;
             var today = CalendarTimeZone.ToZone(nowUtc, CalendarTimeZone.Resolved).Date;
+            var seenMalIds = new HashSet<int>();
             var watching = new List<(AnimeLibraryItemData Data, int Priority, bool HasNewEpisode, bool AiringToday, bool AllWatched, int LatestAired, string NextIn)>();
 
             foreach (var abs in animeLibrary)
@@ -49,6 +50,8 @@ namespace MALPlus.XShared.Comm.Discovery
                 if (abs?.EntryData is not AnimeLibraryItemData d || d.MalId <= 0)
                     continue;
                 if (d.MyStatus != AnimeStatus.Watching && !d.IsRewatching)
+                    continue;
+                if (!seenMalIds.Add(d.MalId))
                     continue;
 
                 LibraryAiringInfo airing = null;
@@ -164,7 +167,7 @@ namespace MALPlus.XShared.Comm.Discovery
             if (ids.Count == 0)
                 return result;
 
-            var cacheKey = $"library_airing_{CurrentDayKey()}_{CurrentCacheTag()}";
+            var cacheKey = $"library_airing_{CurrentCacheTag()}";
             try
             {
                 var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<LibraryAiringInfo>>>(cacheKey, CacheFolder, 1).ConfigureAwait(false);
@@ -205,7 +208,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 return result;
 
             var tag = CurrentCacheTag();
-            var cacheKey = $"library_airing_{CurrentDayKey()}_{tag}";
+            var cacheKey = $"library_airing_{tag}";
             try
             {
                 var cached = await DataCache.RetrieveData<HomeCacheEnvelope<List<LibraryAiringInfo>>>(cacheKey, CacheFolder, 1);

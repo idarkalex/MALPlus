@@ -162,7 +162,7 @@ namespace MALPlus.XShared.ViewModels
 
         public void NavigateDetails()
         {
-            if (ViewModelLocator.AnimeDetails.Id == Id)
+            if (ViewModelLocator.GeneralMain.CurrentMainPage == PageIndex.PageAnimeDetails && ViewModelLocator.AnimeDetails.Id == Id)
                 return;
             ViewModelLocator.GeneralMain
                     .Navigate(PageIndex.PageAnimeDetails,

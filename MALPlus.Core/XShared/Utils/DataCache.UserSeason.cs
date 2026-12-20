@@ -68,9 +68,11 @@ namespace MALPlus.XShared.Utils
                     {
                         return null;
                     }
-                    if (!ignoreExpiration && jsonObj.Item2.Count > 0 && !jsonObj.Item2.Any(x => !string.IsNullOrEmpty(x.AirStartDate)))
+                    if (!ignoreExpiration && jsonObj.Item2.Count > 0 &&
+                        (!jsonObj.Item2.Any(x => !string.IsNullOrEmpty(x.AirStartDate)) ||
+                         !jsonObj.Item2.Any(x => x.Genres != null && x.Genres.Count > 0)))
                     {
-                        // Cache is from an older schema without air start dates: trigger a live refresh in background
+                        // Cache is from an older schema without air start dates or genres: trigger a live refresh in background
                         _ = Task.Run(async () =>
                         {
                             try

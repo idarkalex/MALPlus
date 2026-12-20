@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:MALPlus.Controls"
@@ -77,6 +77,318 @@
                 <Setter Property="LineBreakMode" Value="NoWrap" />
                 <Setter Property="InputTransparent" Value="True" />
             </Style>
+
+            <DataTemplate x:Key="WinExploreTemplate">
+                        <ScrollView x:Name="ExploreScroll"
+                                    IsVisible="True"
+                                    Orientation="Horizontal"
+                                    HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout Spacing="10" Padding="16,2,16,8">
+
+                                <!-- ── Your Calendar ── -->
+                                <Border Style="{StaticResource ExploreCardStyle}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16" />
+                                    </Border.StrokeShape>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="{StaticResource BentoCalTop}" Offset="0" />
+                                            <GradientStop Color="{StaticResource BentoCalBot}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnUpcomingMineTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" Padding="12,10" IsClippedToBounds="True">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="0" VerticalOptions="Center">
+                                            <Label Text="Your Calendar"
+                                                   FontFamily="InterBold" FontSize="13"
+                                                   TextColor="{StaticResource BrushText}"
+                                                   LineBreakMode="NoWrap" />
+                                            <Label x:Name="WinBentoAiringCount" Text="—"
+                                                   FontFamily="InterBold" FontSize="28"
+                                                   TextColor="{DynamicResource EmAccent}"
+                                                   Margin="0,2,0,0"
+                                                   LineBreakMode="NoWrap" />
+                                            <Label Text="Airing today"
+                                                   FontFamily="InterSemiBold" FontSize="10.5"
+                                                   TextColor="#CCFFFFFF" />
+                                        </VerticalStackLayout>
+                                        <Grid x:Name="WinBentoCalendarFan" Grid.Column="1"
+                                              WidthRequest="60" HeightRequest="72"
+                                              VerticalOptions="Center" HorizontalOptions="End"
+                                              IsVisible="False">
+                                            <Border x:Name="WinBentoCalPosterFrame1"
+                                                    WidthRequest="30" HeightRequest="44"
+                                                    StrokeThickness="1" Stroke="#4DFFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    HorizontalOptions="End"
+                                                    Margin="0,4,20,0"
+                                                    Rotation="-10"
+                                                    IsVisible="False">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
+                                                <Image x:Name="WinBentoCalPoster1" Aspect="AspectFill" />
+                                            </Border>
+                                            <Border x:Name="WinBentoCalPosterFrame2"
+                                                    WidthRequest="32" HeightRequest="46"
+                                                    StrokeThickness="1" Stroke="#59FFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    HorizontalOptions="End"
+                                                    Margin="0,0,10,0"
+                                                    Rotation="3"
+                                                    IsVisible="False">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
+                                                <Image x:Name="WinBentoCalPoster2" Aspect="AspectFill" />
+                                            </Border>
+                                            <Border x:Name="WinBentoCalPosterFrame3"
+                                                    WidthRequest="32" HeightRequest="48"
+                                                    StrokeThickness="1" Stroke="#73FFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    HorizontalOptions="End"
+                                                    Margin="0,2,0,0"
+                                                    Rotation="14"
+                                                    IsVisible="False">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
+                                                <Image x:Name="WinBentoCalPoster3" Aspect="AspectFill" />
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+
+                                <!-- ── Global schedule ── -->
+                                <Border Style="{StaticResource ExploreCardStyle}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16" />
+                                    </Border.StrokeShape>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="{StaticResource BentoCalTop}" Offset="0" />
+                                            <GradientStop Color="{StaticResource BentoCalBot}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnUpcomingAllTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" Padding="12,10">
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                            <Label Text="Global schedule"
+                                                   FontFamily="InterBold" FontSize="13"
+                                                   TextColor="{StaticResource BrushText}"
+                                                   MaxLines="2" LineBreakMode="WordWrap" />
+                                            <Label Text="Every airing show"
+                                                   FontFamily="Inter" FontSize="10.5"
+                                                   TextColor="{DynamicResource BrushTextSecondary}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="&#xf073;"
+                                               FontFamily="FontAwesome" FontSize="30"
+                                               TextColor="#8CFFFFFF"
+                                               VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- ── Random anime ── -->
+                                <Border Style="{StaticResource ExploreCardStyle}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16" />
+                                    </Border.StrokeShape>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="{StaticResource BentoRoulTop}" Offset="0" />
+                                            <GradientStop Color="{StaticResource BentoRoulBot}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                                <VerticalStackLayout.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomAnimeTapped" />
+                                                </VerticalStackLayout.GestureRecognizers>
+                                                <Label Text="Random anime"
+                                                       FontFamily="InterBold" FontSize="13"
+                                                       TextColor="{StaticResource BrushText}"
+                                                       LineBreakMode="NoWrap" />
+                                                <Label Text="Spin a pick"
+                                                       FontFamily="Inter" FontSize="10.5"
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
+                                            </VerticalStackLayout>
+                                            <Border Grid.Column="1" WidthRequest="30" HeightRequest="44"
+                                                    StrokeThickness="1" Stroke="#73FFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    Rotation="6"
+                                                    VerticalOptions="Center"
+                                                    Margin="8,0,0,0">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
+                                                <Image x:Name="WinBentoRouletteAnimePoster" Aspect="AspectFill" />
+                                            </Border>
+                                        </Grid>
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
+                                            <Border Style="{StaticResource ExploreChipStyle}">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomAnimeTapped" />
+                                                </Border.GestureRecognizers>
+                                                <Label Text="Anime" Style="{StaticResource ExploreChipLabelStyle}" />
+                                            </Border>
+                                            <Border Style="{StaticResource ExploreChipStyle}" WidthRequest="34" Padding="0">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
+                                                </Border.GestureRecognizers>
+                                                <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="11"
+                                                       TextColor="White" HorizontalOptions="Center"
+                                                       VerticalOptions="Center" InputTransparent="True" />
+                                            </Border>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <!-- ── Random manga ── -->
+                                <Border Style="{StaticResource ExploreCardStyle}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16" />
+                                    </Border.StrokeShape>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="{StaticResource BentoRoulTop}" Offset="0" />
+                                            <GradientStop Color="{StaticResource BentoRoulBot}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                                <VerticalStackLayout.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomMangaTapped" />
+                                                </VerticalStackLayout.GestureRecognizers>
+                                                <Label Text="Random manga"
+                                                       FontFamily="InterBold" FontSize="13"
+                                                       TextColor="{StaticResource BrushText}"
+                                                       LineBreakMode="NoWrap" />
+                                                <Label Text="Spin a pick"
+                                                       FontFamily="Inter" FontSize="10.5"
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
+                                            </VerticalStackLayout>
+                                            <Border Grid.Column="1" WidthRequest="30" HeightRequest="44"
+                                                    StrokeThickness="1" Stroke="#73FFFFFF"
+                                                    BackgroundColor="{DynamicResource EmSheet}"
+                                                    Rotation="-6"
+                                                    VerticalOptions="Center"
+                                                    Margin="8,0,0,0">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
+                                                <Image x:Name="WinBentoRouletteMangaPoster" Aspect="AspectFill" />
+                                            </Border>
+                                        </Grid>
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
+                                            <Border Style="{StaticResource ExploreChipStyle}">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomMangaTapped" />
+                                                </Border.GestureRecognizers>
+                                                <Label Text="Manga" Style="{StaticResource ExploreChipLabelStyle}" />
+                                            </Border>
+                                            <Border Style="{StaticResource ExploreChipStyle}" WidthRequest="34" Padding="0">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomMangaFiltersTapped" />
+                                                </Border.GestureRecognizers>
+                                                <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="11"
+                                                       TextColor="White" HorizontalOptions="Center"
+                                                       VerticalOptions="Center" InputTransparent="True" />
+                                            </Border>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <!-- ── Season OP/ED ── -->
+                                <Border Style="{StaticResource ExploreCardStyle}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16" />
+                                    </Border.StrokeShape>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="{StaticResource BentoMusicTop}" Offset="0" />
+                                            <GradientStop Color="{StaticResource BentoMusicBot}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                                <VerticalStackLayout.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnSeasonThemesTapped" />
+                                                </VerticalStackLayout.GestureRecognizers>
+                                                <Label Text="Season OP/ED"
+                                                       FontFamily="InterBold" FontSize="13"
+                                                       TextColor="{StaticResource BrushText}"
+                                                       LineBreakMode="NoWrap" />
+                                                <Label Text="Themes &amp; music"
+                                                       FontFamily="Inter" FontSize="10.5"
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
+                                            </VerticalStackLayout>
+                                            <Grid Grid.Column="1" x:Name="BentoEqBarsWindows"
+                                                  ColumnDefinitions="*,*,*,*,*,*"
+                                                  ColumnSpacing="2"
+                                                  WidthRequest="46" HeightRequest="26"
+                                                  VerticalOptions="Center">
+                                                <BoxView Grid.Column="0" HeightRequest="10" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.90" VerticalOptions="End" />
+                                                <BoxView Grid.Column="1" HeightRequest="18" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.65" VerticalOptions="End" />
+                                                <BoxView Grid.Column="2" HeightRequest="8"  CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
+                                                <BoxView Grid.Column="3" HeightRequest="22" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.55" VerticalOptions="End" />
+                                                <BoxView Grid.Column="4" HeightRequest="14" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.80" VerticalOptions="End" />
+                                                <BoxView Grid.Column="5" HeightRequest="24" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.70" VerticalOptions="End" />
+                                            </Grid>
+                                        </Grid>
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
+                                            <Border Style="{StaticResource ExploreChipStyle}">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnSeasonThemesTapped" />
+                                                </Border.GestureRecognizers>
+                                                <Label Text="Season" Style="{StaticResource ExploreChipLabelStyle}" />
+                                            </Border>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <!-- ── Shuffle themes ── -->
+                                <Border Style="{StaticResource ExploreCardStyle}">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16" />
+                                    </Border.StrokeShape>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="{StaticResource BentoMusicTop}" Offset="0" />
+                                            <GradientStop Color="{StaticResource BentoMusicBot}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="Shuffle themes"
+                                                       FontFamily="InterBold" FontSize="13"
+                                                       TextColor="{StaticResource BrushText}"
+                                                       LineBreakMode="NoWrap" />
+                                                <Label Text="Random OP/ED"
+                                                       FontFamily="Inter" FontSize="10.5"
+                                                       TextColor="{DynamicResource BrushTextSecondary}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="&#xf074;"
+                                                   FontFamily="FontAwesome" FontSize="26"
+                                                   TextColor="#8CFFFFFF"
+                                                   VerticalOptions="Center" />
+                                        </Grid>
+                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
+                                            <Border Style="{StaticResource ExploreChipStyle}">
+                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnRandomThemeTapped" />
+                                                </Border.GestureRecognizers>
+                                                <Label Text="Shuffle" Style="{StaticResource ExploreChipLabelStyle}" />
+                                            </Border>
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </HorizontalStackLayout>
+                        </ScrollView>
+            </DataTemplate>
         </ResourceDictionary>
     </ContentPage.Resources>
 
@@ -529,315 +841,7 @@
                             </Border>
                         </Grid>
 
-                        <ScrollView x:Name="ExploreScroll"
-                                    IsVisible="{OnPlatform Default=False, WinUI=True}"
-                                    Orientation="Horizontal"
-                                    HorizontalScrollBarVisibility="Never">
-                            <HorizontalStackLayout Spacing="10" Padding="16,2,16,8">
-
-                                <!-- ── Your Calendar ── -->
-                                <Border Style="{StaticResource ExploreCardStyle}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="16" />
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource BentoCalTop}" Offset="0" />
-                                            <GradientStop Color="{StaticResource BentoCalBot}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnUpcomingMineTapped" />
-                                    </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="*,Auto" Padding="12,10" IsClippedToBounds="True">
-                                        <VerticalStackLayout Grid.Column="0" Spacing="0" VerticalOptions="Center">
-                                            <Label Text="Your Calendar"
-                                                   FontFamily="InterBold" FontSize="13"
-                                                   TextColor="{StaticResource BrushText}"
-                                                   LineBreakMode="NoWrap" />
-                                            <Label x:Name="WinBentoAiringCount" Text="—"
-                                                   FontFamily="InterBold" FontSize="28"
-                                                   TextColor="{DynamicResource EmAccent}"
-                                                   Margin="0,2,0,0"
-                                                   LineBreakMode="NoWrap" />
-                                            <Label Text="Airing today"
-                                                   FontFamily="InterSemiBold" FontSize="10.5"
-                                                   TextColor="#CCFFFFFF" />
-                                        </VerticalStackLayout>
-                                        <Grid x:Name="WinBentoCalendarFan" Grid.Column="1"
-                                              WidthRequest="60" HeightRequest="72"
-                                              VerticalOptions="Center" HorizontalOptions="End"
-                                              IsVisible="False">
-                                            <Border x:Name="WinBentoCalPosterFrame1"
-                                                    WidthRequest="30" HeightRequest="44"
-                                                    StrokeThickness="1" Stroke="#4DFFFFFF"
-                                                    BackgroundColor="{DynamicResource EmSheet}"
-                                                    HorizontalOptions="End"
-                                                    Margin="0,4,20,0"
-                                                    Rotation="-10"
-                                                    IsVisible="False">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="WinBentoCalPoster1" Aspect="AspectFill" />
-                                            </Border>
-                                            <Border x:Name="WinBentoCalPosterFrame2"
-                                                    WidthRequest="32" HeightRequest="46"
-                                                    StrokeThickness="1" Stroke="#59FFFFFF"
-                                                    BackgroundColor="{DynamicResource EmSheet}"
-                                                    HorizontalOptions="End"
-                                                    Margin="0,0,10,0"
-                                                    Rotation="3"
-                                                    IsVisible="False">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="WinBentoCalPoster2" Aspect="AspectFill" />
-                                            </Border>
-                                            <Border x:Name="WinBentoCalPosterFrame3"
-                                                    WidthRequest="32" HeightRequest="48"
-                                                    StrokeThickness="1" Stroke="#73FFFFFF"
-                                                    BackgroundColor="{DynamicResource EmSheet}"
-                                                    HorizontalOptions="End"
-                                                    Margin="0,2,0,0"
-                                                    Rotation="14"
-                                                    IsVisible="False">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="WinBentoCalPoster3" Aspect="AspectFill" />
-                                            </Border>
-                                        </Grid>
-                                    </Grid>
-                                </Border>
-
-                                <!-- ── Global schedule ── -->
-                                <Border Style="{StaticResource ExploreCardStyle}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="16" />
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource BentoCalTop}" Offset="0" />
-                                            <GradientStop Color="{StaticResource BentoCalBot}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Border.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="OnUpcomingAllTapped" />
-                                    </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="*,Auto" Padding="12,10">
-                                        <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                            <Label Text="Global schedule"
-                                                   FontFamily="InterBold" FontSize="13"
-                                                   TextColor="{StaticResource BrushText}"
-                                                   MaxLines="2" LineBreakMode="WordWrap" />
-                                            <Label Text="Every airing show"
-                                                   FontFamily="Inter" FontSize="10.5"
-                                                   TextColor="{DynamicResource BrushTextSecondary}" />
-                                        </VerticalStackLayout>
-                                        <Label Grid.Column="1" Text="&#xf073;"
-                                               FontFamily="FontAwesome" FontSize="30"
-                                               TextColor="#8CFFFFFF"
-                                               VerticalOptions="Center" />
-                                    </Grid>
-                                </Border>
-
-                                <!-- ── Random anime ── -->
-                                <Border Style="{StaticResource ExploreCardStyle}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="16" />
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource BentoRoulTop}" Offset="0" />
-                                            <GradientStop Color="{StaticResource BentoRoulBot}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
-                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                                <VerticalStackLayout.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomAnimeTapped" />
-                                                </VerticalStackLayout.GestureRecognizers>
-                                                <Label Text="Random anime"
-                                                       FontFamily="InterBold" FontSize="13"
-                                                       TextColor="{StaticResource BrushText}"
-                                                       LineBreakMode="NoWrap" />
-                                                <Label Text="Spin a pick"
-                                                       FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="{DynamicResource BrushTextSecondary}" />
-                                            </VerticalStackLayout>
-                                            <Border Grid.Column="1" WidthRequest="30" HeightRequest="44"
-                                                    StrokeThickness="1" Stroke="#73FFFFFF"
-                                                    BackgroundColor="{DynamicResource EmSheet}"
-                                                    Rotation="6"
-                                                    VerticalOptions="Center"
-                                                    Margin="8,0,0,0">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="WinBentoRouletteAnimePoster" Aspect="AspectFill" />
-                                            </Border>
-                                        </Grid>
-                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
-                                            <Border Style="{StaticResource ExploreChipStyle}">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomAnimeTapped" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="Anime" Style="{StaticResource ExploreChipLabelStyle}" />
-                                            </Border>
-                                            <Border Style="{StaticResource ExploreChipStyle}" WidthRequest="34" Padding="0">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomFiltersTapped" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="11"
-                                                       TextColor="White" HorizontalOptions="Center"
-                                                       VerticalOptions="Center" InputTransparent="True" />
-                                            </Border>
-                                        </HorizontalStackLayout>
-                                    </Grid>
-                                </Border>
-
-                                <!-- ── Random manga ── -->
-                                <Border Style="{StaticResource ExploreCardStyle}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="16" />
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource BentoRoulTop}" Offset="0" />
-                                            <GradientStop Color="{StaticResource BentoRoulBot}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
-                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                                <VerticalStackLayout.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomMangaTapped" />
-                                                </VerticalStackLayout.GestureRecognizers>
-                                                <Label Text="Random manga"
-                                                       FontFamily="InterBold" FontSize="13"
-                                                       TextColor="{StaticResource BrushText}"
-                                                       LineBreakMode="NoWrap" />
-                                                <Label Text="Spin a pick"
-                                                       FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="{DynamicResource BrushTextSecondary}" />
-                                            </VerticalStackLayout>
-                                            <Border Grid.Column="1" WidthRequest="30" HeightRequest="44"
-                                                    StrokeThickness="1" Stroke="#73FFFFFF"
-                                                    BackgroundColor="{DynamicResource EmSheet}"
-                                                    Rotation="-6"
-                                                    VerticalOptions="Center"
-                                                    Margin="8,0,0,0">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
-                                                <Image x:Name="WinBentoRouletteMangaPoster" Aspect="AspectFill" />
-                                            </Border>
-                                        </Grid>
-                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
-                                            <Border Style="{StaticResource ExploreChipStyle}">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomMangaTapped" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="Manga" Style="{StaticResource ExploreChipLabelStyle}" />
-                                            </Border>
-                                            <Border Style="{StaticResource ExploreChipStyle}" WidthRequest="34" Padding="0">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomMangaFiltersTapped" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="11"
-                                                       TextColor="White" HorizontalOptions="Center"
-                                                       VerticalOptions="Center" InputTransparent="True" />
-                                            </Border>
-                                        </HorizontalStackLayout>
-                                    </Grid>
-                                </Border>
-
-                                <!-- ── Season OP/ED ── -->
-                                <Border Style="{StaticResource ExploreCardStyle}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="16" />
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource BentoMusicTop}" Offset="0" />
-                                            <GradientStop Color="{StaticResource BentoMusicBot}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
-                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                                <VerticalStackLayout.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnSeasonThemesTapped" />
-                                                </VerticalStackLayout.GestureRecognizers>
-                                                <Label Text="Season OP/ED"
-                                                       FontFamily="InterBold" FontSize="13"
-                                                       TextColor="{StaticResource BrushText}"
-                                                       LineBreakMode="NoWrap" />
-                                                <Label Text="Themes &amp; music"
-                                                       FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="{DynamicResource BrushTextSecondary}" />
-                                            </VerticalStackLayout>
-                                            <Grid Grid.Column="1" x:Name="BentoEqBarsWindows"
-                                                  ColumnDefinitions="*,*,*,*,*,*"
-                                                  ColumnSpacing="2"
-                                                  WidthRequest="46" HeightRequest="26"
-                                                  VerticalOptions="Center">
-                                                <BoxView Grid.Column="0" HeightRequest="10" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.90" VerticalOptions="End" />
-                                                <BoxView Grid.Column="1" HeightRequest="18" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.65" VerticalOptions="End" />
-                                                <BoxView Grid.Column="2" HeightRequest="8"  CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.95" VerticalOptions="End" />
-                                                <BoxView Grid.Column="3" HeightRequest="22" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.55" VerticalOptions="End" />
-                                                <BoxView Grid.Column="4" HeightRequest="14" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.80" VerticalOptions="End" />
-                                                <BoxView Grid.Column="5" HeightRequest="24" CornerRadius="2" Color="{DynamicResource EmAccent}" Opacity="0.70" VerticalOptions="End" />
-                                            </Grid>
-                                        </Grid>
-                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
-                                            <Border Style="{StaticResource ExploreChipStyle}">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnSeasonThemesTapped" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="Season" Style="{StaticResource ExploreChipLabelStyle}" />
-                                            </Border>
-                                        </HorizontalStackLayout>
-                                    </Grid>
-                                </Border>
-
-                                <!-- ── Shuffle themes ── -->
-                                <Border Style="{StaticResource ExploreCardStyle}">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="16" />
-                                    </Border.StrokeShape>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="{StaticResource BentoMusicTop}" Offset="0" />
-                                            <GradientStop Color="{StaticResource BentoMusicBot}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                    <Grid RowDefinitions="*,Auto" Padding="12,10" RowSpacing="4">
-                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                                            <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
-                                                <Label Text="Shuffle themes"
-                                                       FontFamily="InterBold" FontSize="13"
-                                                       TextColor="{StaticResource BrushText}"
-                                                       LineBreakMode="NoWrap" />
-                                                <Label Text="Random OP/ED"
-                                                       FontFamily="Inter" FontSize="10.5"
-                                                       TextColor="{DynamicResource BrushTextSecondary}" />
-                                            </VerticalStackLayout>
-                                            <Label Grid.Column="1" Text="&#xf074;"
-                                                   FontFamily="FontAwesome" FontSize="26"
-                                                   TextColor="#8CFFFFFF"
-                                                   VerticalOptions="Center" />
-                                        </Grid>
-                                        <HorizontalStackLayout Grid.Row="1" Spacing="6">
-                                            <Border Style="{StaticResource ExploreChipStyle}">
-                                                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                                                <Border.GestureRecognizers>
-                                                    <TapGestureRecognizer Tapped="OnRandomThemeTapped" />
-                                                </Border.GestureRecognizers>
-                                                <Label Text="Shuffle" Style="{StaticResource ExploreChipLabelStyle}" />
-                                            </Border>
-                                        </HorizontalStackLayout>
-                                    </Grid>
-                                </Border>
-                            </HorizontalStackLayout>
-                        </ScrollView>
+                        <ContentView x:Name="WinExploreHost" IsVisible="{OnPlatform Default=False, WinUI=True}" />
                     </VerticalStackLayout>
                     <!-- ═══════════════════════════════════════════════════
                          4.  POSTER RAILS (populated by code-behind)

@@ -62,6 +62,7 @@ public partial class SettingsPage : ContentPage
     };
 
     private bool _initialized;
+    private bool _updatingNotificationSwitches;
     private SettingsViewModelBase Vm => (SettingsViewModelBase)BindingContext;
 
     public bool LogOutButtonVisibility => MALPlus.XShared.Utils.Credentials.HasStoredAccount();
@@ -288,6 +289,37 @@ public partial class SettingsPage : ContentPage
             if (ShareDurationValueLabel != null)
             {
                 ShareDurationValueLabel.Text = $"{vm.ShareTimerDuration} seconds";
+            }
+
+            // 8. Notifications
+            if (NotificationsRefreshValueLabel != null)
+            {
+                var mins = vm.NotificationsRefreshTime;
+                NotificationsRefreshValueLabel.Text = mins >= 60 && mins % 60 == 0
+                    ? $"{mins / 60} h"
+                    : $"{mins} min";
+            }
+            if (AiringOffsetValueLabel != null)
+            {
+                var hrs = vm.AiringNotificationOffset;
+                AiringOffsetValueLabel.Text = hrs <= 0 ? "At air time" : $"{hrs}h before";
+            }
+            _updatingNotificationSwitches = true;
+            try
+            {
+                var types = vm.EnabledNotificationTypes;
+                if (NotifAiringSwitch != null)
+                    NotifAiringSwitch.IsToggled = (types & MALPlus.Models.Enums.MalNotificationsTypes.NowAiring) != 0;
+                if (NotifMessagesSwitch != null)
+                    NotifMessagesSwitch.IsToggled = (types & MALPlus.Models.Enums.MalNotificationsTypes.Messages) != 0;
+                if (NotifForumSwitch != null)
+                    NotifForumSwitch.IsToggled = (types & (MALPlus.Models.Enums.MalNotificationsTypes.ForumQuoute | MALPlus.Models.Enums.MalNotificationsTypes.UserMentions | MALPlus.Models.Enums.MalNotificationsTypes.WatchedTopics | MALPlus.Models.Enums.MalNotificationsTypes.WatchedTopic)) != 0;
+                if (NotifSocialSwitch != null)
+                    NotifSocialSwitch.IsToggled = (types & (MALPlus.Models.Enums.MalNotificationsTypes.FriendRequest | MALPlus.Models.Enums.MalNotificationsTypes.FriendRequestAcceptDeny | MALPlus.Models.Enums.MalNotificationsTypes.ProfileComment)) != 0;
+            }
+            finally
+            {
+                _updatingNotificationSwitches = false;
             }
         }
         catch (Exception ex)
@@ -999,7 +1031,8 @@ public partial class SettingsPage : ContentPage
         Library,
         Calendar,
         Sharing,
-        Data
+        Data,
+        Notifications
     }
 
     private SettingsCategory _currentCategory = SettingsCategory.Hub;
@@ -1025,6 +1058,7 @@ public partial class SettingsPage : ContentPage
         CategoryCalendarContent.IsVisible = category == SettingsCategory.Calendar;
         CategorySharingContent.IsVisible = category == SettingsCategory.Sharing;
         CategoryDataContent.IsVisible = category == SettingsCategory.Data;
+        CategoryNotificationsContent.IsVisible = category == SettingsCategory.Notifications;
 
         switch (category)
         {
@@ -1054,6 +1088,10 @@ public partial class SettingsPage : ContentPage
                 DetailTitleLabel.Text = "Data & Storage";
                 DetailDescLabel.Text = "Clear caches, local logs, updates";
                 break;
+            case SettingsCategory.Notifications:
+                DetailTitleLabel.Text = "Notifications & Alerts";
+                DetailDescLabel.Text = "Background checks, airing alerts, refresh interval";
+                break;
         }
 
         DetailScrollView.ScrollToAsync(0, 0, false);
@@ -1065,6 +1103,192 @@ public partial class SettingsPage : ContentPage
     private void OnCategoryCalendarTapped(object sender, EventArgs e) => NavigateToCategory(SettingsCategory.Calendar);
     private void OnCategorySharingTapped(object sender, EventArgs e) => NavigateToCategory(SettingsCategory.Sharing);
     private void OnCategoryDataTapped(object sender, EventArgs e) => NavigateToCategory(SettingsCategory.Data);
+    private void OnCategoryNotificationsTapped(object sender, EventArgs e) => NavigateToCategory(SettingsCategory.Notifications);
+
+    private async void OnEnableNotificationsToggled(object sender, ToggledEventArgs e)
+    {
+        if (!_initialized || _updatingNotificationSwitches || !e.Value)
+            return;
+        try
+        {
+            var mgr = ResourceLocator.NotificationsTaskManager;
+            if (mgr != null)
+                await mgr.EnsureNotificationPermissionAsync();
+        }
+        catch { }
+    }
+
+    private async void OnCheckNotificationsNowClicked(object sender, EventArgs e)
+    {
+        var vm = Vm;
+        if (vm == null || !vm.IsCallNotificationsButtonEnabled)
+            return;
+
+        vm.IsCallNotificationsButtonEnabled = false;
+        try
+        {
+            var mgr = ResourceLocator.NotificationsTaskManager;
+            if (mgr == null)
+                return;
+
+            var granted = await mgr.EnsureNotificationPermissionAsync();
+            if (!granted)
+            {
+                ResourceLocator.SnackbarProvider?.ShowText("Notification permission denied");
+                return;
+            }
+
+            var count = await mgr.RunNotificationsCheckNowAsync(true);
+            ResourceLocator.SnackbarProvider?.ShowText(
+                count > 0 ? $"Found {count} new notification(s)" : "No new notifications");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Settings", "OnCheckNotificationsNowClicked failed: " + ex.Message);
+        }
+        finally
+        {
+            await Task.Delay(3000);
+            vm.IsCallNotificationsButtonEnabled = true;
+        }
+    }
+
+    private async void OnSendTestNotificationClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var mgr = ResourceLocator.NotificationsTaskManager;
+            if (mgr == null)
+                return;
+
+            var granted = await mgr.EnsureNotificationPermissionAsync();
+            if (!granted)
+            {
+                ResourceLocator.SnackbarProvider?.ShowText("Notification permission denied");
+                return;
+            }
+
+            var storage = ResourceLocator.AnimeLibraryDataStorage;
+            var sample = storage?.AllLoadedAuthAnimeItems?
+                .FirstOrDefault(x => x != null && x.MyStatus == MALPlus.Models.Enums.AnimeStatus.Watching);
+
+            var malId = sample?.Id ?? 52991;
+            var title = sample?.Title ?? "Sousou no Frieren";
+            var ep = sample != null ? sample.MyEpisodes + 1 : 12;
+            var img = sample?.ImgUrl ?? "https://cdn.myanimelist.net/images/anime/1015/138006l.jpg";
+
+            mgr.ShowAlerts(new[]
+            {
+                new MALPlus.Adapters.NotificationAlert
+                {
+                    Key = "test_" + DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    Title = title,
+                    Body = $"Episode {ep} is out now! (Test notification)",
+                    DeepLink = $"malplus://animedetails?id={malId}&manga=false",
+                    ImageUrl = img,
+                    Type = MALPlus.Models.Enums.MalNotificationsTypes.NowAiring,
+                    MalId = malId,
+                    Episode = ep
+                }
+            });
+            ResourceLocator.SnackbarProvider?.ShowText("Test notification sent");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Settings", "OnSendTestNotificationClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickNotificationsRefreshTimeClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var options = new (int Minutes, string Label)[]
+            {
+                (15, "15 minutes"),
+                (30, "30 minutes"),
+                (60, "1 hour"),
+                (120, "2 hours"),
+                (360, "6 hours"),
+                (720, "12 hours")
+            };
+            var rows = options.Select(o =>
+                new OptionsSheetItem(o.Label, null, value: vm.NotificationsRefreshTime == o.Minutes ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Refresh interval", "How often background checks run", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var match = options.FirstOrDefault(o => o.Label == picked);
+            if (match.Minutes > 0 && match.Minutes != vm.NotificationsRefreshTime)
+            {
+                vm.NotificationsRefreshTime = match.Minutes;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Settings", "OnPickNotificationsRefreshTimeClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickAiringOffsetClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var options = new (int Hours, string Label)[]
+            {
+                (0, "At air time"),
+                (1, "1 hour before"),
+                (2, "2 hours before"),
+                (6, "6 hours before")
+            };
+            var rows = options.Select(o =>
+                new OptionsSheetItem(o.Label, null, value: vm.AiringNotificationOffset == o.Hours ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Airing alert lead time", "Notify ahead of scheduled broadcast time", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var match = options.FirstOrDefault(o => o.Label == picked);
+            if (match.Label == picked && match.Hours != vm.AiringNotificationOffset)
+            {
+                vm.AiringNotificationOffset = match.Hours;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Settings", "OnPickAiringOffsetClicked failed: " + ex.Message);
+        }
+    }
+
+    private void OnNotificationTypeSwitchToggled(object sender, ToggledEventArgs e)
+    {
+        if (_updatingNotificationSwitches)
+            return;
+        var vm = Vm;
+        if (vm == null)
+            return;
+
+        var types = vm.EnabledNotificationTypes;
+        void SetFlag(MALPlus.Models.Enums.MalNotificationsTypes flag, bool on)
+        {
+            if (on) types |= flag;
+            else types &= ~flag;
+        }
+
+        if (sender == NotifAiringSwitch)
+            SetFlag(MALPlus.Models.Enums.MalNotificationsTypes.NowAiring, e.Value);
+        else if (sender == NotifMessagesSwitch)
+            SetFlag(MALPlus.Models.Enums.MalNotificationsTypes.Messages, e.Value);
+        else if (sender == NotifForumSwitch)
+            SetFlag(MALPlus.Models.Enums.MalNotificationsTypes.ForumQuoute | MALPlus.Models.Enums.MalNotificationsTypes.UserMentions | MALPlus.Models.Enums.MalNotificationsTypes.WatchedTopics | MALPlus.Models.Enums.MalNotificationsTypes.WatchedTopic, e.Value);
+        else if (sender == NotifSocialSwitch)
+            SetFlag(MALPlus.Models.Enums.MalNotificationsTypes.FriendRequest | MALPlus.Models.Enums.MalNotificationsTypes.FriendRequestAcceptDeny | MALPlus.Models.Enums.MalNotificationsTypes.ProfileComment, e.Value);
+
+        vm.EnabledNotificationTypes = types;
+    }
 
     private void OnBackToHubClicked(object sender, EventArgs e) => NavigateToCategory(SettingsCategory.Hub);
 

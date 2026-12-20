@@ -103,14 +103,12 @@ public partial class MainTabsPage : ContentPage
 
     private AnimeListPage CreateRootListPage(string route)
     {
-        var page = new AnimeListPage
+        return new AnimeListPage
         {
             RootRoute = route,
             HostBottomNav = RootBottomNav,
             HostLocationProvider = () => _sectionLocations.TryGetValue(route, out var loc) ? loc : $"///{route}"
         };
-        page.SetLiveLibrary(true);
-        return page;
     }
 
     private void ScheduleSecondaryPreload()
@@ -124,24 +122,10 @@ public partial class MainTabsPage : ContentPage
             try
             {
                 await InitializationRoutines.AwaitableCompletion.Task.ConfigureAwait(false);
-                await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500).ConfigureAwait(false);
-                await Task.Delay(250).ConfigureAwait(false);
+                await InitializationRoutines.AwaitPrimaryTabReadyAsync(5000).ConfigureAwait(false);
+                await Task.Delay(2000).ConfigureAwait(false);
                 if (!Credentials.Authenticated)
                     return;
-
-                if (string.Equals(ActiveSection, "anime", StringComparison.OrdinalIgnoreCase))
-                {
-                    await MainThread.InvokeOnMainThreadAsync(() =>
-                    {
-                        var mangaSlot = EnsureSlotMounted("manga", makeVisible: false);
-                        if (mangaSlot?.Page is AnimeListPage mangaPage)
-                        {
-                            mangaPage.PreloadRootData();
-                            mangaPage.WarmGridLayoutForPreload();
-                        }
-                    }).ConfigureAwait(false);
-                    await Task.Delay(100).ConfigureAwait(false);
-                }
 
                 if (!string.Equals(ActiveSection, "more", StringComparison.OrdinalIgnoreCase))
                 {
@@ -151,7 +135,7 @@ public partial class MainTabsPage : ContentPage
                         if (moreSlot?.Page is MorePage morePage)
                             morePage.Preload();
                     }).ConfigureAwait(false);
-                    await Task.Delay(100).ConfigureAwait(false);
+                    await Task.Delay(350).ConfigureAwait(false);
                 }
 
                 if (!string.Equals(ActiveSection, "anime", StringComparison.OrdinalIgnoreCase) && Credentials.Authenticated)
@@ -160,12 +144,18 @@ public partial class MainTabsPage : ContentPage
                     {
                         var animeSlot = EnsureSlotMounted("anime", makeVisible: false);
                         if (animeSlot?.Page is AnimeListPage animePage)
-                        {
                             animePage.PreloadRootData();
-                            animePage.WarmGridLayoutForPreload();
-                        }
                     }).ConfigureAwait(false);
-                    await Task.Delay(100).ConfigureAwait(false);
+                    await Task.Delay(350).ConfigureAwait(false);
+                }
+
+                // Mount Manga's UI shell without calling PreloadRootData() in the background
+                // so it never interferes with the Anime tab's initial binding/load.
+                if (!string.Equals(ActiveSection, "manga", StringComparison.OrdinalIgnoreCase))
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                        EnsureSlotMounted("manga", makeVisible: false)).ConfigureAwait(false);
+                    await Task.Delay(350).ConfigureAwait(false);
                 }
 
                 if (!string.Equals(ActiveSection, "discover", StringComparison.OrdinalIgnoreCase))
@@ -217,9 +207,12 @@ public partial class MainTabsPage : ContentPage
             {
                 page.Content = null;
                 rootView.BindingContext = page.BindingContext;
-                rootView.IsVisible = makeVisible;
+                SetSlotVisibility(rootView, makeVisible);
                 if (page is AnimeListPage listPage)
+                {
                     listPage.HostedContent = rootView;
+                    listPage.SetLiveLibrary(true);
+                }
 
                 TabsHost.Children.Add(rootView);
                 slot.RootView = rootView;
@@ -229,10 +222,17 @@ public partial class MainTabsPage : ContentPage
         }
         else if (slot.RootView != null)
         {
-            slot.RootView.IsVisible = makeVisible;
+            SetSlotVisibility(slot.RootView, makeVisible);
         }
 
         return slot;
+    }
+
+    private static void SetSlotVisibility(View rootView, bool visible)
+    {
+        if (rootView == null)
+            return;
+        rootView.IsVisible = visible;
     }
 
     internal async Task NavigateToRouteAsync(string route)
@@ -249,8 +249,7 @@ public partial class MainTabsPage : ContentPage
 
         if (switchingSection && _slots.TryGetValue(ActiveSection, out var oldSlot))
         {
-            if (oldSlot.RootView != null)
-                oldSlot.RootView.IsVisible = false;
+            SetSlotVisibility(oldSlot.RootView, visible: false);
             NotifyHostDisappearing(oldSlot.Page);
         }
 

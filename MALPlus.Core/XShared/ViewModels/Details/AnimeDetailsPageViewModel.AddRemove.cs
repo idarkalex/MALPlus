@@ -46,11 +46,11 @@ namespace MALPlus.XShared.ViewModels.Details
         ///     entry really is there: the add finishes by pushing its own update built from
         ///     <c>Settings.DefaultStatusAfterAdding</c>, so a status set alongside it is overwritten.
         /// </remarks>
-        public async Task<bool> AddToListAsync()
+        public async Task<bool> AddToListAsync(AnimeStatus? initialStatus = null)
         {
             if (!AddAnimeVisibility)
                 return true;
-            return await AddAnimeAsync();
+            return await AddAnimeAsync(initialStatus);
         }
 
         /// <summary>
@@ -62,13 +62,14 @@ namespace MALPlus.XShared.ViewModels.Details
         ///     it increments anything. The old wrapper could not be waited on and incrementing through
         ///     it counted into an entry that did not exist yet.
         /// </remarks>
-        private async Task<bool> AddAnimeAsync()
+        private async Task<bool> AddAnimeAsync(AnimeStatus? initialStatus = null)
         {
+            var targetStatus = initialStatus ?? Settings.DefaultStatusAfterAdding;
             LoadingUpdate = true;
             IsAddAnimeButtonEnabled = false;
             var response = AnimeMode
-                ? await new AnimeAddQuery(Id.ToString()).GetRequestResponse()
-                : await new MangaAddQuery(Id.ToString()).GetRequestResponse();
+                ? await new AnimeAddQuery(Id.ToString(), targetStatus).GetRequestResponse()
+                : await new MangaAddQuery(Id.ToString(), targetStatus).GetRequestResponse();
             LoadingUpdate = false;
             IsAddAnimeButtonEnabled = true;
             if (Settings.SelectedApiType == ApiType.Mal && !response.Contains("Created") && AnimeMode)
@@ -113,7 +114,7 @@ namespace MALPlus.XShared.ViewModels.Details
                     AllEpisodes = AllEpisodes,
                     MalId = MalId,
                     GlobalScore = _globalScore,
-                    MyStatus = Settings.DefaultStatusAfterAdding,
+                    MyStatus = targetStatus,
                     MyEpisodes = 0,
                     MyScore = 0,
                     MyStartDate = startDate,
@@ -128,7 +129,7 @@ namespace MALPlus.XShared.ViewModels.Details
                     AllEpisodes = AllEpisodes,
                     MalId = MalId,
                     GlobalScore = _globalScore,
-                    MyStatus = Settings.DefaultStatusAfterAdding,
+                    MyStatus = targetStatus,
                     MyEpisodes = 0,
                     MyScore = 0,
                     MyStartDate = startDate,
@@ -140,7 +141,7 @@ namespace MALPlus.XShared.ViewModels.Details
             EnsureAirItemSubscription();
 
             MyScore = 0;
-            MyStatus = Settings.DefaultStatusAfterAdding;
+            MyStatus = targetStatus;
             MyEpisodes = 0;
             GlobalScore = _globalScore;
             var itemVm = _animeItemReference as AnimeItemViewModel;
@@ -159,10 +160,13 @@ namespace MALPlus.XShared.ViewModels.Details
             RaisePropertyChanged(() => IncrementEpsCommand);
             RaisePropertyChanged(() => DecrementEpsCommand);
 
-            if(AnimeMode)
-                await new AnimeUpdateQuery(_animeItemReference).GetRequestResponse();
-            else
-                await new MangaUpdateQuery(_animeItemReference).GetRequestResponse();
+            if (!initialStatus.HasValue)
+            {
+                if (AnimeMode)
+                    await new AnimeUpdateQuery(_animeItemReference).GetRequestResponse();
+                else
+                    await new MangaUpdateQuery(_animeItemReference).GetRequestResponse();
+            }
 
             return true;
         }

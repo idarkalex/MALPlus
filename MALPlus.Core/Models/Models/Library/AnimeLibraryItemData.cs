@@ -20,6 +20,10 @@ namespace MALPlus.Models.Models.Library
             RewatchingCount = other.RewatchingCount;
             GlobalScore = other.GlobalScore;
             AirStartDate = other.AirStartDate;
+            Genres = other.Genres != null ? new System.Collections.Generic.List<string>(other.Genres) : new System.Collections.Generic.List<string>();
+            Studios = other.Studios != null ? new System.Collections.Generic.List<string>(other.Studios) : new System.Collections.Generic.List<string>();
+            AverageEpisodeDurationSeconds = other.AverageEpisodeDurationSeconds;
+            Source = other.Source;
         }
 
         private int _id = -1;
@@ -52,5 +56,9 @@ namespace MALPlus.Models.Models.Library
         public string AlternateTitle { get; set; }
         public AnimePriority Priority { get; set; }
         public int RewatchingCount { get; set; }
+        public System.Collections.Generic.List<string> Genres { get; set; } = new System.Collections.Generic.List<string>();
+        public System.Collections.Generic.List<string> Studios { get; set; } = new System.Collections.Generic.List<string>();
+        public int AverageEpisodeDurationSeconds { get; set; }
+        public string Source { get; set; }
     }
 }

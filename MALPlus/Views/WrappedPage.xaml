@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MALPlus.Views.WrappedPage"
+             Shell.NavBarIsVisible="False"
+             BackgroundColor="#0C081E">
+
+    <Grid x:Name="RootGrid">
+        <!-- Hidden audio/video player fallback for YouTube themes -->
+        <WebView x:Name="ThemeAudioWebView"
+                 WidthRequest="2" HeightRequest="2"
+                 Opacity="0.01"
+                 InputTransparent="True" />
+
+        <!-- Full-bleed Anime Poster Backdrop -->
+        <Image x:Name="BackdropPoster"
+               Aspect="AspectFill"
+               Opacity="0.65"
+               InputTransparent="True" />
+
+        <!-- Vibrant gradient scrim over the anime artwork -->
+        <Grid InputTransparent="True">
+            <Grid.Background>
+                <LinearGradientBrush x:Name="SlideBgBrush" StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#77120C30" Offset="0.0" />
+                    <GradientStop Color="#AA2A1258" Offset="0.45" />
+                    <GradientStop Color="#ED0A0818" Offset="1.0" />
+                </LinearGradientBrush>
+            </Grid.Background>
+        </Grid>
+
+        <!-- Ambient glowing orbs (Spotify Wrapped style) -->
+        <Grid InputTransparent="True">
+            <Border x:Name="OrbTop" WidthRequest="320" HeightRequest="320"
+                    HorizontalOptions="End" VerticalOptions="Start"
+                    TranslationX="90" TranslationY="-90"
+                    Opacity="0.28" StrokeThickness="0" StrokeShape="RoundRectangle 160">
+                <Border.Background>
+                    <RadialGradientBrush Center="0.5,0.5" Radius="0.5">
+                        <GradientStop x:Name="OrbTopStop" Color="#F59E0B" Offset="0.0" />
+                        <GradientStop Color="#00000000" Offset="1.0" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+            <Border x:Name="OrbBottom" WidthRequest="340" HeightRequest="340"
+                    HorizontalOptions="Start" VerticalOptions="End"
+                    TranslationX="-110" TranslationY="110"
+                    Opacity="0.24" StrokeThickness="0" StrokeShape="RoundRectangle 170">
+                <Border.Background>
+                    <RadialGradientBrush Center="0.5,0.5" Radius="0.5">
+                        <GradientStop x:Name="OrbBottomStop" Color="#8B5CF6" Offset="0.0" />
+                        <GradientStop Color="#00000000" Offset="1.0" />
+                    </RadialGradientBrush>
+                </Border.Background>
+            </Border>
+        </Grid>
+
+        <!-- Tap zones (left = prev, right = next) -->
+        <Grid ColumnDefinitions="*,*" InputTransparent="False">
+            <BoxView Grid.Column="0" Color="Transparent">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnPrevSlideTapped" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <BoxView Grid.Column="1" Color="Transparent">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnNextSlideTapped" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+        </Grid>
+
+        <!-- Story content -->
+        <Grid RowDefinitions="Auto,*,Auto" Padding="20,16,20,28" InputTransparent="True" CascadeInputTransparent="False">
+            <!-- Top 8 story progress bars + audio toggle + close button -->
+            <VerticalStackLayout Grid.Row="0" Spacing="12" InputTransparent="False">
+                <Grid ColumnDefinitions="*,*,*,*,*,*,*,*" ColumnSpacing="4">
+                    <Grid Grid.Column="0" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill0" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="1" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill1" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="2" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill2" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="3" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill3" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="4" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill4" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="5" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill5" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="6" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill6" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                    <Grid Grid.Column="7" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill7" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Grid.Column="0" VerticalOptions="Center" InputTransparent="True">
+                        <Label x:Name="StoryBrandLabel" Text="MAL+ RECAP 2026"
+                               FontFamily="InterBold" FontSize="13" CharacterSpacing="1.4"
+                               TextColor="{DynamicResource EmAccent}" />
+                        <Label x:Name="NowPlayingLabel" Text="Loading #1 anime theme..."
+                               FontFamily="Inter" FontSize="11" TextColor="#CCFFFFFF"
+                               MaxLines="1" LineBreakMode="TailTruncation" />
+                    </VerticalStackLayout>
+
+                    <Border Grid.Column="1" x:Name="PauseBtn" WidthRequest="34" HeightRequest="34"
+                            BackgroundColor="#44000000" StrokeThickness="0" StrokeShape="RoundRectangle 17">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnTogglePauseTapped" />
+                        </Border.GestureRecognizers>
+                        <Label x:Name="PauseIconLabel" Text="&#xf04c;" FontFamily="FontAwesome" FontSize="12"
+                               TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+
+                    <Border Grid.Column="2" x:Name="MuteBtn" WidthRequest="34" HeightRequest="34"
+                            BackgroundColor="#44000000" StrokeThickness="0" StrokeShape="RoundRectangle 17">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnToggleMuteTapped" />
+                        </Border.GestureRecognizers>
+                        <Label x:Name="MuteIconLabel" Text="&#xf028;" FontFamily="FontAwesome" FontSize="13"
+                               TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+
+                    <Border Grid.Column="3" WidthRequest="34" HeightRequest="34"
+                            BackgroundColor="#44000000" StrokeThickness="0" StrokeShape="RoundRectangle 17">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnCloseTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="&#xf00d;" FontFamily="FontAwesome" FontSize="13" TextColor="White"
+                               HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                </Grid>
+            </VerticalStackLayout>
+
+            <!-- Slide Container -->
+            <Grid Grid.Row="1" x:Name="SlideHost" VerticalOptions="Center" InputTransparent="True" CascadeInputTransparent="False">
+                <!-- SLIDE 0: INTRO HOOK -->
+                <VerticalStackLayout x:Name="Slide0" Spacing="14" IsVisible="True">
+                    <HorizontalStackLayout Spacing="-10" HorizontalOptions="Start" Margin="4,0,0,10">
+                        <Border x:Name="Collage0" WidthRequest="78" HeightRequest="110" Stroke="#FFFFFF" StrokeThickness="2" StrokeShape="RoundRectangle 12" IsVisible="False" Rotation="-8">
+                            <Image x:Name="CollageImg0" Aspect="AspectFill" />
+                        </Border>
+                        <Border x:Name="Collage1" WidthRequest="78" HeightRequest="110" Stroke="#FFFFFF" StrokeThickness="2" StrokeShape="RoundRectangle 12" IsVisible="False" Rotation="0" TranslationY="-6">
+                            <Image x:Name="CollageImg1" Aspect="AspectFill" />
+                        </Border>
+                        <Border x:Name="Collage2" WidthRequest="78" HeightRequest="110" Stroke="#FFFFFF" StrokeThickness="2" StrokeShape="RoundRectangle 12" IsVisible="False" Rotation="8" TranslationY="4">
+                            <Image x:Name="CollageImg2" Aspect="AspectFill" />
+                        </Border>
+                    </HorizontalStackLayout>
+
+                    <Label x:Name="Slide0IntroKicker" Text="WELCOME TO YOUR" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.8" TextColor="{DynamicResource EmAccent}" />
+                    <Label x:Name="Slide0IntroYear" Text="2026 RECAP" FontFamily="InterBold" FontSize="52"
+                           TextColor="White" LineHeight="1.0" />
+                    <Label x:Name="Slide0IntroSub" Text="Let's look back at the studios, genres, and obsessions that defined your year."
+                           FontFamily="InterMedium" FontSize="17" TextColor="#FFF4D6" LineHeight="1.35" />
+                    <Border BackgroundColor="#44FFFFFF" StrokeThickness="0" StrokeShape="RoundRectangle 18"
+                            Padding="14,8" HorizontalOptions="Start" Margin="0,6,0,0">
+                        <Label Text="Tap right to begin →" FontFamily="InterBold" FontSize="13" TextColor="White" />
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SLIDE 1: REAL WATCH TIME -->
+                <VerticalStackLayout x:Name="Slide1" Spacing="14" IsVisible="False">
+                    <Label x:Name="Slide1Kicker" Text="THIS YEAR YOU WATCHED" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Label x:Name="Slide1Hours" Text="0 HOURS" FontFamily="InterBold" FontSize="52"
+                           TextColor="White" LineHeight="1.05" />
+                    <Label x:Name="Slide1Sub" Text="0 episodes · 0 days non-stop"
+                           FontFamily="InterMedium" FontSize="17" TextColor="#FFF4D6" />
+                    <Border BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="16">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="Slide1Movies" Text="≈ 0 feature films" FontFamily="InterBold" FontSize="19" TextColor="White" />
+                            <Label x:Name="Slide1Library" Text="Across 0 anime &amp; 0 manga" FontFamily="Inter" FontSize="13" TextColor="{DynamicResource EmAccent}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SLIDE 2: TOP GENRES & SOURCE -->
+                <VerticalStackLayout x:Name="Slide2" Spacing="12" IsVisible="False">
+                    <Label x:Name="Slide2Kicker" Text="YOUR TOP GENRES" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Label x:Name="Slide2TopGenre" Text="Action" FontFamily="InterBold" FontSize="40"
+                           TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                    <Label Text="% of your titles · multi-genre"
+                           FontFamily="Inter" FontSize="12" TextColor="#99FFFFFF" Margin="0,-6,0,2" />
+                    <VerticalStackLayout x:Name="Slide2GenresStack" Spacing="8" />
+                    <Label x:Name="Slide2SourceLabel" Text="" FontFamily="InterBold" FontSize="12"
+                           CharacterSpacing="1.1" TextColor="{DynamicResource EmAccent}" Margin="0,4,0,0" />
+                </VerticalStackLayout>
+
+                <!-- SLIDE 3: #1 STUDIO, TOP STUDIOS & ERA -->
+                <VerticalStackLayout x:Name="Slide3" Spacing="12" IsVisible="False">
+                    <Label x:Name="Slide3Kicker" Text="YOUR #1 STUDIO" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Label x:Name="Slide3Studio" Text="All Studios" FontFamily="InterBold" FontSize="36"
+                           TextColor="White" LineHeight="1.1" MaxLines="2" LineBreakMode="TailTruncation" />
+                    <Label x:Name="Slide3StudioMeta" Text="" FontFamily="InterMedium" FontSize="15" TextColor="#FFF4D6" />
+                    <Border x:Name="Slide3TopStudiosCard" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="14">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="TOP STUDIOS" FontFamily="InterBold" FontSize="11" CharacterSpacing="1.2" TextColor="{DynamicResource EmAccent}" />
+                            <VerticalStackLayout x:Name="Slide3StudiosStack" Spacing="7" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16,12">
+                        <Grid ColumnDefinitions="*,Auto" VerticalOptions="Center">
+                            <Label x:Name="Slide3EraKicker" Grid.Column="0" Text="FAVORITE ERA"
+                                   FontFamily="InterBold" FontSize="11" CharacterSpacing="1.2"
+                                   TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                            <Label x:Name="Slide3Decade" Grid.Column="1" Text="2020s"
+                                   FontFamily="InterBold" FontSize="24" TextColor="White" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SLIDE 4: #1 ANIME & TOP 5 WITH MINI-POSTERS -->
+                <VerticalStackLayout x:Name="Slide4" Spacing="12" IsVisible="False">
+                    <Label x:Name="Slide4Kicker" Text="YOUR ANIME OF THE YEAR" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Border BackgroundColor="#CC0C0A1C" StrokeThickness="1" Stroke="#44FFFFFF" StrokeShape="RoundRectangle 18" Padding="12">
+                        <Grid ColumnDefinitions="78,*" ColumnSpacing="12">
+                            <Border Grid.Column="0" WidthRequest="78" HeightRequest="110" StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                <Image x:Name="Slide4Poster" Aspect="AspectFill" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="5">
+                                <Label x:Name="Slide4TopTitle" Text="Top Anime" FontFamily="InterBold" FontSize="18"
+                                       TextColor="White" MaxLines="2" LineBreakMode="TailTruncation" />
+                                <Label x:Name="Slide4TopMeta" Text="" FontFamily="InterSemiBold" FontSize="13" TextColor="{DynamicResource EmAccent}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <Border BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="12">
+                        <VerticalStackLayout Spacing="7">
+                            <Label Text="YOUR TOP 5" FontFamily="InterBold" FontSize="11" CharacterSpacing="1.2" TextColor="{DynamicResource EmAccent}" />
+                            <VerticalStackLayout x:Name="Slide4Top5Stack" Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SLIDE 5: PERSONA, BIAS & HIDDEN GEM / HOT TAKE -->
+                <VerticalStackLayout x:Name="Slide5" Spacing="12" IsVisible="False">
+                    <Label x:Name="Slide5Kicker" Text="YOUR ANIME PERSONA" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Border BackgroundColor="{DynamicResource EmAccent}" StrokeThickness="0" StrokeShape="RoundRectangle 22"
+                            Padding="16,8" HorizontalOptions="Start">
+                        <Label x:Name="Slide5Persona" Text="THE EXPLORER" FontFamily="InterBold" FontSize="16"
+                               TextColor="#120C2A" CharacterSpacing="1.0" />
+                    </Border>
+                    <Label x:Name="Slide5Tagline" Text="" FontFamily="InterBold" FontSize="20"
+                           TextColor="White" LineHeight="1.2" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border Grid.Column="0" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label x:Name="Slide5MeanScore" Text="—" FontFamily="InterBold" FontSize="26" TextColor="White" />
+                                <Label x:Name="Slide5BiasLabel" Text="MEAN SCORE" FontFamily="InterBold" FontSize="10" TextColor="{DynamicResource EmAccent}" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label x:Name="Slide5Tens" Text="0" FontFamily="InterBold" FontSize="26" TextColor="White" />
+                                <Label Text="10/10 MASTERPIECES" FontFamily="InterBold" FontSize="10" TextColor="{DynamicResource EmAccent}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <Border x:Name="Slide5GemCard" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12" IsVisible="False">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="HIDDEN GEM" FontFamily="InterBold" FontSize="10" TextColor="#6EE7B7" />
+                            <Label x:Name="Slide5GemText" Text="" FontFamily="InterSemiBold" FontSize="13" TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="Slide5HotCard" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12" IsVisible="False">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="HOT TAKE" FontFamily="InterBold" FontSize="10" TextColor="#FCA5A5" />
+                            <Label x:Name="Slide5HotText" Text="" FontFamily="InterSemiBold" FontSize="13" TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SLIDE 6: RHYTHM & MANGA -->
+                <VerticalStackLayout x:Name="Slide6" Spacing="12" IsVisible="False">
+                    <Label x:Name="Slide6Kicker" Text="YOUR WATCHING RHYTHM" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Label x:Name="Slide6Streak" Text="0 DAYS" FontFamily="InterBold" FontSize="48" TextColor="White" />
+                    <Label x:Name="Slide6Sub" Text="Longest streak · 0 active days"
+                           FontFamily="InterMedium" FontSize="15" TextColor="#FFF4D6" />
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border Grid.Column="0" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label x:Name="Slide6PeakMonth" Text="—" FontFamily="InterBold" FontSize="19" TextColor="White" />
+                                <Label Text="PEAK MONTH" FontFamily="InterBold" FontSize="10" TextColor="{DynamicResource EmAccent}" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border Grid.Column="1" BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label x:Name="Slide6PeakDay" Text="—" FontFamily="InterBold" FontSize="19" TextColor="White" />
+                                <Label Text="FAVORITE DAY" FontFamily="InterBold" FontSize="10" TextColor="{DynamicResource EmAccent}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+
+                    <Border BackgroundColor="#B80C0A1C" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="MANGA &amp; READING" FontFamily="InterBold" FontSize="10" TextColor="{DynamicResource EmAccent}" />
+                            <Label x:Name="Slide6MangaHero" Text="0 chapters" FontFamily="InterBold" FontSize="20" TextColor="White" />
+                            <Label x:Name="Slide6TopManga" Text="" FontFamily="Inter" FontSize="12" TextColor="#CCFFFFFF" MaxLines="1" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SLIDE 7: FINAL RECAP & SHARE -->
+                <VerticalStackLayout x:Name="Slide7" Spacing="12" IsVisible="False">
+                    <Label Text="THAT'S A WRAP" FontFamily="InterBold" FontSize="13"
+                           CharacterSpacing="1.5" TextColor="{DynamicResource EmAccent}" />
+                    <Label x:Name="Slide7Title" Text="Ready to share your 2026 Recap?"
+                           FontFamily="InterBold" FontSize="28" TextColor="White" LineHeight="1.15" />
+
+                    <!-- Shareable visual summary card (no plain bullets) -->
+                    <Border BackgroundColor="#CC0C0A1C" Stroke="#33FFFFFF" StrokeThickness="1"
+                            StrokeShape="RoundRectangle 20" Padding="14">
+                        <VerticalStackLayout Spacing="12">
+                            <Grid ColumnDefinitions="64,*" ColumnSpacing="12">
+                                <Border Grid.Column="0" WidthRequest="64" HeightRequest="90"
+                                        StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                    <Image x:Name="Slide7Poster" Aspect="AspectFill" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="3">
+                                    <Label x:Name="Slide7CardKicker" Text="TOP TITLE" FontFamily="InterBold" FontSize="10"
+                                           CharacterSpacing="1.1" TextColor="{DynamicResource EmAccent}" />
+                                    <Label x:Name="Slide7TopTitle" Text="—" FontFamily="InterBold" FontSize="16"
+                                           TextColor="White" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="Slide7PersonaLabel" Text="" FontFamily="InterMedium" FontSize="12"
+                                           TextColor="#CCFFFFFF" MaxLines="1" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                            </Grid>
+
+                            <BoxView HeightRequest="1" Color="#1FFFFFFF" />
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="1">
+                                    <Label x:Name="Slide7Stat1Val" Text="0" FontFamily="InterBold" FontSize="18" TextColor="White" />
+                                    <Label x:Name="Slide7Stat1Lbl" Text="HOURS" FontFamily="InterBold" FontSize="9.5" TextColor="{DynamicResource EmAccent}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="0" Grid.Column="1" Spacing="1">
+                                    <Label x:Name="Slide7Stat2Val" Text="0" FontFamily="InterBold" FontSize="18" TextColor="White" />
+                                    <Label x:Name="Slide7Stat2Lbl" Text="EPISODES" FontFamily="InterBold" FontSize="9.5" TextColor="{DynamicResource EmAccent}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="1" Grid.Column="0" Spacing="1">
+                                    <Label x:Name="Slide7Stat3Val" Text="—" FontFamily="InterBold" FontSize="15" TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="Slide7Stat3Lbl" Text="TOP GENRE" FontFamily="InterBold" FontSize="9.5" TextColor="{DynamicResource EmAccent}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="1">
+                                    <Label x:Name="Slide7Stat4Val" Text="—" FontFamily="InterBold" FontSize="15" TextColor="White" MaxLines="1" LineBreakMode="TailTruncation" />
+                                    <Label x:Name="Slide7Stat4Lbl" Text="TOP STUDIO" FontFamily="InterBold" FontSize="9.5" TextColor="{DynamicResource EmAccent}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Button x:Name="ShareVideoButton" Text="Share Video Recap (1080p MP4)"
+                            Clicked="OnShareVideoClicked"
+                            BackgroundColor="{DynamicResource EmAccent}" TextColor="#120C2A"
+                            FontFamily="InterBold" FontSize="15"
+                            CornerRadius="25" HeightRequest="48"
+                            Margin="0,6,0,0" InputTransparent="False" />
+                    <Button x:Name="ShareRecapButton" Text="Share Recap Poster"
+                            Clicked="OnShareRecapClicked"
+                            BackgroundColor="#33FFFFFF" TextColor="White"
+                            BorderColor="#66FFFFFF" BorderWidth="1"
+                            FontFamily="InterBold" FontSize="14"
+                            CornerRadius="24" HeightRequest="44"
+                            InputTransparent="False" />
+                    <Button x:Name="ShareAllSlidesButton" Text="Share All 8 Slides"
+                            Clicked="OnShareAllSlidesClicked"
+                            BackgroundColor="#33FFFFFF" TextColor="White"
+                            BorderColor="#66FFFFFF" BorderWidth="1"
+                            FontFamily="InterBold" FontSize="14"
+                            CornerRadius="24" HeightRequest="44"
+                            InputTransparent="False" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <!-- Bottom counter -->
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" InputTransparent="True">
+                <Label x:Name="SlideCounterLabel" Grid.Column="1" Text="1 / 8"
+                       FontFamily="InterBold" FontSize="12" TextColor="#CCFFFFFF" VerticalOptions="Center" />
+            </Grid>
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -21,9 +21,9 @@ namespace MALPlus.Services;
 /// </summary>
 internal static class AndroidPosterThumbnailCache
 {
-    private const int TargetWidthPx = 240;
-    private const int TargetHeightPx = 360;
-    private const long MaxCacheBytes = 48L * 1024 * 1024;
+    private const int TargetWidthPx = 360;
+    private const int TargetHeightPx = 540;
+    private const long MaxCacheBytes = 80L * 1024 * 1024;
 
     private static readonly object CacheLock = new();
     private static readonly Dictionary<string, LinkedListNode<(string Key, Bitmap Bitmap, int Bytes)>> Index = new(StringComparer.Ordinal);
@@ -33,61 +33,165 @@ internal static class AndroidPosterThumbnailCache
     private static readonly ConcurrentDictionary<string, Task<Bitmap>> InFlightDecodes = new(StringComparer.Ordinal);
     private static readonly SemaphoreSlim DecodeGate = new(3);
 
-    public static bool TryApply(Image image, string url, Func<string> getCurrentUrl)
+    public static bool Apply(Image image, string url, Func<bool> isStillValid)
     {
         if (image == null || string.IsNullOrWhiteSpace(url))
             return false;
 
-        if (image.Handler?.PlatformView is not ImageView iv)
+        if (url.StartsWith("res://", StringComparison.Ordinal))
             return false;
 
-        if (TryGetCached(url, out var cached))
+        // Never leave a MAUI/Glide Image.Source active on Android poster cells:
+        // Glide's async callbacks do not cancel synchronously on Source=null
+        // and would race with recycled ViewHolders.
+        if (image.Source != null)
+            image.Source = null;
+
+        if (image.Handler?.PlatformView is not ImageView iv)
+            return true;
+
+        var cleanUrl = StringToImageSourceConverter.StripCacheBuster(url);
+        if (TryGetCached(cleanUrl, out var cached))
         {
-            if (image.Source != null)
-                image.Source = null;
-            iv.SetImageBitmap(cached);
+            if (isStillValid())
+                iv.SetImageBitmap(cached);
             return true;
         }
 
-        var path = StringToImageSourceConverter.TryGetCachedFilePath(url);
-        if (string.IsNullOrEmpty(path))
-            return false;
-
-        if (image.Source != null)
-            image.Source = null;
         iv.SetImageDrawable(null);
-
-        _ = ApplyDecodedAsync(image, url, path, getCurrentUrl);
+        _ = ApplyAsync(image, iv, cleanUrl, isStillValid);
         return true;
     }
 
-    public static void Prewarm(string url)
+    /// <summary>
+    ///     Direct native-view overload: returns true if cached synchronously (invoking <paramref name="onBitmap"/> immediately),
+    ///     or false after scheduling an async download/decode that invokes <paramref name="onBitmap"/> on the UI thread.
+    /// </summary>
+    public static bool ApplyToCallback(string url, Func<bool> isStillValid, Action<Bitmap> onBitmap)
     {
-        if (string.IsNullOrWhiteSpace(url))
-            return;
-        if (TryGetCached(url, out _))
-            return;
-        var path = StringToImageSourceConverter.TryGetCachedFilePath(url);
-        if (!string.IsNullOrEmpty(path))
-            _ = GetOrDecodeAsync(url, path);
+        if (string.IsNullOrWhiteSpace(url) || url.StartsWith("res://", StringComparison.Ordinal))
+        {
+            onBitmap?.Invoke(null);
+            return true;
+        }
+
+        var cleanUrl = StringToImageSourceConverter.StripCacheBuster(url);
+        if (TryGetCached(cleanUrl, out var cached))
+        {
+            if (isStillValid())
+                onBitmap?.Invoke(cached);
+            return true;
+        }
+
+        _ = ApplyToCallbackAsync(cleanUrl, isStillValid, onBitmap);
+        return false;
     }
 
-    private static async Task ApplyDecodedAsync(Image image, string url, string path, Func<string> getCurrentUrl)
+    private static async Task ApplyToCallbackAsync(string cleanUrl, Func<bool> isStillValid, Action<Bitmap> onBitmap)
     {
         try
         {
-            var bmp = await GetOrDecodeAsync(url, path).ConfigureAwait(false);
-            if (bmp == null || bmp.IsRecycled)
+            if (!isStillValid())
+                return;
+
+            string path = null;
+            var isHttp = cleanUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                         cleanUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+            if (!isHttp && System.IO.File.Exists(cleanUrl))
+            {
+                path = cleanUrl;
+            }
+            else
+            {
+                path = StringToImageSourceConverter.TryGetCachedFilePath(cleanUrl);
+                if (string.IsNullOrEmpty(path) && isHttp)
+                {
+                    await StringToImageSourceConverter.PrewarmUrlAsync(cleanUrl).ConfigureAwait(false);
+                    if (!isStillValid())
+                        return;
+                    path = StringToImageSourceConverter.TryGetCachedFilePath(cleanUrl);
+                }
+            }
+
+            if (string.IsNullOrEmpty(path) || !isStillValid())
+                return;
+
+            var bmp = await GetOrDecodeAsync(cleanUrl, path).ConfigureAwait(false);
+            if (bmp == null || bmp.IsRecycled || !isStillValid())
                 return;
 
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 try
                 {
-                    if (!string.Equals(getCurrentUrl(), url, StringComparison.Ordinal))
+                    if (!isStillValid() || bmp.IsRecycled)
                         return;
-                    if (image.Handler?.PlatformView is ImageView iv && !bmp.IsRecycled)
-                        iv.SetImageBitmap(bmp);
+                    onBitmap?.Invoke(bmp);
+                }
+                catch { }
+            });
+        }
+        catch { }
+    }
+
+    public static void Prewarm(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || url.StartsWith("res://", StringComparison.Ordinal))
+            return;
+        // Leave decode slots available for visible cards calling Apply().
+        if (DecodeGate.CurrentCount <= 1)
+            return;
+        var cleanUrl = StringToImageSourceConverter.StripCacheBuster(url);
+        if (TryGetCached(cleanUrl, out _))
+            return;
+        var path = StringToImageSourceConverter.TryGetCachedFilePath(cleanUrl);
+        if (!string.IsNullOrEmpty(path))
+            _ = GetOrDecodeAsync(cleanUrl, path);
+    }
+
+    private static async Task ApplyAsync(Image image, ImageView expectedIv, string cleanUrl, Func<bool> isStillValid)
+    {
+        try
+        {
+            if (!isStillValid())
+                return;
+
+            string path = null;
+            var isHttp = cleanUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                         cleanUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+            if (!isHttp && System.IO.File.Exists(cleanUrl))
+            {
+                path = cleanUrl;
+            }
+            else
+            {
+                path = StringToImageSourceConverter.TryGetCachedFilePath(cleanUrl);
+                if (string.IsNullOrEmpty(path) && isHttp)
+                {
+                    await StringToImageSourceConverter.PrewarmUrlAsync(cleanUrl).ConfigureAwait(false);
+                    if (!isStillValid())
+                        return;
+                    path = StringToImageSourceConverter.TryGetCachedFilePath(cleanUrl);
+                }
+            }
+
+            if (string.IsNullOrEmpty(path) || !isStillValid())
+                return;
+
+            var bmp = await GetOrDecodeAsync(cleanUrl, path).ConfigureAwait(false);
+            if (bmp == null || bmp.IsRecycled || !isStillValid())
+                return;
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    if (!isStillValid() || bmp.IsRecycled)
+                        return;
+                    if (ReferenceEquals(image.Handler?.PlatformView, expectedIv))
+                        expectedIv.SetImageBitmap(bmp);
                 }
                 catch { }
             });
@@ -144,7 +248,7 @@ internal static class AndroidPosterThumbnailCache
             using var decodeOpts = new BitmapFactory.Options
             {
                 InSampleSize = CalculateInSampleSize(boundsOpts.OutWidth, boundsOpts.OutHeight, TargetWidthPx, TargetHeightPx),
-                InPreferredConfig = Bitmap.Config.Rgb565
+                InPreferredConfig = Bitmap.Config.Argb8888
             };
             return BitmapFactory.DecodeFile(path, decodeOpts);
         }
@@ -197,7 +301,7 @@ internal static class AndroidPosterThumbnailCache
             return;
         int bytes = bitmap.AllocationByteCount;
         if (bytes <= 0)
-            bytes = TargetWidthPx * TargetHeightPx * 2;
+            bytes = TargetWidthPx * TargetHeightPx * 4;
 
         lock (CacheLock)
         {

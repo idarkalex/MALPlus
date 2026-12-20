@@ -556,6 +556,12 @@ namespace MALPlus.XShared.Utils
             set => ApplicationDataService["ShowAiringCountdown"] = value;
         }
 
+        public static bool HideUnwatchedSpoilers
+        {
+            get => (bool)(ApplicationDataService[nameof(HideUnwatchedSpoilers)] ?? true);
+            set => ApplicationDataService[nameof(HideUnwatchedSpoilers)] = value;
+        }
+
         public static bool ShowPosterTags
         {
             get => (bool)(ApplicationDataService["ShowPosterTags"] ?? false);
@@ -780,7 +786,7 @@ namespace MALPlus.XShared.Utils
 
         public static bool EnableNotifications
         {
-            get => (bool)(ApplicationDataService[nameof(EnableNotifications)] ?? true);
+            get => (bool)(ApplicationDataService[nameof(EnableNotifications)] ?? false);
             set => ApplicationDataService[nameof(EnableNotifications)] = value;
         }
 

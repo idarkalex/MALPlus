@@ -375,50 +375,55 @@ namespace MALPlus.XShared.ViewModels.Main
         private void AppendSeasonRows(IEnumerable<ISeasonalAnimeBaseData> data,
             List<AnimeItemAbstraction> source, List<AnimeItemAbstraction> target, bool updateScore)
         {
+            var isMal = Settings.SelectedApiType == ApiType.Mal;
+            var targetIds = new HashSet<int>();
+            var targetMalIds = new HashSet<int>();
+            foreach (var existing in target)
+            {
+                if (existing == null) continue;
+                targetIds.Add(existing.Id);
+                if (existing.MalId != 0)
+                    targetMalIds.Add(existing.MalId);
+            }
+
+            Dictionary<int, AnimeItemAbstraction> sourceByKey = null;
+            if (source != null && source.Count > 0)
+            {
+                sourceByKey = new Dictionary<int, AnimeItemAbstraction>(source.Count);
+                foreach (var item in source)
+                {
+                    if (item == null) continue;
+                    var key = isMal ? item.Id : item.MalId;
+                    if (key != 0 && !sourceByKey.ContainsKey(key))
+                        sourceByKey[key] = item;
+                }
+            }
+
             foreach (var animeData in data)
             {
                 try
                 {
-                    if (WorkMode == AnimeListWorkModes.SeasonalAnime && Settings.SelectedApiType == ApiType.Mal)
+                    if (WorkMode == AnimeListWorkModes.SeasonalAnime && isMal)
                         //seasonal anme comes with mal score, we don't want to polute hummingbird data
                         DataCache.RegisterVolatileData(animeData.Id, new VolatileDataCache
                         {
                             DayOfAiring = animeData.AirDay, GlobalScore = animeData.Score, Genres = animeData.Genres, AirStartDate = animeData.AirStartDate == AnimeItemViewModel.InvalidStartEndDate ? null : animeData.AirStartDate
                         });
+                    if (targetIds.Contains(animeData.Id) || targetMalIds.Contains(animeData.Id))
+                        continue;
+
+                    AnimeItemAbstraction libraryItem = null;
+                    if (sourceByKey != null)
+                        sourceByKey.TryGetValue(animeData.Id, out libraryItem);
+
                     // Seasonal always builds its own view. Every other mode here reuses the one already
                     // in the user's library so the card keeps the local progress and notes, and that
-                    // reuse is what broke Seasonal:
-                    //
-                    //  - the reused AnimeItemViewModel is the SAME instance the grid already holds, so
-                    //    clearing and re-adding the collection handed the recycled cell back its own
-                    //    stale data. Only the anime that were new looked right, which is what made it
-                    //    read as "some of them do not update".
-                    //  - UpdateWithSeasonData only refreshes the score and the episode label. Title,
-                    //    poster and episode count came from whichever season first created the view,
-                    //    so an anime airing in two seasons kept the older one's title and image.
-                    //
-                    // Cost: the card shows that season's numbers and the local progress is not shown on
-                    // this panel. The library itself is untouched, and Top Anime is left alone because
-                    // its cards never move between panels while Seasonal does.
+                    // reuse is what broke Seasonal.
                     if (WorkMode == AnimeListWorkModes.SeasonalAnime ||
                         WorkMode == AnimeListWorkModes.TopAnime ||
                         WorkMode == AnimeListWorkModes.TopManga ||
                         source == null)
                     {
-                        // On a page extension the target already holds the
-                        // earlier pages (the query returns them cumulative).
-                        // Skip rows that are already mounted instead of
-                        // building a second abstraction+VM for them: that
-                        // rebuild was the per-page UI stall.
-                        if (target.Any(a => a.Id == animeData.Id || (a.MalId != 0 && a.MalId == animeData.Id)))
-                            continue;
-                        AnimeItemAbstraction libraryItem = null;
-                        if (source != null)
-                        {
-                            libraryItem = Settings.SelectedApiType == ApiType.Mal
-                                ? source.FirstOrDefault(item => item.Id == animeData.Id)
-                                : source.FirstOrDefault(item => item.MalId == animeData.Id);
-                        }
                         var abs = new AnimeItemAbstraction(
                             animeData as SeasonalAnimeData,
                             WorkMode != AnimeListWorkModes.TopManga && WorkMode != AnimeListWorkModes.MangaAdapted,
@@ -426,34 +431,32 @@ namespace MALPlus.XShared.ViewModels.Main
                             libraryItem?.Auth ?? false);
                         abs.Index = animeData.Index;
                         target.Add(abs);
+                        targetIds.Add(abs.Id);
+                        if (abs.MalId != 0)
+                            targetMalIds.Add(abs.MalId);
                         if (WorkMode == AnimeListWorkModes.TopAnime || WorkMode == AnimeListWorkModes.TopManga)
                             abs.ViewModel.EnableRank();
                         continue;
                     }
 
-                    AnimeItemAbstraction abstraction = null;
-                    if (Settings.SelectedApiType == ApiType.Mal)
-                        abstraction = source.FirstOrDefault(item => item.Id == animeData.Id);
-                    else
-                        abstraction = source.FirstOrDefault(item => item.MalId == animeData.Id);
-                    // The same entry can arrive on a later page, and re-adding it is what
-                    // multiplied the cards two-, three-, even four-fold. Top manga/anime merge
-                    // every already loaded page into whatever comes back, so the panel has to
-                    // hold each id once.
-                    if (target.Any(a => a.Id == animeData.Id || (a.MalId != 0 && a.MalId == animeData.Id)))
-                        continue;
-                    if (abstraction == null)
-                        target.Add(new AnimeItemAbstraction(animeData as SeasonalAnimeData, WorkMode != AnimeListWorkModes.TopManga && WorkMode != AnimeListWorkModes.MangaAdapted));
+                    if (libraryItem == null)
+                    {
+                        var abs = new AnimeItemAbstraction(animeData as SeasonalAnimeData, WorkMode != AnimeListWorkModes.TopManga && WorkMode != AnimeListWorkModes.MangaAdapted);
+                        target.Add(abs);
+                        targetIds.Add(abs.Id);
+                        if (abs.MalId != 0)
+                            targetMalIds.Add(abs.MalId);
+                    }
                     else
                     {
-                        //AnimeAirDay
-                        //if(animeData.AirDay != -1)
-                        //    abstraction.AirDay = animeData.AirDay;
                         if (updateScore)
-                            abstraction.GlobalScore = animeData.Score;
-                        abstraction.Index = animeData.Index;
-                        abstraction.ViewModel.UpdateWithSeasonData(animeData as SeasonalAnimeData, updateScore);
-                        target.Add(abstraction);
+                            libraryItem.GlobalScore = animeData.Score;
+                        libraryItem.Index = animeData.Index;
+                        libraryItem.ViewModel.UpdateWithSeasonData(animeData as SeasonalAnimeData, updateScore);
+                        target.Add(libraryItem);
+                        targetIds.Add(libraryItem.Id);
+                        if (libraryItem.MalId != 0)
+                            targetMalIds.Add(libraryItem.MalId);
                     }
 
                     // The rank chip is for Top Anime alone. Set here, on the abstraction that was just

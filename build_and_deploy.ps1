@@ -326,20 +326,14 @@ if ($SkipInstall) {
     Write-Host "[3/3] install" -ForegroundColor Yellow
     $step = [System.Diagnostics.Stopwatch]::StartNew()
 
+    $ridToken = "\$rid\"
     $apk = Get-ChildItem -Path $apkDir -Recurse -Filter "*.apk" -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like "*-Signed.apk" -and ($_.FullName -like "*$rid*" -or -not ($_.FullName -like "*android-*")) } |
+        Where-Object { $_.Name -like "*-Signed.apk" -and ($_.FullName -like "*$ridToken*" -or -not ($_.FullName -match "\\android-[^\\]+\\")) } |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
 
     if (-not $apk) {
-        $apk = Get-ChildItem -Path $apkDir -Recurse -Filter "*.apk" -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -like "*-Signed.apk" } |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1
-    }
-
-    if (-not $apk) {
-        throw "no *-Signed.apk found under $apkDir"
+        throw "no *-Signed.apk for RID '$rid' found under $apkDir"
     }
 
     $sizeMb = [math]::Round($apk.Length / 1MB, 1)

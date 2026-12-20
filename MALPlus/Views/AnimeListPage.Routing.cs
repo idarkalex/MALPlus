@@ -122,7 +122,14 @@ public partial class AnimeListPage
             _rootResetSuppressedFor = RootRoute;
             _rootResetSuppressedAt = DateTime.UtcNow;
         }
-        if (_applied && _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision && string.Equals(_lastShellRoute, route, StringComparison.Ordinal))
+        if (_applied &&
+            _appliedSettingsRevision == SettingsViewModelBase.SettingsRevision &&
+            string.Equals(_lastShellRoute, route, StringComparison.Ordinal) &&
+            Vm != null &&
+            _appliedMode >= 0 &&
+            Vm.DisplayedMode == (AnimeListWorkModes)_appliedMode &&
+            (Vm.AnimeItems?.Count ?? 0) > 0 &&
+            AnimeGrid?.ItemsSource != null)
             return;
         _lastShellRoute = route;
         ApplyRoute(route);
@@ -248,7 +255,9 @@ Mode = null;
                 string.Equals(_appliedType, type, StringComparison.Ordinal) &&
                 string.Equals(_appliedUser, targetUser, StringComparison.OrdinalIgnoreCase) &&
                 !(seasonalRoute && (routeSeason.Value != _shownSeason || routeYear.Value != _shownYear)) &&
-                (Vm.AnimeItems?.Count ?? 0) > 0;
+                Vm.DisplayedMode == (AnimeListWorkModes)mode &&
+                (Vm.AnimeItems?.Count ?? 0) > 0 &&
+                (Vm.PanelFilterActive || (Vm.DisplayedItems?.Count ?? 0) > 0);
             Android.Util.Log.Info("MALPLUS",
                 $"AnimeList apply route='{route ?? "(properties)"}' -> mode={mode} status={status} type={type} reset={forceReset} skip={alreadyShowing} settingsChanged={settingsChanged} applied=({_appliedMode},{_appliedStatus},{_appliedType})");
             if (alreadyShowing)

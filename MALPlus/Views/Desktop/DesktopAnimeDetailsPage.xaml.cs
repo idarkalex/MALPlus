@@ -642,7 +642,7 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             if (index < 0)
                 return;
 
-            if (Vm.AddAnimeVisibility && !await Vm.AddToListAsync())
+            if (Vm.AddAnimeVisibility && !await Vm.AddToListAsync(options[index]))
                 return;
 
             if (options[index] == AnimeStatus.Completed && Vm.IsRewatching)

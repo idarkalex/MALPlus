@@ -357,9 +357,13 @@ public partial class AnimePosterCard
                 bottomOffset = titleH + side;
             }
 
-            DiscoverBottomBadgesLayout.HorizontalOptions = LayoutOptions.Start;
-            DiscoverBottomBadgesLayout.Margin = new Thickness(side, 0, 0, bottomOffset);
-            DiscoverBottomBadgesLayout.IsVisible = hasBadges;
+            if (DiscoverBottomBadgesLayout.HorizontalOptions != LayoutOptions.Start)
+                DiscoverBottomBadgesLayout.HorizontalOptions = LayoutOptions.Start;
+            var nextMargin = new Thickness(side, 0, 0, bottomOffset);
+            if (DiscoverBottomBadgesLayout.Margin != nextMargin)
+                DiscoverBottomBadgesLayout.Margin = nextMargin;
+            if (DiscoverBottomBadgesLayout.IsVisible != hasBadges)
+                DiscoverBottomBadgesLayout.IsVisible = hasBadges;
         }
     }
 
@@ -422,10 +426,52 @@ public partial class AnimePosterCard
         ((AnimePosterCard)bindable).ApplyCornerRadius();
     }
 
+    private VerticalStackLayout _dynamicChipsHost;
+
     public static readonly BindableProperty ChipSourceProperty =
-        BindableProperty.Create(nameof(ChipSource), typeof(IEnumerable), typeof(AnimePosterCard), default(IEnumerable));
+        BindableProperty.Create(nameof(ChipSource), typeof(IEnumerable), typeof(AnimePosterCard), default(IEnumerable),
+            propertyChanged: (b, _, _) => ((AnimePosterCard)b).SyncDynamicChips());
 
     public static readonly BindableProperty ChipTemplateProperty =
         BindableProperty.Create(nameof(ChipTemplate), typeof(DataTemplate), typeof(AnimePosterCard),
-            default(DataTemplate));
+            default(DataTemplate),
+            propertyChanged: (b, _, _) => ((AnimePosterCard)b).SyncDynamicChips());
+
+    private void SyncDynamicChips()
+    {
+        var source = ChipSource;
+        var hasItems = false;
+        if (source != null)
+        {
+            foreach (var _ in source)
+            {
+                hasItems = true;
+                break;
+            }
+        }
+
+        if (!hasItems)
+        {
+            if (_dynamicChipsHost != null)
+            {
+                _dynamicChipsHost.IsVisible = false;
+                BindableLayout.SetItemsSource(_dynamicChipsHost, null);
+            }
+            return;
+        }
+
+        if (_dynamicChipsHost == null)
+        {
+            _dynamicChipsHost = new VerticalStackLayout
+            {
+                Spacing = 0,
+                HorizontalOptions = LayoutOptions.Start
+            };
+            LeftChipsLayout?.Children.Add(_dynamicChipsHost);
+        }
+
+        BindableLayout.SetItemTemplate(_dynamicChipsHost, ChipTemplate);
+        BindableLayout.SetItemsSource(_dynamicChipsHost, source);
+        _dynamicChipsHost.IsVisible = true;
+    }
 }

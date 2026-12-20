@@ -109,6 +109,14 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
                 catch { }
             }
+            if (recordForToday)
+            {
+                _ = DataCache.SaveData(new HomeCacheEnvelope<DiscoveryItem>
+                {
+                    FetchedUtc = DateTime.UtcNow,
+                    Payload = pick
+                }, $"daily_pick_{CurrentCacheTag()}", CacheFolder);
+            }
             if (!ct.IsCancellationRequested)
                 onDailyMatchReady.Invoke(pick);
         }

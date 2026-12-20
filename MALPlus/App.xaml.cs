@@ -21,6 +21,7 @@ public partial class App : Application
         MigrateLegacyUnpackagedDataIfPackaged();
 #endif
         MALPlus.XShared.ViewModels.SettingsViewModelBase.OnAmoledThemeChanged = () => ThemeService.ApplyTheme();
+        MALPlus.Models.Models.Anime.AnimeEpisode.HideSpoilersEnabledProvider = () => Settings.HideUnwatchedSpoilers;
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.UiDispatcher = action => MainThread.BeginInvokeOnMainThread(action);
         MALPlus.XShared.Comm.Articles.AnnNewsQuery.ImagePrewarmer = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync;
         ThemeService.ApplyTheme();
@@ -253,7 +254,11 @@ public partial class App : Application
             catch { }
         }
 
-        window.Destroying += (_, _) => PersistWindowBounds();
+        window.Destroying += (_, _) =>
+        {
+            PersistWindowBounds();
+            Platforms.Windows.WindowsTrayService.Shutdown();
+        };
         window.Deactivated += (_, _) => PersistWindowBounds();
         window.SizeChanged += (_, _) => SchedulePersistWindowBounds();
 
@@ -412,7 +417,12 @@ public partial class App : Application
             catch { }
         }
 
-        window.HandlerChanged += (_, _) => ApplyNativeTitleBarColors();
+        window.HandlerChanged += (_, _) =>
+        {
+            ApplyNativeTitleBarColors();
+            if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativeWin)
+                Platforms.Windows.WindowsTrayService.Initialize(nativeWin);
+        };
         window.Activated += (_, _) => ApplyNativeTitleBarColors();
         ThemeService.ThemeChanged += () => MainThread.BeginInvokeOnMainThread(ApplyNativeTitleBarColors);
 #endif
@@ -684,6 +694,7 @@ base.OnStart();
 
                 if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
                 {
+                    InitializationRoutines.MarkPrimaryTabReady();
                     // Login comes first: an unauthenticated launch goes to the
                     // login page; the pending first-run visual setup is then
                     // presented after a successful sign-in (LoginSucceeded
@@ -698,6 +709,7 @@ base.OnStart();
                 {
                     if (IsOnboardingPending())
                     {
+                        InitializationRoutines.MarkPrimaryTabReady();
                         StartupTrace.Mark("welcome-setup-begin");
                         await Views.WelcomeSetupPage.PresentAsync();
                         StartupTrace.Mark("welcome-setup-done");

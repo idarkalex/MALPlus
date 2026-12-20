@@ -18,32 +18,54 @@ public partial class AnimePosterCard
         ((AnimePosterCard)bindable).UpdatePosterImage(newValue as string);
     }
 
-    private void UpdatePosterImage(string url)
+    private bool _posterRequestedWithHandler;
+
+    private void OnPosterImageHandlerChanged(object sender, EventArgs e)
     {
-        if (string.Equals(_appliedPosterUrl, url, StringComparison.Ordinal))
+        if (PosterImage?.Handler?.PlatformView == null)
+            return;
+        if (_posterRequestedWithHandler)
+            return;
+        if ((IsStandalone || BindingContext != null) && !string.IsNullOrWhiteSpace(PosterUrl))
+            UpdatePosterImage(PosterUrl, force: true);
+    }
+
+    private void UpdatePosterImage(string url, bool force = false)
+    {
+        if (!force && string.Equals(_appliedPosterUrl, url, StringComparison.Ordinal))
             return;
 
+        var seq = ++_posterLoadSeq;
         _appliedPosterUrl = url;
+        _posterRequestedWithHandler = PosterImage?.Handler?.PlatformView != null;
         if (string.IsNullOrWhiteSpace(url))
         {
-            PosterImage.Source = null;
+            if (PosterImage.Source != null)
+                PosterImage.Source = null;
+#if ANDROID
+            if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView clearIv)
+                clearIv.SetImageDrawable(null);
+#endif
             return;
         }
 
 #if ANDROID
-        if (MALPlus.Services.AndroidPosterThumbnailCache.TryApply(PosterImage, url, () => _appliedPosterUrl))
+        if (MALPlus.Services.AndroidPosterThumbnailCache.Apply(
+                PosterImage,
+                url,
+                () => _posterLoadSeq == seq && string.Equals(_appliedPosterUrl, url, StringComparison.Ordinal)))
+        {
             return;
-        // Clear any recycled native drawable synchronously without triggering a second MAUI Source pass.
-        if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
-            iv.SetImageDrawable(null);
-#else
-        PosterImage.Source = null;
+        }
 #endif
+        if (PosterImage.Source != null)
+            PosterImage.Source = null;
         PosterImage.Source = PosterImageConverter.Convert(url, typeof(ImageSource), null, CultureInfo.InvariantCulture) as ImageSource;
     }
 
     protected override void OnBindingContextChanged()
     {
+#if DEBUG
         var bindSw = System.Diagnostics.Stopwatch.StartNew();
         try { OnBindingContextChangedCore(); }
         finally
@@ -54,6 +76,9 @@ public partial class AnimePosterCard
             if (ms > 4)
                 AppLog.Warn("Perf", $"poster-bind {ms}ms");
         }
+#else
+        OnBindingContextChangedCore();
+#endif
     }
 
     // Aggregate bind cost across every card instance, dumped by AnimePosterGrid's
@@ -63,6 +88,23 @@ public partial class AnimePosterCard
 
     private void OnBindingContextChangedCore()
     {
+        if (!IsStandalone && !ReferenceEquals(_lastBindingContext, BindingContext))
+        {
+            _lastBindingContext = BindingContext;
+            _posterLoadSeq++;
+            _appliedPosterUrl = null;
+            _posterRequestedWithHandler = false;
+            if (BindingContext == null)
+            {
+                if (PosterImage.Source != null)
+                    PosterImage.Source = null;
+#if ANDROID
+                if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
+                    iv.SetImageDrawable(null);
+#endif
+            }
+        }
+
         base.OnBindingContextChanged();
 
         if (_subscribedItemVm != null)
@@ -89,16 +131,11 @@ public partial class AnimePosterCard
         if (BindingContext != null)
         {
             _hadNonNullBindingContext = true;
-            // A pool reset (below) clears the applied url and the image, but
-            // if the recycled card rebinds to an item whose PosterUrl equals
-            // the surviving property value, no change callback fires to
-            // restore it — the poster stays blank until the next resize.
-            // Reapply explicitly when the applied state was cleared.
-            if (_appliedPosterUrl == null && PosterImage.Source == null &&
-                !string.IsNullOrWhiteSpace(PosterUrl))
-            {
-                UpdatePosterImage(PosterUrl);
-            }
+            // If the recycled card rebinds to an item whose PosterUrl matches
+            // the surviving property value, OnPosterUrlChanged does not fire.
+            // Reapply explicitly because _appliedPosterUrl was cleared above.
+            if (_appliedPosterUrl == null && !string.IsNullOrWhiteSpace(PosterUrl))
+                UpdatePosterImage(PosterUrl, force: true);
             return;
         }
 
@@ -107,20 +144,14 @@ public partial class AnimePosterCard
         if (_hadNonNullBindingContext)
         {
             _hadNonNullBindingContext = false;
-            if (string.IsNullOrWhiteSpace(PosterUrl))
-            {
-                UpdatePosterImage(null);
-            }
-            else
-            {
-                // Keep the current pixels: container teardown can arrive
-                // deferred, after the card was already rebound to its next
-                // item (e.g. a zoom reset nulls and reassigns the source in
-                // one pass) — clearing here blanked the poster with no
-                // later callback to restore it. Forgetting the applied url
-                // forces a reapply on the next bind if the source was lost.
-                _appliedPosterUrl = null;
-            }
+            _posterLoadSeq++;
+            _appliedPosterUrl = null;
+            if (PosterImage.Source != null)
+                PosterImage.Source = null;
+#if ANDROID
+            if (PosterImage.Handler?.PlatformView is Android.Widget.ImageView iv)
+                iv.SetImageDrawable(null);
+#endif
         }
     }
 

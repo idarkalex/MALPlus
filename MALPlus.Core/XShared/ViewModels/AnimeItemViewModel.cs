@@ -1125,7 +1125,7 @@ private string _title;
 
         public async void NavigateDetails(PageIndex? sourceOverride = null, object argsOverride = null)
         {
-            if (!AllowDetailsNavigation || (Settings.SelectedApiType == ApiType.Hummingbird && !ParentAbstraction.RepresentsAnime) || ViewModelLocator.AnimeDetails.Id == Id)
+            if (!AllowDetailsNavigation || (Settings.SelectedApiType == ApiType.Hummingbird && !ParentAbstraction.RepresentsAnime) || (ViewModelLocator.GeneralMain.CurrentMainPage == PageIndex.PageAnimeDetails && ViewModelLocator.AnimeDetails.Id == Id))
                 return;
             var id = Id;
             if (_seasonalState && Settings.SelectedApiType == ApiType.Hummingbird) //id switch

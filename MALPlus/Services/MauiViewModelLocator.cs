@@ -12,6 +12,9 @@ public static class MauiViewModelLocator
 {
     public static void RegisterDependencies()
     {
+        if (AppServices.IsBuilt)
+            return;
+
         ViewModelLocator.Mobile = true;
 
         ViewModelLocator.RegisterBase();
@@ -39,6 +42,21 @@ public static class MauiViewModelLocator
         services.AddSingleton<IDispatcherAdapter, MauiDispatcherAdapter>();
         services.AddSingleton<IDialogsProvider, MauiDialogsProvider>();
         services.AddSingleton<IShareProvider, MauiShareProvider>();
+        services.AddSingleton<INotificationsTaskManager, MauiNotificationsTaskManager>();
+        services.AddSingleton<IPinTileService, MauiPinTileService>();
+        services.AddSingleton<ICalendarExportProvider, MauiCalendarExportProvider>();
+
+#if ANDROID
+        MALPlus.XShared.BL.NotificationCheckService.OnWidgetDataUpdated = () =>
+        {
+            var ctx = Android.App.Application.Context;
+            MALPlus.Platforms.Android.Widgets.CalendarWidgetProvider.NotifyDataChanged(ctx);
+            MALPlus.Platforms.Android.Widgets.WatchingWidgetProvider.NotifyDataChanged(ctx);
+        };
+#elif WINDOWS
+        MALPlus.XShared.BL.NotificationCheckService.OnWidgetDataUpdated = () =>
+            MALPlus.Platforms.Windows.WindowsTrayService.UpdateTooltipFromSnapshot();
+#endif
 
         // The manga list is the same view model type as the anime list, under a key. This is what
         // SimpleIoc's GetInstance<T>("manga") used to express. The constructor dependency is

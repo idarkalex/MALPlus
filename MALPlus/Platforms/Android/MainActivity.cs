@@ -260,6 +260,7 @@ public class MainActivity : MauiAppCompatActivity
             {
                 global::AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(content,
                     new GlobalNavigationInsetsListener());
+                HoldSplashUntilPrimaryTabReady(content);
             }
 
             SetWindowThemeColors(MALPlus.XShared.Utils.Settings.DarkThemeAmoled);
@@ -352,6 +353,7 @@ public class MainActivity : MauiAppCompatActivity
                 (int)(bg.Red * 255), (int)(bg.Green * 255), (int)(bg.Blue * 255), (int)(bg.Alpha * 255));
             Instance?.Window?.SetNavigationBarColor(navColor);
             Instance?.Window?.DecorView?.SetBackgroundColor(bgColor);
+            ApplySystemBarIconContrast();
         }
         catch (Exception ex)
         {
@@ -359,10 +361,85 @@ public class MainActivity : MauiAppCompatActivity
         }
     }
 
+    private static void ApplySystemBarIconContrast()
+    {
+        try
+        {
+            var window = Instance?.Window;
+            if (window?.DecorView == null)
+                return;
+            // All MAL+ palettes are dark; force light (white) status/nav bar icons even
+            // when the device OS is set to light mode.
+            var controller = global::AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView);
+            if (controller != null)
+            {
+                controller.AppearanceLightStatusBars = false;
+                controller.AppearanceLightNavigationBars = false;
+            }
+        }
+        catch { }
+    }
+
     protected override void OnResume()
     {
         base.OnResume();
+        ApplySystemBarIconContrast();
         MALPlus.Services.AppUpdateService.ResumePendingInstallIfAny();
+    }
+
+    private static volatile bool _keepSplashOnScreen = true;
+
+    private void HoldSplashUntilPrimaryTabReady(Android.Views.View content)
+    {
+        if (MALPlus.XShared.BL.InitializationRoutines.PrimaryTabReady.Task.IsCompleted)
+        {
+            _keepSplashOnScreen = false;
+            return;
+        }
+
+        _keepSplashOnScreen = true;
+        var observer = content.ViewTreeObserver;
+        if (observer != null && observer.IsAlive)
+            observer.AddOnPreDrawListener(new KeepSplashPreDrawListener(content));
+
+        _ = System.Threading.Tasks.Task.Run(async () =>
+        {
+            try
+            {
+                await MALPlus.XShared.BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(8000).ConfigureAwait(false);
+            }
+            catch { }
+            _keepSplashOnScreen = false;
+            Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try { FindViewById(global::Android.Resource.Id.Content)?.Invalidate(); } catch { }
+            });
+        });
+    }
+
+    private sealed class KeepSplashPreDrawListener : Java.Lang.Object, ViewTreeObserver.IOnPreDrawListener
+    {
+        private readonly Android.Views.View _content;
+
+        public KeepSplashPreDrawListener(Android.Views.View content)
+        {
+            _content = content;
+        }
+
+        public bool OnPreDraw()
+        {
+            if (_keepSplashOnScreen)
+                return false;
+
+            try
+            {
+                var obs = _content?.ViewTreeObserver;
+                if (obs != null && obs.IsAlive)
+                    obs.RemoveOnPreDrawListener(this);
+            }
+            catch { }
+            return true;
+        }
     }
 
     public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)

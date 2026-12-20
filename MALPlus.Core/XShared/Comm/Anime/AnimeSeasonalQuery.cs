@@ -192,7 +192,7 @@ var result = new List<SeasonalAnimeData>();
                     // Page 1 alone, because it is what says whether there is a page 2 at all. It also
                     // carries the page size, which is how the rest of the season is counted without
                     // walking it one round trip at a time: 187 rows at 25 a page is seven more.
-                    var (firstItems, hasNext) = await TenraiClient.GetPaginatedAsync(
+                    var (firstItems, hasNext, lastVisiblePage) = await TenraiClient.GetPaginatedWithLastPageAsync(
                                            SeasonEndpoint(1), timeout.Token);
 
                     // Painted before the rest is even requested. If the caller is slow to take it, or
@@ -215,12 +215,12 @@ var result = new List<SeasonalAnimeData>();
                     var entries = new List<JsonElement>(firstItems);
                     if (hasNext)
                     {
-                        // One request for what is left, rather than one per page. Sequential paging
-                        // was measured at 27s for Spring 2026 and was the whole of the wait; a season is
-                        // a list the user is looking at, not a document being streamed in order.
+                        var targetLastPage = lastVisiblePage > 1
+                            ? Math.Min(MaxSeasonPages, lastVisiblePage)
+                            : MaxSeasonPages;
                         var rest = await TenraiClient.GetAllPagesParallelAsync(
                             page => SeasonEndpoint(page),
-                            2, MaxSeasonPages, timeout.Token);
+                            2, targetLastPage, timeout.Token);
                         entries.AddRange(rest);
                     }
 

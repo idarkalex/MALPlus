@@ -19,6 +19,102 @@ namespace MALPlus.Views;
 
 public partial class AnimeDetailsPage
 {
+    /// <summary>
+    ///     Scales the whole details content (hero, tab strip and every tab panel) as if the
+    ///     device were always 393 dp wide. The layout inside runs in reference units and the
+    ///     host is scaled uniformly to the real width, so fonts, cards and chips keep the same
+    ///     proportions across resolutions instead of mixing fixed sp/dp sizes.
+    /// </summary>
+    private void ApplyPageScale()
+    {
+        if (PageRoot == null || ScaledPageHost == null)
+            return;
+        var width = PageRoot.Width;
+        var height = PageRoot.Height;
+        if (width <= 0 || height <= 0 || double.IsNaN(width) || double.IsNaN(height))
+            return;
+
+        // Wide windows (desktop/tablet) keep the normal dp layout; phones scale to the
+        // reference width so 360/393/407/411 dp all show the same design proportions.
+        var scale = width > 600
+            ? 1
+            : Math.Clamp(width / CompactHeroRefWidth, CompactHeroMinScale, CompactHeroMaxScale);
+        if (double.IsNaN(scale) || scale <= 0)
+            return;
+
+        _pageVisualScale = scale;
+        var virtualWidth = Math.Round(width / scale, 2);
+        var virtualHeight = Math.Round(height / scale, 2);
+
+        if (ScaledPageHost.HorizontalOptions != LayoutOptions.Start)
+            ScaledPageHost.HorizontalOptions = LayoutOptions.Start;
+        if (ScaledPageHost.VerticalOptions != LayoutOptions.Start)
+            ScaledPageHost.VerticalOptions = LayoutOptions.Start;
+        if (ScaledPageHost.AnchorX != 0)
+            ScaledPageHost.AnchorX = 0;
+        if (ScaledPageHost.AnchorY != 0)
+            ScaledPageHost.AnchorY = 0;
+        if (Math.Abs(ScaledPageHost.WidthRequest - virtualWidth) > 0.01)
+            ScaledPageHost.WidthRequest = virtualWidth;
+        if (Math.Abs(ScaledPageHost.HeightRequest - virtualHeight) > 0.01)
+            ScaledPageHost.HeightRequest = virtualHeight;
+        if (Math.Abs(ScaledPageHost.Scale - scale) > 0.0001)
+            ScaledPageHost.Scale = scale;
+
+        RefreshPageFontsOnDensityChange();
+    }
+
+    private double _lastRefreshedDensity = -1;
+
+    /// <summary>
+    ///     Android keeps the already-resolved pixel text size in each TextView when the display
+    ///     density changes at runtime (wm density / display size), so existing labels keep the
+    ///     old density while new ones use the new one: a mix of letter sizes. Re-running the Font
+    ///     mapping on every label/button rebuilds their text size with the current metrics.
+    /// </summary>
+    private void RefreshPageFontsOnDensityChange()
+    {
+#if ANDROID
+        var density = GetDisplayDensity();
+        if (Math.Abs(density - _lastRefreshedDensity) < 0.001)
+            return;
+        _lastRefreshedDensity = density;
+        RefreshFontsInTree(ScaledPageHost);
+#endif
+    }
+
+#if ANDROID
+    private static void RefreshFontsInTree(Element element)
+    {
+        if (element == null)
+            return;
+        if (element is Label or Button)
+        {
+            try
+            {
+                element.Handler?.UpdateValue("Font");
+            }
+            catch
+            {
+                // Best effort: a handler out of sync at this instant must not break resizing.
+            }
+        }
+        if (element is IVisualTreeElement tree)
+        {
+            foreach (var child in tree.GetVisualChildren())
+            {
+                if (child is Element childElement)
+                    RefreshFontsInTree(childElement);
+            }
+        }
+    }
+#endif
+
+    private void OnPageRootSizeChanged(object sender, EventArgs e)
+    {
+        ApplyPageScale();
+    }
+
     private void OnPageViewportSizeChanged(object sender, EventArgs e)
     {
         if (PageScroll == null)
@@ -31,6 +127,9 @@ public partial class AnimeDetailsPage
         _lastViewportHeight = height;
         UpdateRelatedCardDimensions(width);
         ApplyHeroPosterSize(HeroLayout.Current);
+        if (HeroLayout.Current == HeroLayoutVariant.Compact)
+            ApplyHeroInsets(HeroLayout.BleedsUnderStatusBar);
+        ApplyTabStripScale();
         ApplyHeroState(PageScroll.ScrollY);
         UpdateTabListHeight();
         Dispatcher.Dispatch(UpdateHeaderSpacer);

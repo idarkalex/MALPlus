@@ -18,6 +18,7 @@ public partial class AnimePosterCard
         InitializeComponent();
         OuterGrid.BindingContext = this;
         CardClipBorder.HandlerChanged += OnCardClipHandlerChanged;
+        PosterImage.HandlerChanged += OnPosterImageHandlerChanged;
         Loaded += OnCardLoaded;
         Unloaded += OnCardUnloaded;
         UpdateTitlePlacement();
@@ -42,6 +43,8 @@ public partial class AnimePosterCard
         ApplyCornerRadius();
     }
 
+    private bool _cardMetricsInitialized;
+
     private void OnCardLoaded(object sender, EventArgs e)
     {
         Settings.RoundedPostersChanged -= OnRoundedPostersChanged;
@@ -52,14 +55,24 @@ public partial class AnimePosterCard
         Settings.PosterQuickStepModeChanged += OnPosterQuickStepModeChanged;
         Settings.ShowPosterProgressBarChanged -= OnShowPosterProgressBarChanged;
         Settings.ShowPosterProgressBarChanged += OnShowPosterProgressBarChanged;
-        UpdateTitlePlacement();
-        UpdateTitleAlignment();
-        ApplyCornerRadius();
-        UpdateQuickStepButtons();
-        UpdateProgressBar();
-        UpdateLeftChipsPosition();
-        UpdateTopRightBadgesVisibility();
-        UpdateIndicatorsPosition();
+        if (!_cardMetricsInitialized ||
+            _appliedTitleBelow != (TitleOverlay && Settings.PosterTitleBelow))
+        {
+            _cardMetricsInitialized = true;
+            UpdateTitlePlacement();
+            UpdateTitleAlignment();
+            ApplyCornerRadius();
+            UpdateQuickStepButtons();
+            UpdateProgressBar();
+            UpdateLeftChipsPosition();
+            UpdateTopRightBadgesVisibility();
+            UpdateIndicatorsPosition();
+        }
+        else
+        {
+            ApplyCornerRadius();
+            UpdateProgressBar();
+        }
     }
 
     private void OnCardUnloaded(object sender, EventArgs e)
@@ -153,6 +166,16 @@ public partial class AnimePosterCard
             ShowOverlayTitle = showOverlay;
         if (ShowBelowTitle != showBelow)
             ShowBelowTitle = showBelow;
+        if (PosterScrimOverlay != null)
+        {
+            if (showOverlay && PosterScrimOverlay.Background is not LinearGradientBrush &&
+                Resources.TryGetValue("PosterScrimBrush", out var scrimRes) && scrimRes is Brush scrimBrush)
+            {
+                PosterScrimOverlay.Background = scrimBrush;
+            }
+            if (PosterScrimOverlay.IsVisible != showOverlay)
+                PosterScrimOverlay.IsVisible = showOverlay;
+        }
         if (_appliedScaleMode == _currentScaleMode &&
             Math.Abs(_appliedScale - _currentScale) < 0.001 &&
             _appliedTitleBelow == showBelow)
@@ -229,10 +252,36 @@ public partial class AnimePosterCard
     /// </summary>
     private double _currentScale = 1d;
 
+    private void ApplyTargetCardWidth(double width, bool invalidateChildren)
+    {
+        if (width <= 0)
+            return;
+
+        int mode = width >= 155 ? 2 : (width < 110 ? 0 : 1);
+        double scale = Math.Clamp(width / 135d, 0.7, 2.4);
+        var titleBelow = TitleOverlay && Settings.PosterTitleBelow;
+        if (_cardMetricsInitialized &&
+            mode == _appliedScaleMode &&
+            Math.Abs(scale - _appliedScale) < 0.01 &&
+            _appliedTitleBelow == titleBelow)
+            return;
+
+        _currentScaleMode = mode;
+        _currentScale = scale;
+        _appliedScaleMode = mode;
+        _appliedScale = scale;
+        _appliedTitleBelow = titleBelow;
+        _cardMetricsInitialized = true;
+        ApplyCardScale(scale, invalidateChildren);
+    }
+
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
         if (width <= 0)
+            return;
+
+        if (TargetCardWidth > 0 && Math.Abs(width - TargetCardWidth) < 2d && _appliedScale > 0)
             return;
 
         int mode = width >= 155 ? 2 : (width < 110 ? 0 : 1);
@@ -255,18 +304,20 @@ public partial class AnimePosterCard
                 _appliedScaleMode = mode;
                 _appliedScale = scale;
                 _appliedTitleBelow = TitleOverlay && Settings.PosterTitleBelow;
-                ApplyCardScale(scale);
+                _cardMetricsInitialized = true;
+                ApplyCardScale(scale, invalidateChildren: true);
             }
         });
 #else
         _appliedScaleMode = mode;
         _appliedScale = scale;
         _appliedTitleBelow = TitleOverlay && Settings.PosterTitleBelow;
-        ApplyCardScale(scale);
+        _cardMetricsInitialized = true;
+        ApplyCardScale(scale, invalidateChildren: IsLoaded);
 #endif
     }
 
-    private void ApplyCardScale(double scale)
+    private void ApplyCardScale(double scale, bool invalidateChildren = true)
     {
         // Continuous scale from the cell width (see _currentScale): every
         // chip/title metric derives from the classic 135dp tier, so zooming
@@ -275,97 +326,122 @@ public partial class AnimePosterCard
         var s = Math.Clamp(scale, 0.7, 2.4);
         var titleBelow = ShowBelowTitle;
 
-        TitleLabel.FontSize = 11 * s;
-        TitleLabel.HeightRequest = 32 * s;
-        TitleLabel.Margin = new Thickness(6 * s, 0, 6 * s, 4 * s);
-        BelowTitleLabel.FontSize = 11.5 * s;
+        SetIfChanged(TitleLabel, Label.FontSizeProperty, 11 * s);
+        SetIfChanged(TitleLabel, HeightRequestProperty, 32 * s);
+        var titleMargin = new Thickness(6 * s, 0, 6 * s, 4 * s);
+        if (TitleLabel.Margin != titleMargin)
+            TitleLabel.Margin = titleMargin;
+        SetIfChanged(BelowTitleLabel, Label.FontSizeProperty, 11.5 * s);
         // MAUI's Windows label handler converts LineHeight (1.15 in XAML) to
         // an absolute pixel value using the font size at the moment the
         // property changes — changing FontSize alone leaves the old absolute
         // line height behind, so scaled-up titles overlap their lines and
         // scaled-down ones clip the second line. Toggle it (after FontSize)
         // to force the handler to recompute it at the new size.
+#if WINDOWS
         BelowTitleLabel.LineHeight = 1.151;
         BelowTitleLabel.LineHeight = 1.15;
-        BelowTitleLabel.HeightRequest = 34 * s;
-        BelowTitleLabel.Margin = new Thickness(3, 5 * s, 3, 1 * s);
+#endif
+        SetIfChanged(BelowTitleLabel, HeightRequestProperty, 34 * s);
+        var belowMargin = new Thickness(3, 5 * s, 3, 1 * s);
+        if (BelowTitleLabel.Margin != belowMargin)
+            BelowTitleLabel.Margin = belowMargin;
 
-        var pad = new Thickness(6 * s, 2 * s);
-        LeftChipsLayout.Margin = new Thickness(6 * s, 6 * s, 0, 0);
-        TypeTagBorder.Padding = pad;
-        TypeTagBorder.ChipFontSize = 9 * s;
-        ScoreTagBorder.Padding = pad;
-        ScoreGlobalLabel.FontSize = 9 * s;
-        ScorePersonalIcon.FontSize = 8 * s;
-        ScorePersonalLabel.FontSize = 9 * s;
-        SeasonTagBorder.Padding = pad;
-        SeasonTagBorder.ChipFontSize = 9 * s;
+        var pad = new Thickness(6.5 * s, 2.5 * s);
+        var leftMargin = new Thickness(6 * s, 6 * s, 0, 0);
+        if (LeftChipsLayout.Margin != leftMargin)
+            LeftChipsLayout.Margin = leftMargin;
+        if (TypeTagBorder.Padding != pad) TypeTagBorder.Padding = pad;
+        if (Math.Abs(TypeTagBorder.ChipFontSize - 9 * s) > 0.05) TypeTagBorder.ChipFontSize = 9 * s;
+        if (ScoreTagBorder.Padding != pad) ScoreTagBorder.Padding = pad;
+        SetIfChanged(ScoreGlobalLabel, Label.FontSizeProperty, 9 * s);
+        SetIfChanged(ScorePersonalIcon, Label.FontSizeProperty, 8 * s);
+        SetIfChanged(ScorePersonalLabel, Label.FontSizeProperty, 9 * s);
+        if (SeasonTagBorder.Padding != pad) SeasonTagBorder.Padding = pad;
+        if (Math.Abs(SeasonTagBorder.ChipFontSize - 9 * s) > 0.05) SeasonTagBorder.ChipFontSize = 9 * s;
 
-        BadgeBorder.Padding = pad;
-        BadgeAccentLabel.FontSize = 9 * s;
-        BadgeMainLabel.FontSize = 9 * s;
-        BadgeExtraLabel.FontSize = 9 * s;
+        if (BadgeBorder.Padding != pad) BadgeBorder.Padding = pad;
+        SetIfChanged(BadgeAccentLabel, Label.FontSizeProperty, 9 * s);
+        SetIfChanged(BadgeMainLabel, Label.FontSizeProperty, 9 * s);
+        SetIfChanged(BadgeExtraLabel, Label.FontSizeProperty, 9 * s);
 
-        TopRightStack.Margin = new Thickness(0, 6 * s, 6 * s, 0);
-        TagIndicatorIcon.FontSize = 12 * s;
-        NoteIndicatorIcon.FontSize = 12 * s;
+        var topRightMargin = new Thickness(0, 6 * s, 6 * s, 0);
+        if (TopRightStack.Margin != topRightMargin) TopRightStack.Margin = topRightMargin;
+        SetIfChanged(TagIndicatorIcon, Label.FontSizeProperty, 12 * s);
+        SetIfChanged(NoteIndicatorIcon, Label.FontSizeProperty, 12 * s);
 
-        BottomAirBorder.Padding = pad;
-        BottomAirLabel.FontSize = 9 * s;
-        RankBorder.Padding = pad;
-        RankLabel.FontSize = 9 * s;
-        DiscoverBottomBadgesLayout.Margin = new Thickness(0, 0, 6 * s, titleBelow ? 6 * s : 32 * s);
-        DiscoverAirBorder.Padding = pad;
-        DiscoverAirLabel.FontSize = 9 * s;
-        DiscoverRankBorder.Padding = pad;
-        DiscoverRankLabel.FontSize = 9 * s;
+        if (BottomAirBorder.Padding != pad) BottomAirBorder.Padding = pad;
+        SetIfChanged(BottomAirLabel, Label.FontSizeProperty, 9 * s);
+        if (RankBorder.Padding != pad) RankBorder.Padding = pad;
+        SetIfChanged(RankLabel, Label.FontSizeProperty, 9 * s);
+        var discoverMargin = new Thickness(0, 0, 6 * s, titleBelow ? 6 * s : 32 * s);
+        if (DiscoverBottomBadgesLayout.Margin != discoverMargin) DiscoverBottomBadgesLayout.Margin = discoverMargin;
+        if (DiscoverAirBorder.Padding != pad) DiscoverAirBorder.Padding = pad;
+        SetIfChanged(DiscoverAirLabel, Label.FontSizeProperty, 9 * s);
+        if (DiscoverRankBorder.Padding != pad) DiscoverRankBorder.Padding = pad;
+        SetIfChanged(DiscoverRankLabel, Label.FontSizeProperty, 9 * s);
 
-        // Badge corner radius scales linearly with the chip (the Android
-        // look is a lightly rounded rectangle at any size). Quadratic
-        // growth overtook half the chip height once zoomed past ~120% and
-        // turned every chip into a pill.
-        ApplyBadgeCornerRadius(Math.Clamp(6 * s, 3, 9));
+        // Badge corner radius matches Android's crisp rounded-rectangle silhouette at any
+        // zoom level (avoiding overly rounded pills on Windows where font height is tighter).
+        ApplyBadgeCornerRadius(Math.Clamp(4.5 * s, 2.5, 6.5));
         UpdateQuickStepButtons();
         UpdateLeftChipsPosition();
         UpdateTopRightBadgesVisibility();
         UpdateIndicatorsPosition();
 #if !WINDOWS
-        try
+        if (invalidateChildren && IsLoaded)
         {
-            TypeTagBorder.InvalidateMeasure();
-            ScoreTagBorder.InvalidateMeasure();
-            SeasonTagBorder.InvalidateMeasure();
-            BadgeBorder.InvalidateMeasure();
-            BottomAirBorder.InvalidateMeasure();
-            RankBorder.InvalidateMeasure();
-            DiscoverAirBorder.InvalidateMeasure();
-            DiscoverRankBorder.InvalidateMeasure();
-            LeftChipsLayout.InvalidateMeasure();
-            TopRightStack.InvalidateMeasure();
+            try
+            {
+                TypeTagBorder.InvalidateMeasure();
+                ScoreTagBorder.InvalidateMeasure();
+                SeasonTagBorder.InvalidateMeasure();
+                BadgeBorder.InvalidateMeasure();
+                BottomAirBorder.InvalidateMeasure();
+                RankBorder.InvalidateMeasure();
+                DiscoverAirBorder.InvalidateMeasure();
+                DiscoverRankBorder.InvalidateMeasure();
+                LeftChipsLayout.InvalidateMeasure();
+                TopRightStack.InvalidateMeasure();
+            }
+            catch { }
         }
-        catch { }
 #endif
+    }
+
+    private static void SetIfChanged(BindableObject target, BindableProperty property, double value)
+    {
+        if (target == null)
+            return;
+        if (target.GetValue(property) is double current && Math.Abs(current - value) <= 0.05)
+            return;
+        target.SetValue(property, value);
     }
 
     private void ApplyBadgeCornerRadius(double radius)
     {
-        foreach (var border in new Border[]
-                 {
-                     TypeTagBorder, SeasonTagBorder, ScoreTagBorder, BadgeBorder,
-                     BottomAirBorder, RankBorder, DiscoverAirBorder, DiscoverRankBorder
-                 })
+        ApplySingleBadgeRadius(TypeTagBorder, radius);
+        ApplySingleBadgeRadius(SeasonTagBorder, radius);
+        ApplySingleBadgeRadius(ScoreTagBorder, radius);
+        ApplySingleBadgeRadius(BadgeBorder, radius);
+        ApplySingleBadgeRadius(BottomAirBorder, radius);
+        ApplySingleBadgeRadius(RankBorder, radius);
+        ApplySingleBadgeRadius(DiscoverAirBorder, radius);
+        ApplySingleBadgeRadius(DiscoverRankBorder, radius);
+    }
+
+    private static void ApplySingleBadgeRadius(Border border, double radius)
+    {
+        if (border == null)
+            return;
+        if (border.StrokeShape is RoundRectangle rr)
         {
-            if (border == null)
-                continue;
-            if (border.StrokeShape is RoundRectangle rr)
-            {
-                if (rr.CornerRadius.TopLeft != radius)
-                    rr.CornerRadius = radius;
-            }
-            else
-            {
-                border.StrokeShape = new RoundRectangle { CornerRadius = radius };
-            }
+            if (Math.Abs(rr.CornerRadius.TopLeft - radius) > 0.05)
+                rr.CornerRadius = radius;
+        }
+        else
+        {
+            border.StrokeShape = new RoundRectangle { CornerRadius = radius };
         }
     }
 }

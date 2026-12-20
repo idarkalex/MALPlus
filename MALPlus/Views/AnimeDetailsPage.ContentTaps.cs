@@ -23,6 +23,11 @@ public partial class AnimeDetailsPage
     {
         if (e.Parameter is not AnimeEpisode episode)
             return;
+        if (episode.IsSpoilerHidden)
+        {
+            episode.SpoilerRevealed = true;
+            return;
+        }
         await EpisodeAnalyticsController.OpenForumAsync(episode);
     }
 
@@ -31,6 +36,11 @@ public partial class AnimeDetailsPage
     {
         if (e.Parameter is not AnimeEpisode episode || Vm == null)
             return;
+        if (episode.IsSpoilerHidden)
+        {
+            episode.SpoilerRevealed = true;
+            return;
+        }
         await Analytics.OpenAsync(episode, Vm.Id);
     }
 
@@ -277,7 +287,7 @@ public partial class AnimeDetailsPage
                 // sending its own update with Settings.DefaultStatusAfterAdding, which is Plan to
                 // watch. Choosing "On hold" from an entry that was not on the list landed on Plan to
                 // watch every time for that reason and nothing else.
-                if (!await Vm.AddToListAsync())
+                if (!await Vm.AddToListAsync(options[index]))
                 {
                     RestoreHeroScroll(heroScrollY);
                     return;

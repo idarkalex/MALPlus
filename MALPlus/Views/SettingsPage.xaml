@@ -304,6 +304,28 @@
                             <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
                                    Opacity="0.4" VerticalOptions="Center" />
                         </Grid>
+                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
+
+                        <!-- Categoria 7: Notificaciones -->
+                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCategoryNotificationsTapped" />
+                            </Grid.GestureRecognizers>
+                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
+                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                                <Label Text="&#xf0f3;" FontFamily="FontAwesome" FontSize="16"
+                                       TextColor="{DynamicResource EmAccent}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Notifications &amp; Alerts" Style="{StaticResource RowLabel}" />
+                                <Label Text="Background checks, airing alerts, refresh interval" Style="{StaticResource SettingDesc}" />
+                            </VerticalStackLayout>
+                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
+                                   Opacity="0.4" VerticalOptions="Center" />
+                        </Grid>
 
                     </VerticalStackLayout>
                 </Border>
@@ -990,6 +1012,17 @@
                                 <Switch Grid.Column="1" IsToggled="{Binding SetEndDateOnCompleted}"
                                         SemanticProperties.Description="Auto set finish date" />
                             </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Hide unwatched episode spoilers -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Hide unwatched episode spoilers" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Mask titles of future episodes past your watched progress until tapped" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding HideUnwatchedSpoilers}"
+                                        SemanticProperties.Description="Hide unwatched episode spoilers" />
+                            </Grid>
                         </VerticalStackLayout>
                     </Border>
                 </VerticalStackLayout>
@@ -1301,6 +1334,148 @@
                                 <Button Text="Check for updates" Clicked="OnCheckUpdatesClicked"
                                         Style="{StaticResource PrimaryButton}" />
                                 <Button Text="View release notes" Clicked="OnViewChangelogClicked"
+                                        Style="{StaticResource SecondaryButton}" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- ==================== SUBCATEGORIA 7: NOTIFICACIONES ==================== -->
+                <VerticalStackLayout x:Name="CategoryNotificationsContent" IsVisible="False" Spacing="0">
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="NOTIFICATIONS" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <VerticalStackLayout Spacing="0">
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Enable notifications" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Run periodic checks for new episodes and MAL alerts" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding EnableNotifications}"
+                                        Toggled="OnEnableNotificationsToggled"
+                                        SemanticProperties.Description="Enable notifications" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Check on startup" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Check for new notifications when opening MAL+" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding NotificationCheckInRuntime}"
+                                        SemanticProperties.Description="Check on startup" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickNotificationsRefreshTimeClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Refresh interval" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="How often background checks run" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="NotificationsRefreshValueLabel" Text="60 min" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickAiringOffsetClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Airing alert lead time" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Notify ahead of scheduled broadcast time" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="AiringOffsetValueLabel" Text="At air time" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="ALERT TYPES" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <VerticalStackLayout Spacing="0">
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Airing episodes" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="New episodes for anime in your Watching list" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" x:Name="NotifAiringSwitch"
+                                        Toggled="OnNotificationTypeSwitchToggled"
+                                        SemanticProperties.Description="Airing episodes" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Direct messages" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="New private messages on MAL" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" x:Name="NotifMessagesSwitch"
+                                        Toggled="OnNotificationTypeSwitchToggled"
+                                        SemanticProperties.Description="Direct messages" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Forum replies &amp; mentions" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Quotes, mentions and watched topics" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" x:Name="NotifForumSwitch"
+                                        Toggled="OnNotificationTypeSwitchToggled"
+                                        SemanticProperties.Description="Forum replies and mentions" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <Grid ColumnDefinitions="*,Auto" Padding="16,12" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Friends &amp; profile comments" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Friend requests and profile activity" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" x:Name="NotifSocialSwitch"
+                                        Toggled="OnNotificationTypeSwitchToggled"
+                                        SemanticProperties.Description="Friends and profile comments" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                        <BoxView Style="{StaticResource SectionAccent}" />
+                        <Label Text="ACTIONS" Style="{StaticResource SectionLabel}" />
+                    </HorizontalStackLayout>
+
+                    <Border Style="{StaticResource SettingsCard}">
+                        <VerticalStackLayout Spacing="8" Padding="16,14">
+                            <Label Text="Run a notification check right now or clear the seen-notifications history."
+                                   Style="{StaticResource SettingDesc}" />
+                            <HorizontalStackLayout Spacing="10" Margin="0,4,0,0">
+                                <Button Text="Check now"
+                                        Clicked="OnCheckNotificationsNowClicked"
+                                        IsEnabled="{Binding IsCallNotificationsButtonEnabled}"
+                                        Style="{StaticResource PrimaryButton}" />
+                                <Button Text="Send test"
+                                        Clicked="OnSendTestNotificationClicked"
+                                        Style="{StaticResource SecondaryButton}" />
+                                <Button Text="Reset seen"
+                                        Command="{Binding ResetSeenNotificationsCommand}"
                                         Style="{StaticResource SecondaryButton}" />
                             </HorizontalStackLayout>
                         </VerticalStackLayout>

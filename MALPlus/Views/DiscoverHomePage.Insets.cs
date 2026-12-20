@@ -128,7 +128,23 @@ public partial class DiscoverHomePage
             {
                 if (Math.Abs(entry.RailCollection.HeightRequest - (targetHeight + 6d)) > 0.5)
                     entry.RailCollection.HeightRequest = targetHeight + 6d;
-#if !WINDOWS
+#if ANDROID
+                if (entry.NativeRailAdapter != null && entry.NativeItems != null)
+                {
+                    var d = (float)GetDisplayDensity();
+                    if (entry.NativeRailSpacing != null)
+                        entry.NativeRailSpacing.SpacingPx = (int)Math.Round(10d * Settings.PosterGridZoom * d);
+                    foreach (var it in entry.NativeItems)
+                    {
+                        it.CardWidth = cellWidth;
+                        it.CardHeight = targetHeight;
+                    }
+                    entry.NativeRailAdapter.Update(entry.NativeItems, (int)Math.Round(cellWidth * d), (int)Math.Round(targetHeight * d));
+                    if (entry.RailCollection.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
+                        rv.InvalidateItemDecorations();
+                    continue;
+                }
+#elif !WINDOWS
                 if (entry.RailCollection.ItemsLayout is LinearItemsLayout railLayout)
                 {
                     var targetSpacing = 10d * Settings.PosterGridZoom;
@@ -143,7 +159,7 @@ public partial class DiscoverHomePage
                         {
                             it.CardWidth = cellWidth;
                             it.CardHeight = targetHeight;
-                            it.NotifyAllChanged();
+                            it.NotifySizeChanged();
                         }
                     }
                 }
@@ -185,8 +201,10 @@ public partial class DiscoverHomePage
 
         if (ExploreBentoGrid != null)
             ScaleBentoSubtree(ExploreBentoGrid, ratio);
-        if (ExploreScroll != null)
-            ScaleBentoSubtree(ExploreScroll, ratio);
+#if WINDOWS
+        if (_exploreScroll != null)
+            ScaleBentoSubtree(_exploreScroll, ratio);
+#endif
     }
 
     private static void ScaleBentoSubtree(Element element, double ratio)

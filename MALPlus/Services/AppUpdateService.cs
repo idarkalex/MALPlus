@@ -74,7 +74,7 @@ public static class AppUpdateService
         }
     }
 
-    private const string WhatsNewPromptedVersionKey = "WhatsNewPromptedVersion_v090";
+    private const string WhatsNewPromptedVersionKey = "WhatsNewPromptedVersion_v091_v4";
 
     public static async Task<bool> MaybeShowWhatsNewAsync()
     {
@@ -87,7 +87,7 @@ public static class AppUpdateService
             if (!Credentials.Authenticated)
                 return false;
 
-            if (!TryParseVersion(currentVersion, out var parsed) || parsed < new Version(0, 9, 0))
+            if (!TryParseVersion(currentVersion, out var parsed) || parsed < new Version(0, 9, 1))
                 return false;
 
             if (string.Equals(prompted, currentVersion, StringComparison.OrdinalIgnoreCase))
@@ -95,36 +95,51 @@ public static class AppUpdateService
 
             Preferences.Default.Set(WhatsNewPromptedVersionKey, currentVersion);
 
-            const string tryThemesLabel = "Try the new themes";
-            const string kofiLabel = "Support on Ko-fi";
+            // Warm the Wrapped report & top anime theme audio while the user reads the popup.
+            var preloadReportTask = Task.Run(async () =>
+            {
+                var r = await MALPlus.XShared.BL.LocalStatsCalculator.ComputeAsync(DateTime.Now.Year).ConfigureAwait(false);
+                if (r != null && !r.IsEmpty)
+                    _ = Views.WrappedPage.PreloadThemeAudioAsync(r);
+                return r;
+            });
 
             var choice = await MainThread.InvokeOnMainThreadAsync(() =>
-                OptionsSheetHost.PickAsync(
-                    $"New in MAL+ v{currentVersion}",
-                    "16 new Dark & AMOLED themes are ready to try! We also added an optional Ko-fi link in More if you'd like to support the project.",
-                    new[]
-                    {
-                        new OptionsSheetItem(tryThemesLabel, null,
-                            description: "8 color palettes × Dark & AMOLED", showChevron: true,
-                            swatchPrimary: Microsoft.Maui.Graphics.Color.FromArgb("#8B5CF6"),
-                            swatchSecondary: Microsoft.Maui.Graphics.Color.FromArgb("#EC4899")),
-                        new OptionsSheetItem(kofiLabel, null,
-                            description: "Optional tip · ko-fi.com/idarkalex", showChevron: true,
-                            swatchPrimary: Microsoft.Maui.Graphics.Color.FromArgb("#FF5E5B"),
-                            swatchSecondary: Microsoft.Maui.Graphics.Color.FromArgb("#0F172A"))
-                    },
-                    cancelLabel: "Got it"));
+                OptionsSheetHost.ShowWhatsNewAsync(currentVersion));
 
-            if (string.Equals(choice, tryThemesLabel, StringComparison.Ordinal))
+            if (choice == WhatsNewChoice.TryWrapped)
+            {
+                var report = await preloadReportTask;
+                await MainThread.InvokeOnMainThreadAsync(async () =>
+                {
+                    if (Shell.Current != null)
+                    {
+                        if (report != null && !report.IsEmpty)
+                            await Shell.Current.Navigation.PushAsync(new Views.WrappedPage(report));
+                        else
+                            await Shell.Current.Navigation.PushAsync(new Views.StatsPage());
+                    }
+                });
+            }
+            else if (choice == WhatsNewChoice.TryStats)
             {
                 await MainThread.InvokeOnMainThreadAsync(async () =>
                 {
-                    await Views.WelcomeSetupPage.PresentAsync(fromSettings: true);
+                    if (Shell.Current != null)
+                        await Shell.Current.Navigation.PushAsync(new Views.StatsPage());
                 });
             }
-            else if (string.Equals(choice, kofiLabel, StringComparison.Ordinal))
+            else if (choice == WhatsNewChoice.Notifications)
             {
-                await Launcher.Default.OpenAsync(new Uri("https://ko-fi.com/idarkalex"));
+                await MainThread.InvokeOnMainThreadAsync(async () =>
+                {
+                    if (Shell.Current != null)
+                        await Shell.Current.Navigation.PushAsync(new Views.SettingsPage());
+                });
+            }
+            else if (choice == WhatsNewChoice.ReportIssue)
+            {
+                await Launcher.Default.OpenAsync(new Uri("https://github.com/idarkalex/MALPlus/issues/new"));
             }
 
             return true;
@@ -585,6 +600,14 @@ public static class AppUpdateService
                 AppLog.Warn("Update", $"Could not fetch remote release notes: {ex.Message}");
             }
 
+            const string v091Highlights = @"v0.9.1 (Experimental Features & Performance)
+• New (Experimental) — Stats & Wrapped: local library analytics with All-Time & yearly views, redesigned Formats & Sources bars, heatmap legend, and an animated Wrapped recap with ambient glow, Ken Burns backdrop, count-up metrics, pause/play controls, and poster/video/slide sharing.
+• New (Experimental) — Notifications: airing & update checks are available (disabled by default — enable or review them in Settings).
+• Please report any bugs or quirks you find in these experimental features via GitHub Issues.
+• Smooth 120Hz Android Scrolling: native single-view Canvas poster & detailed list cards cut View counts and memory usage dramatically during fast scrolling.
+• Seasonal & Adapted Lists: faster fresh Seasonal anime loads and real pagination for Adapted to Anime (no longer capped at 48–50 entries).
+• Compact Hero Polish: flush-aligned poster, compact score chip, right-aligned action row (favorite, trailer, more, compact stepper) verified on 360dp+ screens.";
+
             const string v081Highlights = @"v0.8.1
 • Redesigned Discover hub with Today's Pick, personalized bento rails, and AnimeThemes / ANN integrations.
 • Complete Windows Desktop Edition redesign with navigation sidebar, Quick Inspector drawer, and 2-column details view.
@@ -594,14 +617,12 @@ public static class AppUpdateService
 
             if (string.IsNullOrWhiteSpace(changelogText))
             {
-                changelogText = @"v0.8.2 (Fixes & Polish)
-• Navigation & Tab Preloading: staggered background preloading for Anime, Manga, More, and Discover tabs so startup and tab switching stay smooth.
-• Discover & Windows Performance: virtualized mobile Discover rails, cached local hero blur backgrounds, and bounded in-memory poster caching on Windows.
-• Share Cards Coherence: hidden EP bars on Movies/One-shots and Plan to Watch/Read, proper Plan to Read & Volume labels, preserved Rewatch/Reread counts, and real status on score-only edits.
-• Rounded Share Card PNGs & Share Preview: exported directly with rounded transparent corners, larger borderless preview, cleaner message box, and full-fit popup without scrolling.
-• Visual Studio Onboarding: shown once on startup for v0.8.2 while keeping existing user settings untouched.
-
-" + v081Highlights;
+                changelogText = v091Highlights + "\n\n" + v081Highlights;
+            }
+            else if (AppInfo.VersionString == "0.9.1" &&
+                     !changelogText.Contains("0.9.1", StringComparison.OrdinalIgnoreCase))
+            {
+                changelogText = $"{v091Highlights}\n\n{changelogText.TrimEnd()}";
             }
             else if (AppInfo.VersionString == "0.8.2" &&
                      !changelogText.Contains("0.8.1", StringComparison.OrdinalIgnoreCase))

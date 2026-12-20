@@ -282,53 +282,32 @@ namespace MALPlus.XShared.ViewModels.Main
                                .ThenBy(item => item.Title ?? string.Empty);
                     break;
                 case SortOptions.SortSeason:
-                    var itemsWithStartDate = new List<AnimeItemAbstraction>();
+                    var itemsWithStartDate = new List<(AnimeItemAbstraction Item, string Key)>();
                     var itemsWithoutStartDate = new List<AnimeItemAbstraction>();
                     foreach (var item in items)
                     {
-                        if (string.IsNullOrEmpty(item.AirStartDate))
+                        var rawDate = item.AirStartDate?.Trim();
+                        if (string.IsNullOrEmpty(rawDate) || rawDate.Length < 4 || rawDate.StartsWith("0000", StringComparison.Ordinal))
                         {
                             itemsWithoutStartDate.Add(item);
+                            continue;
                         }
-                        else
-                        {
-                            itemsWithStartDate.Add(item);
-                        }
+
+                        // Normalize YYYY, YYYY-MM, and YYYY-MM-DD so airing dates sort lexicographically to the day.
+                        var key = rawDate.Length >= 10
+                            ? rawDate.Substring(0, 10)
+                            : rawDate.Length >= 7
+                                ? rawDate.Substring(0, 7) + "-00"
+                                : rawDate.Substring(0, 4) + "-00-00";
+                        itemsWithStartDate.Add((item, key));
                     }
-                    if (sortDescending)
-                    {
-                        try
-                        {
-                            itemsWithStartDate =
-                                itemsWithStartDate.OrderByDescending(
-                                        item => int.Parse(item.AirStartDate.Substring(0, 4)))
-                                    .ThenByDescending(item => Utils.Utilities.DateToSeason(item.AirStartDate))
-                                    .ThenBy(item => item.Title ?? string.Empty)
-                                    .ToList();
-                            items = itemsWithStartDate.Concat(itemsWithoutStartDate.OrderBy(item => item.Title ?? string.Empty));
-                        }
-                        catch
-                        {
-                            items = itemsWithStartDate.Concat(itemsWithoutStartDate.OrderBy(item => item.Title ?? string.Empty));
-                        }
-                    }
-                    else
-                    {
-                        try
-                        {
-                            itemsWithStartDate =
-                                itemsWithStartDate.OrderBy(
-                                        item => int.Parse(item.AirStartDate.Substring(0, 4)))
-                                    .ThenBy(item => Utils.Utilities.DateToSeason(item.AirStartDate))
-                                    .ThenBy(item => item.Title ?? string.Empty)
-                                    .ToList();
-                            items = itemsWithStartDate.Concat(itemsWithoutStartDate.OrderBy(item => item.Title ?? string.Empty));
-                        }
-                        catch
-                        {
-                            items = itemsWithStartDate.Concat(itemsWithoutStartDate.OrderBy(item => item.Title ?? string.Empty));
-                        }
-                    }
+                    var sortedWithDates = sortDescending
+                        ? itemsWithStartDate.OrderByDescending(x => x.Key, StringComparer.Ordinal)
+                            .ThenBy(x => x.Item.Title ?? string.Empty)
+                        : itemsWithStartDate.OrderBy(x => x.Key, StringComparer.Ordinal)
+                            .ThenBy(x => x.Item.Title ?? string.Empty);
+                    items = sortedWithDates.Select(x => x.Item)
+                        .Concat(itemsWithoutStartDate.OrderBy(item => item.Title ?? string.Empty));
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(sortOption), sortOption, null);

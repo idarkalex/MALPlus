@@ -45,7 +45,9 @@ namespace MALPlus.XShared.Comm.Anime
             }
         }
 
-        private static string GetEndpoint(MangaAdaptedType type)
+        private const int MaxAdaptedPages = 10;
+
+        private static string GetEndpoint(MangaAdaptedType type, int page = 1)
         {
             var filter = type switch
             {
@@ -53,7 +55,7 @@ namespace MALPlus.XShared.Comm.Anime
                 MangaAdaptedType.UpcomingAnime => "filter=upcoming&",
                 _ => ""
             };
-            return ContentFilter.Query($"manga/adapted?{filter}limit=50");
+            return ContentFilter.Query($"manga/adapted?{filter}limit=50&page={page}");
         }
 
         public async Task<List<TopAnimeData>> GetAdaptedToAnimeData(bool force = false)
@@ -71,15 +73,28 @@ namespace MALPlus.XShared.Comm.Anime
 
             try
             {
-                var endpoint = GetEndpoint(_type);
-                var (items, _) = await TenraiClient.GetPaginatedAsync(endpoint);
-                if (items != null && items.Count > 0)
+                var (firstItems, hasNext, lastVisiblePage) = await TenraiClient.GetPaginatedWithLastPageAsync(GetEndpoint(_type, 1));
+                var allItems = new List<JsonElement>(firstItems ?? new List<JsonElement>());
+                if (hasNext)
                 {
+                    var targetLastPage = lastVisiblePage > 1
+                        ? Math.Min(MaxAdaptedPages, lastVisiblePage)
+                        : MaxAdaptedPages;
+                    var rest = await TenraiClient.GetAllPagesParallelAsync(
+                        page => GetEndpoint(_type, page),
+                        2,
+                        targetLastPage);
+                    allItems.AddRange(rest);
+                }
+
+                if (allItems.Count > 0)
+                {
+                    var seen = new HashSet<int>();
                     var index = 0;
-                    foreach (var item in items)
+                    foreach (var item in allItems)
                     {
                         var malId = GetInt(item, "mal_id");
-                        if (malId <= 0) continue;
+                        if (malId <= 0 || !seen.Add(malId)) continue;
 
                         output.Add(new TopAnimeData
                         {

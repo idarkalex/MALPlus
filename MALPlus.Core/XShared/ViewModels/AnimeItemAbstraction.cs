@@ -140,7 +140,16 @@ namespace MALPlus.XShared.ViewModels
         public string Title => !string.IsNullOrEmpty(_seasonalData?.Title) ? _seasonalData.Title : EntryData?.Title;
         public int Id => EntryData?.Id ?? _seasonalData?.Id ?? 0;
         public int MalId => EntryData?.MalId ?? _seasonalData?.Id ?? 0;
-        public string ImgUrl => !string.IsNullOrEmpty(_seasonalData?.ImgUrl) ? _seasonalData.ImgUrl : EntryData?.ImgUrl;
+        public string ImgUrl
+        {
+            get
+            {
+                var raw = !string.IsNullOrEmpty(_seasonalData?.ImgUrl) ? _seasonalData.ImgUrl : EntryData?.ImgUrl;
+                return !string.IsNullOrEmpty(raw) && raw.Contains("myanimelist.net", StringComparison.OrdinalIgnoreCase)
+                    ? MalImageUrl.Normalize(raw)
+                    : raw;
+            }
+        }
 
         public bool IsRewatching
         {

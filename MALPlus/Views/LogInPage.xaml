@@ -9,7 +9,7 @@
         <ScrollView x:Name="LoginForm">
             <VerticalStackLayout Padding="28,32" Spacing="14" VerticalOptions="Center"
                                  MaximumWidthRequest="420" HorizontalOptions="Fill">
-                <Image Source="splash_darkmode.png" WidthRequest="220" HeightRequest="110"
+                <Image Source="brand_wordmark_primary.png" WidthRequest="220" HeightRequest="110"
                        Aspect="AspectFit" HorizontalOptions="Center" />
                 <Label Text="Your anime and manga list, with you"
                        FontFamily="Inter" FontSize="14"

@@ -37,8 +37,20 @@ namespace MALPlus.XShared.ViewModels
             (_callBackgroundTaskCommand = new RelayCommand(async () =>
             {
                 IsCallNotificationsButtonEnabled = false;
-                await Task.Delay(60000);
-                IsCallNotificationsButtonEnabled = true;
+                try
+                {
+                    var mgr = ResourceLocator.NotificationsTaskManager;
+                    if (mgr != null)
+                    {
+                        await mgr.EnsureNotificationPermissionAsync();
+                        await mgr.RunNotificationsCheckNowAsync(true);
+                    }
+                }
+                finally
+                {
+                    await Task.Delay(5000);
+                    IsCallNotificationsButtonEnabled = true;
+                }
             }));
 
         private ICommand _resetSeenNotificationsCommand;
@@ -48,7 +60,12 @@ namespace MALPlus.XShared.ViewModels
             _resetSeenNotificationsCommand ??
             (_resetSeenNotificationsCommand = new RelayCommand(() =>
             {
+                var userKey = (Credentials.UserName ?? "guest").ToLowerInvariant();
                 ResourceLocator.ApplicationDataService[nameof(RoamingDataTypes.ReadNotifications)] = string.Empty;
+                ResourceLocator.ApplicationDataService[$"ReadNotifications_{userKey}"] = string.Empty;
+                ResourceLocator.ApplicationDataService[$"ReadNotificationsSeeded_{userKey}"] = "0";
+                ResourceLocator.ApplicationDataService[$"NotifiedAiringEpisodes_{userKey}"] = string.Empty;
+                ResourceLocator.ApplicationDataService[$"NotifiedAiringEpisodesSeeded_{userKey}"] = "0";
             }));
 
         private bool _isCallNotificationsButtonEnabled = true;
@@ -66,25 +83,54 @@ namespace MALPlus.XShared.ViewModels
         public bool EnableNotifications
         {
             get => Settings.EnableNotifications;
-            set => Settings.EnableNotifications = value;
+            set
+            {
+                if (Settings.EnableNotifications == value)
+                    return;
+                var wasEnabled = Settings.EnableNotifications;
+                Settings.EnableNotifications = value;
+                if (!wasEnabled && value)
+                    MALPlus.XShared.BL.NotificationCheckService.ResetSeedsForCurrentUser();
+                RaisePropertyChanged(() => EnableNotifications);
+                ResourceLocator.NotificationsTaskManager?.UpdateNotificationsSchedule();
+            }
         }
 
         public bool NotificationCheckInRuntime
         {
             get => Settings.NotificationCheckInRuntime;
-            set => Settings.NotificationCheckInRuntime = value;
+            set
+            {
+                if (Settings.NotificationCheckInRuntime == value)
+                    return;
+                Settings.NotificationCheckInRuntime = value;
+                RaisePropertyChanged(() => NotificationCheckInRuntime);
+            }
         }
 
         public int NotificationsRefreshTime
         {
             get => Settings.NotificationsRefreshTime;
-            set => Settings.NotificationsRefreshTime = value;
+            set
+            {
+                if (Settings.NotificationsRefreshTime == value)
+                    return;
+                Settings.NotificationsRefreshTime = value;
+                RaisePropertyChanged(() => NotificationsRefreshTime);
+                ResourceLocator.NotificationsTaskManager?.UpdateNotificationsSchedule();
+            }
         }
 
         public MalNotificationsTypes EnabledNotificationTypes
         {
             get => Settings.EnabledNotificationTypes;
-            set => Settings.EnabledNotificationTypes = value;
+            set
+            {
+                if (Settings.EnabledNotificationTypes == value)
+                    return;
+                Settings.EnabledNotificationTypes = value;
+                RaisePropertyChanged(() => EnabledNotificationTypes);
+            }
         }
 
         #endregion Notifications

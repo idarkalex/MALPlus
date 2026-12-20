@@ -65,12 +65,6 @@
             <controls:PosterChip x:Name="SeasonTagBorder"
                                  Text="{Binding SeasonTag}"
                                  IsVisible="{Binding SeasonTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
-
-            <VerticalStackLayout Spacing="0"
-                                 HorizontalOptions="Start"
-                                 BindableLayout.ItemsSource="{Binding ChipSource}"
-                                 BindableLayout.ItemTemplate="{Binding ChipTemplate}"
-                                 IsVisible="{Binding ChipSource, Converter={StaticResource BoolVis}, ConverterParameter=hasitems}" />
         </VerticalStackLayout>
 
         <!-- Top-right stack: counter pill -> Airing/Rank chip -> solid white Tag & Note icons -->
@@ -132,8 +126,7 @@
         <Border x:Name="PosterScrimOverlay"
                 IsVisible="{Binding ShowOverlayTitle}"
                 Stroke="Transparent"
-                StrokeThickness="0"
-                Background="{StaticResource PosterScrimBrush}" />
+                StrokeThickness="0" />
 
         <!-- Bottom-right quick +/- episode/chapter buttons: solid, flush to bottom-right, zero gaps -->
         <HorizontalStackLayout x:Name="QuickStepLayout"

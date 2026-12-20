@@ -90,12 +90,19 @@ public class BlurHeroView : SKCanvasView
             return;
         }
 
-        _blurred = null;
-        InvalidateSurface();
+        if (_blurred == null)
+            InvalidateSurface();
         try
         {
             byte[] bytes = null;
             var cachedPath = MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(url);
+            if (string.IsNullOrEmpty(cachedPath))
+            {
+                await MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync(url).ConfigureAwait(false);
+                if (token.IsCancellationRequested)
+                    return;
+                cachedPath = MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(url);
+            }
             if (!string.IsNullOrEmpty(cachedPath))
             {
                 try

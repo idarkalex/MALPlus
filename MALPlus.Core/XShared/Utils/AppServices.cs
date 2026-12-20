@@ -26,6 +26,8 @@ namespace MALPlus.XShared.Utils
 
         private static IServiceProvider _provider;
 
+        public static bool IsBuilt => _provider != null;
+
         /// <summary>
         ///     The built provider. Throws when used before <see cref="Build"/>.
         /// </summary>

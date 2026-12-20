@@ -11,10 +11,12 @@ namespace MALPlus.XShared.Comm.Manga
     public class MangaAddQuery : Query
     {
         private readonly string _id;
+        private readonly AnimeStatus _initialStatus;
 
-        public MangaAddQuery(string id)
+        public MangaAddQuery(string id, AnimeStatus initialStatus = AnimeStatus.PlanToWatch)
         {
             _id = id;
+            _initialStatus = initialStatus;
             MangaUpdateQuery.UpdatedSomething = true;
         }
 
@@ -26,7 +28,7 @@ namespace MALPlus.XShared.Comm.Manga
                 var client = await ResourceLocator.MalHttpContextProvider.GetApiHttpContextAsync();
                 var data = new List<KeyValuePair<string, string>>
                 {
-                    new("status", Utilities.StatusToApiParam(AnimeStatus.PlanToWatch, true)),
+                    new("status", Utilities.StatusToApiParam(_initialStatus, true)),
                 };
 
                 if (Settings.SetStartDateOnListAdd)

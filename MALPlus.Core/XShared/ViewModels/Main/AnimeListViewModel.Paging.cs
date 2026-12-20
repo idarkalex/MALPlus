@@ -55,6 +55,8 @@ namespace MALPlus.XShared.ViewModels.Main
 
         private bool _loadingMore;
 
+        public bool HasQueuedItems => _animeItemsSet != null && _animeItemsSet.Count > 0;
+
         private async Task LoadMoreCore()
         {
             if (_animeItemsSet.Count > 0)
@@ -132,8 +134,8 @@ namespace MALPlus.XShared.ViewModels.Main
         {
             //prevwirdth - curr width || prevHeight - currHeight
             if(args.Item1.Item1 - args.Item1.Item2 < -600 || args.Item2.Item1 - args.Item2.Item2 < -350)
-                if(ViewModelLocator.AnimeList.AreThereItemsWaitingForLoad)
-                    ViewModelLocator.AnimeList.RefreshList();
+                if(AreThereItemsWaitingForLoad)
+                    RefreshList();
             if (DisplayMode == AnimeListDisplayModes.IndefiniteList)
                 RaisePropertyChanged(() => ListItemGridWidth);
         }
@@ -171,6 +173,7 @@ namespace MALPlus.XShared.ViewModels.Main
             var queued = _animeItemsSet;
             var skip = 0;
             bool isPaginatedMode = WorkMode.GetAttribute<EnumUtilities.AnimeListWorkModeEnumMember>().AllowLoadingMore;
+            bool replaceInsteadOfClear = false;
             if (AnimeItems == null)
             {
                 AnimeItems = new SmartObservableCollection<AnimeItemViewModel>();
@@ -194,12 +197,12 @@ namespace MALPlus.XShared.ViewModels.Main
                 {
                     CoreLog.Info("AnimeList", $"extension-prefix-failed mode={WorkMode} drawn={AnimeItems.Count} queued={queued.Count} mismatch={mismatch} drawnId={AnimeItems[mismatch].Id} queuedId={queued[mismatch].Id} firstDrawn={AnimeItems[0].Id} firstQueued={queued[0].Id}");
                     _drainWholeList = true;
-                    AnimeItems.Clear();
+                    replaceInsteadOfClear = true;
                 }
             }
             else
             {
-                AnimeItems.Clear();
+                replaceInsteadOfClear = true;
             }
             _lastOffset = 0;
             RaisePropertyChanged(() => DisplayMode);
@@ -229,7 +232,11 @@ namespace MALPlus.XShared.ViewModels.Main
                 case AnimeListDisplayModes.IndefiniteCompactList:
                 case AnimeListDisplayModes.IndefiniteList:
                 case AnimeListDisplayModes.IndefiniteGrid:
-                    AnimeItems.AddRange(toTake.Select(abstraction => abstraction.ViewModel).ToList());
+                    var vmsToAdd = toTake.Select(abstraction => abstraction.ViewModel).ToList();
+                    if (replaceInsteadOfClear)
+                        AnimeItems.ReplaceRange(vmsToAdd);
+                    else
+                        AnimeItems.AddRange(vmsToAdd);
                     _animeItemsSet = skip > 0
                         ? new List<AnimeItemAbstraction>()
                         : queued.Skip(minimumIndex).ToList();

@@ -79,6 +79,17 @@ public partial class AnimePosterGrid : ContentView
 
     private bool UseWinRowGrid => OperatingSystem.IsWindows() && !FixedHeight && !IsDetailedListActive;
 
+    private bool UseNativeAndroidGrid => OperatingSystem.IsAndroid() && CellTemplate == null && !FixedHeight;
+
+    public event Action<int, int> NativeScrolled;
+
+#if ANDROID
+    private MALPlus.Platforms.Android.Cards.NativePosterRecyclerAdapter _nativeAdapter;
+    private MALPlus.Platforms.Android.Cards.NativeGridSpacingDecoration _nativeSpacingDecoration;
+    private NativeScrollForwarder _nativeScrollListener;
+    private bool _nativeDecorationAdded;
+#endif
+
     private bool IsDetailedListActive => DetailedListEnabled && MALPlus.XShared.Utils.Settings.PosterListLayoutMode >= 1;
 
     public int MapVisibleIndexToItemIndex(int visibleIndex)
@@ -199,7 +210,8 @@ public partial class AnimePosterGrid : ContentView
     ///     seconds late. A window of thirty six covers a long screenful plus what the user
     ///     reaches while the next batch is already in flight.
     /// </summary>
-    private const int AirWarmWindow = 48;
+    private const int AirWarmWindow = 24;
+    private const int DecodeWarmWindow = 12;
 
     /// <summary>Index up to which countdowns have been asked for, in grid order.</summary>
     private int _airWarmed;
@@ -221,6 +233,14 @@ public partial class AnimePosterGrid : ContentView
         grid._firstVisibleItemIndex = 0;
         if (grid.UseWinRowGrid)
             grid._winRowsRebuildNeeded = true;
+        else if (grid.UseNativeAndroidGrid)
+        {
+#if ANDROID
+            grid._nativeAdapter?.SetSource(newValue as IEnumerable);
+            if (grid.ItemsView.ItemsSource != null)
+                grid.ItemsView.ItemsSource = null;
+#endif
+        }
         else
             grid.Inner.ItemsSource = newValue as IEnumerable;
         grid._airWarmed = 0;
@@ -231,6 +251,19 @@ public partial class AnimePosterGrid : ContentView
     private void OnItemsSourceCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
     {
         _ccNotifications++;
+        if (UseNativeAndroidGrid)
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                _airWarmed = 0;
+                _firstVisibleItemIndex = 0;
+            }
+            var nativeCount = CountItems(_logicalItemsSource);
+            IsEmpty = nativeCount == 0;
+            WarmAirTimes();
+            return;
+        }
+
         if (e.Action == NotifyCollectionChangedAction.Reset)
             _ccResets++;
         else if (e.NewItems != null)
@@ -252,7 +285,20 @@ public partial class AnimePosterGrid : ContentView
             }
             else
             {
-                if (e.Action == NotifyCollectionChangedAction.Reset)
+                if (UseNativeAndroidGrid)
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                _airWarmed = 0;
+                _firstVisibleItemIndex = 0;
+            }
+            var nativeCount = CountItems(_logicalItemsSource);
+            IsEmpty = nativeCount == 0;
+            WarmAirTimes();
+            return;
+        }
+
+        if (e.Action == NotifyCollectionChangedAction.Reset)
                 {
                     _airWarmed = 0;
                     _firstVisibleRow = 0;
@@ -261,6 +307,19 @@ public partial class AnimePosterGrid : ContentView
                 _winRowsRebuildNeeded = true;
                 ScheduleApplyLayout(force: true);
             }
+            WarmAirTimes();
+            return;
+        }
+
+        if (UseNativeAndroidGrid)
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                _airWarmed = 0;
+                _firstVisibleItemIndex = 0;
+            }
+            var nativeCount = CountItems(_logicalItemsSource);
+            IsEmpty = nativeCount == 0;
             WarmAirTimes();
             return;
         }
@@ -295,6 +354,7 @@ public partial class AnimePosterGrid : ContentView
     /// </summary>
     private void WarmAirTimes()
     {
+#if DEBUG
         var warmSw = System.Diagnostics.Stopwatch.StartNew();
         try { WarmAirTimesCore(); }
         finally
@@ -304,6 +364,9 @@ public partial class AnimePosterGrid : ContentView
             if (warmSw.ElapsedMilliseconds > 20)
                 AppLog.Warn("Perf", $"poster-warmair {warmSw.ElapsedMilliseconds}ms warmed={_airWarmed}");
         }
+#else
+        WarmAirTimesCore();
+#endif
     }
 
     private long _ccNotifications;
@@ -325,6 +388,7 @@ public partial class AnimePosterGrid : ContentView
 
     private void ScheduleScrollSummary()
     {
+#if DEBUG
         if (_scrollSummaryPending)
             return;
         _scrollSummaryPending = true;
@@ -360,6 +424,7 @@ public partial class AnimePosterGrid : ContentView
             _summaryWarmMs = _warmMsTotal;
             });
         }, TaskScheduler.Default);
+#endif
     }
 
     private void WarmAirTimesCore()
@@ -380,6 +445,7 @@ public partial class AnimePosterGrid : ContentView
                 return;
 
             var target = Math.Min(count, _airWarmed + AirWarmWindow);
+            var decodeEnd = Math.Min(count, _airWarmed + DecodeWarmWindow);
             for (var i = _airWarmed; i < target; i++)
             {
                 if (list[i] is AnimeItemViewModel item)
@@ -388,13 +454,15 @@ public partial class AnimePosterGrid : ContentView
                         (item.Airing || !string.IsNullOrEmpty(item.TimeTillNextAirCache)))
                         item.RefreshTimeTillNextAirInBackground();
 
-                    // Warm the poster file too: rows ahead of the viewport bind from
-                    // the disk cache instead of starting their download mid-fling.
+                    // Warm the poster file ahead (download-only) and only pre-decode a
+                    // small window of already-cached files so opening a list never floods
+                    // DecodeGate or triggers GC bursts before the first fling.
                     if (!string.IsNullOrWhiteSpace(item.ImgUrl))
                     {
                         _ = MALPlus.Converters.StringToImageSourceConverter.PrewarmUrlAsync(item.ImgUrl);
 #if ANDROID
-                        MALPlus.Services.AndroidPosterThumbnailCache.Prewarm(item.ImgUrl);
+                        if (i < decodeEnd && MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(item.ImgUrl) != null)
+                            MALPlus.Services.AndroidPosterThumbnailCache.Prewarm(item.ImgUrl);
 #endif
                     }
                 }
@@ -518,7 +586,12 @@ public partial class AnimePosterGrid : ContentView
     ///     by every grid in the app. Only the anime library list turns them on.
     /// </remarks>
     public static readonly BindableProperty ShowEntryIndicatorsProperty =
-        BindableProperty.Create(nameof(ShowEntryIndicators), typeof(bool), typeof(AnimePosterGrid), false);
+        BindableProperty.Create(nameof(ShowEntryIndicators), typeof(bool), typeof(AnimePosterGrid), false,
+            propertyChanged: (b, o, n) =>
+            {
+                if ((bool)o != (bool)n)
+                    ((AnimePosterGrid)b).ScheduleApplyLayout(force: true);
+            });
 
     public bool ShowEntryIndicators
     {
@@ -527,7 +600,12 @@ public partial class AnimePosterGrid : ContentView
     }
 
     public static readonly BindableProperty QuickStepEnabledProperty =
-        BindableProperty.Create(nameof(QuickStepEnabled), typeof(bool), typeof(AnimePosterGrid), true);
+        BindableProperty.Create(nameof(QuickStepEnabled), typeof(bool), typeof(AnimePosterGrid), true,
+            propertyChanged: (b, o, n) =>
+            {
+                if ((bool)o != (bool)n)
+                    ((AnimePosterGrid)b).ScheduleApplyLayout(force: true);
+            });
 
     /// <summary>
     ///     Enables the quick +/- episode buttons and moves airing/rank badges to the top-right.
@@ -540,7 +618,12 @@ public partial class AnimePosterGrid : ContentView
     }
 
     public static readonly BindableProperty CenterTitleProperty =
-        BindableProperty.Create(nameof(CenterTitle), typeof(bool), typeof(AnimePosterGrid), false);
+        BindableProperty.Create(nameof(CenterTitle), typeof(bool), typeof(AnimePosterGrid), false,
+            propertyChanged: (b, o, n) =>
+            {
+                if ((bool)o != (bool)n)
+                    ((AnimePosterGrid)b).ScheduleApplyLayout(force: true);
+            });
 
     public bool CenterTitle
     {
@@ -663,12 +746,25 @@ public partial class AnimePosterGrid : ContentView
     {
         InitializeComponent();
         var gap = EffectiveSpacing;
-        var initFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
-            ? AnimePosterCard.GetTitleFooterHeight(130d)
-            : 0d;
-        CellWidth = 130d;
-        CellHeight = DefaultCellHeight + initFooter;
-        RowHeight = CellHeight + gap;
+        double initialWidth = 390d;
+        try
+        {
+            var displayWidth = DeviceDisplay.Current.MainDisplayInfo.Width / DeviceDisplay.Current.MainDisplayInfo.Density;
+            if (displayWidth > 0)
+                initialWidth = displayWidth;
+        }
+        catch { }
+        var initialSpan = EffectiveSpan(initialWidth);
+        UpdateCellMetrics(initialWidth, gap, initialSpan);
+        if (CellWidth <= 0)
+        {
+            var initFooter = MALPlus.XShared.Utils.Settings.PosterTitleBelow
+                ? AnimePosterCard.GetTitleFooterHeight(130d)
+                : 0d;
+            CellWidth = 130d;
+            CellHeight = DefaultCellHeight + initFooter;
+            RowHeight = CellHeight + gap;
+        }
         ItemsView.Scrolled += OnItemsScrolled;
         SizeChanged += OnGridSizeChanged;
         Loaded += OnGridLoaded;

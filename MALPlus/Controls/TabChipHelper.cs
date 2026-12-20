@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 
@@ -37,14 +38,16 @@ public static class TabChipHelper
         return button;
     }
 
-    public static void ApplyStyle(Button button, bool isActive)
+    public static void ApplyStyle(Button button, bool isActive, double scale = 1)
     {
         if (button == null) return;
+        if (scale <= 0 || double.IsNaN(scale))
+            scale = 1;
         button.FontFamily = "InterSemiBold";
-        button.FontSize = ChipFontSize;
-        button.HeightRequest = ChipHeight;
-        button.CornerRadius = ChipCornerRadius;
-        button.Padding = new Thickness(14, 0);
+        button.FontSize = ChipFontSize * scale;
+        button.HeightRequest = ChipHeight * scale;
+        button.CornerRadius = Math.Max(1, (int)Math.Round(ChipCornerRadius * scale));
+        button.Padding = new Thickness(14 * scale, 0);
         // Dynamic resources, not snapshots: ApplyStyle runs on selection
         // change only, so concrete Colors froze the previous palette's
         // accent on the selected chip until the next tap (stuck purple

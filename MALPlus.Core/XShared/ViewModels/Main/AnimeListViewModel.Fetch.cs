@@ -47,28 +47,11 @@ namespace MALPlus.XShared.ViewModels.Main
         ///     but it wasn't downloaded by the application.
         /// </param>
         /// <returns></returns>
-        private bool _fetching;
+        private readonly SemaphoreSlim _fetchGate = new SemaphoreSlim(1, 1);
 
         public async Task FetchData(bool force = false, AnimeListWorkModes? modeOverride = null)
         {
-            if (_fetching)
-            {
-                if (!force)
-                {
-                    if (modeOverride == null)
-                        Loading = false;
-                    return;
-                }
-                var timeout = 0;
-                while (_fetching && timeout < 20)
-                {
-                    await Task.Delay(100);
-                    timeout++;
-                }
-                if (_fetching)
-                    _fetching = false;
-            }
-            _fetching = true;
+            await _fetchGate.WaitAsync();
             try
             {
                 await FetchDataCore(force, modeOverride);
@@ -80,7 +63,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
             finally
             {
-                _fetching = false;
+                _fetchGate.Release();
                 // Without this the loading indicator stays on forever after any failure.
                 if (AnimeItems == null || AnimeItems.Count == 0)
                     Loading = false;
@@ -155,26 +138,35 @@ namespace MALPlus.XShared.ViewModels.Main
             }
 
             List<AnimeItemAbstraction> pendingAddedAuthItems = null;
+            bool needFetch = false;
             switch (requestedMode)
             {
                 case AnimeListWorkModes.Anime:
                     _attemptedAnimeFetch = true;
-                    _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions = new List<AnimeItemAbstraction>();
                     if (force)
                     {
-                        _animeLibraryDataStorage.AllLoadedAuthAnimeItems = new List<AnimeItemAbstraction>();
-                        _animeLibraryDataStorage.HasLoadedAuthAnimeLibrary = false;
+                        needFetch = true;
                     }
-                    else if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase) &&
-                             _animeLibraryDataStorage.AllLoadedAuthAnimeItems.Count > 0)
+                    else if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
                     {
-                        if (_animeLibraryDataStorage.HasLoadedAuthAnimeLibrary)
+                        if (_animeLibraryDataStorage.HasLoadedAuthAnimeLibrary &&
+                            _animeLibraryDataStorage.AllLoadedAuthAnimeItems.Count > 0)
+                        {
                             _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions = _animeLibraryDataStorage.AllLoadedAuthAnimeItems;
+                        }
                         else
-                            pendingAddedAuthItems = _animeLibraryDataStorage.AllLoadedAuthAnimeItems.ToList();
+                        {
+                            if (_animeLibraryDataStorage.AllLoadedAuthAnimeItems.Count > 0)
+                                pendingAddedAuthItems = _animeLibraryDataStorage.AllLoadedAuthAnimeItems.ToList();
+                            needFetch = true;
+                        }
+                    }
+                    else
+                    {
+                        needFetch = _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count == 0;
                     }
 
-                    if (_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count > 0)
+                    if (!needFetch && _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count > 0)
                     {
                         foreach (var item in _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions)
                             item?.ViewModel?.DisableRank();
@@ -182,22 +174,30 @@ namespace MALPlus.XShared.ViewModels.Main
                     break;
                 case AnimeListWorkModes.Manga:
                     _attemptedMangaFetch = true;
-                    _animeLibraryDataStorage.AllLoadedMangaItemAbstractions = new List<AnimeItemAbstraction>();
                     if (force)
                     {
-                        _animeLibraryDataStorage.AllLoadedAuthMangaItems = new List<AnimeItemAbstraction>();
-                        _animeLibraryDataStorage.HasLoadedAuthMangaLibrary = false;
+                        needFetch = true;
                     }
-                    else if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase) &&
-                             _animeLibraryDataStorage.AllLoadedAuthMangaItems.Count > 0)
+                    else if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
                     {
-                        if (_animeLibraryDataStorage.HasLoadedAuthMangaLibrary)
+                        if (_animeLibraryDataStorage.HasLoadedAuthMangaLibrary &&
+                            _animeLibraryDataStorage.AllLoadedAuthMangaItems.Count > 0)
+                        {
                             _animeLibraryDataStorage.AllLoadedMangaItemAbstractions = _animeLibraryDataStorage.AllLoadedAuthMangaItems;
+                        }
                         else
-                            pendingAddedAuthItems = _animeLibraryDataStorage.AllLoadedAuthMangaItems.ToList();
+                        {
+                            if (_animeLibraryDataStorage.AllLoadedAuthMangaItems.Count > 0)
+                                pendingAddedAuthItems = _animeLibraryDataStorage.AllLoadedAuthMangaItems.ToList();
+                            needFetch = true;
+                        }
+                    }
+                    else
+                    {
+                        needFetch = _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Count == 0;
                     }
 
-                    if (_animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Count > 0)
+                    if (!needFetch && _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Count > 0)
                     {
                         foreach (var item in _animeLibraryDataStorage.AllLoadedMangaItemAbstractions)
                             item?.ViewModel?.DisableRank();
@@ -208,7 +208,7 @@ namespace MALPlus.XShared.ViewModels.Main
             }
 
 
-            if (requestedMode == AnimeListWorkModes.Anime ? _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Count == 0 : _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Count == 0)
+            if (needFetch)
             {
                 List<ILibraryData> data = null;
                 List<ILibraryData> cachedData = null;
@@ -306,41 +306,45 @@ namespace MALPlus.XShared.ViewModels.Main
 
 
 
+                        var newAnimeList = new List<AnimeItemAbstraction>(data.Count);
                         foreach (var item in data)
-                            _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Add(new AnimeItemAbstraction(auth, item as AnimeLibraryItemData));
+                            newAnimeList.Add(new AnimeItemAbstraction(auth, item as AnimeLibraryItemData));
 
                         if (pendingAddedAuthItems != null && pendingAddedAuthItems.Count > 0)
                         {
                             foreach (var pending in pendingAddedAuthItems)
                             {
-                                if (pending != null && !_animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Any(a => a.Id == pending.Id || (pending.MalId > 0 && a.MalId == pending.MalId)))
-                                    _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions.Add(pending);
+                                if (pending != null && !newAnimeList.Any(a => a.Id == pending.Id || (pending.MalId > 0 && a.MalId == pending.MalId)))
+                                    newAnimeList.Add(pending);
                             }
                         }
 
+                        _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions = newAnimeList;
                         if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
                         {
-                            _animeLibraryDataStorage.AllLoadedAuthAnimeItems = _animeLibraryDataStorage.AllLoadedAnimeItemAbstractions;
+                            _animeLibraryDataStorage.AllLoadedAuthAnimeItems = newAnimeList;
                             _animeLibraryDataStorage.HasLoadedAuthAnimeLibrary = true;
                         }
 
                         break;
                     case AnimeListWorkModes.Manga:
+                        var newMangaList = new List<AnimeItemAbstraction>(data.Count);
                         foreach (var item in data)
-                            _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Add(new AnimeItemAbstraction(auth && Settings.SelectedApiType == ApiType.Mal, item as MangaLibraryItemData)); //read only manga for hummingbird
+                            newMangaList.Add(new AnimeItemAbstraction(auth && Settings.SelectedApiType == ApiType.Mal, item as MangaLibraryItemData)); //read only manga for hummingbird
 
                         if (pendingAddedAuthItems != null && pendingAddedAuthItems.Count > 0)
                         {
                             foreach (var pending in pendingAddedAuthItems)
                             {
-                                if (pending != null && !_animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Any(a => a.Id == pending.Id || (pending.MalId > 0 && a.MalId == pending.MalId)))
-                                    _animeLibraryDataStorage.AllLoadedMangaItemAbstractions.Add(pending);
+                                if (pending != null && !newMangaList.Any(a => a.Id == pending.Id || (pending.MalId > 0 && a.MalId == pending.MalId)))
+                                    newMangaList.Add(pending);
                             }
                         }
 
+                        _animeLibraryDataStorage.AllLoadedMangaItemAbstractions = newMangaList;
                         if (string.Equals(ListSource, Credentials.UserName, StringComparison.CurrentCultureIgnoreCase))
                         {
-                            _animeLibraryDataStorage.AllLoadedAuthMangaItems = _animeLibraryDataStorage.AllLoadedMangaItemAbstractions;
+                            _animeLibraryDataStorage.AllLoadedAuthMangaItems = newMangaList;
                             _animeLibraryDataStorage.HasLoadedAuthMangaLibrary = true;
                         }
                         break;
@@ -351,7 +355,6 @@ namespace MALPlus.XShared.ViewModels.Main
                 LibraryVersion++;
             }
 
-            _fetching = false;
             if (WorkMode != requestedMode)
                 return; // manga or anime is loaded top manga can proceed loading something else
 

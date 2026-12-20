@@ -391,6 +391,19 @@
                                 <Label Grid.Column="1" Text="History" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
+                            <BoxView Style="{StaticResource RowDivider}" />
+
+                            <!-- Stats & Wrapped -->
+                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0" BackgroundColor="Transparent">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnStatsTapped" />
+                                </Grid.GestureRecognizers>
+                                <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
+                                    <Label Text="&#xf080;" Style="{StaticResource RowFaIcon}" />
+                                </Border>
+                                <Label Grid.Column="1" Text="Stats &amp; Wrapped" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
+                            </Grid>
                         </VerticalStackLayout>
                     </Border>
 
