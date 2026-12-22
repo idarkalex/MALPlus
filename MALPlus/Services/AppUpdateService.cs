@@ -485,7 +485,7 @@ public static class AppUpdateService
             if (!file.Exists())
             {
                 AppLog.Error("Update", $"APK file does not exist at {apkPath}");
-                return;
+                throw new FileNotFoundException("Downloaded APK file was not found.", apkPath);
             }
 
             var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(
@@ -531,6 +531,7 @@ public static class AppUpdateService
         catch (Exception ex)
         {
             AppLog.Error("Update", "InstallApk failed", ex);
+            throw;
         }
     }
 

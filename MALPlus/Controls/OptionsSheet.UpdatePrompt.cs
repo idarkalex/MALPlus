@@ -150,7 +150,7 @@ public partial class OptionsSheet
                                     spinner.IsRunning = false;
                                     spinner.IsVisible = false;
                                     progressBar.IsVisible = false;
-                                    statusLabel.Text = $"Download failed: {ex.Message}";
+                                    statusLabel.Text = $"Update failed: {ex.Message}";
                                     statusLabel.TextColor = _colorError;
                                     CloseButton.IsVisible = true;
 
