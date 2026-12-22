@@ -1,3 +1,17 @@
+# MAL+ v0.9.2
+
+## ⚠️ Upgrading from v0.9.0 / v0.9.1 (Android)
+- **If the in-app update fills to 100% and nothing happens**, you are affected by a missing install permission in **v0.9.0 / v0.9.1**.
+- Please **download and install this APK manually once** from:
+- https://github.com/idarkalex/MALPlus/releases/latest
+- Your data and login will be preserved (no need to uninstall first). Starting from **v0.9.2**, in-app auto-updates work again for future releases.
+
+## 🐛 Fixes
+- **Android Auto-Update:** Restored `REQUEST_INSTALL_PACKAGES` in `AndroidManifest.xml` (accidentally dropped in `v0.9.0`).
+- **Update Error Feedback:** Installer errors are now surfaced in the update dialog (`Update failed: ...`) instead of closing silently.
+
+---
+
 # MAL+ v0.9.1
 
 This update brings **Stats, Wrapped, Notifications & Home Screen Widgets**, along with much smoother scrolling on Android and visual polish across Android and Windows.
