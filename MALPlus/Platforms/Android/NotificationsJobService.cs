@@ -13,12 +13,26 @@ namespace MALPlus;
          Exported = true)]
 public sealed class NotificationsJobService : JobService
 {
+    private System.Threading.CancellationTokenSource _jobCts;
+
     public override bool OnStartJob(JobParameters @params)
     {
+        var cts = new System.Threading.CancellationTokenSource();
+        var prev = System.Threading.Interlocked.Exchange(ref _jobCts, cts);
+        if (prev != null)
+        {
+            try { prev.Cancel(); } catch { }
+            prev.Dispose();
+        }
+        var token = cts.Token;
+
         _ = Task.Run(async () =>
         {
             try
             {
+                if (token.IsCancellationRequested)
+                    return;
+
                 if (!AppServices.IsBuilt)
                     MauiViewModelLocator.RegisterDependencies();
 
@@ -29,6 +43,9 @@ public sealed class NotificationsJobService : JobService
                     if (Credentials.Authenticated)
                         Credentials.TryRestoreWebSession();
                 }
+
+                if (token.IsCancellationRequested)
+                    return;
 
                 var mgr = ResourceLocator.NotificationsTaskManager;
                 if (mgr != null)
@@ -49,20 +66,30 @@ public sealed class NotificationsJobService : JobService
                     await mgr.RunNotificationsCheckNowAsync(forceAiring).ConfigureAwait(false);
                 }
             }
+            catch (OperationCanceledException)
+            {
+            }
             catch (Exception ex)
             {
                 AppLog.Warn("NotificationsJob", "Background job failed: " + ex.Message);
             }
             finally
             {
-                JobFinished(@params, false);
+                if (!token.IsCancellationRequested)
+                    JobFinished(@params, false);
             }
-        });
+        }, token);
         return true;
     }
 
     public override bool OnStopJob(JobParameters @params)
     {
+        var cts = System.Threading.Interlocked.Exchange(ref _jobCts, null);
+        if (cts != null)
+        {
+            try { cts.Cancel(); } catch { }
+            cts.Dispose();
+        }
         return true;
     }
 }

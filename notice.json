@@ -1,0 +1,11 @@
+{
+  "id": "notice-template",
+  "active": false,
+  "minVersion": "0.0.0",
+  "maxVersion": "99.99.99",
+  "title": "Important notice",
+  "message": "Set active to true and change id to show a one-time notice to users on matching versions.",
+  "actionText": "Open GitHub Releases",
+  "actionUrl": "https://github.com/idarkalex/MALPlus/releases/latest",
+  "dismissible": true
+}

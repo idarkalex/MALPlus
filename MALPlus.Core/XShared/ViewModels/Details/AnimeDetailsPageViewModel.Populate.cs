@@ -116,10 +116,11 @@ namespace MALPlus.XShared.ViewModels.Details
 
             DetailImage = _imgUrl;
             // Keep an already-resolved banner; otherwise seed with the poster
-            // and (re)try the banner resolver against the final id.
+            // and (re)try the banner resolver only if not already resolved for this entry.
             if (string.IsNullOrEmpty(DetailBannerImage))
                 DetailBannerImage = _imgUrl;
-            ResolveDetailBannerAsync();
+            if (_bannerResolvedForId != Id || _bannerResolvedForAnimeMode != AnimeMode)
+                ResolveDetailBannerAsync();
             LoadingGlobal = false;
 
             _ = PreloadTabsInOrderAsync();

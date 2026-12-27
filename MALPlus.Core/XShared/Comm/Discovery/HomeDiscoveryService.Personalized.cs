@@ -176,17 +176,49 @@ namespace MALPlus.XShared.Comm.Discovery
             var detailsById = new Dictionary<int, AnimeGeneralDetailsData>();
             var studioIdMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var missingIds = new List<int>();
+            var libById = new Dictionary<int, AnimeLibraryItemData>();
+            if (animeLibrary != null)
+            {
+                foreach (var abs in animeLibrary)
+                {
+                    if (abs?.EntryData is AnimeLibraryItemData d && d.MalId > 0 && !libById.ContainsKey(d.MalId))
+                        libById[d.MalId] = d;
+                }
+            }
 
-            var cacheReads = sampleSet.Select(async sample =>
+            // Use Genres/Studios already carried by MAL v2 library entries before touching
+            // up to 39 individual mal_details_* disk files or Tenrai batch endpoints.
+            var needDiskIds = new List<int>();
+            foreach (var sample in sampleSet)
+            {
+                if (libById.TryGetValue(sample.MalId, out var libData) &&
+                    ((libData.Genres?.Count ?? 0) > 0 || (libData.Studios?.Count ?? 0) > 0))
+                {
+                    detailsById[sample.MalId] = new AnimeGeneralDetailsData
+                    {
+                        MalId = sample.MalId,
+                        Id = sample.MalId,
+                        Title = libData.Title,
+                        Genres = libData.Genres,
+                        Studios = libData.Studios
+                    };
+                }
+                else
+                {
+                    needDiskIds.Add(sample.MalId);
+                }
+            }
+
+            var cacheReads = needDiskIds.Select(async malId =>
             {
                 try
                 {
-                    var cached = await DataCache.RetrieveAnimeSearchResultsData(sample.MalId.ToString(CultureInfo.InvariantCulture), true).ConfigureAwait(false);
-                    return (sample.MalId, cached);
+                    var cached = await DataCache.RetrieveAnimeSearchResultsData(malId.ToString(CultureInfo.InvariantCulture), true).ConfigureAwait(false);
+                    return (malId, cached);
                 }
                 catch
                 {
-                    return (sample.MalId, (AnimeGeneralDetailsData)null);
+                    return (malId, (AnimeGeneralDetailsData)null);
                 }
             }).ToList();
 
@@ -322,37 +354,108 @@ namespace MALPlus.XShared.Comm.Discovery
             return profile;
         }
 
+        internal static List<RecommendationAnchor> BuildFastAnchorsFromLibrary(
+            IReadOnlyList<AnimeItemAbstraction> animeLibrary,
+            out Dictionary<int, string> primaryGenres)
+        {
+            if (animeLibrary == null || animeLibrary.Count == 0)
+            {
+                primaryGenres = new Dictionary<int, string>();
+                return new List<RecommendationAnchor>();
+            }
+            var entries = animeLibrary
+                .Select(a => a?.EntryData as AnimeLibraryItemData)
+                .Where(d => d != null);
+            return BuildFastAnchorsFromEntries(entries, out primaryGenres);
+        }
+
+        internal static List<RecommendationAnchor> BuildFastAnchorsFromEntries(
+            IEnumerable<AnimeLibraryItemData> entries,
+            out Dictionary<int, string> primaryGenres)
+        {
+            primaryGenres = new Dictionary<int, string>();
+            if (entries == null)
+                return new List<RecommendationAnchor>();
+
+            var byFranchise = new Dictionary<string, RecommendationAnchor>(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in entries)
+            {
+                if (d == null || d.MalId <= 0)
+                    continue;
+                if (d.MyStatus == AnimeStatus.PlanToWatch || d.MyStatus == AnimeStatus.Dropped)
+                    continue;
+                if (d.MyScore > 0 && d.MyScore <= 5)
+                    continue;
+
+                double anchorWeight = 0;
+                if (d.MyScore >= 9) anchorWeight = d.MyScore * 3.2;
+                else if (d.MyScore >= 8) anchorWeight = d.MyScore * 2.8;
+                else if (d.MyScore >= 6) anchorWeight = d.MyScore * 1.6;
+                else if (d.IsRewatching || d.MyStatus == AnimeStatus.Completed) anchorWeight = 20;
+                else if (d.MyStatus == AnimeStatus.Watching && d.MyEpisodes >= 2)
+                {
+                    var progress = d.AllEpisodes > 0 ? Math.Min(1.0, (double)d.MyEpisodes / d.AllEpisodes) : 0.35;
+                    anchorWeight = 9 + (6 * progress);
+                }
+                if (anchorWeight <= 0)
+                    continue;
+
+                if (d.Genres != null && d.Genres.Count > 0 && !string.IsNullOrWhiteSpace(d.Genres[0]))
+                    primaryGenres[d.MalId] = d.Genres[0];
+
+                var key = GetFranchiseKey(d.Title);
+                if (string.IsNullOrEmpty(key))
+                    key = d.MalId.ToString(CultureInfo.InvariantCulture);
+                if (!byFranchise.TryGetValue(key, out var existing) || anchorWeight > existing.Weight)
+                {
+                    byFranchise[key] = new RecommendationAnchor
+                    {
+                        MalId = d.MalId,
+                        Title = d.Title,
+                        Score = (int)d.MyScore,
+                        Weight = (int)Math.Round(anchorWeight)
+                    };
+                }
+            }
+
+            return byFranchise.Values.OrderByDescending(a => a.Weight).Take(24).ToList();
+        }
+
         private static async Task<HomePersonalizedResult> BuildOrLoadPersonalizedRailsAsync(
             UserTasteProfile profile,
             HashSet<int> excludeIds,
             DiscoverySequelGate sequelGate,
             Action<List<DiscoveryItem>> onForYouReady,
             CancellationToken ct,
-            Action<HomeRail> onAnchorRailReady = null)
+            Action<HomeRail> onAnchorRailReady = null,
+            bool skipCacheRead = false)
         {
             var tag = CurrentCacheTag();
             var dayKey = CurrentDayKey();
             var cacheKey = $"personalized_{dayKey}_{tag}";
             sequelGate ??= DiscoverySequelGate.Empty;
 
-            // Daily-locked picks stay unchanged across manual pull-to-refresh and roll over once at 0:00 local time
-            try
+            if (!skipCacheRead)
             {
-                var cached = await DataCache.RetrieveData<HomeCacheEnvelope<HomePersonalizedResult>>(cacheKey, CacheFolder, 1);
-                if (cached?.Payload != null && (DateTime.UtcNow - cached.FetchedUtc).TotalHours < DailyRailTtlHours)
+                // Daily-locked picks stay unchanged across manual pull-to-refresh and roll over once at 0:00 local time
+                try
                 {
-                    FilterOutLibrary(cached.Payload.ForYouItems, excludeIds);
-                    sequelGate.Filter(cached.Payload.ForYouItems);
-                    foreach (var r in cached.Payload.AnchorRails)
+                    var cached = await DataCache.RetrieveData<HomeCacheEnvelope<HomePersonalizedResult>>(cacheKey, CacheFolder, 1);
+                    if (cached?.Payload != null && (DateTime.UtcNow - cached.FetchedUtc).TotalHours < DailyRailTtlHours)
                     {
-                        FilterOutLibrary(r.Items, excludeIds);
-                        sequelGate.Filter(r.Items);
+                        FilterOutLibrary(cached.Payload.ForYouItems, excludeIds);
+                        sequelGate.Filter(cached.Payload.ForYouItems);
+                        foreach (var r in cached.Payload.AnchorRails)
+                        {
+                            FilterOutLibrary(r.Items, excludeIds);
+                            sequelGate.Filter(r.Items);
+                        }
+                        onForYouReady?.Invoke(cached.Payload.ForYouItems);
+                        return cached.Payload;
                     }
-                    onForYouReady?.Invoke(cached.Payload.ForYouItems);
-                    return cached.Payload;
                 }
+                catch { }
             }
-            catch { }
 
             var buildSw = System.Diagnostics.Stopwatch.StartNew();
             var res = new HomePersonalizedResult();
@@ -374,7 +477,7 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 if (ct.IsCancellationRequested)
                     return (Anchor: anchor, Recs: (Dictionary<int, (DiscoveryItem Item, int Votes)>)null);
-                var recs = await ReadAnchorRecommendationsAsync(anchor.MalId);
+                var recs = await ReadAnchorRecommendationsAsync(anchor.MalId, ct);
                 return (Anchor: anchor, Recs: recs);
             }).ToList();
 
@@ -810,11 +913,11 @@ namespace MALPlus.XShared.Comm.Discovery
             return (sum, bestStudioBoost >= 2.0 ? bestStudio : null);
         }
 
-        private static async Task<Dictionary<int, (DiscoveryItem Item, int Votes)>> ReadAnchorRecommendationsAsync(int malId)
+        private static async Task<Dictionary<int, (DiscoveryItem Item, int Votes)>> ReadAnchorRecommendationsAsync(int malId, CancellationToken ct)
         {
             try
             {
-                var raw = await TenraiClient.GetRawJsonAsync($"anime/{malId}/recommendations");
+                var raw = await TenraiClient.GetRawJsonAsync($"anime/{malId}/recommendations", ct);
                 if (string.IsNullOrEmpty(raw))
                     return null;
 

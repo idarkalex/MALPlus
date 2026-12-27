@@ -29,39 +29,49 @@ public partial class App : MauiWinUIApplication
 		}
 
 		this.InitializeComponent();
-		var logFile = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "winui_crash.log");
+		var crashLogDir = System.IO.Path.Combine(
+			System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+			"MALPlus", "logs");
+		var logFile = System.IO.Path.Combine(crashLogDir, "winui_crash.log");
+		var crashLogLock = new object();
+		void WriteCrashLog(string msg)
+		{
+			try
+			{
+				lock (crashLogLock)
+				{
+					System.IO.Directory.CreateDirectory(crashLogDir);
+					var info = new System.IO.FileInfo(logFile);
+					if (info.Exists && info.Length > 1024 * 1024)
+					{
+						var rotated = logFile + ".old";
+						System.IO.File.Move(logFile, rotated, overwrite: true);
+					}
+					System.IO.File.AppendAllText(logFile, $"[{System.DateTime.Now:O}] {msg}\n");
+				}
+			}
+			catch { }
+		}
 		UnhandledException += (sender, e) =>
 		{
 			var msg = $"[WINUI UNHANDLED] {e.Message}\nException: {e.Exception}\nStackTrace: {e.Exception?.StackTrace}";
 			System.Diagnostics.Debug.WriteLine(msg);
 			Console.WriteLine(msg);
-			try
-			{
-				System.IO.File.AppendAllText(logFile, $"[{System.DateTime.Now:O}] {msg}\n");
-			}
-			catch { }
+			WriteCrashLog(msg);
 		};
 		AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
 		{
 			var msg = $"[APPDOMAIN UNHANDLED] {e.ExceptionObject}";
 			System.Diagnostics.Debug.WriteLine(msg);
 			Console.WriteLine(msg);
-			try
-			{
-				System.IO.File.AppendAllText(logFile, $"[{System.DateTime.Now:O}] {msg}\n");
-			}
-			catch { }
+			WriteCrashLog(msg);
 		};
 		TaskScheduler.UnobservedTaskException += (sender, e) =>
 		{
 			var msg = $"[UNOBSERVED TASK] {e.Exception}";
 			System.Diagnostics.Debug.WriteLine(msg);
 			Console.WriteLine(msg);
-			try
-			{
-				System.IO.File.AppendAllText(logFile, $"[{System.DateTime.Now:O}] {msg}\n");
-			}
-			catch { }
+			WriteCrashLog(msg);
 		};
 #if DEBUG
 		// File-driven smoke commands on desktop (Debug only): write

@@ -31,7 +31,7 @@ namespace MALPlus.XShared.ViewModels.Details
     public partial class AnimeDetailsPageViewModel
     {
         private static string FormatAirCountdown(DateTime airDate, DateTime now)
-            => AirTimeUtils.FormatAirCountdown(airDate, now);
+            => AirTimeUtils.FormatAirCountdownWithSettings(airDate, now);
 
         public string LastAired { get; private set; } = "";
 

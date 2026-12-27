@@ -10,6 +10,7 @@ using MALPlus.Models.Enums;
 using MALPlus.Models.Models.Library;
 using MALPlus.Services;
 using MALPlus.XShared.BL;
+using MALPlus.XShared.Comm;
 using MALPlus.XShared.Comm.Anime;
 using MALPlus.XShared.Comm.Discovery;
 using MALPlus.XShared.NavArgs;
@@ -24,12 +25,10 @@ public partial class DiscoverHomePage
     private async Task LoadFeedAsync(bool forceRefresh)
     {
         if (_isLoading)
-        {
-            HomeRefreshView.IsRefreshing = false;
             return;
-        }
 
         _isLoading = true;
+        StartupTrace.TryMarkOnce("discover-load-start");
         var perfSw = System.Diagnostics.Stopwatch.StartNew();
         long perfFetchMs = 0;
 #if DEBUG
@@ -64,33 +63,85 @@ public partial class DiscoverHomePage
             if (ct.IsCancellationRequested)
                 return;
 
-            // On cold start when Discover is the initial tab, wait for session/init and
-            // hydrate the Anime library BEFORE running LoadHomeFeedAsync so we only load
-            // and paint the feed ONCE (no empty-library pass followed by a full reload/reorder).
+            // On cold start when Discover is the initial tab, hydrate the Anime library
+            // stale-first directly from disk OFF the UI thread so daily launches never
+            // block on MAL v2 HTTP (2h cache TTL) and never invoke AnimeList.RefreshList()
+            // for the hidden Anime tab.
             if ((animeLib == null || animeLib.Count == 0) && !ct.IsCancellationRequested)
             {
-                try
+                Credentials.EnsureLocalUserRestored();
+                var user = Credentials.UserName;
+                if (Credentials.Authenticated && !string.IsNullOrWhiteSpace(user))
                 {
-                    await Task.WhenAny(InitializationRoutines.AwaitableCompletion.Task, Task.Delay(5000, ct)).ConfigureAwait(false);
-                }
-                catch { }
+                    var (diskItems, isStale) = await Task.Run(
+                        () => LibraryListQuery.LoadStaleFirstAsync(user, AnimeListWorkModes.Anime), ct)
+                        .ConfigureAwait(false);
 
-                if (!ct.IsCancellationRequested && Credentials.Authenticated && !string.IsNullOrWhiteSpace(Credentials.UserName))
-                {
-                    for (int attempt = 0; attempt < 5; attempt++)
+                    if (diskItems != null && diskItems.Count > 0 && !ct.IsCancellationRequested)
                     {
-                        if (ct.IsCancellationRequested)
-                            return;
-                        animeLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
-                        if (animeLib != null && animeLib.Count > 0)
-                            break;
-                        await Task.Delay(400, ct).ConfigureAwait(false);
+                        var auth = Credentials.Authenticated;
+                        var built = await Task.Run(() =>
+                        {
+                            var list = new List<AnimeItemAbstraction>(diskItems.Count);
+                            foreach (var d in diskItems)
+                                list.Add(new AnimeItemAbstraction(auth, d as AnimeLibraryItemData));
+                            return list;
+                        }, ct).ConfigureAwait(false);
+
+                        var storage = ResourceLocator.AnimeLibraryDataStorage;
+                        if (storage != null)
+                        {
+                            storage.AllLoadedAnimeItemAbstractions = built;
+                            storage.AllLoadedAuthAnimeItems = built;
+                            storage.HasLoadedAuthAnimeLibrary = true;
+                        }
+                        animeLib = built;
+                        StartupTrace.TryMarkOnce("discover-lib-stale-disk");
+
+                        if (isStale)
+                        {
+                            _ = Task.Run(async () =>
+                            {
+                                try
+                                {
+                                    await InitializationRoutines.AwaitPrimaryTabReadyAsync(4000).ConfigureAwait(false);
+                                    if (!ct.IsCancellationRequested)
+                                        await new LibraryListQuery(user, AnimeListWorkModes.Anime).GetLibrary(force: true, silentOnFailure: true).ConfigureAwait(false);
+                                }
+                                catch { }
+                            });
+                        }
+                    }
+                    else if (!ct.IsCancellationRequested)
+                    {
+                        // No cached library on disk at all (first sign-in / wiped cache):
+                        // wait briefly for init and fall back to network fetch.
+                        try
+                        {
+                            await Task.WhenAny(InitializationRoutines.AwaitableCompletion.Task, Task.Delay(3500, ct)).ConfigureAwait(false);
+                        }
+                        catch { }
+
+                        for (int attempt = 0; attempt < 3; attempt++)
+                        {
+                            if (ct.IsCancellationRequested)
+                                return;
+                            animeLib = await MainThread.InvokeOnMainThreadAsync(EnsureAnimeLibraryAsync).ConfigureAwait(false);
+                            if (animeLib != null && animeLib.Count > 0)
+                                break;
+                            await Task.Delay(350, ct).ConfigureAwait(false);
+                        }
+                        StartupTrace.TryMarkOnce("discover-lib-network");
                     }
                     mangaLib = ResourceLocator.AnimeLibraryDataStorage?.AllLoadedMangaItemAbstractions;
                 }
 #if DEBUG
                 RecordSmokeEvent($"hydrateLib({animeLib?.Count ?? 0})");
 #endif
+            }
+            else
+            {
+                StartupTrace.TryMarkOnce("discover-lib-memory");
             }
 
             await HomeDiscoveryService.LoadHomeFeedAsync(
@@ -109,8 +160,24 @@ public partial class DiscoverHomePage
                     if (animeLib != null && animeLib.Count > 0)
                         TryLoadBentoAiringCount(animeLib);
                 },
-                gem  => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
-                ct);
+                gem => MainThread.BeginInvokeOnMainThread(() => RenderDailyGem(gem)),
+                ct,
+                onPrewarmNextDayCandidates: (candidates, prewarmCt) =>
+                {
+                    if (candidates == null || candidates.Count == 0 || prewarmCt.IsCancellationRequested)
+                        return;
+                    var aspect = ComputeHeroAspect();
+                    _ = Task.Run(async () =>
+                    {
+                        foreach (var c in candidates)
+                        {
+                            if (prewarmCt.IsCancellationRequested)
+                                break;
+                            if (!string.IsNullOrWhiteSpace(c?.BannerUrl))
+                                await HeroSmartCrop.PrewarmBannerAndFocalAsync(c.BannerUrl, c.Id, c.IsManga, aspect, prewarmCt).ConfigureAwait(false);
+                        }
+                    }, prewarmCt);
+                });
 
             if (animeLib != null && animeLib.Count > 0)
                 TryLoadBentoAiringCount(animeLib);
@@ -133,10 +200,6 @@ public partial class DiscoverHomePage
             _isLoading = false;
             if (!_drainingRailQueue)
                 TryMarkDiscoverReady();
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                HomeRefreshView.IsRefreshing = false;
-            });
         }
     }
 
@@ -144,20 +207,33 @@ public partial class DiscoverHomePage
     private bool _airingCountLoaded;
     private bool _bentoAiringPainted;
     private bool _feedCompleted;
+    private bool _heroPainted;
+    private bool _readyDispatchQueued;
 
     private void TryMarkDiscoverReady()
     {
-        if (InitializationRoutines.PrimaryTabReady.Task.IsCompleted)
+        if (InitializationRoutines.PrimaryTabReady.Task.IsCompleted || _readyDispatchQueued)
             return;
 
-        var hasPick = _dailyPickItem != null || _feedCompleted;
         var hasLib = (ResourceLocator.AnimeLibraryDataStorage?.AllLoadedAnimeItemAbstractions?.Count ?? 0) > 0;
+        var hasPickReady = _heroPainted || (_dailyPickItem == null && _feedCompleted);
         var bentoReady = _bentoAiringPainted || (!hasLib && _feedCompleted);
         var continueReady = !hasLib || _railViews.ContainsKey("continue") || _feedCompleted;
         var forYouReady = _railViews.ContainsKey("foryou") || _feedCompleted;
+        var insetReady = _heroLayoutApplied || OperatingSystem.IsWindows();
 
-        if (hasPick && bentoReady && continueReady && forYouReady)
-            InitializationRoutines.MarkPrimaryTabReady();
+        if (hasPickReady && bentoReady && continueReady && forYouReady && insetReady)
+        {
+            // Yield one frame so Android lays out & draws the committed hero, bento
+            // and visible RecyclerView rails BEFORE KeepSplashPreDrawListener releases.
+            _readyDispatchQueued = true;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                StartupTrace.TryMarkOnce("discover-first-frame-ready");
+                StartupTrace.LogSummary();
+                InitializationRoutines.MarkPrimaryTabReady();
+            });
+        }
     }
 
     private void TryLoadBentoAiringCount(IReadOnlyList<AnimeItemAbstraction> lib)
@@ -257,6 +333,7 @@ public partial class DiscoverHomePage
 
                     ApplyCalendarFan(fanUrls);
                     _bentoAiringPainted = true;
+                    StartupTrace.TryMarkOnce("discover-bento-bound");
                     TryMarkDiscoverReady();
 #if DEBUG
                     RecordSmokeEvent($"bentoCal({display},fan={fanUrls.Count})");

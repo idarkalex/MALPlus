@@ -19,8 +19,9 @@ using Microsoft.Maui.Controls.Shapes;
 
 namespace MALPlus.Views;
 
-public partial class DiscoverHomePage : ContentPage
+public partial class DiscoverHomePage : ContentPage, IPullToRefreshHost
 {
+    public PullToRefreshIndicator PullRefreshHost => PullRefresh;
     private sealed class RailRenderState
     {
         public VerticalStackLayout Root { get; init; }
@@ -148,8 +149,8 @@ public partial class DiscoverHomePage : ContentPage
     private RailRenderState _hoveredRail;
     private HomeRail _rawRisingRail;
 
-    private const string IconicAnimeCoverUrl = "https://cdn.myanimelist.net/images/anime/1208/94745.jpg"; // Fullmetal Alchemist: Brotherhood
-    private const string IconicMangaCoverUrl = "https://cdn.myanimelist.net/images/manga/1/157897.jpg";  // Berserk
+    private const string IconicAnimeCoverUrl = "https://cdn.myanimelist.net/images/anime/1208/94745l.jpg"; // Fullmetal Alchemist: Brotherhood
+    private const string IconicMangaCoverUrl = "https://cdn.myanimelist.net/images/manga/1/157897l.jpg";  // Berserk
 
 #if WINDOWS
     private ScrollView _exploreScroll;
@@ -169,10 +170,21 @@ public partial class DiscoverHomePage : ContentPage
     public DiscoverHomePage()
     {
         InitializeComponent();
+        PullRefresh?.Attach(
+            scrollView: MainScroll,
+            refreshAsync: () => LoadFeedAsync(forceRefresh: true),
+            topInsetProvider: GetTopInsetDp,
+            canStartProvider: () => _heroAdjustmentsActive && !_isLoading);
+        StartupTrace.TryMarkOnce("discover-ctor");
+        if (HeroBannerImage != null)
+        {
+            HeroBannerImage.ImageCommitted += () =>
+            {
+                _heroPainted = true;
+                TryMarkDiscoverReady();
+            };
+        }
 #if WINDOWS
-        HomeRefreshView.Content = null;
-        PageRootGrid.Children.Remove(HomeRefreshView);
-        PageRootGrid.Children.Insert(0, MainScroll);
         if (WinExploreHost != null &&
             Resources.TryGetValue("WinExploreTemplate", out var tplObj) &&
             tplObj is DataTemplate winExploreTemplate &&
@@ -202,10 +214,6 @@ public partial class DiscoverHomePage : ContentPage
             _winBentoRouletteMangaPoster.Source = BuildRemoteImageSource(IconicMangaCoverUrl);
         if (_winBentoRouletteAnimePoster != null)
             _winBentoRouletteAnimePoster.Source = BuildRemoteImageSource(IconicAnimeCoverUrl);
-#endif
-#if ANDROID
-        if (HomeRefreshView != null)
-            HomeRefreshView.HandlerChanged += OnHomeRefreshHandlerChanged;
 #endif
 #if WINDOWS
         // The Explore rail scrolls sideways exactly like a poster shelf, so it needs the same
@@ -351,15 +359,5 @@ public partial class DiscoverHomePage : ContentPage
         _heroInsetRetry = 0;
         base.OnDisappearing();
     }
-
-
-    private async void OnPullRefreshing(object sender, EventArgs e)
-    {
-        await LoadFeedAsync(forceRefresh: true);
-    }
-
-
-
-
 
 }

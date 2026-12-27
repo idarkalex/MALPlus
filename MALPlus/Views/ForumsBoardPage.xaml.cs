@@ -160,7 +160,7 @@ public partial class ForumsBoardPage : ContentPage, IQueryAttributable, System.C
         return true;
     }
 
-    private void OnBackTapped(object sender, TappedEventArgs e)
+    private void OnBackClicked(object sender, EventArgs e)
     {
         _ = PopBackAsync();
     }

@@ -87,6 +87,99 @@ namespace MALPlus.XShared.Comm.Discovery
         }
 #endif
 
+        /// <summary>
+        ///     Selects Today's Pick immediately from an existing enriched pool (e.g. yesterday's
+        ///     personalized list) while enforcing the live library exclusion set, sequel gate,
+        ///     and 30-day cooldown. Guarantees a genuinely new pick on day rollover without
+        ///     waiting for a full 5-anchor Tenrai rebuild.
+        /// </summary>
+        internal static List<DiscoveryItem> FilterEligiblePickCandidates(
+            IReadOnlyList<DiscoveryItem> pool,
+            HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate)
+        {
+            var eligible = new List<DiscoveryItem>();
+            if (pool == null || pool.Count == 0)
+                return eligible;
+
+            foreach (var item in pool)
+            {
+                if (item == null || item.Id <= 0)
+                    continue;
+                if (excludeIds != null && excludeIds.Contains(item.Id))
+                    continue;
+                if (sequelGate != null && sequelGate.IsBlocked(item))
+                    continue;
+                if (IsNonWatchableCandidate(item))
+                    continue;
+                eligible.Add(item);
+            }
+            return eligible;
+        }
+
+        internal static DiscoveryItem TrySelectFastTodayPickFromPool(
+            IReadOnlyList<DiscoveryItem> pool,
+            HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate,
+            string user = null)
+        {
+            var eligible = FilterEligiblePickCandidates(pool, excludeIds, sequelGate);
+            if (eligible.Count == 0)
+                return null;
+
+            return user != null ? TodayPickCache.Select(eligible, user: user) : TodayPickCache.Select(eligible);
+        }
+
+        /// <summary>
+        ///     Pre-resolves banner URLs (in 1 batched AniList GraphQL request) for tomorrow's
+        ///     top 3 eligible pick candidates and invokes <paramref name="onBannerBytesPrewarm" />
+        ///     so the UI layer can download banner bytes and cache their focal crop off-path.
+        /// </summary>
+        public static async Task PrewarmNextDayPickCandidatesAsync(
+            IReadOnlyList<DiscoveryItem> pool,
+            int todaysPickId,
+            HashSet<int> excludeIds,
+            DiscoverySequelGate sequelGate,
+            Action<IReadOnlyList<DiscoveryItem>, CancellationToken> onBannerBytesPrewarm,
+            CancellationToken ct = default)
+        {
+            if (pool == null || pool.Count == 0 || ct.IsCancellationRequested)
+                return;
+
+            var candidates = new List<DiscoveryItem>(3);
+            var seen = new HashSet<int>();
+            foreach (var item in pool)
+            {
+                if (item == null || item.Id <= 0 || item.Id == todaysPickId || !seen.Add(item.Id))
+                    continue;
+                if (excludeIds != null && excludeIds.Contains(item.Id))
+                    continue;
+                if (sequelGate != null && sequelGate.IsBlocked(item))
+                    continue;
+                if (IsNonWatchableCandidate(item))
+                    continue;
+                if (TodayPickCache.IsOnCooldown(item.Id))
+                    continue;
+                candidates.Add(item);
+                if (candidates.Count >= 3)
+                    break;
+            }
+
+            if (candidates.Count == 0 || ct.IsCancellationRequested)
+                return;
+
+            var keys = candidates.Select(c => (c.Id, c.IsManga)).ToList();
+            var banners = await AniListAiringQuery.GetBannerImageUrlsBatchAsync(keys, ct).ConfigureAwait(false);
+            foreach (var c in candidates)
+            {
+                if (banners.TryGetValue((c.Id, c.IsManga), out var url) && !string.IsNullOrWhiteSpace(url))
+                    c.BannerUrl = url;
+            }
+
+            if (!ct.IsCancellationRequested && onBannerBytesPrewarm != null)
+                onBannerBytesPrewarm(candidates, ct);
+        }
+
         private static async Task EmitDailyPickAsync(
             DiscoveryItem pick,
             Action<DiscoveryItem> onDailyMatchReady,

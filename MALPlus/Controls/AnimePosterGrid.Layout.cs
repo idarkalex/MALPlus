@@ -15,6 +15,11 @@ public partial class AnimePosterGrid
     private void OnGridLoaded(object sender, EventArgs e)
     {
         SubscribeLayoutSettings();
+        if (_logicalItemsSource is INotifyCollectionChanged notifier)
+        {
+            notifier.CollectionChanged -= OnItemsSourceCollectionChanged;
+            notifier.CollectionChanged += OnItemsSourceCollectionChanged;
+        }
 #if ANDROID
         if (UseNativeAndroidGrid)
             EnsureNativeAdapterAttached();
@@ -25,6 +30,8 @@ public partial class AnimePosterGrid
     private void OnGridUnloaded(object sender, EventArgs e)
     {
         UnsubscribeLayoutSettings();
+        if (_logicalItemsSource is INotifyCollectionChanged notifier)
+            notifier.CollectionChanged -= OnItemsSourceCollectionChanged;
 #if ANDROID
         _nativeAdapter?.UnsubscribeSettings();
 #endif

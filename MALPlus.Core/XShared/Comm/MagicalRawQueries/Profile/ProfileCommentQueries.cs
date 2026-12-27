@@ -86,10 +86,10 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Profile
                 new KeyValuePair<string, string>("id", id),
                 new KeyValuePair<string, string>("csrf_token", client.Token),
             };
-                var content = new FormUrlEncodedContent(contentPairs);
+                using var content = new FormUrlEncodedContent(contentPairs);
 
-                var response =
-                    await client.PostAsync("https://myanimelist.net/includes/ajax.inc.php?t=78 ", content);
+                using var response =
+                    await client.PostAsync("https://myanimelist.net/includes/ajax.inc.php?t=78", content);
 
                 return response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.SeeOther;
             }
@@ -106,7 +106,7 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Profile
             {
                 var client = await ResourceLocator.MalHttpContextProvider.GetHttpContextAsync();
 
-                var response =
+                using var response =
                     await client.GetAsync($"https://myanimelist.net/comtocom.php?{path}");
 
                 var doc = new HtmlDocument();

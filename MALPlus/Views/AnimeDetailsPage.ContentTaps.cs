@@ -188,6 +188,20 @@ public partial class AnimeDetailsPage
             await NavigateToRelatedItem(item);
     }
 
+    private async void OnOpenInterestStacksTapped(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            if (Vm == null || Vm.MalId <= 0)
+                return;
+            await Shell.Current.Navigation.PushAsync(new InterestStacksPage(Vm.MalId, Vm.AnimeMode, Vm.Title));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("AnimeDetails", "MALPLUS OnOpenInterestStacksTapped failed: " + ex.Message);
+        }
+    }
+
     private async Task NavigateToRelatedItem(IDetailsPageArgs item)
     {
         try

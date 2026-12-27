@@ -15,19 +15,23 @@
     </ContentPage.Resources>
 
     <Grid>
-        <!-- Tab strip: Friends / Requests -->
+        <!-- Header + Tab strip: Friends / Requests -->
         <Grid RowDefinitions="Auto,Auto,*">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,12" Margin="0,8,0,4">
-                <ScrollView Grid.Column="0" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                    <HorizontalStackLayout Spacing="8">
-                        <Button x:Name="TabFriends" Text="Friends" Clicked="OnTabButtonClicked" CommandParameter="0"
-                                Style="{StaticResource TabChipActiveButtonStyle}" />
-                        <Button x:Name="TabRequests" Text="Requests" Clicked="OnTabButtonClicked" CommandParameter="1"
-                                Style="{StaticResource TabChipButtonStyle}" />
-                    </HorizontalStackLayout>
-                </ScrollView>
-                <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshButtonClicked" />
-            </Grid>
+            <controls:PageHeader Grid.Row="0" Title="Friends">
+                <controls:PageHeader.TrailingContent>
+                    <controls:WindowsRefreshButton Clicked="OnRefreshButtonClicked" />
+                </controls:PageHeader.TrailingContent>
+            </controls:PageHeader>
+
+            <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                        Padding="14,2,14,10">
+                <HorizontalStackLayout Spacing="8">
+                    <Button x:Name="TabFriends" Text="Friends" Clicked="OnTabButtonClicked" CommandParameter="0"
+                            Style="{StaticResource TabChipActiveButtonStyle}" />
+                    <Button x:Name="TabRequests" Text="Requests" Clicked="OnTabButtonClicked" CommandParameter="1"
+                            Style="{StaticResource TabChipButtonStyle}" />
+                </HorizontalStackLayout>
+            </ScrollView>
 
             <!-- Loading overlay -->
             <Grid Grid.Row="0" Grid.RowSpan="3"
@@ -60,8 +64,7 @@
                                     <Border Grid.Column="0" WidthRequest="44" HeightRequest="44"
                                             StrokeShape="RoundRectangle 22"
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                                        <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                               Aspect="AspectFill" />
+                                        <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding User.Name}" FontFamily="InterBold" FontSize="14"
@@ -99,8 +102,7 @@
                                         <Border Grid.Column="0" WidthRequest="44" HeightRequest="44"
                                                 StrokeShape="RoundRectangle 22"
                                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                                            <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                   Aspect="AspectFill" />
+                                            <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}" />
                                         </Border>
                                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                             <Label Text="{Binding User.Name}" FontFamily="InterBold" FontSize="14"

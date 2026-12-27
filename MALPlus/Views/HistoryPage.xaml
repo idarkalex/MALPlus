@@ -23,11 +23,11 @@
         <RefreshView IsRefreshing="{Binding LoadingVisibility}" Refreshing="OnRefreshing"
                      IsVisible="{Binding LoadingVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="0">
-                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,12,16,4">
-                    <Label Grid.Column="0" Text="History" FontFamily="InterBold" FontSize="22"
-                           TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                    <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
-                </Grid>
+                <controls:PageHeader Grid.Row="0" Title="History">
+                    <controls:PageHeader.TrailingContent>
+                        <controls:WindowsRefreshButton Clicked="OnRefreshing" />
+                    </controls:PageHeader.TrailingContent>
+                </controls:PageHeader>
 
                 <!-- One page per type, as MAL itself splits it. The list used to be a single flat
                      run of everything, which made it long and unmixable. -->
@@ -70,8 +70,7 @@
                                         Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                         BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                         VerticalOptions="Center">
-                                    <Image Source="{Binding Value.Item1.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                           Aspect="AspectFill" />
+                                    <controls:RecycledPosterImage ImageUrl="{Binding Value.Item1.ImgUrl}" />
                                 </Border>
                                 <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" RowSpacing="4" VerticalOptions="Center">
                                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">

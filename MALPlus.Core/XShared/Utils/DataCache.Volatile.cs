@@ -91,126 +91,164 @@ namespace MALPlus.XShared.Utils
             }
         }
 
+        private static readonly object _volatileLock = new object();
+
         public static void RegisterVolatileData(int id, VolatileDataCache data)
         {
-            if (_volatileDataCache.ContainsKey(id))
+            if (data == null)
+                return;
+            lock (_volatileLock)
             {
-                //We don't want to lose data here , only anime from seasonal contains genres data.
-                if (data.Genres != null && data.Genres.Count > 0)
-                    _volatileDataCache[id].Genres = data.Genres;
-                if (data.DayOfAiring > 0)
-                    _volatileDataCache[id].DayOfAiring = data.DayOfAiring;
-                if (data.GlobalScore > 0)
-                    _volatileDataCache[id].GlobalScore = data.GlobalScore;
-                if (!string.IsNullOrEmpty(data.AirStartDate))
-                    _volatileDataCache[id].AirStartDate = data.AirStartDate;
-            }
-            else
-                _volatileDataCache[id] = data;
+                if (_volatileDataCache.TryGetValue(id, out var existing))
+                {
+                    //We don't want to lose data here , only anime from seasonal contains genres data.
+                    if (data.Genres != null && data.Genres.Count > 0)
+                        existing.Genres = data.Genres;
+                    if (data.DayOfAiring > 0)
+                        existing.DayOfAiring = data.DayOfAiring;
+                    if (data.GlobalScore > 0)
+                        existing.GlobalScore = data.GlobalScore;
+                    if (!string.IsNullOrEmpty(data.AirStartDate))
+                        existing.AirStartDate = data.AirStartDate;
+                    existing.NextAirFetchedAtUtc = existing.NextAirFetchedAtUtc ?? DateTime.UtcNow;
+                }
+                else
+                {
+                    _volatileDataCache[id] = data;
+                }
 
-            if (_volatileDataCache.Count > 2000)
-            {
-                foreach (var key in _volatileDataCache.Keys.Take(_volatileDataCache.Count - 2000))
-                    _volatileDataCache.TryRemove(key, out _);
+                if (_volatileDataCache.Count > 2000)
+                {
+                    var toRemove = _volatileDataCache
+                        .OrderBy(kv => kv.Value?.NextAirFetchedAtUtc ?? DateTime.MinValue)
+                        .Take(_volatileDataCache.Count - 2000)
+                        .Select(kv => kv.Key)
+                        .ToList();
+                    foreach (var key in toRemove)
+                        _volatileDataCache.TryRemove(key, out _);
+                }
             }
             ScheduleSaveVolatileData();
         }
 
         public static void UpdateVolatileDataWithExactDate(int id, ExactAiringTimeData data)
         {
-            if (_volatileDataCache.TryGetValue(id, out var existing))
+            bool changed = false;
+            lock (_volatileLock)
             {
-                existing.ExactAiringTime = data;
-                existing.LastFailedAiringTimeFetchAttempt = null;
-                ScheduleSaveVolatileData();
+                if (_volatileDataCache.TryGetValue(id, out var existing))
+                {
+                    existing.ExactAiringTime = data;
+                    existing.LastFailedAiringTimeFetchAttempt = null;
+                    changed = true;
+                }
             }
+            if (changed)
+                ScheduleSaveVolatileData();
         }
 
         public static void UpdateVolatileDataAirDay(int id, int day)
         {
-            if (_volatileDataCache.ContainsKey(id))
+            bool changed = false;
+            lock (_volatileLock)
             {
-                _volatileDataCache[id].DayOfAiring = day;
+                if (_volatileDataCache.TryGetValue(id, out var existing))
+                {
+                    existing.DayOfAiring = day;
+                    changed = true;
+                }
             }
+            if (changed)
+                ScheduleSaveVolatileData();
         }
 
         public static void UpdateVolatileDataWithTimeTillNextAir(int id, string timeTillNextAir)
         {
-            if (_volatileDataCache.ContainsKey(id))
+            lock (_volatileLock)
             {
-                _volatileDataCache[id].TimeTillNextAir = timeTillNextAir;
-            }
-            else
-            {
-                _volatileDataCache[id] = new VolatileDataCache { TimeTillNextAir = timeTillNextAir };
+                if (_volatileDataCache.TryGetValue(id, out var existing))
+                    existing.TimeTillNextAir = timeTillNextAir;
+                else
+                    _volatileDataCache[id] = new VolatileDataCache { TimeTillNextAir = timeTillNextAir };
             }
         }
 
         public static void UpdateVolatileDataWithNextAir(int id, DateTime? nextAirUtc)
         {
-            if (_volatileDataCache.ContainsKey(id))
+            lock (_volatileLock)
             {
-                _volatileDataCache[id].NextAirUtc = nextAirUtc;
-                _volatileDataCache[id].NextAirFetchedAtUtc = DateTime.UtcNow;
-                if (!nextAirUtc.HasValue)
-                    _volatileDataCache[id].TimeTillNextAir = "";
-            }
-            else
-            {
-                _volatileDataCache[id] = new VolatileDataCache
+                if (_volatileDataCache.TryGetValue(id, out var existing))
                 {
-                    NextAirUtc = nextAirUtc,
-                    NextAirFetchedAtUtc = DateTime.UtcNow
-                };
+                    existing.NextAirUtc = nextAirUtc;
+                    existing.NextAirFetchedAtUtc = DateTime.UtcNow;
+                    if (!nextAirUtc.HasValue)
+                        existing.TimeTillNextAir = "";
+                }
+                else
+                {
+                    _volatileDataCache[id] = new VolatileDataCache
+                    {
+                        NextAirUtc = nextAirUtc,
+                        NextAirFetchedAtUtc = DateTime.UtcNow
+                    };
+                }
             }
+            ScheduleSaveVolatileData();
         }
 
         public static void UpdateVolatileData(int id, string status = null, string airStartDate = null, float? globalScore = null)
         {
-            if (!_volatileDataCache.TryGetValue(id, out var entry))
+            lock (_volatileLock)
             {
-                entry = new VolatileDataCache();
-                _volatileDataCache[id] = entry;
+                if (!_volatileDataCache.TryGetValue(id, out var entry))
+                {
+                    entry = new VolatileDataCache();
+                    _volatileDataCache[id] = entry;
+                }
+                if (!string.IsNullOrEmpty(status))
+                {
+                    entry.LastKnownStatus = status;
+                    if (!AirTimeUtils.IsCurrentlyAiringStatus(status))
+                    {
+                        entry.NextAirUtc = null;
+                        entry.NextAirFetchedAtUtc = null;
+                        entry.TimeTillNextAir = "";
+                    }
+                }
+                if (!string.IsNullOrEmpty(airStartDate))
+                    entry.AirStartDate = airStartDate;
+                if (globalScore.HasValue && globalScore.Value > 0)
+                    entry.GlobalScore = globalScore.Value;
             }
-            if (!string.IsNullOrEmpty(status))
+            ScheduleSaveVolatileData();
+        }
+
+        public static void UpdateVolatileStatus(int id, string status)
+        {
+            lock (_volatileLock)
             {
+                if (!_volatileDataCache.TryGetValue(id, out var entry))
+                {
+                    entry = new VolatileDataCache();
+                    _volatileDataCache[id] = entry;
+                }
                 entry.LastKnownStatus = status;
-                if (!AirTimeUtils.IsCurrentlyAiringStatus(status))
+                if (!string.IsNullOrEmpty(status) && !AirTimeUtils.IsCurrentlyAiringStatus(status))
                 {
                     entry.NextAirUtc = null;
                     entry.NextAirFetchedAtUtc = null;
                     entry.TimeTillNextAir = "";
                 }
             }
-            if (!string.IsNullOrEmpty(airStartDate))
-            {
-                entry.AirStartDate = airStartDate;
-            }
-            if (globalScore.HasValue && globalScore.Value > 0)
-            {
-                entry.GlobalScore = globalScore.Value;
-            }
-        }
-
-        public static void UpdateVolatileStatus(int id, string status)
-        {
-            if (_volatileDataCache.ContainsKey(id))
-                _volatileDataCache[id].LastKnownStatus = status;
-            else
-                _volatileDataCache[id] = new VolatileDataCache { LastKnownStatus = status };
-            if (!string.IsNullOrEmpty(status) && !AirTimeUtils.IsCurrentlyAiringStatus(status))
-            {
-                _volatileDataCache[id].NextAirUtc = null;
-                _volatileDataCache[id].NextAirFetchedAtUtc = null;
-                _volatileDataCache[id].TimeTillNextAir = "";
-            }
+            ScheduleSaveVolatileData();
         }
 
         public static void RegisterVolatileDataAiringTimeFetchFailure(int id)
         {
-            if (_volatileDataCache.ContainsKey(id))
+            lock (_volatileLock)
             {
-                _volatileDataCache[id].LastFailedAiringTimeFetchAttempt = DateTime.UtcNow;
+                if (_volatileDataCache.TryGetValue(id, out var existing))
+                    existing.LastFailedAiringTimeFetchAttempt = DateTime.UtcNow;
             }
         }
 

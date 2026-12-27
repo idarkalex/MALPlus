@@ -169,14 +169,26 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         });
 
-        public string PkceChallenge { get; } = RandomString(50);
+        private string _pkceChallenge = RandomString(64);
+        public string PkceChallenge => _pkceChallenge;
 
-        private static readonly Random Random = new Random();
+        /// <summary>Rotates the PKCE code_verifier so every OAuth sign-in uses a fresh secret.</summary>
+        public string RegeneratePkceChallenge()
+        {
+            _pkceChallenge = RandomString(64);
+            return _pkceChallenge;
+        }
+
         public static string RandomString(int length)
         {
-            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-            return new string(Enumerable.Repeat(chars, length)
-                .Select(s => s[Random.Next(s.Length)]).ToArray());
+            // RFC 7636 unreserved characters (43-128 chars).
+            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+            var bytes = new byte[length];
+            System.Security.Cryptography.RandomNumberGenerator.Fill(bytes);
+            var buffer = new char[length];
+            for (var i = 0; i < length; i++)
+                buffer[i] = chars[bytes[i] % chars.Length];
+            return new string(buffer);
         }
 
         public void Init()

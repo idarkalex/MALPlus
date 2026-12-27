@@ -15,16 +15,11 @@
 
     <Grid RowDefinitions="Auto,*">
 
-        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmBackground}" Padding="14,0"
-                HeightRequest="52">
+        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmBackground}" Padding="14,10,14,8"
+                MinimumHeightRequest="56">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <Label Grid.Column="0" Text="Random theme" FontFamily="InterBold" FontSize="16"
-                       TextColor="{StaticResource BrushText}" VerticalOptions="Center"
-                       MaxLines="1" LineBreakMode="TailTruncation" />
-                <Border Grid.Column="1" x:Name="RerollButton" HeightRequest="32"
-                        StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                        Padding="12,0" VerticalOptions="Center">
+                <Label Grid.Column="0" Text="Random theme" Style="{StaticResource PageTitleStyle}" />
+                <Border Grid.Column="1" x:Name="RerollButton" Style="{StaticResource HeaderActionBorderStyle}">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnRerollTapped" />
                     </Border.GestureRecognizers>
@@ -38,10 +33,8 @@
                                TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
                     </HorizontalStackLayout>
                 </Border>
-                <Border Grid.Column="2" WidthRequest="32" HeightRequest="32"
-                        StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                        Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1" Padding="0"
-                        VerticalOptions="Center">
+                <Border Grid.Column="2" Style="{StaticResource HeaderBackButtonStyle}"
+                        SemanticProperties.Description="Close">
                     <Image Source="icon_close.png" WidthRequest="18" HeightRequest="18"
                            HorizontalOptions="Center" VerticalOptions="Center" />
                     <Border.GestureRecognizers>

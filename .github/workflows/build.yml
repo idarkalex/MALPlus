@@ -145,6 +145,11 @@ jobs:
           Write-Host "NuGet cache hit: ${{ steps.cache-nuget.outputs.cache-hit }}"
           dotnet restore MALPlus.sln
 
+      - name: Run unit tests
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: dotnet test MALPlus.Tests\MALPlus.Tests.csproj -c Release --no-restore --nologo
+
       - name: Prepare keystore for in-build signing
         if: env.ANDROID_KEYSTORE_BASE64 != ''
         shell: pwsh
@@ -165,7 +170,7 @@ jobs:
           & "$env:JAVA_HOME\bin\keytool.exe" -list -keystore $keystorePath -storepass $env:ANDROID_KEYSTORE_PASSWORD -alias $env:ANDROID_KEY_ALIAS 2>&1 | ForEach-Object { Write-Host "KEYTOOL: $_" }
           if ($LASTEXITCODE -ne 0) { throw "Keystore verification FAILED. Check ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS against the keystore." }
 
-      - name: Build Android (Release APK + AAB)
+      - name: Build Android (Release APK)
         shell: pwsh
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -275,6 +280,29 @@ jobs:
             Write-Host "Found AAB: $($aab.FullName)"
             "aab_path=$($aab.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           }
+
+      - name: Verify auto-update permission in final APK
+        if: success()
+        shell: pwsh
+        run: |
+          $apkPath = "${{ steps.apk.outputs.apk_path }}"
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = "C:\Program Files (x86)\Android\android-sdk" }
+          $aapt2 = Get-ChildItem -Path "$sdk\build-tools" -Filter "aapt2.exe" -Recurse -ErrorAction SilentlyContinue |
+                   Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $aapt2) {
+            throw "aapt2.exe not found under $sdk\build-tools — cannot verify APK permissions."
+          }
+          Write-Host "Inspecting permissions with $($aapt2.FullName) on $apkPath"
+          $perms = & $aapt2.FullName dump permissions "$apkPath"
+          if ($LASTEXITCODE -ne 0) {
+            throw "aapt2 dump permissions failed with exit code $LASTEXITCODE"
+          }
+          $perms | ForEach-Object { Write-Host "  $_" }
+          if (-not ($perms -match "android\.permission\.REQUEST_INSTALL_PACKAGES")) {
+            throw "Final APK is missing android.permission.REQUEST_INSTALL_PACKAGES! In-app auto-updates would be broken on Android 8+."
+          }
+          Write-Host "OK: REQUEST_INSTALL_PACKAGES is present in final APK."
 
       - name: Upload APK artifact
         if: success()

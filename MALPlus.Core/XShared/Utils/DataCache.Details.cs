@@ -115,14 +115,17 @@ namespace MALPlus.XShared.Utils
 
         #region DetailsScrapped
 
-        public static async void SaveAnimeDetailsScrappedByStatus(int id, AnimeScrappedDetails data, bool airing)
+        private static string ScrappedDetailsFolder(bool anime) =>
+            anime ? "anime_details_scrapped" : "manga_details_scrapped";
+
+        public static async void SaveAnimeDetailsScrappedByStatus(int id, AnimeScrappedDetails data, bool airing, bool anime = true)
         {
             try
             {
                 await Task.Run(async () =>
                 {
                     await DataCacheService.SaveData(data, airing ? $"{id}.json" : $"{id}_final.json",
-                        "anime_details_scrapped");
+                        ScrappedDetailsFolder(anime));
                 });
             }
             catch (Exception)
@@ -131,16 +134,17 @@ namespace MALPlus.XShared.Utils
             }
         }
 
-        public static async Task<AnimeScrappedDetails> RetrieveAnimeDetailsScrapped(int id, bool airing)
+        public static async Task<AnimeScrappedDetails> RetrieveAnimeDetailsScrapped(int id, bool airing, bool anime = true)
         {
             try
             {
+                var folder = ScrappedDetailsFolder(anime);
                 var final = await DataCacheService.RetrieveData<AnimeScrappedDetails>($"{id}_final.json",
-                    "anime_details_scrapped", 0);
+                    folder, 0);
                 if (final != null)
                     return final;
                 return await DataCacheService.RetrieveData<AnimeScrappedDetails>($"{id}.json",
-                    "anime_details_scrapped", airing ? 1 : 0);
+                    folder, airing ? 1 : 0);
             }
             catch (Exception)
             {
@@ -149,12 +153,12 @@ namespace MALPlus.XShared.Utils
             return null;
         }
 
-        public static async Task<AnimeScrappedDetails> RetrieveAnimeDetailsScrappedStale(int id)
+        public static async Task<AnimeScrappedDetails> RetrieveAnimeDetailsScrappedStale(int id, bool anime = true)
         {
             try
             {
                 return await DataCacheService.RetrieveData<AnimeScrappedDetails>($"{id}.json",
-                    "anime_details_scrapped", 0);
+                    ScrappedDetailsFolder(anime), 0);
             }
             catch (Exception)
             {

@@ -64,6 +64,7 @@ namespace MALPlus.XShared.ViewModels.Details
                 NoRecommDataNoticeVisibility = false;
                 LastAired = "";
                 _timeTillNextAirCache = "";
+                _timeTillNextAirCacheForId = 0;
                 Synopsis = "";
                 Type = "";
                 Status = "";
@@ -167,30 +168,51 @@ RaisePropertyChanged(() => GeneralSeason);
                 RaisePropertyChanged(() => IsRewatching);
                 UpdateUserDatesInDetailsRows();
             }
-            // Pre-populate hero from grid item for instant visual feedback (like v2)
-            if (param.AnimeItem is AnimeItemViewModel heroVm && !string.IsNullOrEmpty(heroVm.ImgUrl))
+            // Pre-populate hero from grid item or navigation preview for instant visual feedback
+            var heroPreviewImg = (param.AnimeItem as AnimeItemViewModel)?.ImgUrl;
+            if (string.IsNullOrEmpty(heroPreviewImg))
+                heroPreviewImg = param.PreviewImageUrl;
+            if (!string.IsNullOrEmpty(heroPreviewImg))
             {
-                _imgUrl = MalImageUrl.Normalize(heroVm.ImgUrl);
+                _imgUrl = MalImageUrl.Normalize(heroPreviewImg);
                 DetailImage = _imgUrl;
-                DetailBannerImage = _imgUrl;
+                DetailBannerImage = !string.IsNullOrEmpty(param.PreviewBannerUrl)
+                    ? param.PreviewBannerUrl
+                    : _imgUrl;
                 RaisePropertyChanged(() => DetailImage);
                 RaisePropertyChanged(() => Title);
             }
             EnsureAirItemSubscription();
-            // force sync from itemVm (already seeded from provider/episodes) instead of computing stale fallback
-            if (_animeItemReference is AnimeItemViewModel itemVm)
-            {
-                _timeTillNextAirCache = itemVm.TimeTillNextAirCache;
-            }
-            RaisePropertyChanged(() => TimeTillNextAir);
             AnimeMode = param.AnimeMode;
             Id = param.Id;
-            ResolveDetailBannerAsync();
-            Title = param.Title;
             if (Settings.SelectedApiType == ApiType.Mal)
                 MalId = Id;
             else
                 MalId = -1; //we will find this thing later
+            // force sync from itemVm (already seeded from provider/episodes) instead of computing stale fallback
+            _timeTillNextAirCacheForId = (_animeItemReference as AnimeItemViewModel)?.ParentAbstraction?.MalId ?? Id;
+            if (_animeItemReference is AnimeItemViewModel itemVm)
+            {
+                _timeTillNextAirCache = itemVm.TimeTillNextAirCache;
+            }
+            else if (!sameEntry)
+            {
+                _timeTillNextAirCache = "";
+            }
+            RaisePropertyChanged(() => TimeTillNextAir);
+            if (!sameEntry)
+            {
+                _bannerResolvedForId = 0;
+                _bannerResolvedForAnimeMode = AnimeMode;
+            }
+            if (string.IsNullOrEmpty(param.PreviewBannerUrl))
+                ResolveDetailBannerAsync();
+            else
+            {
+                _bannerResolvedForId = Id;
+                _bannerResolvedForAnimeMode = AnimeMode;
+            }
+            Title = param.Title;
 
             //is manga stuff visibile
             if (AnimeMode)
@@ -243,18 +265,48 @@ RaisePropertyChanged(() => GeneralSeason);
 
             if (_animeItemReference == null || _animeItemReference is AnimeSearchItemViewModel ||
                 (_animeItemReference is AnimeItemViewModel && !(_animeItemReference as AnimeItemViewModel).Auth))
-                //if we are from search or from unauthenticated item let's look for proper abstraction
+                // Fast non-blocking memory lookup first: never block details open on a full
+                // paginated MAL anime/manga library download when the user came from Discover/Search.
             {
-                var possibleRef =
-                    await ViewModelLocator.AnimeList.TryRetrieveAuthenticatedAnimeItem(param.Id, AnimeMode);
-                if (possibleRef == null) // else we don't have this item
+                var syncRef = ViewModelLocator.AnimeList.TryRetrieveAuthenticatedAnimeItemSync(param.Id, AnimeMode);
+                if (syncRef != null)
+                {
+                    _animeItemReference = syncRef;
+                    EnsureAirItemSubscription();
+                }
+                else
                 {
                     AddAnimeVisibility = true;
                     MyDetailsVisibility = false;
+                    var lookupId = param.Id;
+                    var lookupAnimeMode = AnimeMode;
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            var asyncRef = await ViewModelLocator.AnimeList.TryRetrieveAuthenticatedAnimeItem(lookupId, lookupAnimeMode).ConfigureAwait(false);
+                            if (asyncRef == null || Id != lookupId || AnimeMode != lookupAnimeMode)
+                                return;
+                            ResourceLocator.DispatcherAdapter.Run(() =>
+                            {
+                                if (Id != lookupId || AnimeMode != lookupAnimeMode)
+                                    return;
+                                _animeItemReference = asyncRef;
+                                EnsureAirItemSubscription();
+                                if ((asyncRef as AnimeItemViewModel)?.Auth ?? false)
+                                {
+                                    MyDetailsVisibility = true;
+                                    AddAnimeVisibility = false;
+                                    IsRemoveAnimeButtonEnabled = true;
+                                    IsAddAnimeButtonEnabled = false;
+                                    PopulateStartEndDates();
+                                    UpdateAnimeReferenceUiBindings(lookupId);
+                                }
+                            });
+                        }
+                        catch { }
+                    });
                 }
-                else
-                    _animeItemReference = possibleRef;
-                EnsureAirItemSubscription();
             } // else we already have it
             var t2AuthRef = t0.ElapsedMilliseconds;
 

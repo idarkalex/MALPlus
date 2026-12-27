@@ -30,7 +30,6 @@ public partial class OpEdRow : ContentView
     public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(
         nameof(CommandParameter), typeof(object), typeof(OpEdRow), null);
 
-    private static readonly Color OpeningAccent = Color.FromArgb("#0066FF");
     private static readonly Color EndingAccent = Color.FromArgb("#FF3B30");
 
     private static void OnIsOpeningChanged(BindableObject bindable, object oldValue, object newValue)
@@ -78,7 +77,7 @@ public partial class OpEdRow : ContentView
         set => SetValue(IsOpeningProperty, value);
     }
 
-    public Color Accent => IsOpening ? OpeningAccent : EndingAccent;
+    public Color Accent => IsOpening ? MALPlus.Services.ThemeService.CurrentAccent : EndingAccent;
 
     public ICommand Command
     {

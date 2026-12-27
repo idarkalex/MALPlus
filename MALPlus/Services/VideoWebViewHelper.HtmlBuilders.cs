@@ -130,12 +130,23 @@ public static partial class VideoWebViewHelper
         return BuildEmbedHtml(ToEmbedUrl(url, autoplay));
     }
 
+    private static string SafeHttpUrlForHtmlAttr(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw) ||
+            !Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) ||
+            (!string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(uri.Scheme, "http", StringComparison.OrdinalIgnoreCase)))
+            return string.Empty;
+        return System.Net.WebUtility.HtmlEncode(uri.AbsoluteUri);
+    }
+
     public static string BuildEmbedHtml(string embedUrl)
     {
         if (!embedUrl.Contains("?")) embedUrl += "?enablejsapi=1&playsinline=1&origin=https%3A%2F%2Fmyanimelist.net";
         else embedUrl += "&enablejsapi=1&playsinline=1&origin=https%3A%2F%2Fmyanimelist.net";
+        var safeUrl = SafeHttpUrlForHtmlAttr(embedUrl);
         return BuildPlayerShell(
-            "<iframe src='" + embedUrl + "' referrerpolicy='strict-origin-when-cross-origin' allow='autoplay;encrypted-media;fullscreen' allowfullscreen></iframe>",
+            "<iframe src='" + safeUrl + "' referrerpolicy='strict-origin-when-cross-origin' allow='autoplay;encrypted-media;fullscreen' allowfullscreen></iframe>",
             "<script>window.addEventListener('message',function(e){try{var d=e.data||{};if(typeof d==='string'){console.log('YTRAW '+d);}else if(d.event){console.log('YTEVT '+d.event+(d.info?JSON.stringify(d.info):''));}}catch(x){}});</script>");
     }
 
@@ -157,9 +168,10 @@ public static partial class VideoWebViewHelper
     private static string BuildDirectMediaHtml(string url, bool autoplay)
     {
         var autoplayAttr = autoplay ? " autoplay" : "";
+        var safeUrl = SafeHttpUrlForHtmlAttr(url);
         return BuildPlayerShell(
             "<div id='splash'></div>" +
-            "<div id='stage'><video id='video' src='" + url + "'" + autoplayAttr +
+            "<div id='stage'><video id='video' src='" + safeUrl + "'" + autoplayAttr +
             " playsinline controls preload='auto'></video></div>",
             "<script>" +
             "var v=document.getElementById('video'),splash=document.getElementById('splash');" +

@@ -91,8 +91,17 @@ namespace MALPlus.XShared.Comm
 
         public static void RefreshClientAuthHeader()
         {
-            _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Credentials.UserName}:{Credentials.Password}")));
+            if (CurrentApiType == ApiType.Hummingbird &&
+                !string.IsNullOrEmpty(Credentials.UserName) &&
+                !string.IsNullOrEmpty(Credentials.Password))
+            {
+                _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
+                    Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Credentials.UserName}:{Credentials.Password}")));
+            }
+            else
+            {
+                _client.DefaultRequestHeaders.Authorization = null;
+            }
         }
 
 
@@ -105,7 +114,8 @@ namespace MALPlus.XShared.Comm
                 // (reddit for wallpapers, ANN) 403 on their own and repeating the
                 // MAL message there just spams modals over an unreachable host.
                 if (res.StatusCode == HttpStatusCode.Forbidden
-                    && Request.Host.EndsWith("myanimelist.net", StringComparison.OrdinalIgnoreCase)
+                    && (Request.Host.Equals("myanimelist.net", StringComparison.OrdinalIgnoreCase) ||
+                        Request.Host.EndsWith(".myanimelist.net", StringComparison.OrdinalIgnoreCase))
                     && !Request.ToString()
                         .Contains("https://myanimelist.net/rss.php?")) //workaround because I don't want to disturb the spaghetti gods sleeping around
                 {

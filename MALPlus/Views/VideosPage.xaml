@@ -24,20 +24,21 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="16,12">
-                <Label Grid.Column="0" Text="Promotional Videos" FontFamily="InterBold" FontSize="22"
-                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                <Border Grid.Column="1" Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                        Padding="10,6" VerticalOptions="Center" InputTransparent="False">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Command="{Binding ToggleSortCommand}" />
-                    </Border.GestureRecognizers>
-                    <Label Text="{Binding SortButtonText}" FontFamily="InterSemiBold" FontSize="12"
-                           TextColor="{StaticResource BrushText}" InputTransparent="True" />
-                </Border>
-                <controls:WindowsRefreshButton Grid.Column="2" Clicked="OnRefreshing" />
-            </Grid>
+            <controls:PageHeader Grid.Row="0" Title="Promotional Videos">
+                <controls:PageHeader.TrailingContent>
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <Border Style="{StaticResource HeaderActionBorderStyle}" InputTransparent="False">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding ToggleSortCommand}" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{Binding SortButtonText}" FontFamily="InterSemiBold" FontSize="12"
+                                   TextColor="{StaticResource BrushText}" VerticalOptions="Center"
+                                   InputTransparent="True" />
+                        </Border>
+                        <controls:WindowsRefreshButton Clicked="OnRefreshing" />
+                    </HorizontalStackLayout>
+                </controls:PageHeader.TrailingContent>
+            </controls:PageHeader>
 
             <RefreshView Grid.Row="1" IsRefreshing="{Binding Refreshing}" Refreshing="OnRefreshing">
                 <CollectionView x:Name="VideosList" ItemsSource="{Binding Videos}" SelectionMode="Single"
@@ -55,8 +56,8 @@
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 14" Padding="0">
                                 <Grid ColumnDefinitions="120,*" ColumnSpacing="0">
-                                    <Image Grid.Column="0" Source="{Binding Thumb, Converter={StaticResource ImageConverter}}"
-                                           Aspect="AspectFill" HeightRequest="80" WidthRequest="120" />
+                                    <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding Thumb}"
+                                                                  HeightRequest="80" WidthRequest="120" />
                                     <VerticalStackLayout Grid.Column="1" Padding="10,8" Spacing="4">
                                         <Label Text="{Binding Name}" FontFamily="InterBold" FontSize="13"
                                                TextColor="{StaticResource BrushText}" MaxLines="2"

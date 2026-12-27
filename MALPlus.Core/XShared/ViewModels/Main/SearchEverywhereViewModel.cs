@@ -92,17 +92,22 @@ namespace MALPlus.XShared.ViewModels.Main
             }
         }
 
+        private int _searchGeneration;
+
         private async void OnOnSearchQuerySubmitted(string query)
         {
-            if (Loading || (query?.Equals(_prevQuery, StringComparison.CurrentCultureIgnoreCase) ?? true) ||
+            if ((query?.Equals(_prevQuery, StringComparison.CurrentCultureIgnoreCase) ?? true) ||
                 string.IsNullOrEmpty(query))
                 return;
+            var gen = ++_searchGeneration;
             IsFirstVisitGridVisible = false;
             if (query.Length <= 2)
             {
+                _prevQuery = null;
                 SearchResults.Clear();
                 IsEmptyNoticeVisible = false;
                 IsFirstVisitGridVisible = true;
+                Loading = false;
                 return;
             }
 
@@ -118,6 +123,8 @@ namespace MALPlus.XShared.ViewModels.Main
                 var studiosTask = SearchLocalStudiosAsync(query);
                 var musicTask = SearchMusicThemesAsync(query);
                 await Task.WhenAll(remoteTask, studiosTask, musicTask);
+                if (gen != _searchGeneration)
+                    return;
 
                 var searchResultsQuery = await remoteTask;
                 var studioItems = await studiosTask;

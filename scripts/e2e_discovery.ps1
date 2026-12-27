@@ -6,7 +6,9 @@
 param(
     [string]$Device = "",
     [int]$StepTimeoutSeconds = 25,
-    [switch]$ClearHomeCache
+    [switch]$ClearHomeCache,
+    [switch]$ColdStartDiscover,
+    [switch]$SimulateRollover
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,22 +66,40 @@ if ($ClearHomeCache) {
     Write-Host "Clearing HomeFeed disk cache (keeping user session)..." -ForegroundColor Yellow
     $null = Invoke-Adb @("shell", "run-as", $Package, "rm", "-rf", "files/HomeFeed")
 }
+if ($SimulateRollover) {
+    Write-Host "Simulating daily rollover before cold start..." -ForegroundColor Yellow
+    $null = Invoke-Probe -Label "discover_rollover_sim" -Cmd "discover_rollover_sim"
+    Invoke-Adb @("shell", "am", "force-stop", $Package) | Out-Null
+}
 Invoke-Adb @("logcat", "-c") | Out-Null
 $startOut = (Invoke-Adb @("shell", "am", "start", "-W", "-n", $activity) | Out-String)
 $launchMs = if ($startOut -match "TotalTime:\s*(\d+)") { [int]$Matches[1] } else { 0 }
 Write-Host ("[PASS] cold_launch: {0} ms" -f $launchMs) -ForegroundColor Green
 
-Start-Sleep -Milliseconds 600
-$null = Invoke-Probe -Label "initial_ready" -Cmd "wait_ready"
-$null = Invoke-Probe -Label "nav_root:discover" -Cmd "nav_root" -Arg "discover"
-$null = Invoke-Probe -Label "snapshot_t0" -Cmd "discover_report"
-Start-Sleep -Milliseconds 1200
-$null = Invoke-Probe -Label "snapshot_+1.2s" -Cmd "discover_report"
-Start-Sleep -Milliseconds 1500
-$null = Invoke-Probe -Label "snapshot_+2.7s" -Cmd "discover_report"
-$null = Invoke-Probe -Label "force_refresh" -Cmd "discover_refresh"
-Start-Sleep -Milliseconds 1500
-$null = Invoke-Probe -Label "refresh_+1.5s" -Cmd "discover_report"
+if ($ColdStartDiscover) {
+    Start-Sleep -Milliseconds 1500
+    $null = Invoke-Probe -Label "initial_ready" -Cmd "wait_ready"
+    $null = Invoke-Probe -Label "cold_snapshot_t0" -Cmd "discover_report"
+    Start-Sleep -Milliseconds 1500
+    $null = Invoke-Probe -Label "cold_snapshot_+1.5s" -Cmd "discover_report"
+} else {
+    Start-Sleep -Milliseconds 600
+    $null = Invoke-Probe -Label "initial_ready" -Cmd "wait_ready"
+    $null = Invoke-Probe -Label "nav_root:discover" -Cmd "nav_root" -Arg "discover"
+    $null = Invoke-Probe -Label "snapshot_t0" -Cmd "discover_report"
+    Start-Sleep -Milliseconds 1200
+    $null = Invoke-Probe -Label "snapshot_+1.2s" -Cmd "discover_report"
+    Start-Sleep -Milliseconds 1500
+    $null = Invoke-Probe -Label "snapshot_+2.7s" -Cmd "discover_report"
+    $null = Invoke-Probe -Label "force_refresh" -Cmd "discover_refresh"
+    Start-Sleep -Milliseconds 1500
+    $null = Invoke-Probe -Label "refresh_+1.5s" -Cmd "discover_report"
+}
+
+Write-Host ""
+Write-Host "=== STARTUP TRACE ===" -ForegroundColor Cyan
+$startupLines = Invoke-Adb @("logcat", "-d") | Select-String -Pattern "MALPLUSStartup|hero-prepare|splash-released|Displayed com\.idarkalex"
+if ($startupLines) { $startupLines | ForEach-Object { Write-Host $_.Line -ForegroundColor Gray } } else { Write-Host "No MALPLUSStartup lines captured." -ForegroundColor Yellow }
 
 Write-Host ""
 Write-Host "=== WATCHDOG / LAG BREADCRUMBS ===" -ForegroundColor Cyan

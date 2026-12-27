@@ -373,6 +373,11 @@ public partial class MorePage : ContentPage
         await GitHubStarService.SendFeedbackAsync();
     }
 
+    private async void OnCheckUpdatesClicked(object sender, TappedEventArgs e)
+    {
+        await AppUpdateService.CheckManualUpdateAsync();
+    }
+
     private async void OnDonateClicked(object sender, TappedEventArgs e)
     {
         try

@@ -58,6 +58,26 @@ public static class MauiDetailsNavigationHandoff
                 Pending[(handoffArgs.Id, handoffArgs.AnimeMode)] = handoffArgs;
         }
 
+        if (handoffArgs != null)
+        {
+            var prewarmImg = (handoffArgs.AnimeItem as AnimeItemViewModel)?.ImgUrl ?? handoffArgs.PreviewImageUrl;
+            if (!string.IsNullOrWhiteSpace(prewarmImg))
+                _ = Converters.StringToImageSourceConverter.PrewarmPriorityUrlAsync(MalImageUrl.Normalize(prewarmImg));
+            if (!string.IsNullOrWhiteSpace(handoffArgs.PreviewBannerUrl))
+                _ = Converters.StringToImageSourceConverter.PrewarmPriorityUrlAsync(handoffArgs.PreviewBannerUrl);
+            var preId = handoffArgs.Id;
+            var preTitle = handoffArgs.Title;
+            var preAnimeMode = handoffArgs.AnimeMode;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await new AnimeGeneralDetailsQuery().GetAnimeDetails(false, preId.ToString(), preTitle, preAnimeMode).ConfigureAwait(false);
+                }
+                catch { }
+            });
+        }
+
         try
         {
             if (Shell.Current != null)

@@ -488,6 +488,11 @@ namespace MALPlus.XShared.Comm
             return GetStringAsync(endpoint);
         }
 
+        public static Task<string> GetRawJsonAsync(string endpoint, CancellationToken cancellationToken)
+        {
+            return GetStringAsync(endpoint, cancellationToken);
+        }
+
         /// <summary>
         ///     Parses a payload straight from the response stream, without first materializing the
         ///     whole body as a string. The caller owns the returned document and must dispose it.
@@ -524,23 +529,26 @@ namespace MALPlus.XShared.Comm
 
         private static async Task<JsonElement> GetDataArraySingleFlightAsync(string endpoint)
         {
-            if (TryGetCachedData(endpoint, out var cached))
-                return cached;
-
-            if (_inFlight.TryGetValue(endpoint, out var existing))
-                return await existing;
-
-            var task = GetDataArrayCoreAsync(endpoint);
-            if (!_inFlight.TryAdd(endpoint, task))
-                return await _inFlight[endpoint];
-
-            try
+            while (true)
             {
-                return await task;
-            }
-            finally
-            {
-                _inFlight.TryRemove(endpoint, out _);
+                if (TryGetCachedData(endpoint, out var cached))
+                    return cached;
+
+                if (_inFlight.TryGetValue(endpoint, out var existing))
+                    return await existing;
+
+                var task = GetDataArrayCoreAsync(endpoint);
+                if (_inFlight.TryAdd(endpoint, task))
+                {
+                    try
+                    {
+                        return await task;
+                    }
+                    finally
+                    {
+                        _inFlight.TryRemove(endpoint, out _);
+                    }
+                }
             }
         }
 
@@ -576,23 +584,26 @@ namespace MALPlus.XShared.Comm
 
         private static async Task<JsonElement> GetDataSingleFlightAsync(string endpoint, TimeSpan? timeout)
         {
-            if (TryGetCachedData(endpoint, out var cached))
-                return cached;
-
-            if (_inFlight.TryGetValue(endpoint, out var existing))
-                return await existing;
-
-            var task = GetDataCoreAsync(endpoint, timeout);
-            if (!_inFlight.TryAdd(endpoint, task))
-                return await _inFlight[endpoint];
-
-            try
+            while (true)
             {
-                return await task;
-            }
-            finally
-            {
-                _inFlight.TryRemove(endpoint, out _);
+                if (TryGetCachedData(endpoint, out var cached))
+                    return cached;
+
+                if (_inFlight.TryGetValue(endpoint, out var existing))
+                    return await existing;
+
+                var task = GetDataCoreAsync(endpoint, timeout);
+                if (_inFlight.TryAdd(endpoint, task))
+                {
+                    try
+                    {
+                        return await task;
+                    }
+                    finally
+                    {
+                        _inFlight.TryRemove(endpoint, out _);
+                    }
+                }
             }
         }
 

@@ -15,12 +15,6 @@
             <Color x:Key="BentoMusicTop">#2E1C4A</Color>
             <Color x:Key="BentoMusicBot">#141226</Color>
 
-            <!-- Hero overlay colours -->
-            <Color x:Key="HeroGradTop">#B3051522</Color>
-            <Color x:Key="HeroGradMid">#CC051522</Color>
-            <Color x:Key="HeroGradBot">#FF051522</Color>
-            <Color x:Key="SearchBtnBg">#CC0A1926</Color>
-
             <!-- Bento card outer Border -->
             <Style x:Key="BentoCardStyle" TargetType="Border">
                 <Setter Property="StrokeThickness" Value="0" />
@@ -393,11 +387,7 @@
     </ContentPage.Resources>
 
     <Grid x:Name="PageRootGrid" SafeAreaEdges="None">
-        <RefreshView x:Name="HomeRefreshView"
-                     SafeAreaEdges="None"
-                     RefreshColor="{DynamicResource EmAccent}"
-                     Refreshing="OnPullRefreshing">
-            <ScrollView x:Name="MainScroll" SafeAreaEdges="None">
+        <ScrollView x:Name="MainScroll" SafeAreaEdges="None">
                 <VerticalStackLayout Spacing="0" Padding="0" SafeAreaEdges="None">
 
                     <!-- ═══════════════════════════════════════════════════
@@ -445,7 +435,8 @@
 
                         <!-- Search button: top-right circular -->
                         <Border x:Name="HeroSearchButton"
-                                BackgroundColor="{StaticResource SearchBtnBg}"
+                                BackgroundColor="#99000000"
+                                SemanticProperties.Description="Search"
                                 StrokeThickness="1"
                                 Stroke="#26FFFFFF"
                                 WidthRequest="44" HeightRequest="44"
@@ -851,12 +842,13 @@
 
                 </VerticalStackLayout>
             </ScrollView>
-        </RefreshView>
 
         <ActivityIndicator x:Name="ToolSpinner" Color="{DynamicResource EmAccent}"
                            WidthRequest="22" HeightRequest="22" IsRunning="False"
                            HorizontalOptions="Start" VerticalOptions="Start"
                            Margin="16,48,0,0" ZIndex="10" InputTransparent="True" />
+
+        <controls:PullToRefreshIndicator x:Name="PullRefresh" ZIndex="260" />
     </Grid>
 
 </ContentPage>

@@ -192,10 +192,12 @@ public static partial class VideoWebViewHelper
         WindowInsetsHelper.RestoreViewUnderBars();
         if (webView?.Handler?.PlatformView is not global::Android.Webkit.WebView wv)
         {
+            CurrentChromeClient = null;
             if (webView != null)
                 webView.Source = null;
             return;
         }
+        CurrentChromeClient = null;
         try
         {
             wv.EvaluateJavascript(

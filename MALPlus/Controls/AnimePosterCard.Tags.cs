@@ -27,7 +27,44 @@ public partial class AnimePosterCard
     }
 
     public static readonly BindableProperty SeasonTagProperty =
-        BindableProperty.Create(nameof(SeasonTag), typeof(string), typeof(AnimePosterCard), default(string));
+        BindableProperty.Create(nameof(SeasonTag), typeof(string), typeof(AnimePosterCard), default(string),
+            propertyChanged: (b, _, n) => ((AnimePosterCard)b).HasSeasonTag = !string.IsNullOrWhiteSpace(n as string));
+
+    public static readonly BindableProperty HasTypeTagProperty =
+        BindableProperty.Create(nameof(HasTypeTag), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasTypeTag
+    {
+        get => (bool)GetValue(HasTypeTagProperty);
+        private set => SetValue(HasTypeTagProperty, value);
+    }
+
+    public static readonly BindableProperty HasSeasonTagProperty =
+        BindableProperty.Create(nameof(HasSeasonTag), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasSeasonTag
+    {
+        get => (bool)GetValue(HasSeasonTagProperty);
+        private set => SetValue(HasSeasonTagProperty, value);
+    }
+
+    public static readonly BindableProperty HasBadgeAccentProperty =
+        BindableProperty.Create(nameof(HasBadgeAccent), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasBadgeAccent
+    {
+        get => (bool)GetValue(HasBadgeAccentProperty);
+        private set => SetValue(HasBadgeAccentProperty, value);
+    }
+
+    public static readonly BindableProperty HasBadgeMainProperty =
+        BindableProperty.Create(nameof(HasBadgeMain), typeof(bool), typeof(AnimePosterCard), false);
+
+    public bool HasBadgeMain
+    {
+        get => (bool)GetValue(HasBadgeMainProperty);
+        private set => SetValue(HasBadgeMainProperty, value);
+    }
 
     public static readonly BindableProperty BottomAirTagProperty =
         BindableProperty.Create(nameof(BottomAirTag), typeof(string), typeof(AnimePosterCard), default(string),
@@ -148,8 +185,10 @@ public partial class AnimePosterCard
     {
         var card = (AnimePosterCard)bindable;
         card.IsAiringExtra = string.Equals(card.BadgeExtra?.Trim(), "Airing now", StringComparison.OrdinalIgnoreCase);
-        card.HasBadge = !string.IsNullOrWhiteSpace(card.BadgeAccent)
-                        || !string.IsNullOrWhiteSpace(card.BadgeMain)
+        card.HasBadgeAccent = !string.IsNullOrWhiteSpace(card.BadgeAccent);
+        card.HasBadgeMain = !string.IsNullOrWhiteSpace(card.BadgeMain);
+        card.HasBadge = card.HasBadgeAccent
+                        || card.HasBadgeMain
                         || (!string.IsNullOrWhiteSpace(card.BadgeExtra) && !card.IsAiringExtra);
         // The dot only earns its place when there is something on both sides of it. The countdown
         // itself shows either way, because on the calendar it is all a non-listed entry has: it

@@ -27,17 +27,39 @@ namespace MALPlus.XShared.BL
 
         public async void Init()
         {
-            _starredMessages =
-                await _dataCache.RetrieveDataRoaming<Dictionary<string, List<StarredForumMessage>>>("starred_messages",
-                    0) ?? new Dictionary<string, List<StarredForumMessage>>();
-
+            try
+            {
+                var loaded =
+                    await _dataCache.RetrieveDataRoaming<Dictionary<string, List<StarredForumMessage>>>("starred_messages", 0);
+                lock (_sync)
+                    _starredMessages = loaded ?? new Dictionary<string, List<StarredForumMessage>>();
+            }
+            catch
+            {
+                lock (_sync)
+                    _starredMessages ??= new Dictionary<string, List<StarredForumMessage>>();
+            }
         }
 
         public async Task SaveData()
         {
-            if (_updated)
+            Dictionary<string, List<StarredForumMessage>> snapshot = null;
+            lock (_sync)
             {
-                await _dataCache.SaveDataRoaming(_starredMessages, "starred_messages");
+                if (!_updated)
+                    return;
+                _updated = false;
+                snapshot = _starredMessages.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+            }
+            try
+            {
+                await _dataCache.SaveDataRoaming(snapshot, "starred_messages");
+            }
+            catch
+            {
+                lock (_sync)
+                    _updated = true;
+                throw;
             }
         }
 
@@ -57,69 +79,95 @@ namespace MALPlus.XShared.BL
 
         #region StarredMessages
 
+        private readonly object _sync = new object();
         private bool _updated;
-        private Dictionary<string, List<StarredForumMessage>> _starredMessages;
+        private Dictionary<string, List<StarredForumMessage>> _starredMessages = new Dictionary<string, List<StarredForumMessage>>();
 
 
         public void ResetStarredMessages(MalUser user)
         {
-
-            if (_starredMessages.ContainsKey(user.Name.ToLower()))
+            if (user?.Name == null)
+                return;
+            var key = user.Name.ToLowerInvariant();
+            lock (_sync)
             {
-                _starredMessages.Remove(user.Name.ToLower());
-                _updated = true;
+                if (_starredMessages.Remove(key))
+                    _updated = true;
             }
         }
 
         public void ResetStarredMessages()
         {
-            _starredMessages = new Dictionary<string, List<StarredForumMessage>>();
-            _updated = true;
+            lock (_sync)
+            {
+                _starredMessages = new Dictionary<string, List<StarredForumMessage>>();
+                _updated = true;
+            }
         }
 
         public void StarForumMessage(StarredForumMessage forumMessage)
         {
-            var key = forumMessage.Poster.Name.ToLower();
-            if (!_starredMessages.ContainsKey(key))
+            if (forumMessage?.Poster?.Name == null)
+                return;
+            var key = forumMessage.Poster.Name.ToLowerInvariant();
+            lock (_sync)
             {
-                _starredMessages.Add(key, new List<StarredForumMessage> {forumMessage});
-            }
-            else
-            {
-                if (_starredMessages[key].All(message => message.MessageId != forumMessage.MessageId))
+                if (!_starredMessages.TryGetValue(key, out var list))
                 {
-                    _starredMessages[key].Add(forumMessage);
-                    _starredMessages[key][0].Poster = forumMessage.Poster; //update first poster entry
+                    _starredMessages.Add(key, new List<StarredForumMessage> { forumMessage });
+                    _updated = true;
+                }
+                else if (list.All(message => message.MessageId != forumMessage.MessageId))
+                {
+                    list.Add(forumMessage);
+                    list[0].Poster = forumMessage.Poster; //update first poster entry
+                    _updated = true;
                 }
             }
-            _updated = true;
         }
 
         public void UnstarForumMessage(string messageId, MalUser poster)
         {
-            var key = poster.Name.ToLower();
-            if (_starredMessages.ContainsKey(key))
+            if (poster?.Name == null)
+                return;
+            var key = poster.Name.ToLowerInvariant();
+            lock (_sync)
             {
-                _starredMessages[key].RemoveAt(
-                    _starredMessages[key].FindIndex(message => message.MessageId == messageId));
-                if (!_starredMessages[key].Any())
-                    _starredMessages.Remove(key);
+                if (_starredMessages.TryGetValue(key, out var list))
+                {
+                    var idx = list.FindIndex(message => message.MessageId == messageId);
+                    if (idx >= 0)
+                    {
+                        list.RemoveAt(idx);
+                        if (list.Count == 0)
+                            _starredMessages.Remove(key);
+                        _updated = true;
+                    }
+                }
             }
-            _updated = true;
         }
 
         public bool IsMessageStarred(string forumMessageId, MalUser poster)
         {
-            var key = poster.Name.ToLower();
-            if (_starredMessages.ContainsKey(key))
+            if (poster?.Name == null)
+                return false;
+            var key = poster.Name.ToLowerInvariant();
+            lock (_sync)
             {
-                return _starredMessages[key].Any(message => message.MessageId == forumMessageId);
+                return _starredMessages.TryGetValue(key, out var list) &&
+                       list.Any(message => message.MessageId == forumMessageId);
             }
-            return false;
         }
 
         public ReadOnlyDictionary<string, List<StarredForumMessage>> StarredMessages
-            => new ReadOnlyDictionary<string, List<StarredForumMessage>>(_starredMessages);
+        {
+            get
+            {
+                lock (_sync)
+                    return new ReadOnlyDictionary<string, List<StarredForumMessage>>(
+                        _starredMessages.ToDictionary(kv => kv.Key, kv => kv.Value.ToList()));
+            }
+        }
 
 
         #endregion

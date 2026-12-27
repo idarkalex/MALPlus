@@ -49,8 +49,8 @@
 
             <!-- Bottom bar: Back button + Reply button on the left, pagination on the right -->
             <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Padding="12,8,12,12" BackgroundColor="{DynamicResource EmBackground}" ColumnSpacing="8">
-                <Border Grid.Column="0" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                        Stroke="{DynamicResource EmBorderBrush}" WidthRequest="42" HeightRequest="42" VerticalOptions="Center">
+                <Border Grid.Column="0" Style="{StaticResource HeaderBackButtonStyle}"
+                        WidthRequest="42" HeightRequest="42">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnBackTapped" />
                     </Border.GestureRecognizers>
@@ -129,7 +129,7 @@
                                 BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="{StaticResource BrushText}"
                                 BorderColor="{DynamicResource EmBorder}" BorderWidth="1"
                                 CornerRadius="8" HeightRequest="32" Padding="10,0" />
-                        <WebView x:Name="ReplyOverlayPreview" HeightRequest="120" IsVisible="False" BackgroundColor="Transparent" />
+                        <ContentView x:Name="ReplyOverlayPreviewHost" HeightRequest="120" IsVisible="False" BackgroundColor="Transparent" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <Button Text="Cancel" Clicked="OnHideReplyOverlayTapped" BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="{StaticResource BrushText}" />
                             <Button Grid.Column="1" Text="Post Reply" Clicked="OnSendReplyOverlayTapped" BackgroundColor="{DynamicResource EmAccent}" TextColor="White" />

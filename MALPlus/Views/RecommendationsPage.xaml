@@ -9,18 +9,8 @@
         <ResourceDictionary>
             <converters:BoolToVisibilityConverter x:Key="BoolVis" />
 
-            <!-- Misma tarjeta que Discover (EmSheet + EmBorder). Si hoisteas DiscoverCardStyle a
-                 App.xaml / Styles, borra esta copia local y usa la global. -->
-            <Style x:Key="RecCardStyle" TargetType="Border">
-                <Setter Property="BackgroundColor" Value="{DynamicResource EmSheet}" />
-                <Setter Property="Stroke" Value="{DynamicResource EmBorderBrush}" />
-                <Setter Property="StrokeThickness" Value="1" />
+            <Style x:Key="RecCardStyle" TargetType="Border" BasedOn="{StaticResource PanelStyle}">
                 <Setter Property="Padding" Value="16,14" />
-                <Setter Property="StrokeShape">
-                    <Setter.Value>
-                        <RoundRectangle CornerRadius="14" />
-                    </Setter.Value>
-                </Setter>
             </Style>
 
             <Style x:Key="RecCaption" TargetType="Label">
@@ -48,8 +38,7 @@
         </Grid>
 
         <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding Loading, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
-            <Label Grid.Row="0" Text="Recommendations" FontFamily="InterBold" FontSize="22"
-                   TextColor="{StaticResource BrushText}" Padding="16,18,16,8" />
+            <controls:PageHeader Grid.Row="0" Title="Recommendations" />
 
             <!-- Sin cambios: los chips y sus nombres los usa el code-behind. -->
             <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"

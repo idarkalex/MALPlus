@@ -23,6 +23,7 @@ public partial class DiscoverHomePage
 {
     private void ResetHeroUi()
     {
+        _heroPainted = false;
         HeroTitleLabel.Text = string.Empty;
         HeroPickLabel.Text = "Today's Pick";
         HeroScoreChip.IsVisible = false;
@@ -41,47 +42,42 @@ public partial class DiscoverHomePage
         HeroBlurView.ImageUrl = null;
     }
 
-    // Shows a resolved banner in the focal-crop banner view and kicks off
-    // smart-crop focal resolution. A cached focal point is applied before
-    // the URL is set so repeat views do not jump; a fresh computation lands
-    // once the image bytes are available (usually while still decoding).
-    private bool ApplyHeroBanner(string url, int malId, bool isManga)
+    private double ComputeHeroAspect()
     {
-        if (string.IsNullOrWhiteSpace(url))
-            return false;
-
-        if (HeroSmartCrop.TryGetCached(malId, isManga, out var fx, out var fy))
-        {
-            HeroBannerImage.FocalX = fx;
-            HeroBannerImage.FocalY = fy;
-        }
-
-        HeroBannerImage.ImageUrl = url;
-        HeroBannerImage.IsVisible = true;
-        HeroBannerImage.Opacity = 1;
-        _ = ApplyHeroFocalAsync(url, malId, isManga);
-        return true;
+        var w = HeroGrid?.Width > 0 ? HeroGrid.Width : (DeviceDisplay.Current.MainDisplayInfo.Width / Math.Max(1d, DeviceDisplay.Current.MainDisplayInfo.Density));
+        if (w <= 0) w = 412d;
+        var h = HeroBaseHeight + GetTopInsetDp();
+        return w / Math.Max(120d, h);
     }
 
-    private async Task ApplyHeroFocalAsync(string url, int malId, bool isManga)
+    // Atomically prepares banner bytes, focal crop, and decoded bitmap BEFORE
+    // committing to HeroBannerView so the hero paints once at its final position.
+    private void StartAtomicHeroBannerLoad(string url, int malId, bool isManga, string fallbackPosterUrl)
     {
-        try
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+
+        var aspect = ComputeHeroAspect();
+        var ct = _loadCts?.Token ?? CancellationToken.None;
+        _ = Task.Run(async () =>
         {
-            var aspect = (HeroGrid.Width > 0 ? HeroGrid.Width : 412d) / 245d;
-            var focal = await HeroSmartCrop.ResolveAsync(
-                url, malId, isManga, aspect, _loadCts?.Token ?? CancellationToken.None)
-                .ConfigureAwait(false);
-            if (focal == null)
-                return;
-            MainThread.BeginInvokeOnMainThread(() =>
+            var ok = await HeroBannerImage.LoadAndCommitAsync(url, malId, isManga, aspect, ct).ConfigureAwait(false);
+            if (!ok && !ct.IsCancellationRequested && !string.IsNullOrWhiteSpace(fallbackPosterUrl))
             {
-                if (_dailyPickItem == null || _dailyPickItem.Id != malId)
-                    return;
-                HeroBannerImage.FocalX = focal.Value.X;
-                HeroBannerImage.FocalY = focal.Value.Y;
-            });
-        }
-        catch { }
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (_dailyPickItem == null || _dailyPickItem.Id != malId)
+                        return;
+                    HeroBlurView.ImageUrl = fallbackPosterUrl;
+                    HeroBlurView.IsVisible = true;
+                    _heroPainted = true;
+                    TryMarkDiscoverReady();
+                });
+            }
+#if DEBUG
+            if (ok) RecordSmokeEvent("banner");
+#endif
+        }, ct);
     }
 
     private void RenderDailyPick(DiscoveryItem item)
@@ -100,54 +96,64 @@ public partial class DiscoverHomePage
         if (item == null)
             return;
 
+        // Do not flip an already-rendered pick mid-session unless forceRefresh cleared _dailyPickItem.
+        if (_dailyPickItem != null && _dailyPickItem.Id != item.Id && _heroPainted)
+            return;
+
         _dailyPickItem = item;
+        StartupTrace.TryMarkOnce("discover-pick-bound");
 #if DEBUG
         RecordSmokeEvent($"pick:{item.ReasonBadge ?? "?"}");
 #endif
 
-        if (!string.IsNullOrWhiteSpace(item.BannerUrl) &&
-            ApplyHeroBanner(item.BannerUrl, item.Id, item.IsManga))
+        var posterUrl = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
+        if (!string.IsNullOrWhiteSpace(item.BannerUrl))
         {
-#if DEBUG
-            RecordSmokeEvent("banner");
-#endif
+            // Keep BlurHeroView idle when a banner URL is already known (avoids baking
+            // a 900px CPU Gaussian blur just to cover a few milliseconds of decode).
+            StartAtomicHeroBannerLoad(item.BannerUrl, item.Id, item.IsManga, posterUrl);
         }
         else
         {
-            // BlurHeroView acts as backdrop until the horizontal banner fades in over it
-            var posterUrl = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
-            HeroBlurView.ImageUrl = posterUrl;
-            HeroBlurView.IsVisible = true;
-            HeroBannerImage.Opacity = 0;
-            HeroBannerImage.IsVisible = true;
-
-            // Resolve horizontal banner ASAP (disk cache -> direct AniList -> Kitsu)
+            // Try resolving the horizontal banner URL quickly BEFORE falling back to BlurHeroView,
+            // avoiding the blank -> blur -> banner -> recrop sequence.
             var malId = item.Id;
             var isManga = item.IsManga;
             var ct = _loadCts?.Token ?? CancellationToken.None;
             _ = Task.Run(async () =>
             {
-                var bannerUrl = await AniListAiringQuery.GetBannerImageUrlAsync(malId, isManga, ct).ConfigureAwait(false);
-                if (string.IsNullOrWhiteSpace(bannerUrl) || ct.IsCancellationRequested)
+                string bannerUrl = null;
+                try
+                {
+                    using var bannerTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    bannerTimeout.CancelAfter(2000);
+                    bannerUrl = await AniListAiringQuery.GetBannerImageUrlAsync(malId, isManga, bannerTimeout.Token).ConfigureAwait(false);
+                }
+                catch { }
+
+                if (ct.IsCancellationRequested)
+                    return;
+
+                if (string.IsNullOrWhiteSpace(bannerUrl))
                 {
 #if DEBUG
                     RecordSmokeEvent("bannerMiss");
 #endif
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        if (_dailyPickItem == null || _dailyPickItem.Id != malId)
+                            return;
+                        HeroBlurView.ImageUrl = posterUrl;
+                        HeroBlurView.IsVisible = true;
+                        HeroBannerImage.Opacity = 0;
+                        _heroPainted = true;
+                        TryMarkDiscoverReady();
+                    });
                     return;
                 }
 
                 item.BannerUrl = bannerUrl;
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    if (_dailyPickItem == null || _dailyPickItem.Id != malId)
-                        return;
-
-                    if (!ApplyHeroBanner(bannerUrl, malId, isManga))
-                        return;
-#if DEBUG
-                    RecordSmokeEvent("banner");
-#endif
-                });
+                StartAtomicHeroBannerLoad(bannerUrl, malId, isManga, posterUrl);
             }, ct);
         }
 
@@ -330,9 +336,23 @@ public partial class DiscoverHomePage
             return;
         }
 
-        // Batch 1 below-the-fold rail per UI turn so each frame stays responsive.
-        if (_pendingRailQueue.Count > 0)
+        // Batch visible above-the-fold rails while the splash is still up so
+        // Discover is completely mounted before releasing the splash.
+        var duringSplash = !InitializationRoutines.PrimaryTabReady.Task.IsCompleted;
+        if (duringSplash)
+        {
+            while (_pendingRailQueue.Count > 0)
+            {
+                var next = _pendingRailQueue.Dequeue();
+                ApplyRail(next);
+                if (next?.Id != "continue" && next?.Id != "foryou" && next?.Id != "rising")
+                    break;
+            }
+        }
+        else
+        {
             ApplyRail(_pendingRailQueue.Dequeue());
+        }
 
         if (_pendingRailQueue.Count > 0)
             MainThread.BeginInvokeOnMainThread(DrainNextQueuedRail);

@@ -17,23 +17,18 @@ namespace MALPlus.XShared.Utils;
     NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(Dictionary<int, VolatileDataCache>))]
+[JsonSerializable(typeof(Dictionary<int, System.DateTime>))]
+[JsonSerializable(typeof(Dictionary<int, int>))]
 [JsonSerializable(typeof(List<AnimeLibraryItemData>))]
 [JsonSerializable(typeof(List<MangaLibraryItemData>))]
+[JsonSerializable(typeof(System.Tuple<System.DateTime, List<AnimeLibraryItemData>>))]
+[JsonSerializable(typeof(System.Tuple<System.DateTime, List<MangaLibraryItemData>>))]
 [JsonSerializable(typeof(AnimeGeneralDetailsData))]
 [JsonSerializable(typeof(ProfileData))]
 internal partial class AppJsonContext : JsonSerializerContext
 {
 }
 
-/// <summary>
-///     Shared serializer options for API payloads.
-/// </summary>
-/// <remarks>
-///     Mirrors the leniency the previous serializer gave us on these payloads: case-insensitive property
-///     matching, numbers read from strings, and populating read-only collection properties
-///     (the same reason <c>MauiDataCache</c> sets PreferredObjectCreationHandling on its own
-///     options instance).
-/// </remarks>
 public static class AppJson
 {
     public static readonly JsonSerializerOptions Options = new()
@@ -45,4 +40,12 @@ public static class AppJson
         NumberHandling = JsonNumberHandling.AllowReadingFromString,
         TypeInfoResolver = JsonTypeInfoResolver.Combine(AppJsonContext.Default, new DefaultJsonTypeInfoResolver())
     };
+
+    /// <summary>
+    ///     Returns a source-generated <see cref="System.Text.Json.Serialization.Metadata.JsonTypeInfo" />
+    ///     when <typeparamref name="T" /> is registered in <see cref="AppJsonContext" />, or <c>null</c>
+    ///     to fall back to the reflection serializer options.
+    /// </summary>
+    public static JsonTypeInfo<T> TryGetTypeInfo<T>()
+        => AppJsonContext.Default.GetTypeInfo(typeof(T)) as JsonTypeInfo<T>;
 }

@@ -16,7 +16,7 @@
         </ResourceDictionary>
     </ContentView.Resources>
 
-    <Grid x:Name="OuterGrid" RowDefinitions="*,Auto" RowSpacing="0" BackgroundColor="Transparent">
+    <Grid x:Name="OuterGrid" x:DataType="controls:AnimePosterCard" RowDefinitions="*,Auto" RowSpacing="0" BackgroundColor="Transparent">
         <Border x:Name="CardClipBorder" Grid.Row="0" Padding="0" StrokeThickness="0" Stroke="Transparent" BackgroundColor="Transparent">
             <Grid x:Name="RootGrid" BackgroundColor="{DynamicResource EmSheet}">
         <Image x:Name="PosterImage"
@@ -26,7 +26,7 @@
                              HorizontalOptions="Start" VerticalOptions="Start">
             <controls:PosterChip x:Name="TypeTagBorder"
                                  Text="{Binding TypeTag}"
-                                 IsVisible="{Binding TypeTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                                 IsVisible="{Binding HasTypeTag}" />
 
             <!-- Mean / Personal score pill -->
             <Border x:Name="ScoreTagBorder"
@@ -64,7 +64,7 @@
             <!-- Season chip (e.g. 'Fall 24'), 3rd tag under score -->
             <controls:PosterChip x:Name="SeasonTagBorder"
                                  Text="{Binding SeasonTag}"
-                                 IsVisible="{Binding SeasonTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                                 IsVisible="{Binding HasSeasonTag}" />
         </VerticalStackLayout>
 
         <!-- Top-right stack: counter pill -> Airing/Rank chip -> solid white Tag & Note icons -->
@@ -83,11 +83,11 @@
                            FontFamily="InterBold" FontSize="9"
                            TextColor="White" VerticalOptions="Center"
                            MaxLines="1" LineBreakMode="NoWrap"
-                           IsVisible="{Binding BadgeAccent, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                           IsVisible="{Binding HasBadgeAccent}" />
                     <Label x:Name="BadgeMainLabel" Text="{Binding BadgeMain}"
                            FontFamily="InterBold" FontSize="9" TextColor="White" VerticalOptions="Center"
                            MaxLines="1" LineBreakMode="NoWrap"
-                           IsVisible="{Binding BadgeMain, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
+                           IsVisible="{Binding HasBadgeMain}" />
                     <BoxView WidthRequest="1" HeightRequest="10" Color="#59FFFFFF"
                              VerticalOptions="Center"
                              IsVisible="{Binding HasBadgeExtra}" />
@@ -137,7 +137,7 @@
             <Border x:Name="QuickMinusButton"
                     WidthRequest="24" HeightRequest="24"
                     Padding="0"
-                    BackgroundColor="#15293D"
+                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
                     StrokeThickness="0"
                     StrokeShape="RoundRectangle 8,0,0,0"
                     VerticalOptions="End">

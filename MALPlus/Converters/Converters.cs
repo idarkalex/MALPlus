@@ -5,6 +5,22 @@ using MALPlus.XShared.Utils;
 
 namespace MALPlus.Converters;
 
+public static class FullResFileImageSource
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FileImageSource, object> Markers = new();
+    private static readonly object MarkerValue = new();
+
+    public static FileImageSource Create(string file)
+    {
+        var source = new FileImageSource { File = file };
+        Markers.AddOrUpdate(source, MarkerValue);
+        return source;
+    }
+
+    public static bool IsFullRes(IFileImageSource source) =>
+        source is FileImageSource fis && Markers.TryGetValue(fis, out _);
+}
+
 public class StringToImageSourceConverter : IValueConverter
 {
     // Every poster, avatar and thumbnail in the app goes through here, and a binding
@@ -16,6 +32,8 @@ public class StringToImageSourceConverter : IValueConverter
 
     // Poster variant already on disk, so the decoded copy does not have to survive the view.
     private static readonly LruCache<FileImageSource> LocalSources = new(800);
+    private static readonly LruCache<FileImageSource> FullLocalSources = new(64);
+    private static readonly LruCache<ImageSource> CompactSources = new(256);
     private static readonly ConcurrentDictionary<string, Task> InFlightDownloads = new(StringComparer.Ordinal);
     private static readonly LruCache<string> UrlToPath = new(1500);
     private static readonly ConcurrentDictionary<string, byte> ExistingCacheFiles = new(StringComparer.OrdinalIgnoreCase);
@@ -162,11 +180,20 @@ public class StringToImageSourceConverter : IValueConverter
             return null;
 
         url = CleanCacheKeyUrl(url);
+        var paramStr = parameter as string;
+        var wantFull = string.Equals(paramStr, "full", StringComparison.OrdinalIgnoreCase);
+        var wantCompact = string.Equals(paramStr, "compact", StringComparison.OrdinalIgnoreCase);
 
         if (url.StartsWith("res://", StringComparison.Ordinal))
             return ImageSource.FromResource(url.Substring(6), typeof(StringToImageSourceConverter).Assembly);
 
-        if (LocalSources.TryGetValue(url, out var local))
+#if ANDROID
+        if (wantCompact)
+            return GetOrCreateCompactSource(url);
+#endif
+
+        var sourceCache = wantFull ? FullLocalSources : LocalSources;
+        if (sourceCache.TryGetValue(url, out var local))
             return local;
 
         // If the value is already a direct local file path (e.g. seeded studio icon), return it immediately.
@@ -175,8 +202,10 @@ public class StringToImageSourceConverter : IValueConverter
                      url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         if (!isHttp && File.Exists(url))
         {
-            var direct = new FileImageSource { File = url };
-            LocalSources.Set(url, direct);
+            var direct = wantFull
+                ? FullResFileImageSource.Create(url)
+                : new FileImageSource { File = url };
+            sourceCache.Set(url, direct);
             return direct;
         }
 
@@ -189,16 +218,53 @@ public class StringToImageSourceConverter : IValueConverter
             : ExistingCacheFiles.ContainsKey(path) || File.Exists(path);
         if (existsOnDisk)
         {
+#if ANDROID
+            DownsampleOversizedFileIfNeeded(path);
+            if (url.Contains("club", StringComparison.OrdinalIgnoreCase) || new FileInfo(path).Length > 400_000)
+                MALPlus.Services.AppLog.Warn("ImgGuard", $"file-hit {Path.GetFileName(path)} full={wantFull} len={new FileInfo(path).Length} url={url}");
+#endif
             ExistingCacheFiles.TryAdd(path, 0);
-            var cached = new FileImageSource { File = path };
-            LocalSources.Set(url, cached);
+            var cached = wantFull
+                ? FullResFileImageSource.Create(path)
+                : new FileImageSource { File = path };
+            sourceCache.Set(url, cached);
             return cached;
         }
 
         // Start pulling the file down once per URL in the background (deduplicated with PrewarmUrlAsync).
         if (!InFlightDownloads.ContainsKey(url))
-            _ = GetOrStartDownloadAsync(url, path);
+            _ = GetOrStartDownloadAsync(url, path, bypassGate: wantFull);
 
+#if ANDROID
+        // On Android, NEVER return a raw UriImageSource: Glide/ImageView bypasses our
+        // downsampling and crashes RecordingCanvas when a user-uploaded image decodes >100 MB.
+        MALPlus.Services.AppLog.Warn("ImgGuard", $"stream-hit full={wantFull} param={paramStr ?? "null"} url={url}");
+        return new StreamImageSource
+        {
+            Stream = async cancellationToken =>
+            {
+                try
+                {
+                    if (!File.Exists(path))
+                        await GetOrStartDownloadAsync(url, path, bypassGate: wantFull).ConfigureAwait(false);
+                    if (File.Exists(path))
+                    {
+                        DownsampleOversizedFileIfNeeded(path);
+                        ExistingCacheFiles.TryAdd(path, 0);
+                        sourceCache.Set(url, wantFull
+                            ? FullResFileImageSource.Create(path)
+                            : new FileImageSource { File = path });
+                        var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+                        return new MemoryStream(bytes, writable: false);
+                    }
+                }
+                catch
+                {
+                }
+                return Stream.Null;
+            }
+        };
+#else
 #if WINDOWS
         if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
             return null;
@@ -212,6 +278,7 @@ public class StringToImageSourceConverter : IValueConverter
             // cached on disk; only the decoded copy is released with the view.
             CachingEnabled = false
         });
+#endif
     }
 
     private static readonly HttpClient _downloadClient = CreateDownloadClient();
@@ -258,7 +325,11 @@ public class StringToImageSourceConverter : IValueConverter
         return null;
     }
 
-    public static async Task PrewarmUrlAsync(string url)
+    public static Task PrewarmUrlAsync(string url) => PrewarmUrlCoreAsync(url, bypassGate: false);
+
+    public static Task PrewarmPriorityUrlAsync(string url) => PrewarmUrlCoreAsync(url, bypassGate: true);
+
+    private static async Task PrewarmUrlCoreAsync(string url, bool bypassGate)
     {
         if (string.IsNullOrWhiteSpace(url))
             return;
@@ -277,19 +348,19 @@ public class StringToImageSourceConverter : IValueConverter
             return;
         }
 
-        await GetOrStartDownloadAsync(url, path).ConfigureAwait(false);
+        await GetOrStartDownloadAsync(url, path, bypassGate).ConfigureAwait(false);
     }
 
-    private static Task GetOrStartDownloadAsync(string url, string path)
+    private static Task GetOrStartDownloadAsync(string url, string path, bool bypassGate = false)
     {
-        return InFlightDownloads.GetOrAdd(url, static (key, state) => DownloadAndCleanupAsync(key, state), path);
+        return InFlightDownloads.GetOrAdd(url, static (key, state) => DownloadAndCleanupAsync(key, state.Path, state.BypassGate), (Path: path, BypassGate: bypassGate));
     }
 
-    private static async Task DownloadAndCleanupAsync(string url, string path)
+    private static async Task DownloadAndCleanupAsync(string url, string path, bool bypassGate)
     {
         try
         {
-            await DownloadToDiskAsync(url, path).ConfigureAwait(false);
+            await DownloadToDiskAsync(url, path, bypassGate).ConfigureAwait(false);
         }
         finally
         {
@@ -307,14 +378,15 @@ public class StringToImageSourceConverter : IValueConverter
         return i < bytes.Length && bytes[i] == '<';
     }
 
-    private static async Task DownloadToDiskAsync(string url, string path)
+    private static async Task DownloadToDiskAsync(string url, string path, bool bypassGate)
     {
         try
         {
             var downloadedNow = false;
             if (!File.Exists(path))
             {
-                await _downloadGate.WaitAsync().ConfigureAwait(false);
+                if (!bypassGate)
+                    await _downloadGate.WaitAsync().ConfigureAwait(false);
                 try
                 {
                     if (!File.Exists(path))
@@ -331,6 +403,11 @@ public class StringToImageSourceConverter : IValueConverter
                         var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                         if (bytes == null || bytes.Length == 0 || LooksLikeHtml(bytes))
                             return;
+#if ANDROID
+                        bytes = DownsampleOversizedBytesIfNeeded(bytes);
+                        if (bytes == null || bytes.Length == 0)
+                            return;
+#endif
                         var tmpPath = path + ".tmp";
                         await File.WriteAllBytesAsync(tmpPath, bytes).ConfigureAwait(false);
                         File.Move(tmpPath, path, overwrite: true);
@@ -340,7 +417,8 @@ public class StringToImageSourceConverter : IValueConverter
                 }
                 finally
                 {
-                    _downloadGate.Release();
+                    if (!bypassGate)
+                        _downloadGate.Release();
                 }
             }
             if (File.Exists(path))
@@ -359,6 +437,253 @@ public class StringToImageSourceConverter : IValueConverter
             // an image that will not download just keeps using the remote source
         }
     }
+
+#if ANDROID
+    private static ImageSource GetOrCreateCompactSource(string url)
+    {
+        if (CompactSources.TryGetValue(url, out var cachedCompact))
+            return cachedCompact;
+
+        var isHttp = url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                     url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        if (!isHttp)
+            return File.Exists(url) ? new FileImageSource { File = url } : null;
+
+        var compactPath = Path.Combine(CacheDir.Value, CacheFileFor(url).Replace(".img", "_c.img", StringComparison.Ordinal));
+        if (File.Exists(compactPath))
+        {
+            if (new FileInfo(compactPath).Length > 0)
+            {
+                var localCompact = new FileImageSource { File = compactPath };
+                CompactSources.Set(url, localCompact);
+                return localCompact;
+            }
+            try { File.Delete(compactPath); } catch { }
+        }
+
+        // Never return a raw UriImageSource for user-uploaded club images: Android's
+        // RecordingCanvas crashes if an 8K+ image bypasses downsampling. StreamImageSource
+        // guarantees aggressive compression before the bitmap ever reaches ImageView.
+        var streamSource = new StreamImageSource
+        {
+            Stream = async cancellationToken =>
+            {
+                try
+                {
+                    if (!File.Exists(compactPath))
+                        await DownloadCompactToDiskAsync(url, compactPath, cancellationToken).ConfigureAwait(false);
+                    if (File.Exists(compactPath))
+                    {
+                        CompactSources.Set(url, new FileImageSource { File = compactPath });
+                        var bytes = await File.ReadAllBytesAsync(compactPath, cancellationToken).ConfigureAwait(false);
+                        return new MemoryStream(bytes, writable: false);
+                    }
+                }
+                catch
+                {
+                }
+                return Stream.Null;
+            }
+        };
+        CompactSources.Set(url, streamSource);
+        return streamSource;
+    }
+
+    private static async Task DownloadCompactToDiskAsync(string url, string path, CancellationToken ct)
+    {
+        await _downloadGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (File.Exists(path))
+                return;
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (url.Contains("animenewsnetwork.com", StringComparison.OrdinalIgnoreCase))
+                req.Headers.Referrer = new Uri("https://www.animenewsnetwork.com/");
+            using var resp = await _downloadClient.SendAsync(req, ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+                return;
+            var mediaType = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (mediaType.Contains("html", StringComparison.OrdinalIgnoreCase))
+                return;
+            var bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            if (bytes == null || bytes.Length == 0 || LooksLikeHtml(bytes))
+                return;
+#if ANDROID
+            bytes = CompressCompactBytes(bytes, maxEdge: 720, quality: 65);
+            if (bytes == null || bytes.Length == 0)
+                return;
+#endif
+            var tmpPath = path + ".tmp";
+            await File.WriteAllBytesAsync(tmpPath, bytes, ct).ConfigureAwait(false);
+            File.Move(tmpPath, path, overwrite: true);
+            MALPlus.Services.AppLog.Info("ImgGuard", $"compact-saved {Path.GetFileName(path)} bytes={bytes.Length} url={url}");
+        }
+        finally
+        {
+            _downloadGate.Release();
+        }
+    }
+
+#if ANDROID
+    private static byte[] CompressCompactBytes(byte[] bytes, int maxEdge, int quality)
+    {
+        try
+        {
+            var bounds = new Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+            Android.Graphics.BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, bounds);
+            if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+                return null;
+
+            if (bounds.OutWidth > 1500 || bounds.OutHeight > 1500)
+                MALPlus.Services.AppLog.Warn("ImgGuard", $"compact-in {bounds.OutWidth}x{bounds.OutHeight} bytes={bytes.Length}");
+
+            var sample = 1;
+            while ((bounds.OutWidth / sample) > maxEdge * 2 || (bounds.OutHeight / sample) > maxEdge * 2)
+                sample *= 2;
+
+            var decodeOpts = new Android.Graphics.BitmapFactory.Options
+            {
+                InSampleSize = sample,
+                InPreferredConfig = Android.Graphics.Bitmap.Config.Rgb565
+            };
+            using var decoded = Android.Graphics.BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, decodeOpts);
+            if (decoded == null)
+                return null;
+
+            Android.Graphics.Bitmap toCompress = decoded;
+            Android.Graphics.Bitmap scaled = null;
+            try
+            {
+                var longest = Math.Max(decoded.Width, decoded.Height);
+                if (longest > maxEdge)
+                {
+                    var ratio = (double)maxEdge / longest;
+                    var tw = Math.Max(1, (int)Math.Round(decoded.Width * ratio));
+                    var th = Math.Max(1, (int)Math.Round(decoded.Height * ratio));
+                    scaled = Android.Graphics.Bitmap.CreateScaledBitmap(decoded, tw, th, true);
+                    if (scaled != null)
+                        toCompress = scaled;
+                }
+                using var ms = new MemoryStream();
+                if (toCompress.Compress(Android.Graphics.Bitmap.CompressFormat.Jpeg, quality, ms))
+                    return ms.ToArray();
+            }
+            finally
+            {
+                if (scaled != null && !ReferenceEquals(scaled, decoded))
+                    scaled.Dispose();
+            }
+        }
+        catch { }
+        return null;
+    }
+#endif
+
+    // Android's RecordingCanvas throws a fatal RuntimeException when drawing a
+    // bitmap larger than ~100 MB (e.g. an 8K user-uploaded club/forum image).
+    // Keep every cached bitmap comfortably below that limit.
+    private const long MaxDecodedBitmapBytes = 32L * 1024 * 1024;
+    private const int MaxDecodedEdgePx = 2560;
+    private const long DownsampleCheckMinFileBytes = 0L;
+    private static readonly ConcurrentDictionary<string, byte> CheckedSafeFiles = new(StringComparer.OrdinalIgnoreCase);
+
+    private static int ComputeSafeSampleSize(int width, int height)
+    {
+        var sample = 1;
+        while ((width / sample) > MaxDecodedEdgePx ||
+               (height / sample) > MaxDecodedEdgePx ||
+               ((long)(width / sample) * (height / sample) * 4L) > MaxDecodedBitmapBytes)
+        {
+            sample *= 2;
+        }
+        return sample;
+    }
+
+    private static byte[] DownsampleOversizedBytesIfNeeded(byte[] bytes)
+    {
+        try
+        {
+            if (bytes == null || bytes.Length < 100_000)
+                return bytes;
+
+            var bounds = new Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+            Android.Graphics.BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, bounds);
+            if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+                return bytes;
+
+            var sample = ComputeSafeSampleSize(bounds.OutWidth, bounds.OutHeight);
+            if (sample <= 1)
+                return bytes;
+
+            MALPlus.Services.AppLog.Warn("ImgGuard", $"downsample-in {bounds.OutWidth}x{bounds.OutHeight} sample={sample} bytes={bytes.Length}");
+
+            var decodeOpts = new Android.Graphics.BitmapFactory.Options
+            {
+                InSampleSize = sample,
+                InPreferredConfig = Android.Graphics.Bitmap.Config.Argb8888
+            };
+            using var bmp = Android.Graphics.BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, decodeOpts);
+            if (bmp == null)
+                return null;
+
+            using var ms = new MemoryStream();
+            if (bmp.Compress(Android.Graphics.Bitmap.CompressFormat.Jpeg, 93, ms))
+                return ms.ToArray();
+            return null;
+        }
+        catch { }
+        return null;
+    }
+
+    private static void DownsampleOversizedFileIfNeeded(string path)
+    {
+        if (CheckedSafeFiles.ContainsKey(path))
+            return;
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists)
+                return;
+            if (info.Length < DownsampleCheckMinFileBytes)
+            {
+                CheckedSafeFiles.TryAdd(path, 0);
+                return;
+            }
+
+            var bounds = new Android.Graphics.BitmapFactory.Options { InJustDecodeBounds = true };
+            Android.Graphics.BitmapFactory.DecodeFile(path, bounds);
+            if (bounds.OutWidth <= 0 || bounds.OutHeight <= 0)
+            {
+                CheckedSafeFiles.TryAdd(path, 0);
+                return;
+            }
+
+            var sample = ComputeSafeSampleSize(bounds.OutWidth, bounds.OutHeight);
+            if (sample <= 1)
+            {
+                CheckedSafeFiles.TryAdd(path, 0);
+                return;
+            }
+
+            MALPlus.Services.AppLog.Warn("ImgGuard", $"downsample-file {Path.GetFileName(path)} {bounds.OutWidth}x{bounds.OutHeight} sample={sample}");
+            var decodeOpts = new Android.Graphics.BitmapFactory.Options
+            {
+                InSampleSize = sample,
+                InPreferredConfig = Android.Graphics.Bitmap.Config.Argb8888
+            };
+            using var bmp = Android.Graphics.BitmapFactory.DecodeFile(path, decodeOpts);
+            if (bmp != null)
+            {
+                var tmpPath = path + ".safe.tmp";
+                using (var fs = File.Create(tmpPath))
+                    bmp.Compress(Android.Graphics.Bitmap.CompressFormat.Jpeg, 93, fs);
+                File.Move(tmpPath, path, overwrite: true);
+            }
+            CheckedSafeFiles.TryAdd(path, 0);
+        }
+        catch { }
+    }
+#endif
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {
@@ -381,9 +706,16 @@ public class BoolToColorConverter : IValueConverter
         {
             return Application.Current?.Resources.TryGetValue("TabChipInactiveBg", out var val) == true && val is Color c
                 ? c
-                : Color.FromArgb("#141D2B");
+                : MALPlus.Services.ThemeService.CurrentChipBg;
         }
-        return onColor;
+        try
+        {
+            return Color.FromArgb(onColor);
+        }
+        catch
+        {
+            return MALPlus.Services.ThemeService.CurrentChipBg;
+        }
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

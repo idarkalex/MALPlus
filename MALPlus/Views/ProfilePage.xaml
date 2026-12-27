@@ -14,12 +14,7 @@
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
         <converters:IntEqualityConverter x:Key="IntEq" />
 
-        <Style x:Key="ProfileSectionHeader" TargetType="Label">
-            <Setter Property="FontFamily" Value="InterBold" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="CharacterSpacing" Value="1.2" />
-            <Setter Property="TextTransform" Value="Uppercase" />
-            <Setter Property="TextColor" Value="{DynamicResource TabChipInactiveText}" />
+        <Style x:Key="ProfileSectionHeader" TargetType="Label" BasedOn="{StaticResource SectionHeaderLabelStyle}">
             <Setter Property="Margin" Value="2,0,0,8" />
         </Style>
 
@@ -67,8 +62,10 @@
         <!-- Main RefreshView with ONE single outer ScrollView. IsRefreshing is not bound to
              LoadingVisibility any more: turning that flag on made the control raise Refreshing,
              so every load fired a second forced fetch on top of itself. -->
-        <RefreshView x:Name="ProfileRefresh" Refreshing="OnRefreshing"
-                     IsVisible="{Binding LoadingVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+        <Grid RowDefinitions="Auto,*"
+              IsVisible="{Binding LoadingVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+            <controls:PageHeader Grid.Row="0" Title="Profile" BackClicked="OnBackClicked" />
+            <RefreshView Grid.Row="1" x:Name="ProfileRefresh" Refreshing="OnRefreshing">
             <ScrollView>
                 <VerticalStackLayout Spacing="14" Padding="16,8,16,36">
 
@@ -392,8 +389,8 @@
                                                         <TapGestureRecognizer Tapped="OnFavAnimeItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
                                                     <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                               WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
+                                                        <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding ImgUrl}"
+                                                                                      WidthRequest="36" HeightRequest="50" />
                                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                                                                MaxLines="2" LineBreakMode="TailTruncation" />
@@ -422,8 +419,8 @@
                                                         <TapGestureRecognizer Tapped="OnFavMangaItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
                                                     <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                               WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
+                                                        <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding ImgUrl}"
+                                                                                      WidthRequest="36" HeightRequest="50" />
                                                         <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                                                                MaxLines="2" LineBreakMode="TailTruncation" />
@@ -452,8 +449,8 @@
                                                         <TapGestureRecognizer Tapped="OnFavCharacterItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
                                                     <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Image Grid.Column="0" Source="{Binding Data.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                               WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
+                                                        <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding Data.ImgUrl}"
+                                                                                      WidthRequest="36" HeightRequest="50" />
                                                         <Label Grid.Column="1" Text="{Binding Data.Name}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                                                                MaxLines="2" LineBreakMode="TailTruncation" />
@@ -482,8 +479,8 @@
                                                         <TapGestureRecognizer Tapped="OnFavStaffItemTapped" CommandParameter="{Binding .}" />
                                                     </Border.GestureRecognizers>
                                                     <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
-                                                        <Image Grid.Column="0" Source="{Binding Data.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                               WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
+                                                        <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding Data.ImgUrl}"
+                                                                                      WidthRequest="36" HeightRequest="50" />
                                                         <Label Grid.Column="1" Text="{Binding Data.Name}" FontFamily="InterSemiBold" FontSize="13"
                                                                TextColor="{StaticResource BrushText}" VerticalOptions="Center"
                                                                MaxLines="2" LineBreakMode="TailTruncation" />
@@ -703,5 +700,6 @@
                 </VerticalStackLayout>
             </ScrollView>
         </RefreshView>
+        </Grid>
     </Grid>
 </ContentPage>

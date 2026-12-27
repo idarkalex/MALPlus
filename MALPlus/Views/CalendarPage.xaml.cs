@@ -17,6 +17,8 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
 
     /// <summary>
     ///     "mine" or "global", set by the two Discover calendar tiles or More page.
+    ///     Applied only on initial navigation so returning from a details page keeps
+    ///     whatever mode and day the user switched to.
     /// </summary>
     public string InitialMode
     {
@@ -24,7 +26,7 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
         set
         {
             _initialMode = value;
-            if (string.IsNullOrEmpty(value))
+            if (string.IsNullOrEmpty(value) || _initialized)
                 return;
             SetCalendarMode(string.Equals(value, "global", StringComparison.OrdinalIgnoreCase));
         }
@@ -82,6 +84,27 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
         }
     }
 
+    private async void OnRetryCalendarRequested(object sender, EventArgs e)
+    {
+        if (Vm == null || _isLoading)
+            return;
+        _isLoading = true;
+        try
+        {
+            await Vm.InitAsync(force: true, resetToDesiredTab: false);
+            BuildDayStrip();
+            SyncDisplayedDay(scrollToTop: true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Calendar", "Retry failed: " + ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
@@ -113,7 +136,7 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
         catch { }
     }
 
-    private void OnBackTapped(object sender, TappedEventArgs e)
+    private void OnBackClicked(object sender, EventArgs e)
     {
         _ = PopBackAsync();
     }
@@ -225,10 +248,11 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
         try
         {
             var isGlobal = Settings.CalendarShowAllAiring;
-            if (CalendarTitleLabel != null)
-                CalendarTitleLabel.Text = isGlobal ? "Broadcast Calendar" : "My Schedule";
-            if (CalendarSubtitleLabel != null)
-                CalendarSubtitleLabel.Text = isGlobal ? "Weekly TV & ONA anime schedule" : "Airing episodes from your list";
+            if (CalendarHeader != null)
+            {
+                CalendarHeader.Title = isGlobal ? "Broadcast Calendar" : "My Schedule";
+                CalendarHeader.Subtitle = isGlobal ? "Weekly TV & ONA anime schedule" : "Airing episodes from your list";
+            }
             if (ModeSwitchButton != null)
                 ModeSwitchButton.Text = isGlobal ? "My Schedule" : "Broadcast";
         }
@@ -419,7 +443,16 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
                     TabChipHelper.ApplyStyle(btn, isActive);
                     if (isActive && DayChipsScroll != null)
                     {
-                        _ = DayChipsScroll.ScrollToAsync(btn, ScrollToPosition.Center, true);
+                        var target = btn;
+                        Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () =>
+                        {
+                            try
+                            {
+                                if (DayChipsScroll != null && target != null)
+                                    _ = DayChipsScroll.ScrollToAsync(target, ScrollToPosition.Center, false);
+                            }
+                            catch { }
+                        });
                     }
                 }
             }
@@ -446,6 +479,13 @@ public partial class CalendarPage : ContentPage, ITabSwipeHost
 #if ANDROID
             MainActivity.ArmMenuBackCallback(() => _ = PopBackAsync());
 #endif
+            var args = new MALPlus.XShared.NavArgs.AnimeDetailsPageNavigationArgs(item.Id, item.Title, null, item, null)
+            {
+                AnimeMode = true,
+                PreviewImageUrl = item.ImgUrl,
+                Source = MALPlus.Models.Enums.PageIndex.PageCalendar
+            };
+            MauiDetailsNavigationHandoff.Set(args);
             await Shell.Current.GoToAsync(
                 $"animedetails?id={item.Id}&title={Uri.EscapeDataString(item.Title ?? string.Empty)}");
         }

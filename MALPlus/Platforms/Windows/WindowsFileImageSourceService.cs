@@ -22,9 +22,12 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
     private static readonly string BaseDir = AppContext.BaseDirectory;
     private static readonly ConcurrentDictionary<string, WImageSource> Cache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, WImageSource> ImgCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, WImageSource> FullImgCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentQueue<string> ImgCacheOrder = new();
+    private static readonly ConcurrentQueue<string> FullImgCacheOrder = new();
     private static readonly ConcurrentDictionary<string, string?> ResolvedPaths = new(StringComparer.OrdinalIgnoreCase);
-    private const int MaxImgCacheEntries = 160;
+    private const int MaxImgCacheEntries = 400;
+    private const int MaxFullImgCacheEntries = 48;
 
     public override Task<IImageSourceServiceResult<WImageSource>?> GetImageSourceAsync(IImageSource imageSource, float scale = 1, CancellationToken cancellationToken = default) =>
         GetImageSourceAsync((IFileImageSource)imageSource, scale, cancellationToken);
@@ -36,44 +39,61 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
 
         var filename = imageSource.File;
         var isPosterImg = filename.EndsWith(".img", StringComparison.OrdinalIgnoreCase);
+        var isFullRes = MALPlus.Converters.FullResFileImageSource.IsFullRes(imageSource);
         var useStaticCache = !isPosterImg;
 
         if (useStaticCache && Cache.TryGetValue(filename, out var cached))
             return new ImageSourceServiceResult(cached);
-        if (isPosterImg && ImgCache.TryGetValue(filename, out var cachedImg))
-            return new ImageSourceServiceResult(cachedImg);
+        if (isPosterImg)
+        {
+            if (isFullRes && FullImgCache.TryGetValue(filename, out var cachedFull))
+                return new ImageSourceServiceResult(cachedFull);
+            if (!isFullRes && ImgCache.TryGetValue(filename, out var cachedImg))
+                return new ImageSourceServiceResult(cachedImg);
+        }
 
         try
         {
             var resolvedPath = ResolveFilePath(filename);
             if (!string.IsNullOrEmpty(resolvedPath))
             {
-                var bytes = await File.ReadAllBytesAsync(resolvedPath, cancellationToken).ConfigureAwait(false);
+                if (cancellationToken.IsCancellationRequested)
+                    return null;
 
-                return await MainThread.InvokeOnMainThreadAsync(async () =>
+                return await MainThread.InvokeOnMainThreadAsync(() =>
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                        return null;
                     try
                     {
                         if (useStaticCache && Cache.TryGetValue(filename, out var c))
                             return new ImageSourceServiceResult(c);
-                        if (isPosterImg && ImgCache.TryGetValue(filename, out var ci))
-                            return new ImageSourceServiceResult(ci);
-
-                        using var ms = new MemoryStream(bytes, writable: false);
-                        using var ras = ms.AsRandomAccessStream();
-                        var bitmap = new BitmapImage();
                         if (isPosterImg)
+                        {
+                            if (isFullRes && FullImgCache.TryGetValue(filename, out var cf))
+                                return new ImageSourceServiceResult(cf);
+                            if (!isFullRes && ImgCache.TryGetValue(filename, out var ci))
+                                return new ImageSourceServiceResult(ci);
+                        }
+
+                        // Let WinUI's native WIC decoder load and decode the file asynchronously
+                        // off the UI thread — avoids allocating a managed byte[] and stalling the
+                        // dispatcher with SetSourceAsync for every poster on the page.
+                        var bitmap = new BitmapImage();
+                        if (isPosterImg && !isFullRes)
                             bitmap.DecodePixelWidth = 320;
-                        await bitmap.SetSourceAsync(ras);
+                        bitmap.UriSource = new Uri(resolvedPath);
                         if (useStaticCache)
                             Cache[filename] = bitmap;
+                        else if (isFullRes)
+                            CacheFullPosterBitmap(filename, bitmap);
                         else
                             CachePosterBitmap(filename, bitmap);
                         return (IImageSourceServiceResult<WImageSource>?)new ImageSourceServiceResult(bitmap);
                     }
                     catch (Exception ex)
                     {
-                        AppLog.Warn("WindowsFileImageSourceService", $"[WindowsFileImageSourceService] UI thread SetSourceAsync failed: {ex.Message}");
+                        AppLog.Warn("WindowsFileImageSourceService", $"[WindowsFileImageSourceService] UI thread BitmapImage failed: {ex.Message}");
                         return null;
                     }
                 });
@@ -107,6 +127,16 @@ public class WindowsFileImageSourceService : ImageSourceService, IImageSourceSer
             ImgCacheOrder.Enqueue(key);
             while (ImgCache.Count > MaxImgCacheEntries && ImgCacheOrder.TryDequeue(out var oldest))
                 ImgCache.TryRemove(oldest, out _);
+        }
+    }
+
+    private static void CacheFullPosterBitmap(string key, WImageSource bitmap)
+    {
+        if (FullImgCache.TryAdd(key, bitmap))
+        {
+            FullImgCacheOrder.Enqueue(key);
+            while (FullImgCache.Count > MaxFullImgCacheEntries && FullImgCacheOrder.TryDequeue(out var oldest))
+                FullImgCache.TryRemove(oldest, out _);
         }
     }
 

@@ -228,7 +228,7 @@ namespace MALPlus.XShared.ViewModels.Details
 
         private void FillGenreChips(AnimeGeneralDetailsData data)
         {
-            GenreChips.Clear();
+            var items = new List<DetailChipViewModel>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void Add(IEnumerable<string> source)
             {
@@ -237,7 +237,7 @@ namespace MALPlus.XShared.ViewModels.Details
                     var value = Utils.Utilities.FirstCharToUpper(raw?.Trim() ?? "");
                     if (string.IsNullOrWhiteSpace(value) || !seen.Add(value))
                         continue;
-                    GenreChips.Add(new DetailChipViewModel(value, ResolveGenre(value)));
+                    items.Add(new DetailChipViewModel(value, ResolveGenre(value)));
                 }
             }
 
@@ -245,12 +245,13 @@ namespace MALPlus.XShared.ViewModels.Details
             Add(data.Genres);
             Add(data.Demographics);
             Add(data.ExplicitGenres);
+            GenreChips.ReplaceRange(items);
             FillStudioChips(data);
         }
 
         private void FillStudioChips(AnimeGeneralDetailsData data)
         {
-            StudioChips.Clear();
+            var items = new List<DetailChipViewModel>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (AnimeMode)
             {
@@ -259,7 +260,7 @@ namespace MALPlus.XShared.ViewModels.Details
                     var value = Utils.Utilities.FirstCharToUpper(raw?.Trim() ?? "");
                     if (string.IsNullOrWhiteSpace(value) || !seen.Add(value))
                         continue;
-                    StudioChips.Add(new DetailChipViewModel(value, studio: ResolveStudio(value)));
+                    items.Add(new DetailChipViewModel(value, studio: ResolveStudio(value)));
                 }
             }
             else
@@ -269,9 +270,10 @@ namespace MALPlus.XShared.ViewModels.Details
                     var value = raw?.Trim() ?? "";
                     if (string.IsNullOrWhiteSpace(value) || !seen.Add(value))
                         continue;
-                    StudioChips.Add(new DetailChipViewModel(value));
+                    items.Add(new DetailChipViewModel(value));
                 }
             }
+            StudioChips.ReplaceRange(items);
             RaisePropertyChanged(() => StudiosSectionTitle);
             RaisePropertyChanged(() => StudiosVisible);
         }
@@ -335,20 +337,22 @@ namespace MALPlus.XShared.ViewModels.Details
 
         private void FillLinkChips(AnimeGeneralDetailsData data)
         {
-            LinkChips.Clear();
             if (data.ExternalLinks == null)
-                return;
-            // Four is the number that still reads as a row of chips rather than a wall.
-            foreach (var link in data.ExternalLinks.Where(l => l != null && !string.IsNullOrWhiteSpace(l.Url))
-                         .Take(5))
             {
-                LinkChips.Add(link);
+                LinkChips.ReplaceRange(Array.Empty<AnimeExternalLink>());
+                return;
             }
+            // Four is the number that still reads as a row of chips rather than a wall.
+            var items = data.ExternalLinks
+                .Where(l => l != null && !string.IsNullOrWhiteSpace(l.Url))
+                .Take(5)
+                .ToList();
+            LinkChips.ReplaceRange(items);
         }
 
         private void FillAltTitles(AnimeGeneralDetailsData data)
         {
-            AltTitleRows.Clear();
+            var items = new List<Tuple<string, string>>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(data.Title))
                 seen.Add(data.Title.Trim());
@@ -357,21 +361,22 @@ namespace MALPlus.XShared.ViewModels.Details
             {
                 var jp = data.TitleJapanese.Trim();
                 if (seen.Add(jp))
-                    AltTitleRows.Add(new Tuple<string, string>("Japanese", jp));
+                    items.Add(new Tuple<string, string>("Japanese", jp));
             }
             if (!string.IsNullOrWhiteSpace(data.TitleEnglish))
             {
                 var en = data.TitleEnglish.Trim();
                 if (seen.Add(en))
-                    AltTitleRows.Add(new Tuple<string, string>("English", en));
+                    items.Add(new Tuple<string, string>("English", en));
             }
             foreach (var synonym in data.Synonyms ?? new List<string>())
             {
                 var cleaned = Regex.Replace(synonym, @" ?\(.*?\)", string.Empty).Trim();
                 if (string.IsNullOrWhiteSpace(cleaned) || cleaned.Length <= 2 || !seen.Add(cleaned))
                     continue;
-                AltTitleRows.Add(new Tuple<string, string>("Also", cleaned));
+                items.Add(new Tuple<string, string>("Also", cleaned));
             }
+            AltTitleRows.ReplaceRange(items);
         }
     }
 }

@@ -24,17 +24,36 @@ namespace MALPlus.XShared.Comm
         private const string ReleasesUrl = "https://api.github.com/repos/idarkalex/MALPlus/releases";
         public static string CustomReleasesUrl { get; set; } =
             Environment.GetEnvironmentVariable("MALPLUS_UPDATE_URL");
-        private readonly HttpClient _httpClient = new HttpClient(ResourceLocator.MalHttpContextProvider.GetHandler());
+        private static readonly HttpClient _httpClient = CreateHttpClient();
 
         public static Func<string> TargetArchitectureProvider { get; set; }
 
         /// <summary>Set by the app shell: true on packaged (MSIX) Windows installs.</summary>
         public static Func<bool> IsPackagedProvider { get; set; }
 
+        private static HttpClient CreateHttpClient()
+        {
+            var client = new HttpClient
+            {
+                Timeout = TimeSpan.FromSeconds(30)
+            };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "MALPlus/0.9.3");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+            return client;
+        }
+
         public AppUpdateQuery()
         {
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "MALPlus/0.7.0");
-            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+        }
+
+        private static string ParseSha256Digest(JsonElement asset)
+        {
+            var digest = asset.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String
+                ? dg.GetString()
+                : null;
+            if (!string.IsNullOrEmpty(digest) && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                return digest.Substring("sha256:".Length).Trim();
+            return null;
         }
 
         public async Task<AppUpdateInfo> GetUpdateInfo()
@@ -81,8 +100,8 @@ namespace MALPlus.XShared.Comm
                         ? tagName.Substring(1)
                         : tagName;
 
-                    string bestCandidateUrl = null;
-                    string fallbackUrl = null;
+                    string bestCandidateUrl = null, bestCandidateHash = null;
+                    string fallbackUrl = null, fallbackHash = null;
                     // Windows asset categories (packaged installs must be offered
                     // the .msixbundle/.msix, never the setup .exe).
                     string winMsixBundleUrl = null, winMsixBundleHash = null;
@@ -111,13 +130,7 @@ namespace MALPlus.XShared.Comm
                                 if (assetUrl == null)
                                     continue;
 
-                                string digest = asset.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String
-                                    ? dg.GetString()
-                                    : null;
-                                if (!string.IsNullOrEmpty(digest) && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                                    digest = digest.Substring("sha256:".Length);
-                                else
-                                    digest = null;
+                                string digest = ParseSha256Digest(asset);
 
                                 if (assetName.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase))
                                 {
@@ -154,6 +167,7 @@ namespace MALPlus.XShared.Comm
                                 if (assetUrl == null)
                                     continue;
 
+                                var digest = ParseSha256Digest(asset);
                                 bool assetIsX64 = assetName.Contains("x86_64", StringComparison.OrdinalIgnoreCase) ||
                                                   assetName.Contains("x64", StringComparison.OrdinalIgnoreCase);
                                 bool assetIsArm64 = assetName.Contains("arm64", StringComparison.OrdinalIgnoreCase);
@@ -161,18 +175,20 @@ namespace MALPlus.XShared.Comm
                                 if (wantsX64 && assetIsX64)
                                 {
                                     bestCandidateUrl = assetUrl;
+                                    bestCandidateHash = digest;
                                     break;
                                 }
                                 if (!wantsX64 && assetIsArm64)
                                 {
                                     bestCandidateUrl = assetUrl;
+                                    bestCandidateHash = digest;
                                     break;
                                 }
 
                                 if (fallbackUrl == null)
                                 {
-                                    if (wantsX64 && !assetIsArm64) fallbackUrl = assetUrl;
-                                    else if (!wantsX64 && !assetIsX64) fallbackUrl = assetUrl;
+                                    if (wantsX64 && !assetIsArm64) { fallbackUrl = assetUrl; fallbackHash = digest; }
+                                    else if (!wantsX64 && !assetIsX64) { fallbackUrl = assetUrl; fallbackHash = digest; }
                                 }
                             }
                         }
@@ -202,6 +218,7 @@ namespace MALPlus.XShared.Comm
                     else
                     {
                         downloadUrl = bestCandidateUrl ?? fallbackUrl;
+                        checksum = bestCandidateUrl != null ? bestCandidateHash : fallbackHash;
                     }
 
                     var htmlUrl = release.TryGetProperty("html_url", out var hu) && hu.ValueKind == JsonValueKind.String
@@ -215,7 +232,7 @@ namespace MALPlus.XShared.Comm
                         ReleaseNotes = release.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String
                             ? body.GetString()
                             : "",
-                        DownloadUrl = downloadUrl ?? htmlUrl,
+                        DownloadUrl = downloadUrl,
                         HtmlUrl = htmlUrl,
                         Architecture = wantsX64 ? "x86_64" : "arm64",
                         Checksum = downloadUrl != null ? checksum : null

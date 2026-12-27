@@ -86,7 +86,7 @@
                         StrokeShape="RoundRectangle 12">
                     <Label x:Name="StatusLabel" Text="" FontFamily="InterSemiBold" FontSize="13"
                            TextColor="White" HorizontalOptions="Center"
-                           HorizontalTextAlignment="Center" LineBreakMode="CharacterWrap" MaxLines="3" />
+                           HorizontalTextAlignment="Center" LineBreakMode="WordWrap" MaxLines="3" />
                 </Border>
 
                 <!-- 1:1 reset chip shown while zoomed -->

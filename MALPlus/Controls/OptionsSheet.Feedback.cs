@@ -145,7 +145,7 @@ public partial class OptionsSheet
                         TextColor = Colors.White,
                         MaxLines = 1,
                         LineBreakMode = LineBreakMode.TailTruncation,
-                        HorizontalOptions = LayoutOptions.FillAndExpand,
+                        HorizontalOptions = LayoutOptions.Fill,
                         VerticalOptions = LayoutOptions.Center
                     });
 

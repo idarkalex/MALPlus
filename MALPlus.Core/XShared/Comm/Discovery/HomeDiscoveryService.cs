@@ -87,7 +87,7 @@ namespace MALPlus.XShared.Comm.Discovery
         private const string CacheFolder = "DiscoverHomeTest";
         // v8 stores DiscoveryItem.PrequelIds in every personalized rail. Older payloads cannot be
         // sequel-gated correctly, so they are discarded instead of being shown once more.
-        private const string CacheVersion = "v9";
+        private const string CacheVersion = "v10";
         // Bumped when the catalog rails change their server-side filters, so cached rails built
         // without the new exclusions are discarded instead of being served once more.
         private const string RailFilterTag = "tex2";
@@ -131,7 +131,8 @@ namespace MALPlus.XShared.Comm.Discovery
             Action<HomeRail> onRailReady,
             Action<DiscoveryItem> onDailyMatchReady,
             Action<DiscoveryItem> onDailyGemReady,
-            CancellationToken ct) =>
+            CancellationToken ct,
+            Action<IReadOnlyList<DiscoveryItem>, CancellationToken> onPrewarmNextDayCandidates = null) =>
             Task.Run(async () =>
         {
             var tag = CurrentCacheTag();
@@ -187,10 +188,12 @@ namespace MALPlus.XShared.Comm.Discovery
                 : Task.FromResult(new Dictionary<int, LibraryAiringInfo>());
             var cachedTrendTask = !forceRefresh ? SafeRetrieveCacheAsync<HomeRail>(trendingCacheKey) : Task.FromResult<HomeCacheEnvelope<HomeRail>>(null);
             var cachedSpotTask = SafeRetrieveCacheAsync<HomeRail>(spotlightCacheKey);
+            var cachedSpotLatestTask = !forceRefresh ? SafeRetrieveCacheAsync<HomeRail>(spotlightLatestKey) : Task.FromResult<HomeCacheEnvelope<HomeRail>>(null);
             var cachedRiseTask = !forceRefresh ? SafeRetrieveCacheAsync<HomeRail>(risingCacheKey) : Task.FromResult<HomeCacheEnvelope<HomeRail>>(null);
 
             bool emittedDailyPick = false;
             bool emittedProvisionalDailyPick = false;
+            int emittedDailyPickId = 0;
             bool emittedPickedForYou = false;
 
             // 1. Fast-path Today's Pick FIRST (tiny single-item cache) before Continue Watching or other rails
@@ -206,6 +209,7 @@ namespace MALPlus.XShared.Comm.Discovery
             {
                 TryClaimShown(cachedPickEnv.Payload.Id);
                 emittedDailyPick = true;
+                emittedDailyPickId = cachedPickEnv.Payload.Id;
                 await EmitDailyPickAsync(cachedPickEnv.Payload, onDailyMatchReady, ct, recordForToday: false).ConfigureAwait(false);
             }
 
@@ -247,7 +251,7 @@ namespace MALPlus.XShared.Comm.Discovery
                     var hasLibrary = animeLibrary != null && animeLibrary.Count > 0;
                     if (!emittedDailyPick)
                     {
-                        if (persFresh || hasLibrary)
+                        if (persFresh)
                         {
                             var pick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
                                        ?? (TodayPickCache.GetLockedPickIdForToday() > 0
@@ -257,14 +261,29 @@ namespace MALPlus.XShared.Comm.Discovery
                             {
                                 TryClaimShown(pick.Id);
                                 emittedDailyPick = true;
+                                emittedDailyPickId = pick.Id;
                                 await EmitDailyPickAsync(pick, onDailyMatchReady, ct).ConfigureAwait(false);
+                            }
+                        }
+                        else if (hasLibrary)
+                        {
+                            // Day rollover with cached enriched pool: choose a genuinely NEW
+                            // Today's Pick immediately (0 Tenrai wait, cooldown + sequelGate checked)
+                            // and lock it for today. Its banner/focal were pre-warmed yesterday.
+                            var fastPick = TrySelectFastTodayPickFromPool(
+                                cachedPers.Payload.ForYouItems, quickExcludeSet, sequelGate);
+                            if (fastPick != null)
+                            {
+                                TryClaimShown(fastPick.Id);
+                                emittedDailyPick = true;
+                                emittedDailyPickId = fastPick.Id;
+                                await EmitDailyPickAsync(fastPick, onDailyMatchReady, ct, recordForToday: true).ConfigureAwait(false);
                             }
                         }
                         else if (persStale)
                         {
-                            // Cold-start before library hydration: show yesterday's list pick
-                            // provisionally without locking it, so the post-hydrate load can
-                            // filter against the full library and record today's definitive pick.
+                            // Cold-start before library hydration: show a non-locked pick
+                            // provisionally so the post-hydrate load can filter against the full library.
                             var provisionalPick = TodayPickCache.Select(cachedPers.Payload.ForYouItems)
                                                   ?? cachedPers.Payload.ForYouItems[0];
                             TryClaimShown(provisionalPick.Id);
@@ -376,7 +395,7 @@ namespace MALPlus.XShared.Comm.Discovery
             var spotFresh = cachedSpot?.Payload != null && (DateTime.UtcNow - cachedSpot.FetchedUtc).TotalHours < DailyRailTtlHours;
             if (!spotFresh && !forceRefresh)
             {
-                var latestSpot = await SafeRetrieveCacheAsync<HomeRail>(spotlightLatestKey).ConfigureAwait(false);
+                var latestSpot = await cachedSpotLatestTask.ConfigureAwait(false);
                 if (latestSpot?.Payload?.Items?.Count > 0)
                 {
                     cachedSpot = latestSpot;
@@ -465,23 +484,24 @@ namespace MALPlus.XShared.Comm.Discovery
                 }, ct)
                 : Task.FromResult(cachedGem);
 
-            // Fast exit if EVERYTHING needed is already cached & enriched
-            var allRailsCached = preloadedPersonalized != null &&
-                                 !persStale &&
+            // Fast exit if we already have cached rails to paint immediately.
+            // Any stale rail (including persStale on day rollover when Today's Pick was
+            // already selected from the cached enriched pool) refreshes in background
+            // AFTER the splash releases, never blocking first paint.
+            var hasCachedRails = preloadedPersonalized != null &&
                                  preloadedTrending != null &&
                                  preloadedSpotlight != null &&
                                  preloadedRising != null;
 
-            if (allRailsCached && !forceRefresh)
+            if (hasCachedRails && !forceRefresh && (emittedDailyPick || !persStale))
             {
-                await StartGemTask().ConfigureAwait(false);
-                if ((persStale || trendStale || spotStale || riseStale) && !ct.IsCancellationRequested)
+                if (persStale || trendStale || spotStale || riseStale)
                 {
                     _ = Task.Run(async () =>
                     {
                         try
                         {
-                            await BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(2500).ConfigureAwait(false);
+                            await BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(4000).ConfigureAwait(false);
                             if (ct.IsCancellationRequested)
                                 return;
                             var hasLib = animeLibrary != null && animeLibrary.Count > 0;
@@ -491,17 +511,41 @@ namespace MALPlus.XShared.Comm.Discovery
                             var excl = prof?.ExcludeIds != null ? new HashSet<int>(prof.ExcludeIds) : quickExcludeSet;
                             if (persStale && prof?.Anchors?.Count > 0 && !ct.IsCancellationRequested)
                             {
-                                await BuildOrLoadPersonalizedRailsAsync(prof, excl, sequelGate, forYouReady =>
+                                var rebuilt = await BuildOrLoadPersonalizedRailsAsync(prof, excl, sequelGate, forYouReady =>
                                 {
                                     if (ct.IsCancellationRequested || forYouReady == null || forYouReady.Count == 0)
                                         return;
-                                    var pick = TodayPickCache.Select(forYouReady)
-                                               ?? (TodayPickCache.GetLockedPickIdForToday() > 0
-                                                   ? null
-                                                   : forYouReady[0]);
-                                    if (pick != null)
-                                        _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
-                                }, ct).ConfigureAwait(false);
+                                    if (!emittedDailyPick)
+                                    {
+                                        var pick = TodayPickCache.Select(forYouReady)
+                                                   ?? (TodayPickCache.GetLockedPickIdForToday() > 0
+                                                       ? null
+                                                       : forYouReady[0]);
+                                        if (pick != null)
+                                        {
+                                            emittedDailyPick = true;
+                                            emittedDailyPickId = pick.Id;
+                                            _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
+                                        }
+                                    }
+                                    var railItems = new List<DiscoveryItem>(forYouReady);
+                                    ClearRailItemLabels(railItems);
+                                    onRailReady?.Invoke(new HomeRail
+                                    {
+                                        Id = "foryou",
+                                        Title = "Picked For You",
+                                        Subtitle = null,
+                                        AccentHex = "#A855F7",
+                                        DisplayOrder = 1,
+                                        Items = railItems
+                                    });
+                                }, ct, skipCacheRead: true).ConfigureAwait(false);
+
+                                if (rebuilt?.ForYouItems?.Count > 0 && !ct.IsCancellationRequested)
+                                {
+                                    _ = PrewarmNextDayPickCandidatesAsync(
+                                        rebuilt.ForYouItems, emittedDailyPickId, excl, sequelGate, onPrewarmNextDayCandidates, ct);
+                                }
                             }
                             if (trendStale && !ct.IsCancellationRequested)
                                 await BuildOrLoadTrendingRailAsync(excl, sequelGate, true, ct).ConfigureAwait(false);
@@ -513,6 +557,19 @@ namespace MALPlus.XShared.Comm.Discovery
                         catch { }
                     }, ct);
                 }
+                else if (preloadedPersonalized?.ForYouItems?.Count > 0 && onPrewarmNextDayCandidates != null)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        await BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(4000).ConfigureAwait(false);
+                        if (!ct.IsCancellationRequested)
+                        {
+                            await PrewarmNextDayPickCandidatesAsync(
+                                preloadedPersonalized.ForYouItems, emittedDailyPickId, quickExcludeSet, sequelGate, onPrewarmNextDayCandidates, ct).ConfigureAwait(false);
+                        }
+                    }, ct);
+                }
+                _ = StartGemTask();
                 return;
             }
 
@@ -561,6 +618,7 @@ namespace MALPlus.XShared.Comm.Discovery
                                 if (pick != null)
                                 {
                                     emittedDailyPick = true;
+                                    emittedDailyPickId = pick.Id;
                                     TryClaimShown(pick.Id);
                                     _ = EmitDailyPickAsync(pick, onDailyMatchReady, ct);
                                 }
@@ -622,7 +680,14 @@ namespace MALPlus.XShared.Comm.Discovery
                                     Items = anchorRail.Items
                                 });
                             }
-                        }).ConfigureAwait(false);
+                        },
+                        skipCacheRead: true).ConfigureAwait(false);
+
+                    if (personalized?.ForYouItems?.Count > 0 && !ct.IsCancellationRequested && onPrewarmNextDayCandidates != null)
+                    {
+                        _ = PrewarmNextDayPickCandidatesAsync(
+                            personalized.ForYouItems, emittedDailyPickId, excludeSet, sequelGate, onPrewarmNextDayCandidates, ct);
+                    }
                 }
                 else if (personalized == null)
                 {

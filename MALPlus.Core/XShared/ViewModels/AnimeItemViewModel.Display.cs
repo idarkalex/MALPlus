@@ -99,7 +99,7 @@ namespace MALPlus.XShared.ViewModels
                 (nextAirUtc.Value > now || AirTimeUtils.IsInAiringWindow(nextAirUtc.Value, now)))
             {
                 DataCache.UpdateVolatileDataWithNextAir(malId, nextAirUtc.Value);
-                TimeTillNextAirCache = AirTimeUtils.FormatAirCountdown(nextAirUtc.Value, now);
+                TimeTillNextAirCache = AirTimeUtils.FormatAirCountdownWithSettings(nextAirUtc.Value, now);
             }
             else
             {
@@ -108,6 +108,8 @@ namespace MALPlus.XShared.ViewModels
             }
             RaisePropertyChanged(() => BottomAirTag);
             RaisePropertyChanged(() => DetailedAirTag);
+            RaisePropertyChanged(() => DetailedEpisodesTag);
+            RaisePropertyChanged(() => DetailedCountdownTag);
         }
 
         public void SetNextAirCache(DateTime? nextAirUtc)
@@ -115,6 +117,8 @@ namespace MALPlus.XShared.ViewModels
             ApplyNextAir(nextAirUtc);
             RaisePropertyChanged(() => BottomAirTag);
             RaisePropertyChanged(() => DetailedAirTag);
+            RaisePropertyChanged(() => DetailedEpisodesTag);
+            RaisePropertyChanged(() => DetailedCountdownTag);
         }
 
         private string ResolveSeasonDisplay()
@@ -233,6 +237,16 @@ namespace MALPlus.XShared.ViewModels
         /// </summary>
         public string DetailedAirTag => BuildAirTag(Settings.ShowAiredEpisodes, Settings.ShowAiringCountdown);
 
+        /// <summary>
+        ///     Standalone aired episodes chip for Detailed List rows (e.g. "EP 8/12").
+        /// </summary>
+        public string DetailedEpisodesTag => BuildAirTag(Settings.ShowAiredEpisodes, showCountdown: false);
+
+        /// <summary>
+        ///     Standalone countdown chip for Detailed List rows (e.g. "1D 5H 30M" or "Airing").
+        /// </summary>
+        public string DetailedCountdownTag => BuildAirTag(showEps: false, Settings.ShowAiringCountdown);
+
         private string BuildAirTag(bool showEps, bool showCountdown)
         {
             if (ParentAbstraction != null && !ParentAbstraction.RepresentsAnime)
@@ -330,6 +344,8 @@ namespace MALPlus.XShared.ViewModels
             RaisePropertyChanged(nameof(DetailedFormatTag));
             RaisePropertyChanged(nameof(BottomAirTag));
             RaisePropertyChanged(nameof(DetailedAirTag));
+            RaisePropertyChanged(nameof(DetailedEpisodesTag));
+            RaisePropertyChanged(nameof(DetailedCountdownTag));
             RaisePropertyChanged(nameof(Type));
             RaisePropertyChanged(nameof(CardScore));
             RaisePropertyChanged(nameof(GlobalScoreBind));

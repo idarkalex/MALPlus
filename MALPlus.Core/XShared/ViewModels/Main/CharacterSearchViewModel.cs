@@ -96,16 +96,21 @@ namespace MALPlus.XShared.ViewModels.Main
             OnOnSearchQuerySubmitted(ViewModelLocator.GeneralMain.CurrentSearchQuery);
         }
 
+        private int _searchGeneration;
+
         private async void OnOnSearchQuerySubmitted(string query)
         {
-            if (Loading || (query?.Equals(_prevQuery, StringComparison.CurrentCultureIgnoreCase) ?? true) || string.IsNullOrEmpty(query))
+            if ((query?.Equals(_prevQuery, StringComparison.CurrentCultureIgnoreCase) ?? true) || string.IsNullOrEmpty(query))
                 return;
+            var gen = ++_searchGeneration;
             IsFirstVisitGridVisible = false;
             if (query.Length <= 2)
             {
+                _prevQuery = null;
                 FoundCharacters.Clear();
                 IsEmptyNoticeVisible = false;
                 IsFirstVisitGridVisible = true;
+                Loading = false;
                 return;
             }
 
@@ -117,6 +122,8 @@ namespace MALPlus.XShared.ViewModels.Main
             try
             {
                 var results = await new CharactersSearchQuery(query).GetSearchResults();
+                if (gen != _searchGeneration)
+                    return;
                 if (results != null)
                 {
                     FoundCharacters.AddRange(results.Select(
@@ -126,11 +133,14 @@ namespace MALPlus.XShared.ViewModels.Main
             }
             catch (Exception)
             {
-                IsEmptyNoticeVisible = true;
+                if (gen == _searchGeneration)
+                    IsEmptyNoticeVisible = true;
             }
-            Loading = false;
-
-
+            finally
+            {
+                if (gen == _searchGeneration)
+                    Loading = false;
+            }
         }
 
         public void OnNavigatedFrom()

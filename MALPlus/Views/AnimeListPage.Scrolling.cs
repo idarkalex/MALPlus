@@ -117,6 +117,11 @@ public partial class AnimeListPage
         {
             _applied = false;
             SetLiveLibrary(false);
+            if (!_returningFromDetails)
+            {
+                _player?.Dispose();
+                _player = null;
+            }
         }
         RestoreTabAfterFilterPush();
         if (_navConnected && EffectiveBottomNav != null)

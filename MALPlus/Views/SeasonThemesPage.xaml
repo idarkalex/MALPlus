@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:MALPlus.Controls"
              xmlns:local="clr-namespace:MALPlus.Views"
+             xmlns:discovery="clr-namespace:MALPlus.XShared.Comm.Discovery;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.SeasonThemesPage"
              x:Name="SeasonThemesPageRoot"
              Shell.PresentationMode="NotAnimated"
@@ -21,12 +22,11 @@
 
         <!-- The bar the list pages use, and the same control for both halves: which season, which
              year. The selection is what fills the rows below, and it opens on whatever is airing. -->
-        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmBackground}" Padding="14,0"
-                HeightRequest="52">
+        <Border Grid.Row="0" BackgroundColor="{DynamicResource EmBackground}" Padding="14,10,14,8"
+                MinimumHeightRequest="56">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <HorizontalStackLayout Grid.Column="0" Spacing="12" VerticalOptions="Center">
-                    <Label Text="Season OP/ED" FontFamily="InterBold" FontSize="16"
-                           TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                    <Label Text="Season OP/ED" Style="{StaticResource PageTitleStyle}" />
                     <controls:SeasonYearSelector x:Name="SeasonSelector"
                                                  SeasonRequested="OnSeasonRequested"
                                                  YearRequested="OnYearRequested"
@@ -35,10 +35,9 @@
                 <!-- Shown only when the themes half of the load failed: the season may be
                      perfectly fine while AnimeThemes is not, and then the only thing the
                      reader can do about it is ask again. -->
-                <Border Grid.Column="1" WidthRequest="56" HeightRequest="32"
+                <Border Grid.Column="1"
                         IsVisible="{Binding ShowRetry}"
-                        StrokeShape="RoundRectangle 16" BackgroundColor="#14FFFFFF" Padding="0"
-                        VerticalOptions="Center">
+                        Style="{StaticResource HeaderActionBorderStyle}">
                     <Label Text="Retry" FontFamily="InterSemiBold" FontSize="12"
                            TextColor="{StaticResource BrushText}"
                            HorizontalOptions="Center" VerticalOptions="Center" />
@@ -46,9 +45,8 @@
                         <TapGestureRecognizer Tapped="OnRetryTapped" />
                     </Border.GestureRecognizers>
                 </Border>
-                <Border Grid.Column="2" WidthRequest="32" HeightRequest="32"
-                        StrokeShape="RoundRectangle 16" BackgroundColor="#14FFFFFF" Padding="0"
-                        VerticalOptions="Center">
+                <Border Grid.Column="2" Style="{StaticResource HeaderBackButtonStyle}"
+                        SemanticProperties.Description="Close">
                     <Image Source="icon_close.png" WidthRequest="18" HeightRequest="18"
                            HorizontalOptions="Center" VerticalOptions="Center" />
                     <Border.GestureRecognizers>
@@ -66,7 +64,7 @@
             <CollectionView x:Name="RowsList" Margin="12,6"
                             IsVisible="{Binding IsListVisible, Source={RelativeSource AncestorType={x:Type local:SeasonThemesPage}}}">
             <CollectionView.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="discovery:SeasonThemeRow">
                     <Border Margin="0,4" Style="{StaticResource PanelStyle}" Padding="10">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnRowTapped" CommandParameter="{Binding .}" />
@@ -83,7 +81,9 @@
                                                        PosterUrl="{Binding ImgUrl}"
                                                        Title="{Binding Title}"
                                                        TitleOverlay="False"
-                                                       HasBadge="False"
+                                                       BadgeAccent=""
+                                                       BadgeMain=""
+                                                       BadgeExtra=""
                                                        TypeTag=""
                                                        ScoreTag="" />
 
@@ -102,7 +102,7 @@
 
                                  <VerticalStackLayout BindableLayout.ItemsSource="{Binding Themes}" Spacing="0">
                                      <BindableLayout.ItemTemplate>
-                                         <DataTemplate>
+                                         <DataTemplate x:DataType="discovery:AnimeThemeRow">
                                              <!-- Reaches the page by walking the visual tree, not by name.
                                                   x:Reference is resolved in the namescope it appears in,
                                                   and a DataTemplate has one of its own: the page's name

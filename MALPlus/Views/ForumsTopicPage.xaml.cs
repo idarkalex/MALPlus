@@ -472,9 +472,28 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         ReplyOverlayEditor.CursorPosition = start + content.Length;
     }
 
+    private WebView _replyOverlayPreview;
+
+    private WebView EnsureReplyOverlayPreview()
+    {
+        if (_replyOverlayPreview == null && ReplyOverlayPreviewHost != null)
+        {
+            _replyOverlayPreview = new WebView
+            {
+                HeightRequest = 120,
+                BackgroundColor = Colors.Transparent
+            };
+            ReplyOverlayPreviewHost.Content = _replyOverlayPreview;
+        }
+        return _replyOverlayPreview;
+    }
+
     private void OnReplyOverlayPreviewTapped(object sender, EventArgs e)
     {
         if (ReplyOverlayEditor == null || Vm == null)
+            return;
+        var preview = EnsureReplyOverlayPreview();
+        if (preview == null)
             return;
         var html = MALPlus.BBCode.BBCode.ToHtml(ReplyOverlayEditor.Text ?? string.Empty);
         // Same stylesheet + message-card markup as the topic view, so the
@@ -484,20 +503,17 @@ public partial class ForumsTopicPage : ContentPage, IQueryAttributable, ForumTop
         var body = MALPlus.XShared.Comm.MagicalRawQueries.Forums.ForumTopicQueries.BuildPostPreviewHtml(html, authorName, authorAvatar, nextNumber);
         try
         {
-            if (ReplyOverlayPreview.Handler?.PlatformView is global::Android.Webkit.WebView native)
-                // Load the wrapped document, not the raw fragment: the fragment
-                // alone rendered default-black text (invisible on the themed
-                // WebView background this preview now sits on).
+            if (preview.Handler?.PlatformView is global::Android.Webkit.WebView native)
                 native.LoadDataWithBaseURL("https://myanimelist.net", body, "text/html", "UTF-8", null);
             else
-                ReplyOverlayPreview.Source = new HtmlWebViewSource { Html = body };
+                preview.Source = new HtmlWebViewSource { Html = body, BaseUrl = "https://myanimelist.net/" };
         }
         catch (Exception ex)
         {
             AppLog.Warn("ForumsTopic", "MALPLUS reply preview failed: " + ex.GetType().Name);
         }
-        ReplyOverlayPreview.IsVisible = true;
-        MeasurePreviewHeight(ReplyOverlayPreview);
+        ReplyOverlayPreviewHost.IsVisible = true;
+        MeasurePreviewHeight(preview);
     }
 
     private (string Name, string AvatarUrl) PreviewAuthor()

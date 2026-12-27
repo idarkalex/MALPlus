@@ -169,6 +169,16 @@ public partial class SettingsPage : ContentPage
                 };
             }
 
+            if (CountdownGranularityValueLabel != null)
+            {
+                CountdownGranularityValueLabel.Text = vm.AirCountdownGranularityIndex switch
+                {
+                    1 => "Days & hours",
+                    2 => "D · H · M",
+                    _ => "Compact"
+                };
+            }
+
             if (PosterZoomValueLabel != null)
             {
                 // Labels only: on Windows the 1.25 factor is the 100% default,
@@ -371,6 +381,32 @@ public partial class SettingsPage : ContentPage
         catch (Exception ex)
         {
             AppLog.Warn("Settings", "MALPLUS OnPickScoreChipClicked failed: " + ex.Message);
+        }
+    }
+
+    private async void OnPickCountdownGranularityClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var vm = Vm;
+            if (vm == null) return;
+            var current = vm.AirCountdownGranularityIndex;
+            var rows = vm.AirCountdownGranularityOptions.Select((opt, idx) =>
+                new OptionsSheetItem(opt, null, value: idx == current ? "✓" : null)
+            ).ToList();
+            var picked = await OptionsSheetHost.PickAsync("Countdown timer format",
+                "Choose how detailed the airing countdown appears", rows);
+            if (string.IsNullOrEmpty(picked)) return;
+            var newIndex = Array.IndexOf(vm.AirCountdownGranularityOptions, picked);
+            if (newIndex >= 0 && newIndex != current)
+            {
+                vm.AirCountdownGranularityIndex = newIndex;
+                UpdateSelectorLabels();
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Settings", "MALPLUS OnPickCountdownGranularityClicked failed: " + ex.Message);
         }
     }
 
@@ -1043,14 +1079,14 @@ public partial class SettingsPage : ContentPage
 
         if (category == SettingsCategory.Hub)
         {
-            DetailScrollView.IsVisible = false;
-            HubScrollView.IsVisible = true;
+            DetailViewContainer.IsVisible = false;
+            HubViewContainer.IsVisible = true;
             HubScrollView.ScrollToAsync(0, 0, false);
             return;
         }
 
-        HubScrollView.IsVisible = false;
-        DetailScrollView.IsVisible = true;
+        HubViewContainer.IsVisible = false;
+        DetailViewContainer.IsVisible = true;
 
         CategoryAppearanceContent.IsVisible = category == SettingsCategory.Appearance;
         CategoryPostersContent.IsVisible = category == SettingsCategory.Posters;
@@ -1063,34 +1099,34 @@ public partial class SettingsPage : ContentPage
         switch (category)
         {
             case SettingsCategory.Appearance:
-                DetailTitleLabel.Text = "Appearance & Display";
-                DetailDescLabel.Text = "Theme, details hero, start page, content filter";
+                DetailHeader.Title = "Appearance & Display";
+                DetailHeader.Subtitle = "Theme, details hero, start page, content filter";
                 break;
             case SettingsCategory.Posters:
-                DetailTitleLabel.Text = "Library View & Posters";
-                DetailDescLabel.Text = DeviceInfo.Platform == DevicePlatform.WinUI
+                DetailHeader.Title = "Library View & Posters";
+                DetailHeader.Subtitle = DeviceInfo.Platform == DevicePlatform.WinUI
                     ? "List layout, spacing, score chip & badges"
                     : "List layout, columns, spacing, score chip & badges";
                 break;
             case SettingsCategory.Library:
-                DetailTitleLabel.Text = "Library & Tracking";
-                DetailDescLabel.Text = "List sort, per-list ordering, auto-dates";
+                DetailHeader.Title = "Library & Tracking";
+                DetailHeader.Subtitle = "List sort, per-list ordering, auto-dates";
                 break;
             case SettingsCategory.Calendar:
-                DetailTitleLabel.Text = "Broadcast Calendar";
-                DetailDescLabel.Text = "Time zone, week start, day filters and limits";
+                DetailHeader.Title = "Broadcast Calendar";
+                DetailHeader.Subtitle = "Time zone, week start, day filters and limits";
                 break;
             case SettingsCategory.Sharing:
-                DetailTitleLabel.Text = "Sharing & Social";
-                DetailDescLabel.Text = "Floating share button, post templates";
+                DetailHeader.Title = "Sharing & Social";
+                DetailHeader.Subtitle = "Floating share button, post templates";
                 break;
             case SettingsCategory.Data:
-                DetailTitleLabel.Text = "Data & Storage";
-                DetailDescLabel.Text = "Clear caches, local logs, updates";
+                DetailHeader.Title = "Data & Storage";
+                DetailHeader.Subtitle = "Clear caches, local logs, updates";
                 break;
             case SettingsCategory.Notifications:
-                DetailTitleLabel.Text = "Notifications & Alerts";
-                DetailDescLabel.Text = "Background checks, airing alerts, refresh interval";
+                DetailHeader.Title = "Notifications & Alerts";
+                DetailHeader.Subtitle = "Background checks, airing alerts, refresh interval";
                 break;
         }
 

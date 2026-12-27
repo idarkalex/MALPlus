@@ -11,7 +11,7 @@ using MALPlus.XShared.Utils;
 namespace MALPlus.Platforms.Android.Widgets;
 
 [BroadcastReceiver(Label = "MAL+ Continue Watching", Exported = true)]
-[IntentFilter(new[] { AppWidgetManager.ActionAppwidgetUpdate, ActionRefresh, ActionItemClick })]
+[IntentFilter(new[] { AppWidgetManager.ActionAppwidgetUpdate })]
 [MetaData("android.appwidget.provider", Resource = "@xml/watching_widget_info")]
 public sealed class WatchingWidgetProvider : AppWidgetProvider
 {
@@ -36,13 +36,16 @@ public sealed class WatchingWidgetProvider : AppWidgetProvider
     public override void OnReceive(Context context, Intent intent)
     {
         base.OnReceive(context, intent);
+    }
 
+    internal static void HandleInternalAction(BroadcastReceiver receiver, Context context, Intent intent)
+    {
         if (context == null || intent == null)
             return;
 
         if (string.Equals(intent.Action, ActionRefresh, StringComparison.Ordinal))
         {
-            var pending = GoAsync();
+            var pending = receiver.GoAsync();
             _ = Task.Run(async () =>
             {
                 try
@@ -74,7 +77,7 @@ public sealed class WatchingWidgetProvider : AppWidgetProvider
 
             if (string.Equals(actionType, ActionTypePlusOne, StringComparison.Ordinal))
             {
-                var pending = GoAsync();
+                var pending = receiver.GoAsync();
                 _ = Task.Run(async () =>
                 {
                     try
@@ -143,14 +146,14 @@ public sealed class WatchingWidgetProvider : AppWidgetProvider
             PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
         views.SetOnClickPendingIntent(Resource.Id.widget_watch_title, headerPending);
 
-        var refreshIntent = new Intent(context, typeof(WatchingWidgetProvider));
+        var refreshIntent = new Intent(context, typeof(WatchingWidgetInternalReceiver));
         refreshIntent.SetAction(ActionRefresh);
         var refreshPending = PendingIntent.GetBroadcast(
             context, 7302, refreshIntent,
             PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
         views.SetOnClickPendingIntent(Resource.Id.widget_watch_refresh_btn, refreshPending);
 
-        var templateIntent = new Intent(context, typeof(WatchingWidgetProvider));
+        var templateIntent = new Intent(context, typeof(WatchingWidgetInternalReceiver));
         templateIntent.SetAction(ActionItemClick);
         var mutableFlag = OperatingSystem.IsAndroidVersionAtLeast(31)
             ? PendingIntentFlags.Mutable
@@ -161,5 +164,15 @@ public sealed class WatchingWidgetProvider : AppWidgetProvider
         views.SetPendingIntentTemplate(Resource.Id.widget_watch_list, itemPendingTemplate);
 
         appWidgetManager.UpdateAppWidget(widgetId, views);
+    }
+}
+
+/// <summary>Non-exported receiver for internal widget PendingIntents so external apps cannot spoof +1 or refresh broadcasts.</summary>
+[BroadcastReceiver(Exported = false)]
+public sealed class WatchingWidgetInternalReceiver : BroadcastReceiver
+{
+    public override void OnReceive(Context context, Intent intent)
+    {
+        WatchingWidgetProvider.HandleInternalAction(this, context, intent);
     }
 }

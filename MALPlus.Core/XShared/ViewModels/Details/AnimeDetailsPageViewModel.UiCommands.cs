@@ -343,14 +343,21 @@ namespace MALPlus.XShared.ViewModels.Details
         }
 
         private int _bannerRequestId;
+        private int _bannerResolvedForId;
+        private bool _bannerResolvedForAnimeMode;
 
         internal void ResolveDetailBannerAsync()
         {
             var forId = Id;
             if (forId <= 0)
                 return;
+            var animeMode = AnimeMode;
+            if (_bannerResolvedForId == forId && _bannerResolvedForAnimeMode == animeMode)
+                return;
+            _bannerResolvedForId = forId;
+            _bannerResolvedForAnimeMode = animeMode;
             var request = ++_bannerRequestId;
-            var isManga = !AnimeMode;
+            var isManga = !animeMode;
             _ = Task.Run(async () =>
             {
                 try

@@ -83,9 +83,9 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries
             {
                 var client = await ResourceLocator.MalHttpContextProvider.GetHttpContextAsync();
 
-                var dto = new ReadNotificationDTO(notification,client.Token);
-                var content = new StringContent(JsonSerializer.Serialize(dto, AppJson.Options));
-                var response = await client.PostAsync("https://myanimelist.net/notification/api/check-items-as-read.json", content);
+                var dto = new ReadNotificationDTO(notification, client.Token);
+                using var content = new StringContent(JsonSerializer.Serialize(dto, AppJson.Options), System.Text.Encoding.UTF8, "application/json");
+                using var response = await client.PostAsync("https://myanimelist.net/notification/api/check-items-as-read.json", content);
 
                 return (await response.Content.ReadAsStringAsync()).Contains("true");
 

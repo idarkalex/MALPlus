@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
              xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:scrapped="clr-namespace:MALPlus.Models.Models.ScrappedDetails;assembly=MALPlus.Core"
+             xmlns:animeModels="clr-namespace:MALPlus.Models.Models.Anime;assembly=MALPlus.Core"
              x:Name="StaffDetailsPageRoot"
              x:Class="MALPlus.Views.StaffDetailsPage"
              BackgroundColor="{DynamicResource EmBackground}">
@@ -11,7 +13,7 @@
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
 
         <!-- Full List Card: Voice Role (Dual: Show + Character) -->
-        <DataTemplate x:Key="StaffVoiceRoleTemplate">
+        <DataTemplate x:Key="StaffVoiceRoleTemplate" x:DataType="scrapped:ShowCharacterPair">
             <Border Margin="0,0,0,10" Padding="0" Style="{StaticResource PanelStyle}">
                 <Grid ColumnDefinitions="*,1,*">
                     <!-- Left: Show -->
@@ -21,8 +23,7 @@
                         </Grid.GestureRecognizers>
                         <Border WidthRequest="52" HeightRequest="76" StrokeShape="RoundRectangle 6"
                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                            <Image Source="{Binding AnimeLightEntry.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                   Aspect="AspectFill" />
+                            <controls:RecycledPosterImage ImageUrl="{Binding AnimeLightEntry.ImgUrl}" />
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
                             <Border HorizontalOptions="Start" Padding="7,2" BackgroundColor="{DynamicResource EmAccent}"
@@ -56,8 +57,7 @@
                         </VerticalStackLayout>
                         <Border Grid.Column="1" WidthRequest="52" HeightRequest="76" StrokeShape="RoundRectangle 6"
                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                            <Image Source="{Binding AnimeCharacter.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                   Aspect="AspectFill" />
+                            <controls:RecycledPosterImage ImageUrl="{Binding AnimeCharacter.ImgUrl}" />
                         </Border>
                     </Grid>
                 </Grid>
@@ -65,7 +65,7 @@
         </DataTemplate>
 
         <!-- Full List Card: Production Role -->
-        <DataTemplate x:Key="StaffProductionRoleTemplate">
+        <DataTemplate x:Key="StaffProductionRoleTemplate" x:DataType="animeModels:AnimeLightEntry">
             <Border Margin="0,0,0,10" Padding="10" Style="{StaticResource PanelStyle}">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnStaffPositionTapped" CommandParameter="{Binding .}" />
@@ -73,8 +73,7 @@
                 <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
                     <Border WidthRequest="76" HeightRequest="108" StrokeShape="RoundRectangle 8"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                        <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                               Aspect="AspectFill" />
+                        <controls:RecycledPosterImage ImageUrl="{Binding ImgUrl}" />
                     </Border>
                     <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                         <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="14"
@@ -82,7 +81,7 @@
                         <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Start"
                                     BindableLayout.ItemsSource="{Binding DisplayChips}">
                             <BindableLayout.ItemTemplate>
-                                <DataTemplate>
+                                <DataTemplate x:DataType="animeModels:LightEntryChip">
                                     <Border Padding="7,2" Margin="0,2,6,2"
                                             BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
@@ -113,12 +112,13 @@
     </ContentPage.Resources>
 
     <Grid>
-        <!-- Floating Back Button -->
+        <!-- Floating Back Button (unified squircle + FontAwesome arrow-left) -->
         <Border ZIndex="500" HorizontalOptions="Start" VerticalOptions="Start"
-                Margin="16,16,0,0" WidthRequest="40" HeightRequest="40"
-                StrokeShape="RoundRectangle 20" BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF" StrokeThickness="1">
+                Margin="14,12,0,0" Style="{StaticResource HeaderBackButtonStyle}"
+                BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF"
+                SemanticProperties.Description="Back">
             <Grid>
-                <Label Text="←" FontFamily="InterBold" FontSize="18" TextColor="White"
+                <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14" TextColor="White"
                        HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
                 <Button Clicked="OnBackButtonClicked" BackgroundColor="Transparent" BorderWidth="0" Padding="0" />
             </Grid>
@@ -141,9 +141,9 @@
                 <BoxView InputTransparent="True">
                     <BoxView.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#66051522" Offset="0.0" />
-                            <GradientStop Color="#8C051522" Offset="0.55" />
-                            <GradientStop Color="#F2051522" Offset="1.0" />
+                            <GradientStop Color="#66000000" Offset="0.0" />
+                            <GradientStop Color="#8C000000" Offset="0.55" />
+                            <GradientStop Color="{DynamicResource EmBgGradBot}" Offset="1.0" />
                         </LinearGradientBrush>
                     </BoxView.Background>
                 </BoxView>
@@ -185,12 +185,12 @@
                 <ScrollView x:Name="InfoTab">
                     <VerticalStackLayout Spacing="12" Padding="0,0,0,24">
                         <Border x:Name="InfoDetailsCard" Style="{StaticResource PanelStyle}" Padding="14"
-                                IsVisible="{Binding Data.Details.Count, Converter={StaticResource BoolVis}, ConverterParameter=greaterthan0}">
+                                IsVisible="{Binding Data.Details.Count, Converter={StaticResource BoolVis}}">
                             <VerticalStackLayout Spacing="10">
                                 <Label Text="INFO" Style="{StaticResource SectionLabelStyle}" Margin="0" />
                                 <VerticalStackLayout Spacing="7" BindableLayout.ItemsSource="{Binding Data.Details}">
                                     <BindableLayout.ItemTemplate>
-                                        <DataTemplate>
+                                        <DataTemplate x:DataType="x:String">
                                             <Border Padding="11,9" BackgroundColor="#0AFFFFFF" StrokeShape="RoundRectangle 6">
                                                 <controls:SpoilerTextView Text="{Binding .}"
                                                                            TextColor="{StaticResource BrushText}"

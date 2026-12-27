@@ -164,11 +164,19 @@ public partial class AnimePosterCard
             e.PropertyName == nameof(AnimeItemViewModel.IsOnMyList) ||
             e.PropertyName == nameof(AnimeItemViewModel.LibraryBadgeMain))
         {
-            MainThread.BeginInvokeOnMainThread(() =>
+            if (MainThread.IsMainThread)
             {
                 UpdateQuickStepButtons();
                 UpdateProgressBar();
-            });
+            }
+            else
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    UpdateQuickStepButtons();
+                    UpdateProgressBar();
+                });
+            }
         }
         else if (e.PropertyName == nameof(AnimeItemViewModel.HasTags) ||
                  e.PropertyName == nameof(AnimeItemViewModel.HasNote) ||
@@ -183,7 +191,12 @@ public partial class AnimePosterCard
 
     public static readonly BindableProperty TypeTagProperty =
         BindableProperty.Create(nameof(TypeTag), typeof(string), typeof(AnimePosterCard), default(string),
-            propertyChanged: (b, _, _) => ((AnimePosterCard)b).UpdateLeftChipsPosition());
+            propertyChanged: (b, _, n) =>
+            {
+                var card = (AnimePosterCard)b;
+                card.HasTypeTag = !string.IsNullOrWhiteSpace(n as string);
+                card.UpdateLeftChipsPosition();
+            });
 
     /// <summary>
     /// Mean score, drawn as a second blue tag under the type tag. Tops and search results used

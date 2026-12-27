@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -15,7 +16,46 @@ namespace MALPlus.XShared.Comm.Anime
 {
     public class AnimeGeneralDetailsQuery : Query
     {
-        public async Task<AnimeGeneralDetailsData> GetAnimeDetails(bool force, string id, string title, bool animeMode,
+        private static readonly ConcurrentDictionary<string, Task<AnimeGeneralDetailsData>> InFlightRequests =
+            new(StringComparer.Ordinal);
+
+        public Task<AnimeGeneralDetailsData> GetAnimeDetails(bool force, string id, string title, bool animeMode,
+            ApiType? apiOverride = null)
+        {
+            if (force)
+                return GetAnimeDetailsCoreAsync(force: true, id, title, animeMode, apiOverride);
+
+            var key = $"{(animeMode ? "a" : "m")}:{id}";
+            if (InFlightRequests.TryGetValue(key, out var existing))
+                return existing;
+
+            var tcs = new TaskCompletionSource<AnimeGeneralDetailsData>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!InFlightRequests.TryAdd(key, tcs.Task))
+                return InFlightRequests.TryGetValue(key, out var raced) ? raced : GetAnimeDetailsCoreAsync(false, id, title, animeMode, apiOverride);
+
+            _ = ExecuteDeduplicatedAsync(key, tcs, id, title, animeMode, apiOverride);
+            return tcs.Task;
+        }
+
+        private async Task ExecuteDeduplicatedAsync(string key, TaskCompletionSource<AnimeGeneralDetailsData> tcs,
+            string id, string title, bool animeMode, ApiType? apiOverride)
+        {
+            try
+            {
+                var result = await GetAnimeDetailsCoreAsync(false, id, title, animeMode, apiOverride).ConfigureAwait(false);
+                tcs.TrySetResult(result);
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+            finally
+            {
+                InFlightRequests.TryRemove(key, out _);
+            }
+        }
+
+        private async Task<AnimeGeneralDetailsData> GetAnimeDetailsCoreAsync(bool force, string id, string title, bool animeMode,
             ApiType? apiOverride = null)
         {
             var output = force ? null : await DataCache.RetrieveAnimeSearchResultsData(id, animeMode).ConfigureAwait(false);
@@ -62,7 +102,7 @@ namespace MALPlus.XShared.Comm.Anime
                     AlternateTitle = GetString(data, "title_japanese"),
                     StartDate = ParseDateFromIso(GetNestedString(data, "aired", "from")),
                     EndDate = ParseDateFromIso(GetNestedString(data, "aired", "to")),
-                    ImgUrl = GetNestedString(data, "images", "jpg", "image_url"),
+                    ImgUrl = PreferLargeImageUrl(data),
                     GlobalScore = (float)GetDouble(data, "score"),
                     Id = GetInt(data, "mal_id"),
                     MalId = GetInt(data, "mal_id"),
@@ -114,7 +154,7 @@ namespace MALPlus.XShared.Comm.Anime
                 AlternateTitle = GetString(data, "title_japanese"),
                 StartDate = ParseDateFromIso(GetNestedString(data, "published", "from")),
                 EndDate = ParseDateFromIso(GetNestedString(data, "published", "to")),
-                ImgUrl = GetNestedString(data, "images", "jpg", "image_url"),
+                ImgUrl = PreferLargeImageUrl(data),
                 GlobalScore = (float)GetDouble(data, "score"),
                 Id = GetInt(data, "mal_id"),
                 MalId = GetInt(data, "mal_id"),
@@ -323,6 +363,14 @@ namespace MALPlus.XShared.Comm.Anime
 
         private static double GetDouble(JsonElement el, string prop) =>
             el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var p) && p.ValueKind == JsonValueKind.Number ? p.GetDouble() : 0;
+
+        private static string PreferLargeImageUrl(JsonElement data)
+        {
+            var large = GetNestedString(data, "images", "jpg", "large_image_url");
+            if (!string.IsNullOrWhiteSpace(large))
+                return large;
+            return GetNestedString(data, "images", "jpg", "image_url");
+        }
 
         private static string GetNestedString(JsonElement el, params string[] props)
         {

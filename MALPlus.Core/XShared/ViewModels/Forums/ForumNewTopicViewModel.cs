@@ -117,7 +117,7 @@ namespace MALPlus.XShared.ViewModels.Forums
                                                   }
                                                   catch (Exception)
                                                   {
-                                                      msg = $"Error occured while parsing BBCode ---- {Message}";
+                                                      msg = $"Error occured while parsing BBCode ---- {System.Net.WebUtility.HtmlEncode(Message ?? string.Empty)}";
                                                   }
                                                   UpdatePreview?.Invoke(this, msg);
 

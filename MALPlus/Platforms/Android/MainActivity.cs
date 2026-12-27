@@ -43,6 +43,61 @@ public class MainActivity : MauiAppCompatActivity
     ///     The callback currently routing back to whatever page registered itself, if any.
     /// </summary>
     private static BackNavCallback _armedBackNavCallback;
+    private static BackNavCallback _armedExitBackCallback;
+    private static long _lastExitBackPressTick;
+
+    /// <summary>
+    ///     Arms double-back-to-exit at the root tabs page so ConfirmExitOnBack works
+    ///     even when BackRouter has nothing registered. Reuses BackNavCallback to avoid
+    ///     introducing a new JNI type.
+    /// </summary>
+    public static void ArmExitBackCallback()
+    {
+        var activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity as MainActivity;
+        if (activity == null)
+            return;
+        DisarmExitBackCallback();
+        _armedExitBackCallback = new BackNavCallback(activity, isExitGuard: true);
+        activity.OnBackPressedDispatcher.AddCallback(activity, _armedExitBackCallback);
+        Android.Util.Log.Info("MALPlus Back", "exit-guard armed");
+    }
+
+    public static void DisarmExitBackCallback()
+    {
+        if (_armedExitBackCallback == null)
+            return;
+        Android.Util.Log.Info("MALPlus Back", "exit-guard disarmed");
+        _armedExitBackCallback.Enabled = false;
+        _armedExitBackCallback = null;
+    }
+
+    private static bool TryConsumeExitBackPress(MainActivity owner)
+    {
+        if (!XShared.Utils.Settings.ConfirmExitOnBack)
+            return false;
+
+        var nav = Microsoft.Maui.Controls.Shell.Current?.Navigation;
+        if (nav != null && ((nav.NavigationStack?.Count ?? 1) > 1 || (nav.ModalStack?.Count ?? 0) > 0))
+            return false;
+
+        if (Services.Navigation.BackRouter.HasTarget)
+            return false;
+
+        var now = System.Environment.TickCount64;
+        if (_lastExitBackPressTick == 0 || now - _lastExitBackPressTick > 2000)
+        {
+            _lastExitBackPressTick = now;
+            try
+            {
+                Android.Widget.Toast.MakeText(owner, "Press back again to exit", Android.Widget.ToastLength.Short)?.Show();
+            }
+            catch { }
+            return true;
+        }
+
+        _lastExitBackPressTick = 0;
+        return false;
+    }
 
     /// <summary>
     ///     Puts the page navigation in front of the back gesture, so pressing back goes where the
@@ -86,14 +141,33 @@ public class MainActivity : MauiAppCompatActivity
     private sealed class BackNavCallback : AndroidX.Activity.OnBackPressedCallback
     {
         private readonly MainActivity _owner;
+        private readonly bool _isExitGuard;
 
-        public BackNavCallback(MainActivity owner) : base(enabled: true)
+        public BackNavCallback(MainActivity owner) : this(owner, isExitGuard: false) { }
+
+        public BackNavCallback(MainActivity owner, bool isExitGuard) : base(enabled: true)
         {
             _owner = owner;
+            _isExitGuard = isExitGuard;
         }
 
         public override void HandleOnBackPressed()
         {
+            if (_isExitGuard)
+            {
+                if (TryConsumeExitBackPress(_owner))
+                {
+                    Android.Util.Log.Info("MALPlus Back", "exit-guard toast shown");
+                    return;
+                }
+
+                Enabled = false;
+                if (ReferenceEquals(_armedExitBackCallback, this))
+                    _armedExitBackCallback = null;
+                _owner.OnBackPressedDispatcher.OnBackPressed();
+                return;
+            }
+
             var handled = false;
             try
             {
@@ -107,11 +181,15 @@ public class MainActivity : MauiAppCompatActivity
             if (handled)
                 return;
 
+            if (TryConsumeExitBackPress(_owner))
+                return;
+
             // Nobody has anything to go back to, so this becomes the Shell's press. Left disabled
             // rather than re-enabled, so a stale entry does not keep intercepting later presses just
             // to forward them.
             Enabled = false;
-            _armedBackNavCallback = null;
+            if (ReferenceEquals(_armedBackNavCallback, this))
+                _armedBackNavCallback = null;
             _owner.OnBackPressedDispatcher.OnBackPressed();
         }
     }
@@ -149,7 +227,7 @@ public class MainActivity : MauiAppCompatActivity
             {
                 var idx = rawTheme.IndexOf(':');
                 var val = idx >= 0 ? rawTheme.Substring(idx + 1) : rawTheme;
-                if (int.TryParse(val, out var themeId) && (themeId == 1 || themeId == 2 || themeId == 3))
+                if (int.TryParse(val, out var themeId) && themeId >= 0 && (themeId % 2 == 1))
                     return true;
             }
             var rawAmoled = global::Microsoft.Maui.Storage.Preferences.Default.Get("DarkThemeAmoled", (string)null);
@@ -193,10 +271,7 @@ public class MainActivity : MauiAppCompatActivity
 
     protected override void OnCreate(Bundle savedInstanceState)
     {
-        var isBlack = IsSavedThemeBlack();
-        var initialBg = isBlack
-            ? new global::Android.Graphics.Color(0, 0, 0, 255)
-            : new global::Android.Graphics.Color(5, 21, 34, 255);
+        var initialBg = ResolveSavedBackgroundColor();
         try
         {
             Window?.SetBackgroundDrawable(new global::Android.Graphics.Drawables.ColorDrawable(initialBg));
@@ -385,15 +460,31 @@ public class MainActivity : MauiAppCompatActivity
         base.OnResume();
         ApplySystemBarIconContrast();
         MALPlus.Services.AppUpdateService.ResumePendingInstallIfAny();
+        try
+        {
+            var nav = Microsoft.Maui.Controls.Shell.Current?.Navigation;
+            if (_armedExitBackCallback == null &&
+                _menuBackCallback == null &&
+                _armedBackCallback == null &&
+                _armedBackNavCallback == null &&
+                Microsoft.Maui.Controls.Shell.Current?.CurrentPage is Views.MainTabsPage &&
+                (nav == null || ((nav.NavigationStack?.Count ?? 1) <= 1 && (nav.ModalStack?.Count ?? 0) == 0)))
+            {
+                ArmExitBackCallback();
+            }
+        }
+        catch { }
     }
 
     private static volatile bool _keepSplashOnScreen = true;
 
     private void HoldSplashUntilPrimaryTabReady(Android.Views.View content)
     {
-        if (MALPlus.XShared.BL.InitializationRoutines.PrimaryTabReady.Task.IsCompleted)
+        var readyTask = MALPlus.XShared.BL.InitializationRoutines.PrimaryTabReady.Task;
+        if (readyTask.IsCompleted)
         {
             _keepSplashOnScreen = false;
+            MALPlus.Services.StartupTrace.TryMarkOnce("splash-released-ready");
             return;
         }
 
@@ -404,12 +495,16 @@ public class MainActivity : MauiAppCompatActivity
 
         _ = System.Threading.Tasks.Task.Run(async () =>
         {
+            var reason = "timeout";
             try
             {
-                await MALPlus.XShared.BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(8000).ConfigureAwait(false);
+                await MALPlus.XShared.BL.InitializationRoutines.AwaitPrimaryTabReadyAsync(3800).ConfigureAwait(false);
+                if (MALPlus.XShared.BL.InitializationRoutines.PrimaryTabReady.Task.IsCompleted)
+                    reason = "ready";
             }
             catch { }
             _keepSplashOnScreen = false;
+            MALPlus.Services.StartupTrace.TryMarkOnce("splash-released-" + reason);
             Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
             {
                 try { FindViewById(global::Android.Resource.Id.Content)?.Invalidate(); } catch { }
@@ -452,7 +547,13 @@ public class MainActivity : MauiAppCompatActivity
 
     public override bool DispatchTouchEvent(MotionEvent e)
     {
-        var suppress = HorizontalSwipeObserver.Observe(this, e);
+        var suppress = PullToRefreshObserver.Observe(this, e);
+        if (!suppress)
+        {
+            suppress = HorizontalSwipeObserver.Observe(this, e);
+            if (suppress)
+                PullToRefreshObserver.Cancel();
+        }
         if (suppress)
         {
             if (!_swipeChildCancelSent && e.ActionMasked != MotionEventActions.Cancel)
@@ -673,18 +774,42 @@ public override void HandleOnBackPressed()
     }
 #endif
 
+    private static bool IsAllowedDeepLinkRoute(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        var qIdx = path.IndexOf('?');
+        var route = (qIdx >= 0 ? path.Substring(0, qIdx) : path).Trim().TrimStart('/');
+        return route.Equals("animedetails", StringComparison.OrdinalIgnoreCase) ||
+               route.Equals("calendar", StringComparison.OrdinalIgnoreCase) ||
+               route.Equals("animelist", StringComparison.OrdinalIgnoreCase) ||
+               route.Equals("search", StringComparison.OrdinalIgnoreCase) ||
+               route.Equals("notifications", StringComparison.OrdinalIgnoreCase) ||
+               route.Equals("settings", StringComparison.OrdinalIgnoreCase) ||
+               route.Equals("profile", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string ResolveDeepLinkPath(string uri)
     {
         if (string.IsNullOrWhiteSpace(uri))
             return null;
 
-        if (uri.StartsWith("malplus://"))
-            return uri.Replace("malplus://", "");
-
-        if (uri.Contains("myanimelist.net/anime/") || uri.Contains("myanimelist.net/manga/"))
+        const string schemePrefix = "malplus://";
+        if (uri.StartsWith(schemePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            var isManga = uri.Contains("/manga/");
-            var match = System.Text.RegularExpressions.Regex.Match(uri, @"/(?:anime|manga)/(\d+)");
+            var route = uri.Substring(schemePrefix.Length);
+#if DEBUG
+            if (string.Equals(route, "star-prompt", StringComparison.OrdinalIgnoreCase))
+                return route;
+#endif
+            return IsAllowedDeepLinkRoute(route) ? route : null;
+        }
+
+        if (uri.Contains("myanimelist.net/anime/", StringComparison.OrdinalIgnoreCase) ||
+            uri.Contains("myanimelist.net/manga/", StringComparison.OrdinalIgnoreCase))
+        {
+            var isManga = uri.Contains("/manga/", StringComparison.OrdinalIgnoreCase);
+            var match = System.Text.RegularExpressions.Regex.Match(uri, @"^https?://(?:www\.)?myanimelist\.net/(?:anime|manga)/(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if (match.Success && int.TryParse(match.Groups[1].Value, out var id))
             {
                 return $"animedetails?id={id}&manga={isManga.ToString().ToLowerInvariant()}";
@@ -707,6 +832,11 @@ public override void HandleOnBackPressed()
             return;
         }
 #endif
+        if (!IsAllowedDeepLinkRoute(path))
+        {
+            PendingDeepLinkPath = null;
+            return;
+        }
         Android.Util.Log.Info("MALPLUS", $"Applying pending deep link: {path}");
         var succeeded = await MainThread.InvokeOnMainThreadAsync(async () =>
         {
@@ -730,7 +860,9 @@ public override void HandleOnBackPressed()
 
     private void HandleDeepLinkNavigation(string uri)
     {
-        var path = uri.StartsWith("malplus://") ? uri.Replace("malplus://", "") : uri;
+        var path = ResolveDeepLinkPath(uri) ?? (IsAllowedDeepLinkRoute(uri) ? uri : null);
+        if (string.IsNullOrWhiteSpace(path))
+            return;
         Android.Util.Log.Info("MALPLUS", $"Deep link path: {path}");
 #if DEBUG
         if (string.Equals(path, "star-prompt", StringComparison.OrdinalIgnoreCase))
@@ -761,6 +893,8 @@ public override void HandleOnBackPressed()
                         {
                             Android.Util.Log.Info("MALPLUS", $"GoToAsync: {path}");
                             await Shell.Current.GoToAsync(path);
+                            if (string.Equals(PendingDeepLinkPath, path, StringComparison.Ordinal))
+                                PendingDeepLinkPath = null;
                             Android.Util.Log.Info("MALPLUS", "GoToAsync success");
                             return;
                         }

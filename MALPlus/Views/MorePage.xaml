@@ -6,26 +6,9 @@
 
     <ContentPage.Resources>
         <ResourceDictionary>
-            <Style x:Key="SectionHeader" TargetType="HorizontalStackLayout">
-                <Setter Property="Spacing" Value="8" />
-                <Setter Property="Margin" Value="4,18,4,8" />
-                <Setter Property="VerticalOptions" Value="Center" />
-            </Style>
-            <Style x:Key="SectionAccent" TargetType="BoxView">
-                <Setter Property="WidthRequest" Value="3" />
-                <Setter Property="HeightRequest" Value="14" />
-                <Setter Property="Color" Value="{DynamicResource EmAccent}" />
-                <Setter Property="VerticalOptions" Value="Center" />
-            </Style>
-            <Style x:Key="SectionLabel" TargetType="Label">
-                <Setter Property="FontFamily" Value="InterBold" />
-                <Setter Property="FontSize" Value="11" />
-                <Setter Property="CharacterSpacing" Value="1.2" />
-                <Setter Property="TextTransform" Value="Uppercase" />
-                <Setter Property="TextColor" Value="{DynamicResource TabChipInactiveText}" />
-                <Setter Property="VerticalOptions" Value="Center" />
-                <Setter Property="HorizontalOptions" Value="Start" />
-            </Style>
+            <Style x:Key="SectionHeader" TargetType="HorizontalStackLayout" BasedOn="{StaticResource SectionHeaderStyle}" />
+            <Style x:Key="SectionAccent" TargetType="BoxView" BasedOn="{StaticResource SectionAccentBarStyle}" />
+            <Style x:Key="SectionLabel" TargetType="Label" BasedOn="{StaticResource SectionHeaderLabelStyle}" />
             <Style x:Key="SectionGroup" TargetType="Border" BasedOn="{StaticResource PanelStyle}">
                 <Setter Property="Padding" Value="0" />
             </Style>
@@ -329,79 +312,97 @@
                     <Border Style="{StaticResource SectionGroup}">
                         <VerticalStackLayout Spacing="0">
                             <!-- Messages -->
-                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnMessagingTapped" />
                                 </Grid.GestureRecognizers>
                                 <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
                                     <Label Text="&#xf0e0;" Style="{StaticResource RowFaIcon}" />
                                 </Border>
-                                <Label Grid.Column="1" Text="Messages" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Messages" Style="{StaticResource RowTitle}" />
+                                    <Label Text="Inbox &amp; sent private messages" Style="{StaticResource RowDesc}" />
+                                </VerticalStackLayout>
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                             <BoxView Style="{StaticResource RowDivider}" />
 
                             <!-- Notifications -->
-                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnNotificationsTapped" />
                                 </Grid.GestureRecognizers>
                                 <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
                                     <Label Text="&#xf0f3;" Style="{StaticResource RowFaIcon}" />
                                 </Border>
-                                <Label Grid.Column="1" Text="Notifications" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Notifications" Style="{StaticResource RowTitle}" />
+                                    <Label Text="Airing episodes, replies &amp; alerts" Style="{StaticResource RowDesc}" />
+                                </VerticalStackLayout>
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                             <BoxView Style="{StaticResource RowDivider}" />
 
                             <!-- Friends -->
-                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnFriendsTapped" />
                                 </Grid.GestureRecognizers>
                                 <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
                                     <Label Text="&#xf007;" Style="{StaticResource RowFaIcon}" />
                                 </Border>
-                                <Label Grid.Column="1" Text="Friends" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Friends" Style="{StaticResource RowTitle}" />
+                                    <Label Text="Friends list &amp; pending requests" Style="{StaticResource RowDesc}" />
+                                </VerticalStackLayout>
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                             <BoxView Style="{StaticResource RowDivider}" />
 
                             <!-- Friends Activity -->
-                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnFeedsTapped" />
                                 </Grid.GestureRecognizers>
                                 <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
                                     <Label Text="&#xf0ac;" Style="{StaticResource RowFaIcon}" />
                                 </Border>
-                                <Label Grid.Column="1" Text="Friends Activity" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Friends Activity" Style="{StaticResource RowTitle}" />
+                                    <Label Text="Recent anime &amp; manga updates" Style="{StaticResource RowDesc}" />
+                                </VerticalStackLayout>
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                             <BoxView Style="{StaticResource RowDivider}" />
 
                             <!-- History -->
-                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnHistoryTapped" />
                                 </Grid.GestureRecognizers>
                                 <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
                                     <Label Text="&#xf1da;" Style="{StaticResource RowFaIcon}" />
                                 </Border>
-                                <Label Grid.Column="1" Text="History" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="History" Style="{StaticResource RowTitle}" />
+                                    <Label Text="Episodes watched &amp; chapters read" Style="{StaticResource RowDesc}" />
+                                </VerticalStackLayout>
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                             <BoxView Style="{StaticResource RowDivider}" />
 
                             <!-- Stats & Wrapped -->
-                            <Grid HeightRequest="58" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0" BackgroundColor="Transparent">
+                            <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0" BackgroundColor="Transparent">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnStatsTapped" />
                                 </Grid.GestureRecognizers>
                                 <Border Grid.Column="0" Style="{StaticResource RowIconBox}">
                                     <Label Text="&#xf080;" Style="{StaticResource RowFaIcon}" />
                                 </Border>
-                                <Label Grid.Column="1" Text="Stats &amp; Wrapped" Style="{StaticResource RowTitle}" VerticalOptions="Center" InputTransparent="True" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Stats &amp; Wrapped" Style="{StaticResource RowTitle}" />
+                                    <Label Text="Watch time, scores &amp; yearly recap" Style="{StaticResource RowDesc}" />
+                                </VerticalStackLayout>
                                 <Label Grid.Column="2" Style="{StaticResource RowArrow}" />
                             </Grid>
                         </VerticalStackLayout>
@@ -545,15 +546,40 @@
                         </Grid>
                     </Border>
 
-                    <!-- 5. Support on Ko-fi -->
-                    <Border Grid.Row="2" Grid.ColumnSpan="2"
+                    <!-- 5. Check for updates -->
+                    <Border Grid.Row="2" Grid.Column="0"
+                            BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                            StrokeShape="RoundRectangle 12" Padding="11,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnCheckUpdatesClicked" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" InputTransparent="True">
+                            <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
+                                    BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 8" VerticalOptions="Center">
+                                <Label Text="&#xf021;" FontFamily="FontAwesome" FontSize="14"
+                                       TextColor="{DynamicResource EmAccent}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                <Label Text="Updates" FontFamily="InterSemiBold" FontSize="13"
+                                       TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                                <Label Text="Check latest" FontFamily="Inter" FontSize="10.5"
+                                       TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+
+                    <!-- 6. Support on Ko-fi -->
+                    <Border Grid.Row="2" Grid.Column="1"
                             BackgroundColor="{DynamicResource TabChipInactiveBg}"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                             StrokeShape="RoundRectangle 12" Padding="11,10">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnDonateClicked" />
                         </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" InputTransparent="True">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" InputTransparent="True">
                             <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
                                     BackgroundColor="#1AFF5E5B" Stroke="#33FF5E5B" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 8" VerticalOptions="Center">
@@ -562,13 +588,11 @@
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                <Label Text="Support MAL+ on Ko-fi" FontFamily="InterSemiBold" FontSize="13"
+                                <Label Text="Ko-fi" FontFamily="InterSemiBold" FontSize="13"
                                        TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                                <Label Text="Optional tip to support development" FontFamily="Inter" FontSize="10.5"
+                                <Label Text="Support MAL+" FontFamily="Inter" FontSize="10.5"
                                        TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
                             </VerticalStackLayout>
-                            <Label Grid.Column="2" Text="&#xf08e;" FontFamily="FontAwesome" FontSize="12"
-                                   TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
                         </Grid>
                     </Border>
                 </Grid>

@@ -158,11 +158,18 @@ namespace MALPlus.XShared.ViewModels.Details
             }
         }
 
+        private int _timeTillNextAirCacheForId;
+
         public string TimeTillNextAir
         {
             get
             {
                 var heroMalIdPeek = (_animeItemReference as AnimeItemViewModel)?.ParentAbstraction?.MalId ?? Id;
+                if (_timeTillNextAirCacheForId != heroMalIdPeek)
+                {
+                    _timeTillNextAirCache = "";
+                    _timeTillNextAirCacheForId = heroMalIdPeek;
+                }
                 // The status test has to beat every branch below. A series that finished keeps a
                 // persisted NextAirUtc written while it was still running, and formatting that
                 // straight into the pill is how the hero showed a countdown for an entry that was

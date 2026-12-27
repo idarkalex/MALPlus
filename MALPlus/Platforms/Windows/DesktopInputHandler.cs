@@ -125,7 +125,8 @@ public static class DesktopInputHandler
 
             var focused = root.XamlRoot != null ? FocusManager.GetFocusedElement(root.XamlRoot) as DependencyObject : null;
             var inSidebar = IsInsideSidebar(focused);
-            if (inSidebar)
+            if (inSidebar && (key == VirtualKey.PageUp || key == VirtualKey.PageDown ||
+                              key == VirtualKey.Home || key == VirtualKey.End))
                 MoveFocusToRightPage();
 
             var inTextInput = !inSidebar && IsTextInputFocused(focused);

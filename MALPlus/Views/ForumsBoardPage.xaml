@@ -21,33 +21,20 @@
         </Grid>
 
         <Grid RowDefinitions="Auto,*,Auto">
-            <!-- Header: Back button, Title, New Topic button -->
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="12,10,12,4">
-                <Border Grid.Column="0" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                        Stroke="{DynamicResource EmBorderBrush}" WidthRequest="38" HeightRequest="38" VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnBackTapped" />
-                    </Border.GestureRecognizers>
-                    <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14" TextColor="{StaticResource BrushText}"
-                           InputTransparent="True"
-                           HorizontalOptions="Center" VerticalOptions="Center" />
-                </Border>
-
-                <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterBold" FontSize="20"
-                       TextColor="{StaticResource BrushText}" VerticalOptions="Center"
-                       MaxLines="1" LineBreakMode="TailTruncation" />
-
-                <Border Grid.Column="2" Padding="14,7" StrokeThickness="1"
-                        StrokeShape="RoundRectangle 8"
-                        BackgroundColor="{DynamicResource EmSheet}"
-                        Stroke="{DynamicResource EmBorderBrush}" VerticalOptions="Center">
-                    <Border.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnNewTopicTapped" />
-                    </Border.GestureRecognizers>
-                    <Label Text="New topic" FontFamily="InterSemiBold" FontSize="13"
-                           TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                </Border>
-            </Grid>
+            <controls:PageHeader Grid.Row="0"
+                                 Title="{Binding Title}"
+                                 BackClicked="OnBackClicked">
+                <controls:PageHeader.TrailingContent>
+                    <Border Style="{StaticResource HeaderActionBorderStyle}"
+                            BackgroundColor="{DynamicResource EmSheet}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnNewTopicTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="New topic" FontFamily="InterSemiBold" FontSize="13"
+                               TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
+                    </Border>
+                </controls:PageHeader.TrailingContent>
+            </controls:PageHeader>
 
             <!-- Error view: only shown if the load actually failed and LoadingTopics is false -->
             <VerticalStackLayout Grid.Row="1" IsVisible="{Binding ShowEmptyError}" ZIndex="50"

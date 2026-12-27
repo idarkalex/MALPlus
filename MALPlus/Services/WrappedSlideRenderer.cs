@@ -53,8 +53,10 @@ public static class WrappedSlideRenderer
                 float sx = width / 1080f;
                 float sy = height / 1920f;
 
-                var boldTf = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) ?? SKTypeface.Default;
-                var normTf = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal) ?? SKTypeface.Default;
+                using var boldTfOwned = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold);
+                using var normTfOwned = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal);
+                var boldTf = boldTfOwned ?? SKTypeface.Default;
+                var normTf = normTfOwned ?? SKTypeface.Default;
 
                 using var kickerFont = new SKFont(boldTf, 30 * sx);
                 using var heroFont = new SKFont(boldTf, 98 * sx);
@@ -110,20 +112,19 @@ public static class WrappedSlideRenderer
                         var bgPoster = posters[i % 5] ?? posters[0];
                         if (bgPoster != null)
                         {
+                            using var blurFilter = SKImageFilter.CreateBlur(18 * sx, 18 * sx);
                             using var blurP = new SKPaint
                             {
-                                ImageFilter = SKImageFilter.CreateBlur(18 * sx, 18 * sx),
+                                ImageFilter = blurFilter,
                                 FilterQuality = SKFilterQuality.Medium
                             };
                             c.DrawBitmap(bgPoster, new SKRect(-30 * sx, -30 * sy, width + 30 * sx, height + 30 * sy), blurP);
                         }
 
-                        using var scrim = new SKPaint
-                        {
-                            Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, height),
+                        using var scrimShader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, height),
                                 new[] { palettes[i].C1.WithAlpha(135), palettes[i].C2.WithAlpha(180), new SKColor(10, 8, 24, 240) },
-                                null, SKShaderTileMode.Clamp)
-                        };
+                                null, SKShaderTileMode.Clamp);
+                        using var scrim = new SKPaint { Shader = scrimShader };
                         c.DrawRect(0, 0, width, height, scrim);
 
                         // Top 8-segment progress bar
@@ -131,7 +132,8 @@ public static class WrappedSlideRenderer
                         for (int b = 0; b < 8; b++)
                         {
                             using var segP = new SKPaint { Color = b <= i ? SKColors.White : new SKColor(255, 255, 255, 70), IsAntialias = true };
-                            c.DrawRoundRect(new SKRoundRect(new SKRect(72 * sx + b * (barW + 9 * sx), 64 * sy, 72 * sx + b * (barW + 9 * sx) + barW, 71 * sy), 3 * sx, 3 * sx), segP);
+                            using var segRr = new SKRoundRect(new SKRect(72 * sx + b * (barW + 9 * sx), 64 * sy, 72 * sx + b * (barW + 9 * sx) + barW, 71 * sy), 3 * sx, 3 * sx);
+                            c.DrawRoundRect(segRr, segP);
                         }
 
                         c.DrawText(r.IsYearFiltered ? $"MAL+ {r.Year} RECAP" : "MAL+ ALL-TIME RECAP", 72 * sx, 130 * sy, kickerFont, mint);
@@ -146,7 +148,8 @@ public static class WrappedSlideRenderer
                                 c.Save();
                                 c.RotateDegrees(k == 0 ? -8 : (k == 2 ? 8 : 0), px + 100 * sx, py + 140 * sy);
                                 var pr = new SKRect(px, py, px + 200 * sx, py + 285 * sy);
-                                c.ClipRoundRect(new SKRoundRect(pr, 20 * sx, 20 * sx));
+                                using var pClip = new SKRoundRect(pr, 20 * sx, 20 * sx);
+                                c.ClipRoundRect(pClip);
                                 c.DrawBitmap(posters[k], pr, posterPaint);
                                 c.Restore();
                             }
@@ -422,7 +425,7 @@ public static class WrappedSlideRenderer
                 var p = Path.Combine(FileSystem.CacheDirectory, $"malplus_wrapped_{report.Year}_slide{i}.png");
                 using var img = SKImage.FromBitmap(bitmaps[i]);
                 using var data = img.Encode(SKEncodedImageFormat.Png, 92);
-                using var fs = File.OpenWrite(p);
+                using var fs = File.Create(p);
                 data.SaveTo(fs);
                 paths.Add(p);
             }

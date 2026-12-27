@@ -49,7 +49,15 @@ public class HeroBannerView : SKCanvasView
         set => SetValue(FocalYProperty, value);
     }
 
-    private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    public event Action FirstFramePainted;
+    /// <summary>
+    ///     Fired on the UI thread the instant a decoded SKImage AND its final focal point
+    ///     are committed to the view (before OnPaintSurface). The splash gate listens to
+    ///     this because KeepSplashPreDrawListener suppresses OnDraw/OnPaintSurface while
+    ///     the splash is still up.
+    /// </summary>
+    public event Action ImageCommitted;
+
     private static readonly object _cacheLock = new();
     private static readonly Dictionary<string, SKImage> _cache = new(StringComparer.Ordinal);
     private static readonly LinkedList<string> _cacheOrder = new();
@@ -57,6 +65,10 @@ public class HeroBannerView : SKCanvasView
 
     private CancellationTokenSource _cts;
     private SKImage _image;
+    private float _focalX = 0.5f;
+    private float _focalY = 0.35f;
+    private bool _hasPaintedFrame;
+    private string _committedUrl;
 
     private static SKImage TryGetCached(string url)
     {
@@ -83,17 +95,138 @@ public class HeroBannerView : SKCanvasView
             {
                 var oldest = _cacheOrder.First.Value;
                 _cacheOrder.RemoveFirst();
-                if (_cache.TryGetValue(oldest, out var evicted))
-                {
-                    _cache.Remove(oldest);
-                    evicted.Dispose();
-                }
+                // Do not call Dispose() here: an active HeroBannerView may still hold a
+                // reference during an in-flight OnPaintSurface. GC reclaims it safely.
+                _cache.Remove(oldest);
             }
+        }
+    }
+
+    private static int GetTargetDecodeWidth()
+    {
+        try
+        {
+            var px = (int)Math.Round(DeviceDisplay.Current.MainDisplayInfo.Width);
+            if (px > 0)
+                return Math.Clamp(px, 600, 2560);
+        }
+        catch { }
+        return 1440;
+    }
+
+    /// <summary>
+    ///     Atomically loads banner bytes (via the shared single-flight store), resolves
+    ///     its smart-crop focal point BEFORE painting, decodes the bitmap, and commits
+    ///     image + focal crop in a single UI update so the hero never jumps after appearing.
+    /// </summary>
+    public async Task<bool> LoadAndCommitAsync(
+        string url, int malId, bool isManga, double heroAspect, CancellationToken ct = default)
+    {
+        _cts?.Cancel();
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var token = _cts.Token;
+
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                _image = null;
+                _committedUrl = null;
+                InvalidateSurface();
+            });
+            return false;
+        }
+
+        // Fast path: decoded SKImage already in LRU AND focal point already known synchronously
+        var cachedImg = TryGetCached(url);
+        if (cachedImg != null && HeroSmartCrop.TryGetCached(malId, isManga, out var memFx, out var memFy))
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (token.IsCancellationRequested)
+                    return;
+                _committedUrl = url;
+                _focalX = memFx;
+                _focalY = memFy;
+                _image = cachedImg;
+                SetValue(ImageUrlProperty, url);
+                SetValue(FocalXProperty, memFx);
+                SetValue(FocalYProperty, memFy);
+                Opacity = 1;
+                IsVisible = true;
+                InvalidateSurface();
+                ImageCommitted?.Invoke();
+            });
+            return true;
+        }
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            var bytes = await HeroSmartCrop.GetOrDownloadBannerBytesAsync(url, token).ConfigureAwait(false);
+            if (bytes == null || bytes.Length == 0 || token.IsCancellationRequested)
+                return false;
+
+            // Compute/retrieve focal point from the SAME bytes BEFORE exposing the image.
+            var focalTask = HeroSmartCrop.ResolveFromBytesAsync(bytes, malId, isManga, heroAspect, token);
+            var targetWidth = GetTargetDecodeWidth();
+            var decodeTask = Task.Run(() =>
+            {
+                var cached = TryGetCached(url);
+                if (cached != null)
+                    return cached;
+                using var bmp = DecodeScaled(bytes, targetWidth);
+                if (bmp == null)
+                    return null;
+                var img = SKImage.FromBitmap(bmp);
+                PutCached(url, img);
+                return TryGetCached(url) ?? img;
+            }, token);
+
+            await Task.WhenAll(focalTask, decodeTask).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
+                return false;
+
+            var image = decodeTask.Result;
+            if (image == null)
+                return false;
+
+            var fx = focalTask.Result?.X ?? 0.5f;
+            var fy = focalTask.Result?.Y ?? 0.35f;
+
+            if (sw.ElapsedMilliseconds > 120)
+                MALPlus.Services.AppLog.Warn("Perf", $"hero-prepare {sw.ElapsedMilliseconds}ms malId={malId} focal=({fx:0.00},{fy:0.00})");
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (token.IsCancellationRequested)
+                    return;
+                _committedUrl = url;
+                _focalX = fx;
+                _focalY = fy;
+                _image = image;
+                SetValue(ImageUrlProperty, url);
+                SetValue(FocalXProperty, fx);
+                SetValue(FocalYProperty, fy);
+                Opacity = 1;
+                IsVisible = true;
+                InvalidateSurface();
+                ImageCommitted?.Invoke();
+            });
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
     private async void OnUrlChanged(string url)
     {
+        // When LoadAndCommitAsync already drove this URL, skip duplicate async reload.
+        if (!string.IsNullOrWhiteSpace(url) && string.Equals(url, _committedUrl, StringComparison.Ordinal) && _image != null)
+            return;
+
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
@@ -101,6 +234,7 @@ public class HeroBannerView : SKCanvasView
         if (string.IsNullOrWhiteSpace(url))
         {
             _image = null;
+            _committedUrl = null;
             InvalidateSurface();
             return;
         }
@@ -108,6 +242,7 @@ public class HeroBannerView : SKCanvasView
         var cached = TryGetCached(url);
         if (cached != null)
         {
+            _committedUrl = url;
             _image = cached;
             InvalidateSurface();
             return;
@@ -117,33 +252,11 @@ public class HeroBannerView : SKCanvasView
         InvalidateSurface();
         try
         {
-            byte[] bytes = null;
-            var cachedPath = MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(url);
-            if (!string.IsNullOrEmpty(cachedPath))
-            {
-                try { bytes = await File.ReadAllBytesAsync(cachedPath, token).ConfigureAwait(false); }
-                catch { bytes = null; }
-            }
-            var sharedPath = HeroSmartCrop.BannerBytesPath(url);
-            if (bytes == null && File.Exists(sharedPath))
-            {
-                try { bytes = await File.ReadAllBytesAsync(sharedPath, token).ConfigureAwait(false); }
-                catch { bytes = null; }
-            }
-            if (bytes == null)
-            {
-                bytes = await _http.GetByteArrayAsync(url, token).ConfigureAwait(false);
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(sharedPath));
-                    await File.WriteAllBytesAsync(sharedPath, bytes, token).ConfigureAwait(false);
-                }
-                catch { }
-            }
-            if (token.IsCancellationRequested)
+            var bytes = await HeroSmartCrop.GetOrDownloadBannerBytesAsync(url, token).ConfigureAwait(false);
+            if (bytes == null || token.IsCancellationRequested)
                 return;
 
-            var bmp = DecodeScaled(bytes, 1200);
+            var bmp = DecodeScaled(bytes, GetTargetDecodeWidth());
             if (bmp == null)
                 return;
             using (bmp)
@@ -156,6 +269,7 @@ public class HeroBannerView : SKCanvasView
                 {
                     if (token.IsCancellationRequested)
                         return;
+                    _committedUrl = url;
                     _image = TryGetCached(url) ?? image;
                     InvalidateSurface();
                 });
@@ -219,9 +333,21 @@ public class HeroBannerView : SKCanvasView
         var scale = Math.Max(dst.Width / iw, dst.Height / ih);
         var winW = dst.Width / scale;
         var winH = dst.Height / scale;
-        var cx = Math.Clamp(FocalX * iw, winW / 2f, Math.Max(winW / 2f, iw - winW / 2f));
-        var cy = Math.Clamp(FocalY * ih, winH / 2f, Math.Max(winH / 2f, ih - winH / 2f));
+        var fx = _committedUrl != null ? _focalX : FocalX;
+        var fy = _committedUrl != null ? _focalY : FocalY;
+        var cx = Math.Clamp(fx * iw, winW / 2f, Math.Max(winW / 2f, iw - winW / 2f));
+        var cy = Math.Clamp(fy * ih, winH / 2f, Math.Max(winH / 2f, ih - winH / 2f));
         var src = new SKRect(cx - winW / 2f, cy - winH / 2f, cx + winW / 2f, cy + winH / 2f);
-        canvas.DrawImage(img, src, dst);
+        var sampling = scale > 1.01f
+            ? new SKSamplingOptions(SKCubicResampler.Mitchell)
+            : new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+        canvas.DrawImage(img, src, dst, sampling);
+
+        if (!_hasPaintedFrame)
+        {
+            _hasPaintedFrame = true;
+            MALPlus.Services.StartupTrace.TryMarkOnce("hero-banner-first-paint");
+            FirstFramePainted?.Invoke();
+        }
     }
 }

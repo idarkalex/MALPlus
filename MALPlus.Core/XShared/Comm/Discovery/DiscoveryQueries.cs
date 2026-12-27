@@ -513,6 +513,7 @@ public class DiscoveryItem
                 }
                 else if (entry.TryGetProperty("rating", out var ratingProp) &&
                          ratingProp.ValueKind == JsonValueKind.String &&
+                         !ContentFilter.UsesSourceFilter &&
                          ContentFilter.IsHiddenBySetting(ratingProp.GetString()))
                 {
                     return null;
@@ -605,12 +606,13 @@ public class DiscoveryItem
                 if (!manga && entry.TryGetProperty("duration", out var dur) && dur.ValueKind == JsonValueKind.String)
                     durationMinutes = ParseDurationMinutes(dur.GetString());
 
+                  var bestImg = MALPlus.XShared.Utils.MalImageUrl.Normalize(largeImg ?? img);
                   return new DiscoveryItem
                   {
                       Id = id,
                       Title = title,
-                      ImgUrl = img ?? largeImg,
-                      LargeImgUrl = largeImg ?? img,
+                      ImgUrl = bestImg,
+                      LargeImgUrl = bestImg,
                       Synopsis = synopsis,
                       Genres = genres,
                       Studios = studios,
@@ -736,11 +738,13 @@ public class DiscoveryItem
             if (!string.IsNullOrWhiteSpace(rawGenres))
                 genres = rawGenres.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
 
+            var cachedGemImg = MALPlus.XShared.Utils.MalImageUrl.Normalize((string)store[ImgKey] ?? "");
             return new DiscoveryItem
             {
                 Id = id,
                 Title = (string)store[TitleKey] ?? "",
-                ImgUrl = (string)store[ImgKey] ?? "",
+                ImgUrl = cachedGemImg,
+                LargeImgUrl = cachedGemImg,
                 Type = type,
                 Score = score,
                 Year = year,
@@ -792,11 +796,15 @@ public class DiscoveryItem
         private static void SaveCachedGem(DiscoveryItem gem)
         {
             gem.Subtitle = BuildGemSubtitle(gem.Type, gem.Score, gem.Year);
+            var bestImg = MALPlus.XShared.Utils.MalImageUrl.Normalize(
+                !string.IsNullOrWhiteSpace(gem.LargeImgUrl) ? gem.LargeImgUrl : gem.ImgUrl);
+            gem.ImgUrl = bestImg;
+            gem.LargeImgUrl = bestImg;
             var store = ViewModels.ResourceLocator.ApplicationDataService;
             store[VerKey] = GemSchemaVersion;
             store[IdKey] = gem.Id;
             store[TitleKey] = gem.Title;
-            store[ImgKey] = gem.ImgUrl;
+            store[ImgKey] = bestImg;
             store[TypeKey] = gem.Type;
             store[ScoreKey] = (int)Math.Round(gem.Score * 100);
             store[YearKey] = gem.Year;
@@ -822,6 +830,9 @@ public class DiscoveryItem
                 store[SynKey] = gem.Synopsis;
             if (gem.Genres != null && gem.Genres.Count > 0)
                 store[GenresKey] = string.Join("|", gem.Genres);
+            var bestImg = !string.IsNullOrWhiteSpace(gem.LargeImgUrl) ? gem.LargeImgUrl : gem.ImgUrl;
+            if (!string.IsNullOrWhiteSpace(bestImg))
+                store[ImgKey] = MALPlus.XShared.Utils.MalImageUrl.Normalize(bestImg);
         }
 
         /// <summary>

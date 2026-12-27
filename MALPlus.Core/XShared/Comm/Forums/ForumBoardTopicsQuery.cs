@@ -55,7 +55,7 @@ namespace MALPlus.XShared.Comm.Forums
         public ForumBoardTopicsQuery(string clubId,int page)
         {
             Request =
-                new Uri($"https://myanimelist.net/forum/?clubid={clubId}&show={page*50}");
+                new Uri($"https://myanimelist.net/forum/?clubid={Uri.EscapeDataString(clubId ?? string.Empty)}&show={page*50}");
             _clubId = clubId;
             _page = page;
         }

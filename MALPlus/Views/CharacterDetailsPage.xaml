@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
              xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
+             xmlns:animeModels="clr-namespace:MALPlus.Models.Models.Anime;assembly=MALPlus.Core"
              x:Name="CharacterDetailsPageRoot"
              x:Class="MALPlus.Views.CharacterDetailsPage"
              BackgroundColor="{DynamicResource EmBackground}">
@@ -11,7 +13,7 @@
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
 
         <!-- Full List Card: Voice Actor -->
-        <DataTemplate x:Key="CharacterVoiceActorTemplate">
+        <DataTemplate x:Key="CharacterVoiceActorTemplate" x:DataType="vm:FavouriteViewModel">
             <Border Margin="0,0,0,8" Padding="10" Style="{StaticResource PanelStyle}">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnVoiceActorTapped" CommandParameter="{Binding Data.Id}" />
@@ -19,8 +21,7 @@
                 <Grid ColumnDefinitions="60,*" ColumnSpacing="12">
                     <Border WidthRequest="60" HeightRequest="84" StrokeShape="RoundRectangle 8"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                        <Image Source="{Binding Data.ImgUrl, Converter={StaticResource ImageConverter}}"
-                               Aspect="AspectFill" />
+                        <controls:RecycledPosterImage ImageUrl="{Binding Data.ImgUrl}" />
                     </Border>
                     <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                         <Label Text="{Binding Data.Name}" FontFamily="InterBold" FontSize="14"
@@ -38,7 +39,7 @@
         </DataTemplate>
 
         <!-- Full List Card: Media (Anime / Manga) -->
-        <DataTemplate x:Key="CharacterMediaCardTemplate">
+        <DataTemplate x:Key="CharacterMediaCardTemplate" x:DataType="animeModels:AnimeLightEntry">
             <Border Margin="0,0,0,10" Padding="10" Style="{StaticResource PanelStyle}">
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnAnimeographyTapped" CommandParameter="{Binding .}" />
@@ -46,8 +47,7 @@
                 <Grid ColumnDefinitions="76,*" ColumnSpacing="12">
                     <Border WidthRequest="76" HeightRequest="108" StrokeShape="RoundRectangle 8"
                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1">
-                        <Image Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                               Aspect="AspectFill" />
+                        <controls:RecycledPosterImage ImageUrl="{Binding ImgUrl}" />
                     </Border>
                     <VerticalStackLayout Grid.Column="1" Spacing="5" VerticalOptions="Center">
                         <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="14"
@@ -55,7 +55,7 @@
                         <FlexLayout Wrap="Wrap" Direction="Row" JustifyContent="Start" AlignItems="Start"
                                     BindableLayout.ItemsSource="{Binding DisplayChips}">
                             <BindableLayout.ItemTemplate>
-                                <DataTemplate>
+                                <DataTemplate x:DataType="animeModels:LightEntryChip">
                                     <Border Padding="7,2" Margin="0,2,6,2"
                                             BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                             Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
@@ -86,12 +86,13 @@
     </ContentPage.Resources>
 
     <Grid>
-        <!-- Floating Back Button -->
+        <!-- Floating Back Button (unified squircle + FontAwesome arrow-left) -->
         <Border ZIndex="500" HorizontalOptions="Start" VerticalOptions="Start"
-                Margin="16,16,0,0" WidthRequest="40" HeightRequest="40"
-                StrokeShape="RoundRectangle 20" BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF" StrokeThickness="1">
+                Margin="14,12,0,0" Style="{StaticResource HeaderBackButtonStyle}"
+                BackgroundColor="{DynamicResource EmBgGradTop}" Stroke="#33FFFFFF"
+                SemanticProperties.Description="Back">
             <Grid>
-                <Label Text="←" FontFamily="InterBold" FontSize="18" TextColor="White"
+                <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14" TextColor="White"
                        HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
                 <Button Clicked="OnBackButtonClicked" BackgroundColor="Transparent" BorderWidth="0" Padding="0" />
             </Grid>
@@ -114,9 +115,9 @@
                 <BoxView InputTransparent="True">
                     <BoxView.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#66051522" Offset="0.0" />
-                            <GradientStop Color="#8C051522" Offset="0.55" />
-                            <GradientStop Color="#F2051522" Offset="1.0" />
+                            <GradientStop Color="#66000000" Offset="0.0" />
+                            <GradientStop Color="#8C000000" Offset="0.55" />
+                            <GradientStop Color="{DynamicResource EmBgGradBot}" Offset="1.0" />
                         </LinearGradientBrush>
                     </BoxView.Background>
                 </BoxView>
@@ -127,8 +128,7 @@
                             Stroke="#33FFFFFF" StrokeThickness="1"
                             BackgroundColor="{DynamicResource EmSheet}"
                             VerticalOptions="End">
-                        <Image Source="{Binding Data.ImgUrl, Converter={StaticResource ImageConverter}}"
-                               Aspect="AspectFill" />
+                        <controls:RecycledPosterImage ImageUrl="{Binding Data.ImgUrl}" />
                     </Border>
                     <VerticalStackLayout Grid.Column="1" VerticalOptions="End" Spacing="8">
                         <Label Text="{Binding Data.Name}" FontFamily="InterBold" FontSize="22"

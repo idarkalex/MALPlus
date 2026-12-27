@@ -2,20 +2,24 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MALPlus.Controls;
 using MALPlus.Services;
 using MALPlus.XShared.BL;
 using MALPlus.XShared.Utils;
+using MALPlus.XShared.ViewModels;
 
 namespace MALPlus.Views;
 
-public partial class WrappedPage : ContentPage
+public partial class WrappedPage : ContentPage, IPullToRefreshHost
 {
 #if ANDROID
     private Android.Media.MediaPlayer _androidPlayer;
 #elif WINDOWS
     private Windows.Media.Playback.MediaPlayer _windowsPlayer;
 #endif
-    private readonly LocalStatsReport _report;
+    private LocalStatsReport _report;
+
+    public PullToRefreshIndicator PullRefreshHost => PullRefresh;
     private int _slideIndex;
     private int _slideDirection = 1;
     private bool _muted;
@@ -59,7 +63,13 @@ public partial class WrappedPage : ContentPage
     public WrappedPage(LocalStatsReport report)
     {
         InitializeComponent();
+        MALPlus.Services.AppUpdateService.MarkWhatsNewSeen();
         _report = report ?? new LocalStatsReport { Year = DateTime.Now.Year, UserName = "User" };
+        PullRefresh?.Attach(
+            isAtTopProvider: () => true,
+            refreshAsync: RefreshReportAsync,
+            topInsetProvider: () => 0,
+            maxStartYProvider: () => Height > 0 ? Height * 0.6 : 480);
         ConfigureAudioWebView();
         BindReport();
         ShowSlide(0);
@@ -100,6 +110,12 @@ public partial class WrappedPage : ContentPage
         var primaryEntries = mangaOnly ? r.TopMangaEntries : r.TopRatedEntries;
         var primaryGenres = mangaOnly ? r.MangaTopGenres : r.TopGenres;
         StoryBrandLabel.Text = r.IsYearFiltered ? $"MAL+ {r.Year} RECAP" : "MAL+ ALL-TIME RECAP";
+
+        var accent = MALPlus.Services.ThemeService.CurrentAccent;
+        var accentLuma = 0.299 * accent.Red + 0.587 * accent.Green + 0.114 * accent.Blue;
+        var accentFg = accentLuma > 0.55 ? Color.FromArgb("#120C2A") : Colors.White;
+        if (Slide5Persona != null) Slide5Persona.TextColor = accentFg;
+        if (ShareVideoButton != null) ShareVideoButton.TextColor = accentFg;
 
         // Slide 0: Intro Hook + Top 3 poster collage
         Border[] collageBorders = { Collage0, Collage1, Collage2 };
@@ -1034,15 +1050,36 @@ public partial class WrappedPage : ContentPage
         }
     }
 
-    private async void OnCloseTapped(object sender, TappedEventArgs e)
+    private async Task RefreshReportAsync()
     {
-        _storyCts?.Cancel();
-        StopThemeAudio();
         try
         {
-            if (Shell.Current != null)
-                await Shell.Current.GoToAsync("..");
+            int? year = _report != null && _report.IsYearFiltered ? _report.Year : null;
+            int prevTopId = _report?.TopRatedEntries?.FirstOrDefault()?.MalId ?? 0;
+            var fresh = await LocalStatsCalculator.ComputeAsync(year, forceRefresh: true);
+            if (fresh == null || _audioStopped)
+                return;
+
+            _report = fresh;
+            _lastBackdropUrl = null;
+            BindReport();
+            ShowSlide(_slideIndex);
+
+            int newTopId = _report.TopRatedEntries?.FirstOrDefault()?.MalId ?? 0;
+            if (newTopId != prevTopId)
+            {
+                _youtubeStarted = false;
+                _pendingYoutubeUrl = null;
+                _directThemeUrl = null;
+                ReleasePlayers();
+                _ = StartTopAnimeThemeAsync();
+            }
+
+            ResourceLocator.SnackbarProvider?.ShowText("Wrapped updated");
         }
-        catch { }
+        catch (Exception ex)
+        {
+            AppLog.Warn("WrappedPage", "RefreshReportAsync failed: " + ex.Message);
+        }
     }
 }

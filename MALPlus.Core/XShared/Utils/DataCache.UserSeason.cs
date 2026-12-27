@@ -47,6 +47,63 @@ namespace MALPlus.XShared.Utils
             }
         }
 
+        /// <summary>
+        ///     Always returns the cached library if present on disk (even when past
+        ///     <see cref="Settings.CachePersitence" />), together with a flag indicating
+        ///     whether a background network refresh is needed. Used on daily cold starts
+        ///     so Discover renders immediately instead of blocking on a multi-page MAL fetch.
+        /// </summary>
+        public static async Task<(List<ILibraryData> Items, bool IsStale)> RetrieveLibraryWithStalenessAsync(
+            string user, AnimeListWorkModes mode)
+        {
+            if (!Settings.IsCachingEnabled || string.IsNullOrWhiteSpace(user))
+                return (null, true);
+            try
+            {
+                if (mode == AnimeListWorkModes.Anime)
+                {
+                    var jsonObj = await DataCacheService
+                        .RetrieveData<Tuple<DateTime, List<AnimeLibraryItemData>>>(
+                            $"anime_data_v2_{user.ToLower()}.json", "", 0)
+                        .ConfigureAwait(false);
+                    if (jsonObj?.Item2 == null || jsonObj.Item2.Count == 0)
+                        return (null, true);
+
+                    var stale = !CheckForOldData(jsonObj.Item1);
+                    if (!stale &&
+                        (!jsonObj.Item2.Any(x => !string.IsNullOrEmpty(x.AirStartDate)) ||
+                         !jsonObj.Item2.Any(x => x.Genres != null && x.Genres.Count > 0)))
+                    {
+                        stale = true;
+                    }
+
+                    var decoded = new List<ILibraryData>(jsonObj.Item2.Count);
+                    foreach (var item in jsonObj.Item2)
+                        decoded.Add(item);
+                    return (decoded, stale);
+                }
+                else
+                {
+                    var jsonObj = await DataCacheService
+                        .RetrieveData<Tuple<DateTime, List<MangaLibraryItemData>>>(
+                            $"manga_data_v2_{user.ToLower()}.json", "", 0)
+                        .ConfigureAwait(false);
+                    if (jsonObj?.Item2 == null || jsonObj.Item2.Count == 0)
+                        return (null, true);
+
+                    var stale = !CheckForOldData(jsonObj.Item1);
+                    var decoded = new List<ILibraryData>(jsonObj.Item2.Count);
+                    foreach (var item in jsonObj.Item2)
+                        decoded.Add(item);
+                    return (decoded, stale);
+                }
+            }
+            catch
+            {
+                return (null, true);
+            }
+        }
+
         public static async Task<List<ILibraryData>> RetrieveDataForUser(string user, AnimeListWorkModes mode,
             bool ignoreExpiration = false)
         {

@@ -163,7 +163,7 @@ public partial class MessageDetailsPage : ContentPage, IQueryAttributable
         catch { }
     }
 
-    private async void OnBackTapped(object sender, TappedEventArgs e)
+    private async void OnBackClicked(object sender, EventArgs e)
     {
         try { await Shell.Current.GoToAsync(".."); } catch { }
     }

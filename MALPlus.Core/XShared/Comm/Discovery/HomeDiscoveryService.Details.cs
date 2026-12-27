@@ -100,7 +100,9 @@ namespace MALPlus.XShared.Comm.Discovery
                 await gate.WaitAsync();
                 try
                 {
-                    return await FetchFullDetailsChunkAsync(chunk, studioIdMap);
+                    var localStudioIds = studioIdMap != null ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) : null;
+                    var parsed = await FetchFullDetailsChunkAsync(chunk, localStudioIds);
+                    return (parsed, localStudioIds);
                 }
                 finally
                 {
@@ -108,9 +110,19 @@ namespace MALPlus.XShared.Comm.Discovery
                 }
             }));
 
-            foreach (var chunkResult in chunkResults)
+            foreach (var (chunkResult, localStudioIds) in chunkResults)
+            {
                 foreach (var (malId, parsed) in chunkResult)
                     result[malId] = parsed;
+                if (studioIdMap != null && localStudioIds != null)
+                {
+                    foreach (var kv in localStudioIds)
+                    {
+                        if (!studioIdMap.ContainsKey(kv.Key))
+                            studioIdMap[kv.Key] = kv.Value;
+                    }
+                }
+            }
 
             return result;
         }
@@ -128,11 +140,9 @@ namespace MALPlus.XShared.Comm.Discovery
 
             try
             {
-                var raw = await TenraiClient.GetRawJsonAsync(endpoint);
-                if (string.IsNullOrEmpty(raw))
+                using var doc = await TenraiClient.GetJsonDocumentAsync(endpoint);
+                if (doc == null)
                     return result;
-
-                using var doc = JsonDocument.Parse(raw);
                 var entries = new List<JsonElement>();
                 if (doc.RootElement.TryGetProperty("data", out var dataEl))
                 {
@@ -177,9 +187,10 @@ namespace MALPlus.XShared.Comm.Discovery
                     };
                     if (entry.TryGetProperty("images", out var imgs) && imgs.TryGetProperty("jpg", out var jpg))
                     {
-                        parsed.ImgUrl = jpg.TryGetProperty("large_image_url", out var lP) && lP.ValueKind == JsonValueKind.String
+                        var rawImg = jpg.TryGetProperty("large_image_url", out var lP) && lP.ValueKind == JsonValueKind.String
                             ? lP.GetString()
                             : (jpg.TryGetProperty("image_url", out var sP) && sP.ValueKind == JsonValueKind.String ? sP.GetString() : null);
+                        parsed.ImgUrl = MalImageUrl.Normalize(rawImg);
                     }
                     result[malId] = parsed;
                 }
@@ -314,7 +325,7 @@ namespace MALPlus.XShared.Comm.Discovery
             return 0;
         }
 
-        private static void MergeFullMetadata(DiscoveryItem target, AnimeGeneralDetailsData full)
+        internal static void MergeFullMetadata(DiscoveryItem target, AnimeGeneralDetailsData full)
         {
             if (target == null || full == null)
                 return;
@@ -329,7 +340,11 @@ namespace MALPlus.XShared.Comm.Discovery
             if (string.IsNullOrEmpty(target.Synopsis) && !string.IsNullOrEmpty(full.Synopsis))
                 target.Synopsis = full.Synopsis;
             if (!string.IsNullOrEmpty(full.ImgUrl))
-                target.LargeImgUrl = full.ImgUrl;
+            {
+                var bestImg = MalImageUrl.Normalize(full.ImgUrl);
+                target.LargeImgUrl = bestImg;
+                target.ImgUrl = bestImg;
+            }
             if ((target.Genres == null || target.Genres.Count == 0) && full.Genres?.Count > 0)
                 target.Genres = full.Genres;
             if ((target.Studios == null || target.Studios.Count == 0) && full.Studios?.Count > 0)

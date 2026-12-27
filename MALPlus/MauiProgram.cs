@@ -130,6 +130,36 @@ public static class MauiProgram
             handler.PlatformView.SetMinimumHeight(0);
             handler.PlatformView.Gravity = Android.Views.GravityFlags.CenterVertical;
         });
+
+        // Route every RefreshView on Android (existing and future pages) through the unified
+        // PullToRefreshObserver + PullToRefreshIndicator by disabling native SwipeRefreshLayout
+        // interception and hiding its built-in spinner circle.
+        static void SuppressNativeSwipeRefresh(Microsoft.Maui.Handlers.IRefreshViewHandler handler, IRefreshView view)
+        {
+            if (handler?.PlatformView is not AndroidX.SwipeRefreshLayout.Widget.SwipeRefreshLayout srl)
+                return;
+
+            srl.Enabled = false;
+            srl.SetProgressViewOffset(false, -10000, -10000);
+            srl.SetProgressBackgroundColorSchemeColor(Android.Graphics.Color.Transparent);
+            srl.SetColorSchemeColors(Android.Graphics.Color.Transparent);
+
+            for (int i = 0; i < srl.ChildCount; i++)
+            {
+                var child = srl.GetChildAt(i);
+                if (child != null && child.GetType().Name.Contains("CircleImageView", StringComparison.Ordinal))
+                {
+                    child.Visibility = Android.Views.ViewStates.Gone;
+                    child.Alpha = 0f;
+                    child.ScaleX = 0f;
+                    child.ScaleY = 0f;
+                }
+            }
+        }
+
+        Microsoft.Maui.Handlers.RefreshViewHandler.Mapper.AppendToMapping("UnifiedPullToRefresh", SuppressNativeSwipeRefresh);
+        Microsoft.Maui.Handlers.RefreshViewHandler.Mapper.AppendToMapping(nameof(IView.IsEnabled), SuppressNativeSwipeRefresh);
+        Microsoft.Maui.Handlers.RefreshViewHandler.Mapper.AppendToMapping(nameof(IRefreshView.IsRefreshing), SuppressNativeSwipeRefresh);
 #endif
 
         return builder.Build();

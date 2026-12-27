@@ -334,33 +334,46 @@ public partial class AnimeDetailsPage
         _swipeTabBusy = false;
     }
 
-    private void ApplyPanelVisibility(int selected)
+    private readonly View[] _lazyTabPanels = new View[8];
+
+    private View EnsureTabPanel(int index)
     {
-        OverviewPanel.IsVisible = selected == 0;
-        EpisodesPanel.IsVisible = selected == 1;
-        OpEdPanel.IsVisible = selected == 2;
-        ReviewsPanel.IsVisible = selected == 3;
-        RecommendationsPanel.IsVisible = selected == 4;
-        RelatedPanel.IsVisible = selected == 5;
-        CharactersPanel.IsVisible = selected == 6;
-        StaffPanel.IsVisible = selected == 7;
+        if (index == 0)
+            return OverviewPanel;
+        if (index < 1 || index > 7)
+            return null;
+        if (_lazyTabPanels[index] != null)
+            return _lazyTabPanels[index];
+
+        var key = $"Tab{index}Template";
+        if (Resources.TryGetValue(key, out var raw) && raw is DataTemplate template &&
+            template.CreateContent() is View panel)
+        {
+            panel.BindingContext = BindingContext;
+            panel.IsVisible = false;
+            _lazyTabPanels[index] = panel;
+            TabContentHost?.Children.Add(panel);
+            if (index == 1)
+                BindLazyEpisodeControls(panel);
+            return panel;
+        }
+        return null;
     }
 
-    private View PanelForTab(int index)
+    private void ApplyPanelVisibility(int selected)
     {
-        return index switch
+        if (selected >= 1 && selected <= 7)
+            EnsureTabPanel(selected);
+        if (OverviewPanel != null)
+            OverviewPanel.IsVisible = selected == 0;
+        for (var i = 1; i <= 7; i++)
         {
-            0 => OverviewPanel,
-            1 => EpisodesPanel,
-            2 => OpEdPanel,
-            3 => ReviewsPanel,
-            4 => RecommendationsPanel,
-            5 => RelatedPanel,
-            6 => CharactersPanel,
-            7 => StaffPanel,
-            _ => null
-        };
+            if (_lazyTabPanels[i] != null)
+                _lazyTabPanels[i].IsVisible = selected == i;
+        }
     }
+
+    private View PanelForTab(int index) => EnsureTabPanel(index);
 
     private void ResetTabScrollToTop(bool animated = true)
     {

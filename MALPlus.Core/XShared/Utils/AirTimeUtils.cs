@@ -168,15 +168,47 @@ namespace MALPlus.XShared.Utils
         }
 
         public static string FormatAirCountdown(DateTime airDate, DateTime now)
+            => FormatAirCountdown(airDate, now, 0);
+
+        public static string FormatAirCountdown(DateTime airDate, DateTime now, int granularity)
         {
             var diff = airDate - now;
             if (diff.TotalSeconds <= 0)
                 return IsInAiringWindow(airDate, now) ? "Airing" : "";
+
+            if (granularity == 1)
+            {
+                if (diff.Days > 0)
+                    return diff.Hours > 0 ? $"{diff.Days}D {diff.Hours}H" : $"{diff.Days}D";
+                if (diff.Hours > 0)
+                    return $"{diff.Hours}H";
+                return $"{(int)diff.TotalMinutes}M";
+            }
+
+            if (granularity >= 2)
+            {
+                var parts = new List<string>(3);
+                if (diff.Days > 0)
+                    parts.Add($"{diff.Days}D");
+                if (diff.Hours > 0)
+                    parts.Add($"{diff.Hours}H");
+                if (diff.Minutes > 0 || parts.Count == 0)
+                    parts.Add($"{diff.Minutes}M");
+                return string.Join(" ", parts);
+            }
+
             if (diff.TotalDays >= 1)
                 return $"{(int)diff.TotalDays}D";
             if (diff.TotalHours >= 1)
                 return $"{(int)diff.TotalHours}H";
             return $"{(int)diff.TotalMinutes}M";
+        }
+
+        public static string FormatAirCountdownWithSettings(DateTime airDate, DateTime now)
+        {
+            var granularity = 0;
+            try { granularity = Settings.AirCountdownGranularity; } catch { }
+            return FormatAirCountdown(airDate, now, granularity);
         }
 
         //True while the series is on air: the reference date is in the past but

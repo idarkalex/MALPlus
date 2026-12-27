@@ -14,11 +14,11 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,12,16,4">
-            <Label Grid.Column="0" Text="Friends activity" FontFamily="InterBold" FontSize="22"
-                   TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-            <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
-        </Grid>
+        <controls:PageHeader Grid.Row="0" Title="Friends activity">
+            <controls:PageHeader.TrailingContent>
+                <controls:WindowsRefreshButton Clicked="OnRefreshing" />
+            </controls:PageHeader.TrailingContent>
+        </controls:PageHeader>
 
         <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
                     Padding="16,4,16,8">
@@ -59,8 +59,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnUserTapped" CommandParameter="{Binding .}" />
                                     </Border.GestureRecognizers>
-                                    <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                           Aspect="AspectFill" />
+                                    <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}" />
                                 </Border>
 
                                 <!-- Main entry details -->
@@ -114,8 +113,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                         BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                         IsVisible="{Binding HasEntryImg}"
                                         VerticalOptions="Center">
-                                    <Image Source="{Binding EntryImgUrl, Converter={StaticResource ImageConverter}}"
-                                           Aspect="AspectFill" />
+                                    <controls:RecycledPosterImage ImageUrl="{Binding EntryImgUrl}" />
                                 </Border>
                             </Grid>
                         </Border>

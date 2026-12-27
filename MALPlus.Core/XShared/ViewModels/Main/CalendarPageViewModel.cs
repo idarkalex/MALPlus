@@ -318,9 +318,42 @@ namespace MALPlus.XShared.ViewModels.Main
             List<AnimeItemAbstraction> unresolved = null;
             if (Settings.CalendarShowAllAiring)
             {
-                // Global waits for its own sources in full. A bound here used to publish an empty
-                // calendar when the network was slow, which is worse than a late one: the season
-                // list and the declared dates are both fetched inside, each already bounded.
+                // Fast path: publish whatever airing dates are already cached/known so the
+                // calendar opens instantly, then refresh season + AniList in the background.
+                var fastLocal = BuildAllAiringLocalSnapshot();
+                if (fastLocal.Count > 0)
+                {
+                    PlaceAbstractions(pages, fastLocal);
+                    SortDays(pages);
+                    ApplyDayHeaders(pages);
+                    BuildSummary(pages);
+
+                    if (!IsCurrentBuild(version))
+                        return;
+
+                    var firstFast = CalendarData == null || CalendarData.Count == 0;
+                    if (firstFast || modeChanged || resetToDesiredTab)
+                    {
+                        var desired = ResolveDesiredTabIndex(pages);
+                        if (desired >= 0 && desired < pages.Count)
+                            _calendarPivotIndex = desired;
+                    }
+                    else if (_calendarPivotIndex >= pages.Count)
+                    {
+                        _calendarPivotIndex = pages.Count - 1;
+                    }
+
+                    CalendarData = new ObservableCollection<CalendarPivotPage>(pages);
+                    RaisePropertyChanged(() => CalendarData);
+                    RaisePropertyChanged(() => CalendarPivotIndex);
+                    CalendarBuildingVisibility = false;
+                    CalendarVisibility = true;
+
+                    _ = RefreshAllAiringInBackgroundAsync(version);
+                    return;
+                }
+
+                // Cold start with empty cache: wait for network sources so we don't flash empty.
                 abstractions = await BuildAllAiringAbstractionsAsync();
             }
             else
@@ -855,6 +888,115 @@ namespace MALPlus.XShared.ViewModels.Main
             return true;
         }
 
+        private List<AnimeItemAbstraction> BuildAllAiringLocalSnapshot()
+        {
+            var result = new List<AnimeItemAbstraction>();
+            var nowUtc = DateTime.UtcNow;
+            var ids = new HashSet<int>();
+            try
+            {
+                foreach (var id in ResourceLocator.AiringInfoProvider.GetAllAiringIds())
+                    ids.Add(id);
+            }
+            catch { }
+            try
+            {
+                foreach (var item in GetLoadedAuthAnime())
+                {
+                    if (item != null && item.RepresentsAnime && item.MalId > 0)
+                        ids.Add(item.MalId);
+                }
+            }
+            catch { }
+
+            foreach (var id in ids)
+            {
+                DateTime airUtc;
+                if (ResourceLocator.AiringInfoProvider.TryGetDeclaredNextAirDate(id, out var declared) &&
+                    declared > nowUtc.AddHours(-1) && (declared - nowUtc).TotalDays < 7)
+                {
+                    airUtc = declared;
+                }
+                else if (ResourceLocator.AiringInfoProvider.TryGetNextAirDate(id, nowUtc, out var nextAir) &&
+                         nextAir > nowUtc.AddHours(-1) && (nextAir - nowUtc).TotalDays < 7)
+                {
+                    airUtc = nextAir;
+                }
+                else
+                {
+                    continue;
+                }
+
+                var hasEntry = ResourceLocator.AiringInfoProvider.TryGetEntry(id, out var entry);
+                var libraryItem = GetLoadedAuthAnime()
+                    .FirstOrDefault(a => a != null && a.RepresentsAnime && a.MalId == id);
+                AnimeItemAbstraction abstraction;
+                if (libraryItem != null)
+                {
+                    abstraction = libraryItem;
+                }
+                else if (hasEntry)
+                {
+                    abstraction = new AnimeItemAbstraction(false, new AnimeLibraryItemData
+                    {
+                        Id = id,
+                        MalId = id,
+                        Title = entry.Title ?? "",
+                        ImgUrl = entry.ImgUrl,
+                        AllEpisodes = entry.AllEpisodes,
+                        Type = entry.Type,
+                        AlternateTitle = entry.Title ?? "",
+                        GlobalScore = entry.Score
+                    });
+                    if (entry.Score > 0)
+                        abstraction.GlobalScore = entry.Score;
+                }
+                else
+                {
+                    continue;
+                }
+
+                abstraction.ViewModel.SetNextAirCache(airUtc);
+                result.Add(abstraction);
+            }
+
+            return result;
+        }
+
+        private async Task RefreshAllAiringInBackgroundAsync(int version)
+        {
+            try
+            {
+                var updated = await BuildAllAiringAbstractionsAsync();
+                if (!IsCurrentBuild(version) || updated == null || updated.Count == 0)
+                    return;
+
+                var pages = CreatePages();
+                PlaceAbstractions(pages, updated);
+                SortDays(pages);
+                ApplyDayHeaders(pages);
+                BuildSummary(pages);
+
+                if (!IsCurrentBuild(version))
+                    return;
+
+                if (CalendarData != null && CalendarContentMatches(CalendarData, pages))
+                    return;
+
+                ResourceLocator.DispatcherAdapter.Run(() =>
+                {
+                    if (!IsCurrentBuild(version))
+                        return;
+                    if (_calendarPivotIndex >= pages.Count)
+                        _calendarPivotIndex = Math.Max(0, pages.Count - 1);
+                    CalendarData = new ObservableCollection<CalendarPivotPage>(pages);
+                    RaisePropertyChanged(() => CalendarData);
+                    RaisePropertyChanged(() => CalendarPivotIndex);
+                });
+            }
+            catch { }
+        }
+
         private async Task<List<AnimeItemAbstraction>> BuildAllAiringAbstractionsAsync()
         {
             return await Task.Run(async () =>
@@ -921,14 +1063,39 @@ namespace MALPlus.XShared.ViewModels.Main
                 try
                 {
                     var refreshTask = ResourceLocator.AiringInfoProvider.RefreshDeclaredNextAirAsync(ids);
-                    var refreshDone = await Task.WhenAny(refreshTask, Task.Delay(3500));
+                    var refreshDone = await Task.WhenAny(refreshTask, Task.Delay(8000));
                     if (refreshDone != refreshTask)
                         _ = refreshTask.ContinueWith(_ => { }, TaskScheduler.Default);
 
+                    bool TryResolveNextAir(int id, out DateTime airUtc)
+                    {
+                        if (ResourceLocator.AiringInfoProvider.TryGetDeclaredNextAirDate(id, out var declared) &&
+                            declared > nowUtc.AddHours(-1) && (declared - nowUtc).TotalDays < 7)
+                        {
+                            airUtc = declared;
+                            return true;
+                        }
+                        if (ResourceLocator.AiringInfoProvider.TryGetNextAirDate(id, nowUtc, out var nextAir) &&
+                            nextAir > nowUtc.AddHours(-1) && (nextAir - nowUtc).TotalDays < 7)
+                        {
+                            airUtc = nextAir;
+                            return true;
+                        }
+                        if (DataCache.TryRetrieveDataForId(id, out var vdAir) &&
+                            vdAir.NextAirUtc.HasValue &&
+                            vdAir.NextAirUtc.Value > nowUtc.AddHours(-1) &&
+                            (vdAir.NextAirUtc.Value - nowUtc).TotalDays < 7)
+                        {
+                            airUtc = vdAir.NextAirUtc.Value;
+                            return true;
+                        }
+                        airUtc = DateTime.MaxValue;
+                        return false;
+                    }
+
                     var wanted = ids
-                        .Where(id => ResourceLocator.AiringInfoProvider.TryGetDeclaredNextAirDate(id, out var d) &&
-                                     d > nowUtc.AddHours(-1) && (d - nowUtc).TotalDays < 7)
-                        .OrderBy(id => ResourceLocator.AiringInfoProvider.TryGetDeclaredNextAirDate(id, out var x) ? x : DateTime.MaxValue)
+                        .Where(id => TryResolveNextAir(id, out _))
+                        .OrderBy(id => TryResolveNextAir(id, out var x) ? x : DateTime.MaxValue)
                         .ToList();
 
                     foreach (var id in wanted)

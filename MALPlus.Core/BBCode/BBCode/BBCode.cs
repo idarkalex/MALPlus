@@ -58,6 +58,60 @@ namespace MALPlus.BBCode
         // nested inside [quote]/[spoiler]).
         private static string CodePlaceholder(int index) => $"MALPLUSCODEBLOCK{index}END";
 
+        static readonly Regex SafeColorRegex = new Regex(
+            @"^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20}|rgba?\([0-9.,%\s]+\))$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        static readonly Regex SafeSizeRegex = new Regex(
+            @"^[0-9]{1,3}(?:\.[0-9]{1,2})?(?:px|%|em|rem|pt)?$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        static string SanitizeHref(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return string.Empty;
+            var trimmed = value.Trim();
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+            {
+                if (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                    uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+                    uri.Scheme.Equals("mailto", StringComparison.OrdinalIgnoreCase))
+                    return uri.AbsoluteUri;
+                return string.Empty;
+            }
+            if (trimmed.StartsWith("/", StringComparison.Ordinal) && !trimmed.StartsWith("//", StringComparison.Ordinal))
+                return trimmed;
+            return string.Empty;
+        }
+
+        static string SanitizeImgUrl(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return string.Empty;
+            var trimmed = value.Trim();
+            if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) &&
+                (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                 uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)))
+                return uri.AbsoluteUri;
+            return string.Empty;
+        }
+
+        static string SanitizeColor(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return "inherit";
+            var trimmed = value.Trim();
+            return SafeColorRegex.IsMatch(trimmed) ? trimmed : "inherit";
+        }
+
+        static string SanitizeSize(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return "inherit";
+            var trimmed = value.Trim();
+            return SafeSizeRegex.IsMatch(trimmed) ? trimmed : "inherit";
+        }
+
         static BBCodeParser GetParser()
         {
             return new BBCodeParser(ErrorMode.ErrorFree, null, new[]
@@ -66,9 +120,12 @@ namespace MALPlus.BBCode
                     new BBTag("i", "<span style=\"font-style:italic;\">", "</span>"),
                     new BBTag("u", "<span style=\"text-decoration:underline;\">", "</span>"),
                     new BBTag("s", "<span style=\"text-decoration:line-through;\">", "</span>"),
-                    new BBTag("color", "<span style=\"color:${color} !important;\">", "</span>", new BBAttribute("color", "")),
-                    new BBTag("size", "<span style=\"font-size:${size};\">", "</span>", new BBAttribute("size", "")),
-                    new BBTag("img", "<img src=\"${content}\" />", "", false, true),
+                    new BBTag("color", "<span style=\"color:${color} !important;\">", "</span>",
+                        new BBAttribute("color", "", ctx => SanitizeColor(ctx.AttributeValue))),
+                    new BBTag("size", "<span style=\"font-size:${size};\">", "</span>",
+                        new BBAttribute("size", "", ctx => SanitizeSize(ctx.AttributeValue))),
+                    new BBTag("img", "<img src=\"${content}\" />", "", false, true,
+                        content => SanitizeImgUrl(content)),
                     // MAL quote markup: wrapper + optional "{author} said:" header
                     // (from [quote=Author message=123]) + quotetext body.
                     new BBTag("quote", "<div class=\"quote\">${quoteHeader}<div class=\"quotetext\">", "</div></div>",
@@ -81,7 +138,9 @@ namespace MALPlus.BBCode
                     new BBTag("*", "<li>", "</li>", true, false),
                     new BBTag("center", "<div align=\"center\">", "</div>"),
                     new BBTag("right", "<div align=\"right\">", "</div>"),
-                    new BBTag("url", "<a href=\"${href}\">", "</a>", new BBAttribute("href", ""), new BBAttribute("href", "href")),
+                    new BBTag("url", "<a href=\"${href}\">", "</a>",
+                        new BBAttribute("href", "", ctx => SanitizeHref(ctx.AttributeValue)),
+                        new BBAttribute("href", "href", ctx => SanitizeHref(ctx.AttributeValue))),
                     // MAL spoiler markup: show/hide buttons wired by inline
                     // onclick to the content span; title from [spoiler=Title],
                     // defaulting to "spoiler".

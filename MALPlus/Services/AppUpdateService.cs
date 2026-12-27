@@ -15,9 +15,68 @@ public static class AppUpdateService
 {
     private static DateTime? _lastStartupCheckUtc;
     private static readonly SemaphoreSlim _downloadLock = new(1, 1);
+    private static readonly HttpClient _downloadClient = CreateDownloadClient();
 #pragma warning disable CS0169 // Used only in Android code paths; unused on Windows.
     private static string _pendingInstallApkPath;
 #pragma warning restore CS0169
+
+    private static HttpClient CreateDownloadClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+#if WINDOWS
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "MALPlus-Windows");
+#else
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "MALPlus-Android");
+#endif
+        return client;
+    }
+
+    private static string SanitizeVersionToken(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return "unknown";
+        var chars = version.Trim().Select(c => char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '-' ? c : '_').ToArray();
+        var cleaned = new string(chars).Trim('.');
+        return string.IsNullOrEmpty(cleaned) ? "unknown" : cleaned;
+    }
+
+    private static bool IsTrustedDownloadUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return false;
+        if (!string.IsNullOrEmpty(AppUpdateQuery.CustomReleasesUrl))
+            return uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) || uri.IsLoopback;
+        return uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+               uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) &&
+               uri.AbsolutePath.StartsWith("/idarkalex/MALPlus/releases/download/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool VerifyFileSha256(string filePath, string expectedSha256, out string actualHex)
+    {
+        using var hashStream = File.OpenRead(filePath);
+        actualHex = Convert.ToHexString(SHA256.HashData(hashStream));
+        if (string.IsNullOrWhiteSpace(expectedSha256))
+            return false;
+        return string.Equals(actualHex, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void PruneOldInstallers(string cacheDir, string keepPath)
+    {
+        try
+        {
+            foreach (var pattern in new[] { "malplus_*.apk*", "malplus_setup_*" })
+            {
+                foreach (var file in Directory.EnumerateFiles(cacheDir, pattern))
+                {
+                    if (!string.Equals(file, keepPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { File.Delete(file); } catch { }
+                    }
+                }
+            }
+        }
+        catch { }
+    }
 
     public static async Task CheckStartupUpdateAsync()
     {
@@ -75,6 +134,17 @@ public static class AppUpdateService
     }
 
     private const string WhatsNewPromptedVersionKey = "WhatsNewPromptedVersion_v091_v4";
+    private const string WhatsNewSeenKey = "WhatsNew_v091_SeenOrOpened";
+
+    /// <summary>Marks the Wrapped/Stats "What's New" popup as completed so it won't appear again on future updates.</summary>
+    public static void MarkWhatsNewSeen()
+    {
+        try
+        {
+            Preferences.Default.Set(WhatsNewSeenKey, true);
+        }
+        catch { }
+    }
 
     public static async Task<bool> MaybeShowWhatsNewAsync()
     {
@@ -82,7 +152,8 @@ public static class AppUpdateService
         {
             var currentVersion = GetCurrentAppVersion();
             var prompted = Preferences.Default.Get(WhatsNewPromptedVersionKey, string.Empty);
-            AppLog.Info("Update", $"MaybeShowWhatsNew: auth={Credentials.Authenticated} ver={currentVersion} prompted='{prompted}'");
+            var seen = Preferences.Default.Get(WhatsNewSeenKey, false);
+            AppLog.Info("Update", $"MaybeShowWhatsNew: auth={Credentials.Authenticated} ver={currentVersion} prompted='{prompted}' seen={seen}");
 
             if (!Credentials.Authenticated)
                 return false;
@@ -90,10 +161,15 @@ public static class AppUpdateService
             if (!TryParseVersion(currentVersion, out var parsed) || parsed < new Version(0, 9, 1))
                 return false;
 
-            if (string.Equals(prompted, currentVersion, StringComparison.OrdinalIgnoreCase))
+            if (seen || !string.IsNullOrEmpty(prompted))
+            {
+                if (!seen)
+                    Preferences.Default.Set(WhatsNewSeenKey, true);
                 return false;
+            }
 
             Preferences.Default.Set(WhatsNewPromptedVersionKey, currentVersion);
+            Preferences.Default.Set(WhatsNewSeenKey, true);
 
             // Warm the Wrapped report & top anime theme audio while the user reads the popup.
             var preloadReportTask = Task.Run(async () =>
@@ -183,25 +259,42 @@ public static class AppUpdateService
 
     private static async Task PromptUpdateAsync(AppUpdateInfo info)
     {
-        if (info == null || string.IsNullOrWhiteSpace(info.DownloadUrl))
+        if (info == null)
+            return;
+
+        var fallbackUrl = !string.IsNullOrWhiteSpace(info.DownloadUrl) ? info.DownloadUrl : info.HtmlUrl;
+        if (string.IsNullOrWhiteSpace(fallbackUrl))
             return;
 
         bool accepted;
 #if WINDOWS
-        AppLog.Info("Update", $"Showing Windows update prompt for v{info.Version}. URL: {info.DownloadUrl}");
-        accepted = await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
+        if (!IsTrustedDownloadUrl(info.DownloadUrl) || string.IsNullOrWhiteSpace(info.Checksum))
         {
-            return await DownloadAndInstallWindowsAsync(info.DownloadUrl, info.Version, reportProgress, info.Checksum);
-        });
+            AppLog.Warn("Update", $"No verified Windows installer asset for v{info.Version}; opening release page instead.");
+            accepted = await OptionsSheetHost.ShowUpdateAsync(info);
+            if (accepted && Uri.TryCreate(info.HtmlUrl ?? fallbackUrl, UriKind.Absolute, out var winPageUri))
+                await Launcher.Default.OpenAsync(winPageUri);
+        }
+        else
+        {
+            AppLog.Info("Update", $"Showing Windows update prompt for v{info.Version}. URL: {info.DownloadUrl}");
+            accepted = await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
+            {
+                return await DownloadAndInstallWindowsAsync(info.DownloadUrl, info.Version, reportProgress, info.Checksum);
+            });
+        }
 #else
-        if (!info.DownloadUrl.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(info.DownloadUrl) ||
+            !info.DownloadUrl.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) ||
+            !IsTrustedDownloadUrl(info.DownloadUrl) ||
+            string.IsNullOrWhiteSpace(info.Checksum))
         {
             accepted = await OptionsSheetHost.ShowUpdateAsync(info);
             if (accepted)
             {
                 try
                 {
-                    await Launcher.Default.OpenAsync(new Uri(info.DownloadUrl));
+                    await Launcher.Default.OpenAsync(new Uri(info.HtmlUrl ?? fallbackUrl));
                 }
                 catch (Exception ex)
                 {
@@ -214,7 +307,7 @@ public static class AppUpdateService
             AppLog.Info("Update", $"Showing update prompt for v{info.Version}. URL: {info.DownloadUrl}");
             accepted = await OptionsSheetHost.ShowUpdateAsync(info, async (reportProgress) =>
             {
-                return await DownloadAndInstallApkAsync(info.DownloadUrl, info.Version, reportProgress);
+                return await DownloadAndInstallApkAsync(info.DownloadUrl, info.Version, info.Checksum, reportProgress);
             });
         }
 #endif
@@ -233,8 +326,14 @@ public static class AppUpdateService
     private static async Task<bool> DownloadAndInstallApkAsync(
         string downloadUrl,
         string version,
+        string expectedSha256,
         Action<double, string> onProgress = null)
     {
+        if (!IsTrustedDownloadUrl(downloadUrl))
+            throw new InvalidOperationException("Update download URL is not from a trusted GitHub release origin.");
+        if (string.IsNullOrWhiteSpace(expectedSha256))
+            throw new InvalidOperationException("Update feed did not provide a SHA-256 digest for verification.");
+
         if (!await _downloadLock.WaitAsync(0))
         {
             AppLog.Warn("Update", "A download is already in progress, ignoring duplicate request.");
@@ -244,14 +343,16 @@ public static class AppUpdateService
         try
         {
             var cacheDir = FileSystem.CacheDirectory;
-            var apkPath = Path.Combine(cacheDir, $"malplus_{version}.apk");
+            var safeVersion = SanitizeVersionToken(version);
+            var apkPath = Path.Combine(cacheDir, $"malplus_{safeVersion}.apk");
+            PruneOldInstallers(cacheDir, apkPath);
 
             if (File.Exists(apkPath))
             {
                 var existingLength = new FileInfo(apkPath).Length;
-                if (existingLength > 20 * 1024 * 1024)
+                if (existingLength > 20 * 1024 * 1024 && VerifyFileSha256(apkPath, expectedSha256, out var cachedHash))
                 {
-                    AppLog.Info("Update", $"Found complete valid APK at {apkPath} ({existingLength:N0} bytes), installing directly.");
+                    AppLog.Info("Update", $"Found verified cached APK at {apkPath} ({existingLength:N0} bytes, sha256={cachedHash}), installing directly.");
                     onProgress?.Invoke(1.0, "Ready to install. Starting installer...");
                     await Task.Delay(350);
 #if ANDROID
@@ -261,15 +362,14 @@ public static class AppUpdateService
 #endif
                     return true;
                 }
+                AppLog.Warn("Update", $"Cached APK at {apkPath} failed size/hash check; re-downloading.");
                 try { File.Delete(apkPath); } catch { }
             }
 
             onProgress?.Invoke(0.0, "Connecting to GitHub Releases...");
             AppLog.Info("Update", $"Starting download: {downloadUrl} -> {apkPath}");
 
-            using var httpClient = new HttpClient();
-            httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "MALPlus-Android");
-            using var response = await httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await _downloadClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
 
             var tmpPath = apkPath + ".tmp";
@@ -305,6 +405,15 @@ public static class AppUpdateService
                     }
                 }
             }
+
+            onProgress?.Invoke(0.99, "Verifying download...");
+            if (!VerifyFileSha256(tmpPath, expectedSha256, out var actualHash))
+            {
+                AppLog.Error("Update", $"Checksum mismatch for {tmpPath}: expected {expectedSha256}, got {actualHash}. Deleting download.");
+                try { File.Delete(tmpPath); } catch { }
+                throw new InvalidOperationException("Downloaded APK failed SHA-256 verification and was discarded.");
+            }
+            AppLog.Info("Update", "APK checksum verified (SHA-256).");
 
             File.Move(tmpPath, apkPath, overwrite: true);
 
@@ -354,6 +463,11 @@ public static class AppUpdateService
         Action<double, string> onProgress = null,
         string expectedSha256 = null)
     {
+        if (!IsTrustedDownloadUrl(downloadUrl))
+            throw new InvalidOperationException("Update download URL is not from a trusted GitHub release origin.");
+        if (string.IsNullOrWhiteSpace(expectedSha256))
+            throw new InvalidOperationException("Update feed did not provide a SHA-256 digest for verification.");
+
         if (!await _downloadLock.WaitAsync(0))
         {
             AppLog.Warn("Update", "A download is already in progress, ignoring duplicate request.");
@@ -364,25 +478,29 @@ public static class AppUpdateService
         {
             var cacheDir = FileSystem.CacheDirectory;
             var packaged = IsPackagedApp();
+            var safeVersion = SanitizeVersionToken(version);
+            var urlPath = Uri.TryCreate(downloadUrl, UriKind.Absolute, out var parsedUri) ? parsedUri.AbsolutePath : downloadUrl;
             var installerExt = packaged
-                ? (downloadUrl.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase) ? ".msixbundle"
-                    : downloadUrl.EndsWith(".msix", StringComparison.OrdinalIgnoreCase) ? ".msix"
-                    : ".msixbundle")
-                : downloadUrl.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ".zip" : ".exe";
-            var installerPath = Path.Combine(cacheDir, $"malplus_setup_{version}{installerExt}");
+                ? (urlPath.EndsWith(".msixbundle", StringComparison.OrdinalIgnoreCase) ? ".msixbundle"
+                    : urlPath.EndsWith(".msix", StringComparison.OrdinalIgnoreCase) ? ".msix"
+                    : throw new InvalidOperationException("Packaged update asset must be .msix or .msixbundle."))
+                : urlPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? ".zip"
+                    : urlPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? ".exe"
+                    : throw new InvalidOperationException("Unpackaged update asset must be .exe or .zip.");
+            var installerPath = Path.Combine(cacheDir, $"malplus_setup_{safeVersion}{installerExt}");
+            var tmpPath = installerPath + ".tmp";
+            PruneOldInstallers(cacheDir, installerPath);
             AppLog.Info("Update", $"Windows install kind: {(packaged ? "packaged (MSIX)" : "unpackaged")} -> {installerPath}");
 
             onProgress?.Invoke(0.0, "Connecting to download server...");
             AppLog.Info("Update", $"Starting Windows download: {downloadUrl} -> {installerPath}");
 
-            using var httpClient = new HttpClient();
-            httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "MALPlus-Windows");
-            using var response = await httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await _downloadClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
 
             var totalBytes = response.Content.Headers.ContentLength;
             await using (var stream = await response.Content.ReadAsStreamAsync())
-            await using (var fileStream = new FileStream(installerPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            await using (var fileStream = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 var buffer = new byte[81920];
                 long totalRead = 0;
@@ -413,41 +531,31 @@ public static class AppUpdateService
                 }
             }
 
-            AppLog.Info("Update", $"Windows download completed successfully ({new FileInfo(installerPath).Length:N0} bytes).");
-
-            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            onProgress?.Invoke(0.99, "Verifying download...");
+            if (!VerifyFileSha256(tmpPath, expectedSha256, out var actual))
             {
-                onProgress?.Invoke(0.99, "Verifying download...");
-                using var hashStream = File.OpenRead(installerPath);
-                var actual = Convert.ToHexString(SHA256.HashData(hashStream));
-                if (!string.Equals(actual, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    AppLog.Error("Update", $"Checksum mismatch for {installerPath}: expected {expectedSha256}, got {actual}. Deleting download.");
-                    try { File.Delete(installerPath); } catch { }
-                    throw new InvalidOperationException("Downloaded installer failed checksum verification and was discarded.");
-                }
-                AppLog.Info("Update", "Installer checksum verified (SHA-256).");
+                AppLog.Error("Update", $"Checksum mismatch for {tmpPath}: expected {expectedSha256}, got {actual}. Deleting download.");
+                try { File.Delete(tmpPath); } catch { }
+                throw new InvalidOperationException("Downloaded installer failed checksum verification and was discarded.");
             }
+            AppLog.Info("Update", "Installer checksum verified (SHA-256).");
+
+            File.Move(tmpPath, installerPath, overwrite: true);
+            AppLog.Info("Update", $"Windows download completed successfully ({new FileInfo(installerPath).Length:N0} bytes).");
 
             onProgress?.Invoke(1.0, "Download finished. Starting installer...");
             await Task.Delay(500);
 
             // Execute the installer and close the app so files can be updated.
             // Inno setups run silently (the .iss [Run] entry relaunches the app
-            // afterwards); MSIX files go through the system installer UI.
+            // afterwards); MSIX/ZIP files never receive Inno Setup flags.
             //
             // The installer MUST be launched detached (via cmd /c start): a
             // direct Process.Start puts it in this app's process tree/job, and
-            // it gets killed the instant the app quits below — verified by
-            // polling: setup stub+clone appear and die with MALPlus within a
-            // second, leaving the user with a closed app and no installer.
-            var installerName = Path.GetFileName(installerPath);
-            var installerArgs = "";
-            if (installerName.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
-                installerName.Contains("installer", StringComparison.OrdinalIgnoreCase))
-            {
-                installerArgs = " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART";
-            }
+            // it gets killed the instant the app quits below.
+            var installerArgs = (!packaged && installerExt.Equals(".exe", StringComparison.OrdinalIgnoreCase))
+                ? " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+                : "";
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
                 FileName = "cmd.exe",
@@ -486,6 +594,13 @@ public static class AppUpdateService
             {
                 AppLog.Error("Update", $"APK file does not exist at {apkPath}");
                 throw new FileNotFoundException("Downloaded APK file was not found.", apkPath);
+            }
+
+            var archiveInfo = context.PackageManager?.GetPackageArchiveInfo(apkPath, 0);
+            if (archiveInfo == null || !string.Equals(archiveInfo.PackageName, context.PackageName, StringComparison.Ordinal))
+            {
+                try { File.Delete(apkPath); } catch { }
+                throw new InvalidOperationException("Downloaded APK package identity does not match this app.");
             }
 
             var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(

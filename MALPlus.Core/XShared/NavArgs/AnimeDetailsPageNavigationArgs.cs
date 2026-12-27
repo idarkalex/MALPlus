@@ -18,6 +18,8 @@ namespace MALPlus.XShared.NavArgs
         public bool RegisterBackNav = true;
         public PageIndex Source;
         public int SourceTabIndex;
+        public string PreviewImageUrl;
+        public string PreviewBannerUrl;
         private bool _isHumId;
 
         public AnimeDetailsPageNavigationArgs(int id, string title, AnimeGeneralDetailsData element,

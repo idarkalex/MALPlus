@@ -161,6 +161,8 @@ namespace MALPlus.XShared.Utils
     /// <summary>
     ///     Forgets the stored schedule so the next read asks rather than answering from disk.
     /// </summary>
+    private static string AiringScheduleFileName(int id) => $"anilist_schedule_v3_{id}.json";
+
     public static async Task ClearAiringSchedule(int id)
     {
         try
@@ -169,7 +171,7 @@ namespace MALPlus.XShared.Utils
             // RetrieveAiringSchedule reads an empty or unparsable body as "nothing stored" and
             // goes to the network, so there is no need for a delete the cache interface does not
             // have.
-            await DataCacheService.SaveData("{}", "anilist_schedule_v2_" + id + ".json", "AiringSchedule");
+            await DataCacheService.SaveData("{}", AiringScheduleFileName(id), "AiringSchedule");
         }
         catch (Exception)
         {
@@ -189,7 +191,7 @@ namespace MALPlus.XShared.Utils
                 Schedule = schedule,
                 FetchedAtUtc = DateTime.UtcNow
             };
-            await DataCacheService.SaveData(entry, $"anilist_schedule_v3_{id}.json", "AiringSchedule");
+            await DataCacheService.SaveData(entry, AiringScheduleFileName(id), "AiringSchedule");
         }
         catch (Exception)
         {
@@ -201,7 +203,7 @@ public static async Task<AniListSchedule> RetrieveAiringSchedule(int id)
         try
         {
             var cached = await DataCacheService.RetrieveData<CachedAiringSchedule>(
-                $"anilist_schedule_v3_{id}.json", "AiringSchedule", 0);
+                AiringScheduleFileName(id), "AiringSchedule", 0);
             if (cached?.Schedule == null)
                 return null;
             if ((DateTime.UtcNow - cached.FetchedAtUtc).TotalHours > AiringScheduleTtlHours)

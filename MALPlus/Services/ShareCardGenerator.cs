@@ -19,28 +19,30 @@ public static class ShareCardGenerator
     private static SKTypeface _semiBoldTypeface;
     private static SKTypeface _mediumTypeface;
     private static SKTypeface _regularTypeface;
-    private static SKBitmap _brandLogoBitmap;
     private static SKImage _brandLogoImage;
-    private static bool _assetsLoaded;
+    private static volatile bool _assetsLoaded;
+    private static readonly SemaphoreSlim _assetsLock = new(1, 1);
 
     private static async Task EnsureAssetsLoadedAsync()
     {
         if (_assetsLoaded) return;
+        await _assetsLock.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (_assetsLoaded) return;
             var asm = typeof(ShareCardGenerator).Assembly;
 
             // 1. Load fonts (try embedded manifest first, then FileSystem package asset)
-            _boldTypeface = TryLoadTypeface(asm, "inter_bold.ttf") 
+            _boldTypeface = TryLoadTypeface(asm, "inter_bold.ttf")
                 ?? await TryLoadTypefaceFromPackageAsync("inter_bold.ttf").ConfigureAwait(false);
 
-            _semiBoldTypeface = TryLoadTypeface(asm, "inter_semibold.ttf") 
+            _semiBoldTypeface = TryLoadTypeface(asm, "inter_semibold.ttf")
                 ?? await TryLoadTypefaceFromPackageAsync("inter_semibold.ttf").ConfigureAwait(false);
 
-            _mediumTypeface = TryLoadTypeface(asm, "inter_medium.ttf") 
+            _mediumTypeface = TryLoadTypeface(asm, "inter_medium.ttf")
                 ?? await TryLoadTypefaceFromPackageAsync("inter_medium.ttf").ConfigureAwait(false);
 
-            _regularTypeface = TryLoadTypeface(asm, "inter_regular.ttf") 
+            _regularTypeface = TryLoadTypeface(asm, "inter_regular.ttf")
                 ?? await TryLoadTypefaceFromPackageAsync("inter_regular.ttf").ConfigureAwait(false);
 
             // 2. Load brand wordmark logo
@@ -61,12 +63,13 @@ public static class ShareCardGenerator
                 if (logoStream != null)
                 {
                     using (logoStream)
+                    using (var rawLogo = SKBitmap.Decode(logoStream))
                     {
-                        var rawLogo = SKBitmap.Decode(logoStream);
-                        _brandLogoBitmap = CropTransparentBorders(rawLogo);
-                        if (_brandLogoBitmap != null)
+                        if (rawLogo != null)
                         {
-                            _brandLogoImage = SKImage.FromBitmap(_brandLogoBitmap);
+                            using var cropped = CropTransparentBorders(rawLogo);
+                            var source = cropped ?? rawLogo;
+                            _brandLogoImage = SKImage.FromBitmap(source);
                         }
                     }
                 }
@@ -87,6 +90,7 @@ public static class ShareCardGenerator
             _mediumTypeface ??= SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal) ?? SKTypeface.Default;
             _regularTypeface ??= SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal) ?? SKTypeface.Default;
             _assetsLoaded = true;
+            _assetsLock.Release();
         }
     }
 

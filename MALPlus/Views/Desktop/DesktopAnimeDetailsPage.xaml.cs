@@ -254,8 +254,25 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
             _generalError = string.Empty;
             NotifyStateProperties();
             await vm.InitAsync(args, fakeDelay: false);
-            while (vm.LoadingGlobal)
-                await Task.Delay(80);
+            if (vm.LoadingGlobal)
+            {
+                var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                PropertyChangedEventHandler handler = (_, e) =>
+                {
+                    if (e.PropertyName == nameof(AnimeDetailsPageViewModel.LoadingGlobal) && !vm.LoadingGlobal)
+                        tcs.TrySetResult(true);
+                };
+                vm.PropertyChanged += handler;
+                try
+                {
+                    if (vm.LoadingGlobal)
+                        await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(15)));
+                }
+                finally
+                {
+                    vm.PropertyChanged -= handler;
+                }
+            }
 
             var initialTab = Math.Clamp(args.SourceTabIndex, 0, 7);
             vm.DetailsPivotSelectedIndex = IsTabVisible(initialTab) ? initialTab : 0;
@@ -1238,5 +1255,19 @@ public partial class DesktopAnimeDetailsPage : ContentPage, INotifyPropertyChang
         OnPropertyChanged(nameof(RelatedEmptyVisible));
         OnPropertyChanged(nameof(CharactersEmptyVisible));
         OnPropertyChanged(nameof(StaffEmptyVisible));
+    }
+
+    private async void OnOpenInterestStacksTapped(object sender, TappedEventArgs e)
+    {
+        try
+        {
+            if (Vm == null || Vm.MalId <= 0)
+                return;
+            await Shell.Current.Navigation.PushAsync(new InterestStacksPage(Vm.MalId, Vm.AnimeMode, Vm.Title));
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("DesktopAnimeDetails", "MALPLUS OnOpenInterestStacksTapped failed: " + ex.Message);
+        }
     }
 }

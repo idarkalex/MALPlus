@@ -53,18 +53,17 @@ public static class WrappedCardRenderer
                 // Blurred #1 anime artwork backdrop
                 if (topPoster != null)
                 {
+                    using var blurFilter = SKImageFilter.CreateBlur(28, 28);
                     using var blurPaint = new SKPaint
                     {
-                        ImageFilter = SKImageFilter.CreateBlur(28, 28),
+                        ImageFilter = blurFilter,
                         FilterQuality = SKFilterQuality.Medium
                     };
                     canvas.DrawBitmap(topPoster, new SKRect(-40, -40, width + 40, height + 40), blurPaint);
                 }
 
                 // Vibrant Spotify-Wrapped style multi-stop gradient scrim
-                using (var bgPaint = new SKPaint
-                {
-                    Shader = SKShader.CreateLinearGradient(
+                using (var bgShader = SKShader.CreateLinearGradient(
                         new SKPoint(0, 0),
                         new SKPoint(width, height),
                         new[]
@@ -75,8 +74,8 @@ public static class WrappedCardRenderer
                             new SKColor(14, 14, 34, 235)
                         },
                         new[] { 0f, 0.38f, 0.72f, 1f },
-                        SKShaderTileMode.Clamp)
-                })
+                        SKShaderTileMode.Clamp))
+                using (var bgPaint = new SKPaint { Shader = bgShader })
                 {
                     canvas.DrawRect(0, 0, width, height, bgPaint);
                 }
@@ -89,8 +88,10 @@ public static class WrappedCardRenderer
                 using (var ring = new SKPaint { Color = new SKColor(255, 255, 255, 30), Style = SKPaintStyle.Stroke, StrokeWidth = 28, IsAntialias = true })
                     canvas.DrawCircle(940, 240, 410, ring);
 
-                var boldTf = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) ?? SKTypeface.Default;
-                var normTf = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal) ?? SKTypeface.Default;
+                using var boldTfOwned = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold);
+                using var normTfOwned = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Normal);
+                var boldTf = boldTfOwned ?? SKTypeface.Default;
+                var normTf = normTfOwned ?? SKTypeface.Default;
 
                 using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
                 using var cream = new SKPaint { Color = new SKColor(255, 244, 214), IsAntialias = true };
@@ -116,21 +117,23 @@ public static class WrappedCardRenderer
                 // Persona Pill
                 var persona = (report.PersonaTitle ?? "The Explorer").ToUpperInvariant();
                 var pillW = Math.Min(width - 144, pillFont.MeasureText(persona) + 56);
-                var pillRect = new SKRoundRect(new SKRect(72, 296, 72 + pillW, 352), 28, 28);
-                canvas.DrawRoundRect(pillRect, pillBg);
+                using (var pillRect = new SKRoundRect(new SKRect(72, 296, 72 + pillW, 352), 28, 28))
+                    canvas.DrawRoundRect(pillRect, pillBg);
                 canvas.DrawText(persona, 100, 333, pillFont, darkText);
 
                 // Hero #1 Top Anime Card with real Poster
                 float heroY = 400f;
-                var heroRect = new SKRoundRect(new SKRect(72, heroY, width - 72, heroY + 390), 32, 32);
-                canvas.DrawRoundRect(heroRect, cardBg);
+                using (var heroRect = new SKRoundRect(new SKRect(72, heroY, width - 72, heroY + 390), 32, 32))
+                    canvas.DrawRoundRect(heroRect, cardBg);
 
                 if (topPoster != null)
                 {
                     var pRect = new SKRect(104, heroY + 32, 104 + 226, heroY + 358);
                     canvas.Save();
-                    canvas.ClipRoundRect(new SKRoundRect(pRect, 20, 20));
-                    canvas.DrawBitmap(topPoster, pRect, new SKPaint { FilterQuality = SKFilterQuality.High });
+                    using (var posterClip = new SKRoundRect(pRect, 20, 20))
+                        canvas.ClipRoundRect(posterClip);
+                    using (var posterPaint = new SKPaint { FilterQuality = SKFilterQuality.High })
+                        canvas.DrawBitmap(topPoster, pRect, posterPaint);
                     canvas.Restore();
                 }
 
@@ -189,14 +192,16 @@ public static class WrappedCardRenderer
                 {
                     float cx = 72 + (i % 2) * (cw + 28);
                     float cy = gridY + (i / 2) * (ch + 24);
-                    canvas.DrawRoundRect(new SKRoundRect(new SKRect(cx, cy, cx + cw, cy + ch), 28, 28), cardBg);
+                    using (var statCard = new SKRoundRect(new SKRect(cx, cy, cx + cw, cy + ch), 28, 28))
+                        canvas.DrawRoundRect(statCard, cardBg);
                     canvas.DrawText(stats[i].Val, cx + 32, cy + 108, bigNumFont, white);
                     canvas.DrawText(stats[i].Lbl, cx + 32, cy + 156, lblFont, mint);
                 }
 
                 // Top 5 List
                 float listY = 1296f;
-                canvas.DrawRoundRect(new SKRoundRect(new SKRect(72, listY, width - 72, listY + 420), 32, 32), cardBg);
+                using (var listCard = new SKRoundRect(new SKRect(72, listY, width - 72, listY + 420), 32, 32))
+                    canvas.DrawRoundRect(listCard, cardBg);
                 canvas.DrawText(report.IsYearFiltered ? "TOP RATED THIS YEAR" : "TOP RATED ALL-TIME", 108, listY + 66, pillFont, mint);
 
                 float rightEdge = width - 108f;
@@ -229,7 +234,7 @@ public static class WrappedCardRenderer
                 var outPath = Path.Combine(FileSystem.CacheDirectory, $"malplus_wrapped_{report.Year}.png");
                 using var image = surface.Snapshot();
                 using var data = image.Encode(SKEncodedImageFormat.Png, 95);
-                using var fs = File.OpenWrite(outPath);
+                using var fs = File.Create(outPath);
                 data.SaveTo(fs);
                 return outPath;
             }

@@ -28,24 +28,6 @@ public partial class DiscoverHomePage
         MainThread.BeginInvokeOnMainThread(ApplyHeroInsets);
     }
 
-#if ANDROID
-    private void OnHomeRefreshHandlerChanged(object sender, EventArgs e)
-    {
-        try
-        {
-            if (HomeRefreshView?.Handler?.PlatformView is global::AndroidX.SwipeRefreshLayout.Widget.SwipeRefreshLayout srl)
-            {
-                var topPx = Services.WindowInsetsHelper.Insets().Top;
-                var density = GetDisplayDensity();
-                var startOffset = topPx + (int)(8 * density);
-                var endOffset = topPx + (int)(64 * density);
-                srl.SetProgressViewOffset(false, startOffset, endOffset);
-            }
-        }
-        catch { }
-    }
-#endif
-
     /// <summary>
     ///     Lets the Today's Pick hero extend seamlessly under the status bar using MAUI 11
     ///     SafeAreaEdges="None" on the page and hero containers. The hero grows by the top inset

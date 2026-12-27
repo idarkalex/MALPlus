@@ -313,7 +313,7 @@ public partial class AnimeDetailsPage
         var cInset = HeroLayout.BleedsUnderStatusBar ? inset : 0;
 
         if (HeroChipsC != null)
-            HeroChipsC.Padding = new Thickness(20, 12 + cInset, 20, 0);
+            HeroChipsC.Padding = new Thickness(50, 12 + cInset, 50, 0);
         if (HeroMoreC != null)
             HeroMoreC.Margin = new Thickness(0, -2 + cInset, 8, 0);
         if (HeroPlayLeftC != null)

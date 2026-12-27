@@ -198,9 +198,14 @@ public partial class App : Application
         {
             if (!boundsRestored)
                 return;
-            saveBoundsCts?.Cancel();
-            saveBoundsCts = new CancellationTokenSource();
-            var token = saveBoundsCts.Token;
+            var newCts = new CancellationTokenSource();
+            var prevCts = Interlocked.Exchange(ref saveBoundsCts, newCts);
+            if (prevCts != null)
+            {
+                try { prevCts.Cancel(); } catch { }
+                prevCts.Dispose();
+            }
+            var token = newCts.Token;
             _ = Task.Delay(350, token).ContinueWith(t =>
             {
                 if (!t.IsCanceled)
@@ -254,15 +259,23 @@ public partial class App : Application
             catch { }
         }
 
+        bool rootFocusHooked = false;
+        Action onWindowThemeChanged = () => MainThread.BeginInvokeOnMainThread(ApplyNativeTitleBarColors);
+
         window.Destroying += (_, _) =>
         {
+            ThemeService.ThemeChanged -= onWindowThemeChanged;
+            var ctsToDispose = Interlocked.Exchange(ref saveBoundsCts, null);
+            if (ctsToDispose != null)
+            {
+                try { ctsToDispose.Cancel(); } catch { }
+                ctsToDispose.Dispose();
+            }
             PersistWindowBounds();
             Platforms.Windows.WindowsTrayService.Shutdown();
         };
         window.Deactivated += (_, _) => PersistWindowBounds();
         window.SizeChanged += (_, _) => SchedulePersistWindowBounds();
-
-        bool rootFocusHooked = false;
 
         // Containers (root panel, Shell content presenter, page scrollers,
         // tab strips, bordered blocks) draw a white system focus rectangle
@@ -424,7 +437,7 @@ public partial class App : Application
                 Platforms.Windows.WindowsTrayService.Initialize(nativeWin);
         };
         window.Activated += (_, _) => ApplyNativeTitleBarColors();
-        ThemeService.ThemeChanged += () => MainThread.BeginInvokeOnMainThread(ApplyNativeTitleBarColors);
+        ThemeService.ThemeChanged += onWindowThemeChanged;
 #endif
         return window;
     }
@@ -488,7 +501,21 @@ public partial class App : Application
         _onboardingAfterLoginShown = true;
         MainThread.BeginInvokeOnMainThread(async () =>
         {
-            try { await Views.WelcomeSetupPage.PresentAsync(); }
+            try
+            {
+                // Let NavigateToStartPage's root-tab transition finish popping
+                // LogInPage before pushing WelcomeSetupPage so PopToRootAsync/PopAsync
+                // cannot swallow the setup wizard.
+                await Task.Delay(250);
+                if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
+                {
+                    _onboardingAfterLoginShown = false;
+                    return;
+                }
+                if (!IsOnboardingPending())
+                    return;
+                await Views.WelcomeSetupPage.PresentAsync();
+            }
             catch (Exception ex) { AppLog.Warn("App", "MALPLUS post-login onboarding failed: " + ex.Message); }
         });
     }
@@ -663,6 +690,7 @@ base.OnStart();
         }
         catch { }
 
+        MALPlus.XShared.ViewModels.Main.LogInViewModel.LoginSucceeded -= OnLoginSucceededForOnboarding;
         MALPlus.XShared.ViewModels.Main.LogInViewModel.LoginSucceeded += OnLoginSucceededForOnboarding;
 
         Task.Run(async () =>
@@ -768,6 +796,7 @@ base.OnStart();
                 await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500);
                 await Task.Delay(2000);
                 await AppUpdateService.CheckStartupUpdateAsync();
+                await RemoteNoticeService.CheckStartupNoticeAsync();
                 if (!await AppUpdateService.MaybeShowWhatsNewAsync())
                     await Services.GitHubStarService.MaybePromptOnStartupAsync();
             });

@@ -565,6 +565,21 @@ namespace MALPlus.XShared.BL
             }
         }
 
+        /// <summary>Returns the next upcoming episode number (1-based) when known.</summary>
+        public bool TryGetNextEpisodeNumber(int id, out int episode)
+        {
+            episode = 0;
+            lock (_nextAirMapLock)
+            {
+                if (_nextAirEpisodeByMalId.TryGetValue(id, out var nextEp) && nextEp > 0)
+                {
+                    episode = nextEp;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public bool TryGetCurrentEpisode(int id, out int episode, DateTime? forDay = null)
         {
             episode = 0;
@@ -769,7 +784,9 @@ namespace MALPlus.XShared.BL
 
             if (data.BroadcastDay.HasValue)
             {
-                day = data.BroadcastDay.Value;
+                // BroadcastDay is stored as Monday=0..Sunday=6 (AnimeSchedulesQuery.DayNames);
+                // shift to System.DayOfWeek (Sunday=0..Saturday=6) to match TryGetEpisodeOnLocalDay.
+                day = (DayOfWeek)(((int)data.BroadcastDay.Value + 1) % 7);
                 return true;
             }
 

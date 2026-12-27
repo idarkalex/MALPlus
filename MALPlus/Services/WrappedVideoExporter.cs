@@ -35,7 +35,7 @@ public static class WrappedVideoExporter
                     var p = Path.Combine(FileSystem.CacheDirectory, $"wrapped_hd_frame_{i}.png");
                     using var img = SKImage.FromBitmap(skBitmaps[i]);
                     using var data = img.Encode(SKEncodedImageFormat.Png, 95);
-                    using var fs = File.OpenWrite(p);
+                    using var fs = File.Create(p);
                     data.SaveTo(fs);
                     slidePaths.Add(p);
                 }
@@ -323,6 +323,9 @@ public static class WrappedVideoExporter
         var decInfo = new Android.Media.MediaCodec.BufferInfo();
         var encInfo = new Android.Media.MediaCodec.BufferInfo();
 
+        byte[] pcmScratch = null;
+        int eosRetryCount = 0;
+        bool eosQueued = false;
         try
         {
             while (true)
@@ -364,20 +367,29 @@ public static class WrappedVideoExporter
                                 var encInBuf = encoder.GetInputBuffer(encInIdx);
                                 encInBuf.Clear();
                                 int copyLen = Math.Min(decInfo.Size, encInBuf.Remaining());
-                                var tmp = new byte[copyLen];
-                                pcmBuf.Get(tmp, 0, copyLen);
-                                encInBuf.Put(tmp);
+                                if (pcmScratch == null || pcmScratch.Length < copyLen)
+                                    pcmScratch = new byte[copyLen];
+                                pcmBuf.Get(pcmScratch, 0, copyLen);
+                                encInBuf.Put(pcmScratch, 0, copyLen);
                                 encoder.QueueInputBuffer(encInIdx, 0, copyLen, decInfo.PresentationTimeUs, 0);
                             }
                         }
                         decoder.ReleaseOutputBuffer(decIdx, false);
                         if ((decInfo.Flags & Android.Media.MediaCodecBufferFlags.EndOfStream) != 0)
-                        {
                             decodeDone = true;
-                            int encInIdx = encoder.DequeueInputBuffer(10_000);
-                            if (encInIdx >= 0)
-                                encoder.QueueInputBuffer(encInIdx, 0, 0, 0, Android.Media.MediaCodecBufferFlags.EndOfStream);
-                        }
+                    }
+                }
+                else if (!eosQueued)
+                {
+                    int encInIdx = encoder.DequeueInputBuffer(10_000);
+                    if (encInIdx >= 0)
+                    {
+                        encoder.QueueInputBuffer(encInIdx, 0, 0, 0, Android.Media.MediaCodecBufferFlags.EndOfStream);
+                        eosQueued = true;
+                    }
+                    else if (++eosRetryCount > 100)
+                    {
+                        break; // Avoid spinning forever if encoder refuses EOS input.
                     }
                 }
 

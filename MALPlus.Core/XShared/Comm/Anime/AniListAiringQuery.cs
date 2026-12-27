@@ -161,6 +161,112 @@ namespace MALPlus.XShared.Comm.Anime
             return null;
         }
 
+        /// <summary>
+        ///     Resolves banner URLs for several MAL IDs in a single aliased AniList GraphQL
+        ///     request, skipping entries already present in memory or persistent disk cache.
+        ///     Used to pre-warm tomorrow's top pick candidates in idle background.
+        /// </summary>
+        public static async Task<Dictionary<(int MalId, bool IsManga), string>> GetBannerImageUrlsBatchAsync(
+            IReadOnlyList<(int MalId, bool IsManga)> items,
+            CancellationToken ct = default)
+        {
+            var result = new Dictionary<(int MalId, bool IsManga), string>();
+            if (items == null || items.Count == 0)
+                return result;
+
+            var missing = new List<(int MalId, bool IsManga)>();
+            foreach (var key in items.Distinct())
+            {
+                if (key.MalId <= 0)
+                    continue;
+                if (BannerCache.TryGetValue(key, out var mem))
+                {
+                    if (!string.IsNullOrEmpty(mem))
+                        result[key] = mem;
+                    continue;
+                }
+                var cached = await TryGetCachedBannerImageUrlAsync(key.MalId, key.IsManga).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(cached))
+                {
+                    result[key] = cached;
+                    continue;
+                }
+                if (!BannerCache.ContainsKey(key))
+                    missing.Add(key);
+            }
+
+            if (missing.Count == 0 || ct.IsCancellationRequested)
+                return result;
+
+            try
+            {
+                var sb = new StringBuilder();
+                sb.Append("query{");
+                for (var i = 0; i < missing.Count; i++)
+                {
+                    var (malId, isManga) = missing[i];
+                    var mediaType = isManga ? "MANGA" : "ANIME";
+                    sb.Append($"m{i}:Media(idMal:{malId},type:{mediaType}){{bannerImage}}");
+                }
+                sb.Append('}');
+
+                var body = "{\"query\":\"" + sb + "\"}";
+                using var request = new HttpRequestMessage(HttpMethod.Post, "https://graphql.anilist.co")
+                {
+                    Content = new StringContent(body, Encoding.UTF8, "application/json")
+                };
+                request.Headers.TryAddWithoutValidation("User-Agent", ChromeUserAgent);
+                request.Headers.TryAddWithoutValidation("Accept", "application/json");
+
+                using var response = await Client.SendAsync(request, ct).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    using var doc = JsonDocument.Parse(json);
+                    if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+                    {
+                        for (var i = 0; i < missing.Count; i++)
+                        {
+                            var key = missing[i];
+                            var diskKey = $"hero_banner_{key.MalId}_{(key.IsManga ? "m" : "a")}";
+                            string resolved = null;
+                            if (data.TryGetProperty($"m{i}", out var media) &&
+                                media.ValueKind == JsonValueKind.Object &&
+                                media.TryGetProperty("bannerImage", out var bp) &&
+                                bp.ValueKind == JsonValueKind.String)
+                            {
+                                resolved = bp.GetString();
+                            }
+
+                            if (!string.IsNullOrWhiteSpace(resolved))
+                            {
+                                BannerCache[key] = resolved;
+                                result[key] = resolved;
+                                _ = DataCache.SaveData(new CachedHeroBanner { Url = resolved }, diskKey, "HomeFeed");
+                            }
+                            else
+                            {
+                                // Fallback to Kitsu individually only when AniList lacks a banner.
+                                var kitsu = !ct.IsCancellationRequested
+                                    ? await TryGetKitsuBannerAsync(key.MalId, key.IsManga, ct).ConfigureAwait(false)
+                                    : null;
+                                var stored = kitsu ?? string.Empty;
+                                BannerCache[key] = stored;
+                                _ = DataCache.SaveData(new CachedHeroBanner { Url = stored }, diskKey, "HomeFeed");
+                                if (!string.IsNullOrWhiteSpace(kitsu))
+                                    result[key] = kitsu;
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return result;
+        }
+
         private static async Task<string> TryGetKitsuBannerAsync(int malId, bool isManga, CancellationToken ct)
         {
             try

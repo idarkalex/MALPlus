@@ -232,7 +232,7 @@ builder.Append("\">Quote</a></header>");
                             {
                                 var sep = user.IndexOf("message=", StringComparison.OrdinalIgnoreCase);
                                 if (sep >= 0) user = user.Substring(0, sep).Trim();
-                                return $"<blockquote><div class=\"reply-target\"><strong>{user} said:</strong></div>{body}</blockquote>";
+                                return $"<blockquote><div class=\"reply-target\"><strong>{WebUtility.HtmlEncode(user)} said:</strong></div>{body}</blockquote>";
                             }
                             return $"<blockquote>{body}</blockquote>";
                         }, RegexOptions.IgnoreCase);

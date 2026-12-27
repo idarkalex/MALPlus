@@ -57,7 +57,7 @@ namespace MALPlus.XShared.ViewModels
             var now = DateTime.UtcNow;
             if (DataCache.TryRetrieveDataForId(malId, out var vd) && vd.NextAirUtc.HasValue &&
                 (vd.NextAirUtc.Value > now || AirTimeUtils.IsInAiringWindow(vd.NextAirUtc.Value, now)))
-                return AirTimeUtils.FormatAirCountdown(vd.NextAirUtc.Value, now);
+                return AirTimeUtils.FormatAirCountdownWithSettings(vd.NextAirUtc.Value, now);
 
             // Same rule as the grid: no fallback to the weekly broadcast slot. The repository owns
             // the decision, and it withholds a date when a series has no announced episode. Reading
@@ -84,7 +84,7 @@ namespace MALPlus.XShared.ViewModels
                 var nowPeek = DateTime.UtcNow;
                 if (!string.IsNullOrEmpty(_timeTillNextAirCache) && DataCache.TryRetrieveDataForId(malIdPeek, out var vdCheck) && vdCheck.NextAirUtc.HasValue)
                 {
-                    var expected = AirTimeUtils.FormatAirCountdown(vdCheck.NextAirUtc.Value, nowPeek);
+                    var expected = AirTimeUtils.FormatAirCountdownWithSettings(vdCheck.NextAirUtc.Value, nowPeek);
                     if (_timeTillNextAirCache != expected)
                     {
                         _timeTillNextAirCache = expected;
@@ -107,14 +107,14 @@ namespace MALPlus.XShared.ViewModels
                     }
                     else
                     {
-                        _timeTillNextAirCache = AirTimeUtils.FormatAirCountdown(volatileData.NextAirUtc.Value, now);
+                        _timeTillNextAirCache = AirTimeUtils.FormatAirCountdownWithSettings(volatileData.NextAirUtc.Value, now);
                     }
                 }
                 else if (ResourceLocator.AiringInfoProvider != null &&
                          ResourceLocator.AiringInfoProvider.TryGetDeclaredNextAirDate(malId, out var declared) &&
                          (declared > now || AirTimeUtils.IsInAiringWindow(declared, now)))
                 {
-                    _timeTillNextAirCache = AirTimeUtils.FormatAirCountdown(declared, now);
+                    _timeTillNextAirCache = AirTimeUtils.FormatAirCountdownWithSettings(declared, now);
                 }
 
                 return _timeTillNextAirCache ?? "";
@@ -130,6 +130,8 @@ namespace MALPlus.XShared.ViewModels
                     RaisePropertyChanged(() => AirDayTillBind);
                     RaisePropertyChanged(() => BottomAirTag);
                     RaisePropertyChanged(() => DetailedAirTag);
+                    RaisePropertyChanged(() => DetailedEpisodesTag);
+                    RaisePropertyChanged(() => DetailedCountdownTag);
                 }
             }
         }

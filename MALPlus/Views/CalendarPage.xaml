@@ -7,41 +7,23 @@
              x:Class="MALPlus.Views.CalendarPage"
              BackgroundColor="{DynamicResource EmBackground}">
     <ContentPage.Resources>
-        <converters:StringToImageSourceConverter x:Key="ImageConverter" />
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
-        <converters:IntEqualityConverter x:Key="IntEq" />
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
-        <!-- Modern Header: Back button, Title & Subtitle, and Mode Switch Chip -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="14,10,14,4">
-            <Border Grid.Column="0" WidthRequest="36" HeightRequest="36"
-                    StrokeShape="RoundRectangle 18" BackgroundColor="#14FFFFFF"
-                    VerticalOptions="Center" Padding="0">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnBackTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="&#xf053;" FontFamily="FontAwesome" FontSize="14"
-                       TextColor="{StaticResource BrushText}"
-                       HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
-
-            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Margin="12,0,8,0">
-                <Label x:Name="CalendarTitleLabel" Text="Broadcast Calendar"
-                       FontFamily="InterBold" FontSize="18"
-                       TextColor="{StaticResource BrushText}" />
-                <Label x:Name="CalendarSubtitleLabel" Text="Weekly TV &amp; ONA broadcast schedule"
-                       FontFamily="Inter" FontSize="11"
-                       TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
-            </VerticalStackLayout>
-
-            <!-- Mode Switch Chip (Allows easily jumping between Global and My List) -->
-            <Button Grid.Column="2" x:Name="ModeSwitchButton"
-                    Text="My List" Clicked="OnToggleModeClicked"
-                    Style="{StaticResource TabChipButtonStyle}"
-                    HeightRequest="32" Padding="12,0" FontSize="12"
-                    VerticalOptions="Center" />
-        </Grid>
+    <Grid RowDefinitions="Auto,Auto,*">
+        <controls:PageHeader Grid.Row="0"
+                             x:Name="CalendarHeader"
+                             Title="Broadcast Calendar"
+                             Subtitle="Weekly TV &amp; ONA broadcast schedule"
+                             BackClicked="OnBackClicked">
+            <controls:PageHeader.TrailingContent>
+                <Button x:Name="ModeSwitchButton"
+                        Text="My List" Clicked="OnToggleModeClicked"
+                        Style="{StaticResource TabChipButtonStyle}"
+                        HeightRequest="32" Padding="12,0" FontSize="12"
+                        VerticalOptions="Center" />
+            </controls:PageHeader.TrailingContent>
+        </controls:PageHeader>
 
         <!-- Option A Day Chips (Mon, Tue, Wed, Thu, Fri, Sat, Sun, All) -->
         <ScrollView Grid.Row="1" x:Name="DayChipsScroll" Orientation="Horizontal"
@@ -50,7 +32,7 @@
         </ScrollView>
 
         <!-- Loading overlay -->
-        <Grid Grid.Row="2" Grid.RowSpan="2" IsVisible="{Binding CalendarBuildingVisibility}"
+        <Grid Grid.Row="2" IsVisible="{Binding CalendarBuildingVisibility}"
               BackgroundColor="{DynamicResource EmBackground}" VerticalOptions="Fill" HorizontalOptions="Fill">
             <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                 <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}"
@@ -61,14 +43,13 @@
         </Grid>
 
         <!-- Calendar Content (pivot) -->
-        <Grid Grid.Row="3" IsVisible="{Binding CalendarVisibility}">
-            <!-- Swipe turns the day, and the strip above follows the pager through the
-                 PositionChanged subscription. Vertical drags stay with the poster grid. -->
-            <Label Text="{Binding BuildError}" IsVisible="{Binding BuildError, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}"
-                   FontFamily="Inter" FontSize="12" TextColor="#FF6B6B"
-                   Padding="16,4" LineBreakMode="CharacterWrap" />
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" IsVisible="{Binding CalendarVisibility}">
+            <controls:ErrorRetryView Grid.Row="0"
+                                     Message="{Binding BuildError}"
+                                     IsVisible="{Binding BuildError, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}"
+                                     RetryRequested="OnRetryCalendarRequested" />
 
-            <Grid>
+            <Grid Grid.Row="1">
                 <controls:AnimePosterGrid x:Name="DayGrid"
                                           ItemTapped="OnGridItemTapped" />
 

@@ -324,9 +324,9 @@
             <BoxView InputTransparent="True">
                 <BoxView.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#2E030B14" Offset="0.0" />
-                        <GradientStop Color="#73030B14" Offset="0.55" />
-                        <GradientStop Color="#B3030B14" Offset="0.85" />
+                        <GradientStop Color="#2E000000" Offset="0.0" />
+                        <GradientStop Color="#73000000" Offset="0.55" />
+                        <GradientStop Color="#B3000000" Offset="0.85" />
                         <GradientStop Color="{DynamicResource EmSheet}" Offset="1.0" />
                     </LinearGradientBrush>
                 </BoxView.Background>
@@ -347,7 +347,7 @@
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Tapped="OnPosterTapped" />
                         </Border.GestureRecognizers>
-                        <Image Source="{Binding DetailImage, Converter={StaticResource ImageConverter}}"
+                        <Image Source="{Binding DetailImage, Converter={StaticResource ImageConverter}, ConverterParameter=full}"
                                Aspect="AspectFill" />
                     </Border>
 
@@ -952,16 +952,32 @@
 
                 <!-- 4. RECOMMENDATIONS (Virtualized CollectionView) -->
                 <Grid x:Name="RecommendationsPanel"
+                      RowDefinitions="Auto,*"
                       IsVisible="{Binding DetailsPivotSelectedIndex, Converter={StaticResource IntEq}, ConverterParameter=4}"
-                      Padding="24,14,24,16">
-                    <CollectionView ItemsSource="{Binding Recommendations}" ItemTemplate="{StaticResource RecommendationTemplate}" SelectionMode="None">
+                      Padding="24,14,24,16" RowSpacing="10">
+                    <Border Grid.Row="0" Style="{StaticResource PanelStyle}" Padding="14,10">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnOpenInterestStacksTapped" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" InputTransparent="True">
+                            <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
+                                <Label Text="Interest Stacks" FontFamily="InterBold" FontSize="13.5"
+                                       TextColor="{DynamicResource BrushText}" />
+                                <Label Text="Explore curated user collections with notes" FontFamily="Inter" FontSize="11.5"
+                                       TextColor="{DynamicResource TabChipInactiveText}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                    <CollectionView Grid.Row="1" ItemsSource="{Binding Recommendations}" ItemTemplate="{StaticResource RecommendationTemplate}" SelectionMode="None">
                         <CollectionView.ItemsLayout>
                             <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
                         </CollectionView.ItemsLayout>
                     </CollectionView>
-                    <ActivityIndicator IsRunning="{Binding LoadingRecommendations}" IsVisible="{Binding LoadingRecommendations}"
+                    <ActivityIndicator Grid.Row="1" IsRunning="{Binding LoadingRecommendations}" IsVisible="{Binding LoadingRecommendations}"
                                        Color="{DynamicResource EmAccent}" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center" />
-                    <Label Text="No recommendations available."
+                    <Label Grid.Row="1" Text="No recommendations available."
                            IsVisible="{Binding Source={x:Reference DesktopDetails}, Path=RecommendationsEmptyVisible}"
                            Style="{StaticResource StateTextStyle}" VerticalOptions="Center" />
                 </Grid>
@@ -1107,7 +1123,7 @@
                 </ScrollView>
 
                 <!-- Global Loading Overlay -->
-                <Grid IsVisible="{Binding LoadingGlobal}" BackgroundColor="#CC000510" ZIndex="100">
+                <Grid IsVisible="{Binding LoadingGlobal}" BackgroundColor="#CC000000" ZIndex="100">
                     <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
                         <ActivityIndicator IsRunning="True" Color="{DynamicResource EmAccent}" WidthRequest="40" HeightRequest="40" />
                         <Label Text="Loading..." FontFamily="Inter" FontSize="12" TextColor="White" />
@@ -1123,7 +1139,8 @@
                 </Grid.RowDefinitions>
                 <HorizontalStackLayout x:Name="OverlayControls" Grid.Row="0" HorizontalOptions="Start" Margin="16,12,0,0" ZIndex="50">
                     <Grid WidthRequest="38" HeightRequest="38"
-                          BackgroundColor="Transparent">
+                          BackgroundColor="Transparent"
+                          SemanticProperties.Description="Close video">
                         <Grid.GestureRecognizers>
                             <TapGestureRecognizer Tapped="CloseVideoOverlay" />
                         </Grid.GestureRecognizers>
@@ -1145,7 +1162,7 @@
             </Grid>
 
             <!-- Episode Analytics Modal Overlay -->
-            <Grid x:Name="EpisodeAnalyticsOverlay" Grid.Row="0" Grid.RowSpan="3" IsVisible="False" BackgroundColor="#B3000510" ZIndex="250" Padding="24">
+            <Grid x:Name="EpisodeAnalyticsOverlay" Grid.Row="0" Grid.RowSpan="3" IsVisible="False" BackgroundColor="#B3000000" ZIndex="250" Padding="24">
                 <Grid.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnCloseEpisodeAnalyticsTapped" />
                 </Grid.GestureRecognizers>

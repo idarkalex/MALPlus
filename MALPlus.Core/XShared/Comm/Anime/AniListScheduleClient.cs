@@ -224,8 +224,6 @@ namespace MALPlus.XShared.Comm.Anime
         {
             var status = await GetStatusAsync(malId);
             var schedule = new AniListSchedule { Status = status?.Status, NextEpisodeNumber = status?.NextEpisodeNumber, NextAiringUtc = status?.NextAiringUtc };
-            if (schedule == null)
-                return null;
 
             // Page 1 gives the first episode number of the cour, which is what makes the jump to
             // the last page possible instead of walking every page in between.
@@ -238,12 +236,19 @@ namespace MALPlus.XShared.Comm.Anime
             // from page one. Treating "the page had rows" as "there may be more" made every single
             // series ask for a page two that does not exist, which is one wasted request per entry
             // across every airing poster the grid touches.
+            var visitedPages = new HashSet<int> { 1 };
             var hasMore = first.Count >= PageSize;
             var page = 1;
             while (hasMore && page < MaxPages)
             {
                 page++;
                 var target = ResolveTargetPage(first, schedule.NextEpisodeNumber, page);
+                if (!visitedPages.Add(target))
+                {
+                    target = page;
+                    if (!visitedPages.Add(target))
+                        break;
+                }
                 var next = await GetSchedulePageAsync(malId, target);
                 if (next == null || next.Count == 0)
                     break;
@@ -391,7 +396,7 @@ namespace MALPlus.XShared.Comm.Anime
                                 statusEl.ValueKind == JsonValueKind.String &&
                                 string.Equals(statusEl.GetString(), "RELEASING", StringComparison.OrdinalIgnoreCase);
 
-                if (best != null && !(releasing && !bestReleasing) && !(releasing == bestReleasing && count <= bestNodes))
+                if (best != null && !(releasing && !bestReleasing) && !(releasing == bestReleasing && count > bestNodes))
                     continue;
 
                 best = candidate;

@@ -26,53 +26,65 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" BackgroundColor="{DynamicResource EmSheet}" Padding="12,12" ColumnDefinitions="Auto,*,Auto">
-                <Button Grid.Column="0" Text="←" Clicked="OnBackToList"
-                        FontFamily="InterBold" FontSize="18" BackgroundColor="Transparent"
-                        TextColor="{DynamicResource EmAccent}" Padding="8,0" />
+            <Grid Grid.Row="0" BackgroundColor="{DynamicResource EmSheet}" Padding="14,10,14,8" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <Border Grid.Column="0" Style="{StaticResource HeaderBackButtonStyle}"
+                        SemanticProperties.Description="Back">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnBackToListTapped" />
+                    </Border.GestureRecognizers>
+                    <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14"
+                           TextColor="{StaticResource BrushText}"
+                           HorizontalOptions="Center" VerticalOptions="Center"
+                           InputTransparent="True" />
+                </Border>
                 <Label Grid.Column="1" Text="{Binding PendingArticle.Title}"
                        FontFamily="InterBold" FontSize="14" TextColor="{StaticResource BrushText}"
-                       VerticalOptions="Center" MaxLines="2" LineBreakMode="TailTruncation"
-                       Margin="8,0,8,0" />
-                <Button Grid.Column="2" Text="↗" Clicked="OnShareClicked"
-                        CommandParameter="{Binding PendingArticle}"
-                        FontFamily="InterBold" FontSize="18" BackgroundColor="Transparent"
-                        TextColor="{DynamicResource EmAccent}" Padding="8,0" />
+                       VerticalOptions="Center" MaxLines="2" LineBreakMode="TailTruncation" />
+                <Border Grid.Column="2" Style="{StaticResource HeaderBackButtonStyle}"
+                        SemanticProperties.Description="Share">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnShareTapped" CommandParameter="{Binding PendingArticle}" />
+                    </Border.GestureRecognizers>
+                    <Label Text="&#xf045;" FontFamily="FontAwesome" FontSize="14"
+                           TextColor="{DynamicResource EmAccent}"
+                           HorizontalOptions="Center" VerticalOptions="Center"
+                           InputTransparent="True" />
+                </Border>
             </Grid>
             <WebView Grid.Row="1" x:Name="ArticleWebView" />
         </Grid>
 
         <!-- List of articles -->
-        <Grid IsVisible="{Binding PendingArticle, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="12,12" BackgroundColor="{DynamicResource EmBackground}">
-                <ScrollView Grid.Column="0" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
-                    <HorizontalStackLayout Spacing="8">
-                        <Button x:Name="ArticlesTab" Text="Articles" Clicked="OnWorkModeClicked"
-                                CommandParameter="Articles" Style="{StaticResource TabChipActiveButtonStyle}" />
-                        <Button x:Name="NewsTab" Text="News" Clicked="OnWorkModeClicked"
-                                CommandParameter="News" Style="{StaticResource TabChipButtonStyle}" />
-                        <Button x:Name="AnnTab" Text="ANN" Clicked="OnWorkModeClicked"
-                                CommandParameter="AnnNews" Style="{StaticResource TabChipButtonStyle}" />
-                    </HorizontalStackLayout>
-                </ScrollView>
-                <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
-            </Grid>
+        <Grid IsVisible="{Binding PendingArticle, Converter={StaticResource BoolVis}, ConverterParameter=invert}"
+              RowDefinitions="Auto,Auto,*">
+            <controls:PageHeader Grid.Row="0" Title="Articles &amp; News">
+                <controls:PageHeader.TrailingContent>
+                    <controls:WindowsRefreshButton Clicked="OnRefreshing" />
+                </controls:PageHeader.TrailingContent>
+            </controls:PageHeader>
+            <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                        Padding="14,2,14,10">
+                <HorizontalStackLayout Spacing="8">
+                    <Button x:Name="ArticlesTab" Text="Articles" Clicked="OnWorkModeClicked"
+                            CommandParameter="Articles" Style="{StaticResource TabChipActiveButtonStyle}" />
+                    <Button x:Name="NewsTab" Text="News" Clicked="OnWorkModeClicked"
+                            CommandParameter="News" Style="{StaticResource TabChipButtonStyle}" />
+                    <Button x:Name="AnnTab" Text="ANN" Clicked="OnWorkModeClicked"
+                            CommandParameter="AnnNews" Style="{StaticResource TabChipButtonStyle}" />
+                </HorizontalStackLayout>
+            </ScrollView>
 
             <!-- IsRefreshing is not bound to the view model any more: pointing it at
                  LoadingVisibility made every load flip the control into refreshing, which
                  raised Refreshing and fired a second Init on top of the first. The arrow is
                  put away by OnRefreshing instead. -->
-            <RefreshView Grid.Row="1" x:Name="ArticlesRefresh" Refreshing="OnRefreshing">
+            <RefreshView Grid.Row="2" x:Name="ArticlesRefresh" Refreshing="OnRefreshing">
                 <CollectionView x:Name="NewsList"
                                 SelectionMode="Single"
                                 SelectionChanged="OnArticleTapped">
                     <CollectionView.EmptyView>
                         <Label Text="No articles" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate
@@ -89,8 +101,8 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                         <Label Text="▪" FontSize="20" TextColor="#29FFFFFF"
                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Grid>
-                                    <Image Grid.Column="0" Source="{Binding DisplayImgUrl, Converter={StaticResource ImageConverter}}"
-                                           Aspect="AspectFill" HeightRequest="80" WidthRequest="100"
+                                    <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding DisplayImgUrl}"
+                                                                  HeightRequest="80" WidthRequest="100"
                                            IsVisible="{Binding ImgUrl, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}" />
                                     <VerticalStackLayout Grid.Column="1" Padding="10,8" Spacing="4">
                                         <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="13"

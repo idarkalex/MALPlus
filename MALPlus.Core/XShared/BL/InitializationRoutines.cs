@@ -56,12 +56,13 @@ namespace MALPlus.XShared.BL
             var tokenTask = Credentials.Authenticated
                 ? ResourceLocator.MalHttpContextProvider.GetApiHttpContextAsync()
                 : Task.CompletedTask;
-            var imageTask = AnimeImageQuery.Init();
+            // Legacy id_to_img cache is not needed for first frame; load in background.
+            _ = Task.Run(AnimeImageQuery.Init);
             var englishTask = ResourceLocator.EnglishTitlesProvider.Init();
             // Read disk airing cache immediately (0 network storm) so initial cards show countdowns in ~10ms.
             var diskAiringTask = ResourceLocator.AiringInfoProvider.Init(cacheOnly: true);
 
-            await Task.WhenAll(imageTask, englishTask, diskAiringTask);
+            await Task.WhenAll(englishTask, diskAiringTask);
 
             var forceAiring = false;
             try
@@ -107,8 +108,25 @@ namespace MALPlus.XShared.BL
                         }
                         else if (defaultTab == "discover")
                         {
-                            await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false);
-                            await AwaitPrimaryTabReadyAsync(5000).ConfigureAwait(false);
+                            // Discover hydrates the Anime library stale-first directly from disk.
+                            // Wait until Discover releases the splash before running network refreshes
+                            // or loading the secondary Manga library.
+                            await AwaitPrimaryTabReadyAsync(3800).ConfigureAwait(false);
+                            var storage = ResourceLocator.AnimeLibraryDataStorage;
+                            if (storage != null && (storage.AllLoadedAnimeItemAbstractions == null || storage.AllLoadedAnimeItemAbstractions.Count == 0))
+                            {
+                                var data = await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Anime).GetLibrary(false).ConfigureAwait(false);
+                                if (data != null && data.Count > 0 && storage.AllLoadedAnimeItemAbstractions.Count == 0)
+                                {
+                                    var auth = Credentials.Authenticated;
+                                    var built = new List<AnimeItemAbstraction>(data.Count);
+                                    foreach (var item in data)
+                                        built.Add(new AnimeItemAbstraction(auth, item as MALPlus.Models.Models.Library.AnimeLibraryItemData));
+                                    storage.AllLoadedAnimeItemAbstractions = built;
+                                    storage.AllLoadedAuthAnimeItems = built;
+                                    storage.HasLoadedAuthAnimeLibrary = true;
+                                }
+                            }
                             await Task.Delay(250).ConfigureAwait(false);
                             await new LibraryListQuery(Credentials.UserName, AnimeListWorkModes.Manga).GetLibrary(false);
                         }

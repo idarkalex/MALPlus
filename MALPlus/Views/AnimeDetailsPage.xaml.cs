@@ -141,6 +141,7 @@ public partial class AnimeDetailsPage : ContentPage, ISwipePreviewHost
         try
         {
             InitializeComponent();
+            AttachPullToRefresh();
             _player = new VideoOverlayController(EnsureVideoWebView, VideoOverlay, OverlayControls, FallbackNotice,
                 onWebViewClosed: wv =>
                 {

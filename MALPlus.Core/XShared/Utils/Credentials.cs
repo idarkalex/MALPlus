@@ -99,6 +99,11 @@ namespace MALPlus.XShared.Utils
 
         public static void Update(string name, string passwd, ApiType type)
         {
+            // LogInViewModel saves OAuth ApiToken/RefreshToken immediately before calling Update
+            // to persist the web session cookies; preserve them across the vault reset when signing in.
+            var keepApi = !string.IsNullOrWhiteSpace(name) ? Settings.ApiToken : null;
+            var keepRefresh = !string.IsNullOrWhiteSpace(name) ? Settings.RefreshToken : null;
+
             PasswordVault.Reset();
 
             UserName = name;
@@ -106,6 +111,11 @@ namespace MALPlus.XShared.Utils
             WebSessionCookies = passwd;
 
             Query.RefreshClientAuthHeader();
+
+            if (!string.IsNullOrEmpty(keepApi))
+                Settings.ApiToken = keepApi;
+            if (!string.IsNullOrEmpty(keepRefresh))
+                Settings.RefreshToken = keepRefresh;
 
             if (!string.IsNullOrWhiteSpace(passwd))
                 PasswordVault.Add(new VaultCredential((type == ApiType.Mal ? "MALPlus" : "MALPlusHum"), UserName, Password));
@@ -237,9 +247,55 @@ namespace MALPlus.XShared.Utils
 
         public static void SetAuthToken(string token)
         {
-            var trimmedToken = token == "" ? "" : token.Substring(1, token.Length - 2);
+            var trimmedToken = string.IsNullOrEmpty(token) || token.Length < 2
+                ? string.Empty
+                : token.Substring(1, token.Length - 2);
             ApplicationDataService["HummingbirdToken"] = trimmedToken;
             HummingbirdToken = trimmedToken;
+        }
+
+        private static bool _localUserRestored;
+
+        /// <summary>
+        ///     Fast, synchronous local-only restore so root UI (Discover cache keys, TodayPickCache)
+        ///     knows the signed-in UserName before InitializationRoutines.InitApp finishes.
+        ///     Never hits the network; on the UI thread MauiPasswordVault only reads the local
+        ///     AES-GCM mirror file and skips SecureStorage.
+        /// </summary>
+        public static void EnsureLocalUserRestored()
+        {
+            if (_localUserRestored && !string.IsNullOrWhiteSpace(UserName))
+                return;
+            _localUserRestored = true;
+            try
+            {
+                VaultCredential credential = null;
+                var detectedApiType = ApiType.Mal;
+                try { credential = PasswordVault.Get("MALPlus"); }
+                catch
+                {
+                    try
+                    {
+                        credential = PasswordVault.Get("MALPlusHum");
+                        detectedApiType = ApiType.Hummingbird;
+                    }
+                    catch { }
+                }
+
+                if (credential != null && !string.IsNullOrWhiteSpace(credential.UserName))
+                {
+                    Settings.SelectedApiType = detectedApiType;
+                    UserName = credential.UserName;
+                    Password = credential.Password;
+                    if (LooksLikeWebSession(Password))
+                    {
+                        WebSessionCookies = Password;
+                        Password = string.Empty;
+                    }
+                    Authenticated = true;
+                }
+            }
+            catch { }
         }
 
         public static void Init()

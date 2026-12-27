@@ -26,9 +26,12 @@ public static class WidgetPosterCache
 
         try
         {
+            var urlKey = !string.IsNullOrWhiteSpace(imgUrl)
+                ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(imgUrl)))[..16]
+                : "empty";
             var path = malId > 0
                 ? GetPosterPath(malId)
-                : System.IO.Path.Combine(FileSystem.CacheDirectory, "widget_posters", $"url_{Math.Abs(imgUrl.GetHashCode())}.jpg");
+                : System.IO.Path.Combine(FileSystem.CacheDirectory, "widget_posters", $"url_{urlKey}.jpg");
 
             if (!File.Exists(path) && allowNetwork && !string.IsNullOrWhiteSpace(imgUrl))
             {
@@ -53,7 +56,11 @@ public static class WidgetPosterCache
             while (opts.OutWidth / sample > maxDim || opts.OutHeight / sample > maxDim)
                 sample *= 2;
 
-            var decodeOpts = new BitmapFactory.Options { InSampleSize = sample };
+            var decodeOpts = new BitmapFactory.Options
+            {
+                InSampleSize = sample,
+                InPreferredConfig = Bitmap.Config.Rgb565
+            };
             return BitmapFactory.DecodeFile(path, decodeOpts);
         }
         catch

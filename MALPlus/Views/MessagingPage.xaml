@@ -21,15 +21,17 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
         </Grid>
 
         <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding LoadingVisibility, Converter={StaticResource BoolVis}, ConverterParameter=invert, FallbackValue=true}">
-            <!-- Header with title and compose -->
-            <Grid Grid.Row="0" Padding="16,12" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <Label Grid.Column="0" Text="Messages" FontFamily="InterBold" FontSize="22"
-                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
-                <Button Grid.Column="2" Text="✚" Clicked="OnComposeClicked"
-                        FontFamily="InterBold" FontSize="20" BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
-                        CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0" />
-            </Grid>
+            <controls:PageHeader Grid.Row="0" Title="Messages">
+                <controls:PageHeader.TrailingContent>
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <controls:WindowsRefreshButton Clicked="OnRefreshing" />
+                        <Button Text="✚" Clicked="OnComposeClicked"
+                                FontFamily="InterBold" FontSize="16"
+                                BackgroundColor="{DynamicResource EmAccent}" TextColor="White"
+                                CornerRadius="10" WidthRequest="36" HeightRequest="36" Padding="0" />
+                    </HorizontalStackLayout>
+                </controls:PageHeader.TrailingContent>
+            </controls:PageHeader>
 
             <!-- Tab strip: Inbox / Sent -->
             <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
@@ -50,7 +52,7 @@ xmlns:mmalspecific="clr-namespace:MALPlus.Models.Models.MalSpecific;assembly=MAL
                                 RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}">
                     <CollectionView.EmptyView>
                         <Label Text="No messages" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate

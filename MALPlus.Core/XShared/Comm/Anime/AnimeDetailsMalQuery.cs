@@ -22,7 +22,7 @@ namespace MALPlus.XShared.Comm.Anime
 
         public async Task<AnimeScrappedDetails> GetDetails(bool force, bool airing = true)
         {
-            var possibleData = force ? null : await DataCache.RetrieveAnimeDetailsScrapped(_id, airing);
+            var possibleData = force ? null : await DataCache.RetrieveAnimeDetailsScrapped(_id, airing, _anime);
             // empty canned/manga records (pre-manga-fill era) fall through so the live path re-populates them
             if (possibleData != null && HasContent(possibleData))
                 return possibleData;
@@ -43,7 +43,7 @@ namespace MALPlus.XShared.Comm.Anime
                 var live = await FetchFromTenraiAsync(!force);
                 if (live != null && HasContent(live))
                 {
-                    DataCache.SaveAnimeDetailsScrappedByStatus(_id, live, false);
+                    DataCache.SaveAnimeDetailsScrappedByStatus(_id, live, false, _anime);
                     return live;
                 }
 
@@ -53,22 +53,22 @@ namespace MALPlus.XShared.Comm.Anime
                     if (synthesized != null)
                         return synthesized;
 
-                    var stale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id);
+                    var stale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id, _anime);
                     if (stale != null && HasContent(stale))
                         return stale;
                 }
                 return null;
             }
 
-            var fetched = await FetchFromTenraiAsync(false);
+            var fetched = await FetchFromTenraiAsync(!force);
             if (fetched != null && (fetched.Information.Count > 0 || fetched.Statistics.Count > 0))
             {
-                DataCache.SaveAnimeDetailsScrappedByStatus(_id, fetched, true);
+                DataCache.SaveAnimeDetailsScrappedByStatus(_id, fetched, true, _anime);
                 return fetched;
             }
 
             // airing, offline past TTL: serve the expired cache rather than a blank tab
-            var airingStale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id);
+            var airingStale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id, _anime);
             if (airingStale != null && (airingStale.Information.Count > 0 || airingStale.Statistics.Count > 0))
                 return airingStale;
             return null;
@@ -78,7 +78,7 @@ namespace MALPlus.XShared.Comm.Anime
         {
             if (!force && airing)
             {
-                var stale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id);
+                var stale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id, _anime);
                 if (stale != null && HasContent(stale))
                     return stale;
             }
@@ -86,13 +86,13 @@ namespace MALPlus.XShared.Comm.Anime
             var live = await FetchFromTenraiAsync(!force);
             if (live != null && HasContent(live))
             {
-                DataCache.SaveAnimeDetailsScrappedByStatus(_id, live, airing);
+                DataCache.SaveAnimeDetailsScrappedByStatus(_id, live, airing, _anime);
                 return live;
             }
 
             if (!force)
             {
-                var stale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id);
+                var stale = await DataCache.RetrieveAnimeDetailsScrappedStale(_id, _anime);
                 if (stale != null && HasContent(stale))
                     return stale;
             }

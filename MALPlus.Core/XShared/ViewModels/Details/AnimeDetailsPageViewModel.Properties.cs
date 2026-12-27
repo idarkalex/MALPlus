@@ -142,11 +142,11 @@ namespace MALPlus.XShared.ViewModels.Details
         public ObservableCollection<Tuple<string, string>> DetailsRows { get; } =
             new ObservableCollection<Tuple<string, string>>();
 
-        public ObservableCollection<DetailChipViewModel> GenreChips { get; } =
-            new ObservableCollection<DetailChipViewModel>();
+        public SmartObservableCollection<DetailChipViewModel> GenreChips { get; } =
+            new SmartObservableCollection<DetailChipViewModel>();
 
-        public ObservableCollection<DetailChipViewModel> StudioChips { get; } =
-            new ObservableCollection<DetailChipViewModel>();
+        public SmartObservableCollection<DetailChipViewModel> StudioChips { get; } =
+            new SmartObservableCollection<DetailChipViewModel>();
 
         public bool StudiosVisible => StudioChips.Count > 0;
 
@@ -199,11 +199,11 @@ namespace MALPlus.XShared.ViewModels.Details
 
         public bool UserDatesVisible => !AddAnimeVisibility && UserDateRows.Count > 0;
 
-        public ObservableCollection<AnimeExternalLink> LinkChips { get; } =
-            new ObservableCollection<AnimeExternalLink>();
+        public SmartObservableCollection<AnimeExternalLink> LinkChips { get; } =
+            new SmartObservableCollection<AnimeExternalLink>();
 
-        public ObservableCollection<Tuple<string, string>> AltTitleRows { get; } =
-            new ObservableCollection<Tuple<string, string>>();
+        public SmartObservableCollection<Tuple<string, string>> AltTitleRows { get; } =
+            new SmartObservableCollection<Tuple<string, string>>();
 
         public string ProducersText { get; private set; } = "";
         public string StreamingText { get; private set; } = "";

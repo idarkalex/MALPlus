@@ -21,16 +21,18 @@
         </Grid>
 
         <Grid RowDefinitions="Auto,Auto,*">
-            <Grid Grid.Row="0" Padding="16,12" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <Label Grid.Column="0" Text="Notifications" FontFamily="InterBold" FontSize="22"
-                       TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                <controls:WindowsRefreshButton Grid.Column="1" Clicked="OnRefreshing" />
-                <Button Grid.Column="2" Text="✓ All read" Command="{Binding MarkAllAsReadCommand}"
-                        FontFamily="InterSemiBold" FontSize="11"
-                        BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="{StaticResource BrushText}"
-                        BorderColor="{DynamicResource EmBorder}" BorderWidth="1" CornerRadius="8"
-                        HeightRequest="32" Padding="10,0" />
-            </Grid>
+            <controls:PageHeader Grid.Row="0" Title="Notifications">
+                <controls:PageHeader.TrailingContent>
+                    <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                        <controls:WindowsRefreshButton Clicked="OnRefreshing" />
+                        <Button Text="✓ All read" Command="{Binding MarkAllAsReadCommand}"
+                                FontFamily="InterSemiBold" FontSize="11"
+                                BackgroundColor="{DynamicResource TabChipInactiveBg}" TextColor="{StaticResource BrushText}"
+                                BorderColor="{DynamicResource EmBorder}" BorderWidth="1" CornerRadius="8"
+                                HeightRequest="32" Padding="10,0" />
+                    </HorizontalStackLayout>
+                </controls:PageHeader.TrailingContent>
+            </controls:PageHeader>
 
             <!-- Tab strip -->
             <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
@@ -54,7 +56,7 @@
                                 SelectionMode="None">
                     <CollectionView.EmptyView>
                         <Label Text="No notifications" FontFamily="Inter" FontSize="13"
-                               TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="mnotifications:MalNotification">

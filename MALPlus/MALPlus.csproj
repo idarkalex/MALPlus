@@ -11,8 +11,8 @@
     <Nullable>disable</Nullable>
     <ApplicationTitle>MAL+</ApplicationTitle>
     <ApplicationId>com.idarkalex.malplus</ApplicationId>
-    <ApplicationDisplayVersion>0.9.2</ApplicationDisplayVersion>
-    <ApplicationVersion>221</ApplicationVersion>
+    <ApplicationDisplayVersion>0.9.3</ApplicationDisplayVersion>
+    <ApplicationVersion>222</ApplicationVersion>
 
     <!-- MAUI servicing release (SR1). -->
     <MauiVersion>11.0.10</MauiVersion>
@@ -59,9 +59,9 @@
   <ItemGroup>
     <MauiFont Include="Resources\Fonts\*" />
     <MauiImage Include="Resources\Images\*" />
-    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\inter_*.ttf;Resources\Raw\welcome_poster_*.jpg;Resources\Raw\brand_wordmark_primary.png" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Resources\Raw\brand_wordmark_primary.png" />
-    <EmbeddedResource Include="Resources\Raw\inter_*.ttf" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
+    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\welcome_poster_*.jpg" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\Images\brand_wordmark_primary.png" LogicalName="MALPlus.Resources.Raw.brand_wordmark_primary.png" />
+    <EmbeddedResource Include="Resources\Fonts\inter_*.ttf" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
     <EmbeddedResource Include="Resources\Raw\welcome_poster_*.jpg" />
   </ItemGroup>
 
@@ -97,6 +97,19 @@
       <_WindowsAiFiles Include="$(TargetDir)Microsoft.Asg.SemanticIndex.AiFabric.Compatibility.dll" />
     </ItemGroup>
     <Delete Files="@(_WindowsAiFiles)" />
+  </Target>
+
+  <Target Name="ExcludeWindowsAiAndPdbsBeforePublish"
+          AfterTargets="ComputeFilesToPublish"
+          BeforeTargets="GenerateSingleFileBundle;_CopyFilesToPublishDirectory"
+          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Filename)%(Extension)' == 'onnxruntime.dll'
+                                     OR '%(Filename)%(Extension)' == 'DirectML.dll'
+                                     OR '%(Filename)%(Extension)' == 'Microsoft.Asg.SemanticIndex.AiFabric.Compatibility.dll'
+                                     OR '%(Extension)' == '.pdb'" />
+    </ItemGroup>
   </Target>
 
   <Target Name="RemoveWindowsAppSdkAiBinariesFromPublish" AfterTargets="Publish" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' AND '$(PublishDir)' != ''">

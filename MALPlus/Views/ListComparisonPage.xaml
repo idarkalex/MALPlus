@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
 xmlns:mitems="clr-namespace:MALPlus.XShared.ViewModels.Items;assembly=MALPlus.Core"
 xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.ListComparisonPage"
@@ -18,36 +19,37 @@ xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels.Main;assembly=MALPlus.Core"
                                WidthRequest="36" HeightRequest="36" />
         </Grid>
 
-        <RefreshView IsRefreshing="{Binding Loading}" Refreshing="OnRefreshing"
-                     IsVisible="{Binding Loading, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
-            <CollectionView ItemsSource="{Binding CurrentItems}" SelectionMode="None">
-                <CollectionView.EmptyView>
-                    <Label Text="No overlapping titles" FontFamily="Inter" FontSize="13"
-                           TextColor="#80FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
-                </CollectionView.EmptyView>
-                <CollectionView.ItemTemplate>
-                    <DataTemplate
-                    x:DataType="mitems:ComparisonItemViewModel">
-                        <Border Margin="16,4" BackgroundColor="{DynamicResource EmSheet}"
-                                Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                StrokeShape="RoundRectangle 8" Padding="10">
-                            <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="10">
-                                <Image Grid.Column="0" Source="{Binding ImgUrl, Converter={StaticResource ImageConverter}}"
-                                       WidthRequest="36" HeightRequest="50" Aspect="AspectFill" />
-                                <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterBold" FontSize="13"
-                                       TextColor="{StaticResource BrushText}" VerticalOptions="Center"
-                                       MaxLines="2" LineBreakMode="TailTruncation" />
-                                <Label Grid.Column="2" Text="{Binding WatchedDifferenceBind}"
-                                       FontFamily="Inter" FontSize="11" TextColor="#80FFFFFF"
-                                       VerticalOptions="Center" />
-                                <Label Grid.Column="3" Text="{Binding ScoreDifferenceBind}"
-                                       FontFamily="Inter" FontSize="11" TextColor="{DynamicResource EmAccent}"
-                                       VerticalOptions="Center" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-        </RefreshView>
+        <Grid RowDefinitions="Auto,*"
+              IsVisible="{Binding Loading, Converter={StaticResource BoolVis}, ConverterParameter=invert}">
+            <controls:PageHeader Grid.Row="0" Title="List comparison" />
+            <RefreshView Grid.Row="1" IsRefreshing="{Binding Loading}" Refreshing="OnRefreshing">
+                <CollectionView ItemsSource="{Binding CurrentItems}" SelectionMode="None">
+                    <CollectionView.EmptyView>
+                        <Label Text="No overlapping titles" FontFamily="Inter" FontSize="13"
+                               TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate
+                        x:DataType="mitems:ComparisonItemViewModel">
+                            <Border Margin="16,4" Style="{StaticResource PanelStyle}" Padding="10">
+                                <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="10">
+                                    <controls:RecycledPosterImage Grid.Column="0" ImageUrl="{Binding ImgUrl}"
+                                                                  WidthRequest="36" HeightRequest="50" />
+                                    <Label Grid.Column="1" Text="{Binding Title}" FontFamily="InterBold" FontSize="13"
+                                           TextColor="{StaticResource BrushText}" VerticalOptions="Center"
+                                           MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label Grid.Column="2" Text="{Binding WatchedDifferenceBind}"
+                                           FontFamily="Inter" FontSize="11" TextColor="{DynamicResource TabChipInactiveText}"
+                                           VerticalOptions="Center" />
+                                    <Label Grid.Column="3" Text="{Binding ScoreDifferenceBind}"
+                                           FontFamily="Inter" FontSize="11" TextColor="{DynamicResource EmAccent}"
+                                           VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </RefreshView>
+        </Grid>
     </Grid>
 </ContentPage>

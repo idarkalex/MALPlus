@@ -56,7 +56,7 @@
                     </HorizontalStackLayout.GestureRecognizers>
                     <Label x:Name="StatusLabel" Text="Watching"
                            FontFamily="InterSemiBold" FontSize="18" TextColor="{StaticResource BrushText}"
-                           VerticalOptions="Center" LineBreakMode="TailTruncation" HorizontalOptions="FillAndExpand" />
+                           VerticalOptions="Center" LineBreakMode="TailTruncation" HorizontalOptions="Fill" />
                     <Border x:Name="StatusChevronButton" WidthRequest="28" HeightRequest="28"
                             StrokeShape="RoundRectangle 14"
                             BackgroundColor="Transparent" Padding="0" VerticalOptions="Center">

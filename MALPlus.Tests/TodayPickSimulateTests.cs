@@ -1,3 +1,4 @@
+#if DEBUG
 using MALPlus.XShared.Comm.Discovery;
 
 namespace MALPlus.Tests;
@@ -37,3 +38,4 @@ public class TodayPickSimulateTests
         Assert.Empty(TodayPickCache.Simulate(null, 5));
     }
 }
+#endif

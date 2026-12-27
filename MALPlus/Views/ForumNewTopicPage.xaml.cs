@@ -32,7 +32,6 @@ namespace MALPlus.Views;
       {
           InitializeComponent();
           BindingContext = ViewModelLocator.ForumsNewTopic;
-          Vm.UpdatePreview += OnUpdatePreview;
       }
 
     private (string Name, string AvatarUrl) PreviewAuthor()
@@ -73,25 +72,44 @@ namespace MALPlus.Views;
         }
     }
 
+    private WebView _previewWebView;
+
+    private WebView EnsurePreviewWebView()
+    {
+        if (_previewWebView == null && PreviewWebViewHost != null)
+        {
+            _previewWebView = new WebView
+            {
+                HeightRequest = 120,
+                BackgroundColor = Colors.Transparent
+            };
+            PreviewWebViewHost.Content = _previewWebView;
+        }
+        return _previewWebView;
+    }
+
     private void OnUpdatePreview(object sender, string html)
     {
         // The VM sends an HTML fragment: render it in a WebView (like the
         // reply preview) instead of showing raw tags in a Label.
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            if (PreviewWebView == null)
+            var webView = EnsurePreviewWebView();
+            if (webView == null)
                 return;
             // Same stylesheet + message-card markup as the topic view.
             var (authorName, authorAvatar) = PreviewAuthor();
             var body = MALPlus.XShared.Comm.MagicalRawQueries.Forums.ForumTopicQueries.BuildPostPreviewHtml(html, authorName, authorAvatar, 1);
-            PreviewWebView.Source = new HtmlWebViewSource { Html = body, BaseUrl = "https://myanimelist.net/" };
-            MeasurePreviewHeight(PreviewWebView);
+            webView.Source = new HtmlWebViewSource { Html = body, BaseUrl = "https://myanimelist.net/" };
+            MeasurePreviewHeight(webView);
         });
     }
 
 protected override void OnAppearing()
       {
           base.OnAppearing();
+          Vm.UpdatePreview -= OnUpdatePreview;
+          Vm.UpdatePreview += OnUpdatePreview;
           if (_initialized) return;
           _initialized = true;
           try
@@ -114,6 +132,12 @@ protected override void OnAppearing()
           {
               AppLog.Warn("ForumNewTopic", "MALPLUS ForumNewTopicPage Init failed: " + ex.Message);
           }
+      }
+
+      protected override void OnDisappearing()
+      {
+          base.OnDisappearing();
+          Vm.UpdatePreview -= OnUpdatePreview;
       }
 
     // BBCode helpers mirror the reply overlay in ForumsTopicPage, operating

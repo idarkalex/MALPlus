@@ -618,9 +618,30 @@ namespace MALPlus.XShared.ViewModels.Details
             if (eps >= 0 && (AllEpisodes == 0 || eps <= AllEpisodes))
             {
                 WatchedEpsInputNoticeVisibility = false;
+                if (AddAnimeVisibility)
+                {
+                    if (!Credentials.Authenticated || eps == 0)
+                    {
+                        LoadingUpdate = false;
+                        return;
+                    }
+                    if (!await AddAnimeAsync(Settings.DefaultStatusAfterAdding))
+                    {
+                        LoadingUpdate = false;
+                        return;
+                    }
+                    LoadingUpdate = true;
+                }
                 var prevEps = MyEpisodes;
                 MyEpisodes = eps;
-                var response = await GetAppropriateUpdateQuery().GetRequestResponse();
+                var query = GetAppropriateUpdateQuery();
+                if (query == null)
+                {
+                    MyEpisodes = prevEps;
+                    LoadingUpdate = false;
+                    return;
+                }
+                var response = await query.GetRequestResponse();
                 if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
                     MyEpisodes = prevEps;
                 else
@@ -698,9 +719,30 @@ namespace MALPlus.XShared.ViewModels.Details
             if (vol >= 0 && (AllVolumes == 0 || vol <= AllVolumes))
             {
                 WatchedEpsInputNoticeVisibility = false;
+                if (AddAnimeVisibility)
+                {
+                    if (!Credentials.Authenticated || vol == 0)
+                    {
+                        LoadingUpdate = false;
+                        return;
+                    }
+                    if (!await AddAnimeAsync(Settings.DefaultStatusAfterAdding))
+                    {
+                        LoadingUpdate = false;
+                        return;
+                    }
+                    LoadingUpdate = true;
+                }
                 var prevVol = MyVolumes;
                 MyVolumes = vol;
-                var response = await GetAppropriateUpdateQuery().GetRequestResponse();
+                var query = GetAppropriateUpdateQuery();
+                if (query == null)
+                {
+                    MyVolumes = prevVol;
+                    LoadingUpdate = false;
+                    return;
+                }
+                var response = await query.GetRequestResponse();
                 if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
                     MyVolumes = prevVol;
                 else

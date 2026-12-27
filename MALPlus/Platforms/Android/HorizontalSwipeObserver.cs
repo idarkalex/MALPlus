@@ -31,6 +31,12 @@ internal static class HorizontalSwipeObserver
     private static bool _previewUnavailable;
     private static bool _suppressChildren;
 
+    public static void Cancel()
+    {
+        CancelPreview();
+        Reset();
+    }
+
     public static bool Observe(Activity activity, MotionEvent e)
     {
         if (e == null)
@@ -279,13 +285,14 @@ internal static class HorizontalSwipeObserver
     private static bool IsOnHorizontalScroller(Android.Views.View decor, float x, float y)
         => FindHorizontalScroller(decor, x, y) != null;
 
+    private static readonly Android.Graphics.Rect HitBounds = new();
+
     private static Android.Views.View FindHorizontalScroller(Android.Views.View view, float x, float y)
     {
         if (view == null || !view.IsShown)
             return null;
 
-        var bounds = new Android.Graphics.Rect();
-        if (!view.GetGlobalVisibleRect(bounds) || !bounds.Contains((int)x, (int)y))
+        if (!view.GetGlobalVisibleRect(HitBounds) || !HitBounds.Contains((int)x, (int)y))
             return null;
 
         if (view is HorizontalScrollView horizontal
@@ -321,8 +328,7 @@ internal static class HorizontalSwipeObserver
         return null;
     }
 
-    private static System.Reflection.PropertyInfo _mauiOrientationProp;
-    private static bool _mauiOrientationPropResolved;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, System.Reflection.PropertyInfo> OrientationPropsByType = new();
 
     private static bool IsMauiHorizontalScroll(Android.Views.View view)
     {
@@ -333,21 +339,11 @@ internal static class HorizontalSwipeObserver
         if (!type.Name.Contains("ScrollView", StringComparison.Ordinal))
             return false;
 
-        if (!_mauiOrientationPropResolved)
-        {
-            _mauiOrientationProp = type.GetProperty(
-                "Orientation",
-                System.Reflection.BindingFlags.Public |
-                System.Reflection.BindingFlags.NonPublic |
-                System.Reflection.BindingFlags.Instance);
-            _mauiOrientationPropResolved = true;
-        }
-
-        var property = _mauiOrientationProp ?? type.GetProperty(
+        var property = OrientationPropsByType.GetOrAdd(type, static t => t.GetProperty(
             "Orientation",
             System.Reflection.BindingFlags.Public |
             System.Reflection.BindingFlags.NonPublic |
-            System.Reflection.BindingFlags.Instance);
+            System.Reflection.BindingFlags.Instance));
         var value = property?.GetValue(view);
         return value != null && string.Equals(value.ToString(), "Horizontal", StringComparison.OrdinalIgnoreCase);
     }

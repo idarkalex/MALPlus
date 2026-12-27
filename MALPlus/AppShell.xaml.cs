@@ -78,7 +78,8 @@ public partial class AppShell : Shell
             if (Credentials.Authenticated)
                 return;
 
-            await Shell.Current?.GoToAsync("login");
+            if (Shell.Current != null)
+                await Shell.Current.GoToAsync("login");
         }
         catch (Exception ex)
         {
@@ -272,7 +273,7 @@ public partial class AppShell : Shell
         }
         catch { }
 
-        if (!Credentials.Authenticated &&
+        if ((!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName)) &&
             (args?.Current?.Location?.OriginalString?.Contains("login") ?? false) != true)
         {
             MainThread.BeginInvokeOnMainThread(async () =>

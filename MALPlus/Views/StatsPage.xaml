@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
              xmlns:skia="clr-namespace:SkiaSharp.Views.Maui.Controls;assembly=SkiaSharp.Views.Maui.Controls"
              xmlns:bl="clr-namespace:MALPlus.XShared.BL;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.StatsPage"
@@ -24,50 +25,23 @@
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*">
-        <!-- Header -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" Padding="14,12,14,8" ColumnSpacing="10">
-            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
-                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 12" VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnBackTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="14"
-                       TextColor="{StaticResource BrushText}"
-                       HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
-
-            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
-                <Label Text="Stats" FontFamily="InterBold" FontSize="19" TextColor="{StaticResource BrushText}" />
-                <Label x:Name="SubtitleLabel" Text="All-Time" FontFamily="Inter" FontSize="11.5" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" />
-            </VerticalStackLayout>
-
-            <Border Grid.Column="2" WidthRequest="38" HeightRequest="38"
-                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                    StrokeShape="RoundRectangle 12" VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="OnRefreshTapped" />
-                </Border.GestureRecognizers>
-                <Label Text="&#xf021;" FontFamily="FontAwesome" FontSize="14"
-                       TextColor="{DynamicResource EmAccent}"
-                       HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
-
-            <Button Grid.Column="3" x:Name="OpenRecapButton" Text="Wrapped"
-                    Clicked="OnShareWrappedClicked"
-                    Style="{StaticResource TabChipActiveButtonStyle}"
-                    HeightRequest="38" CornerRadius="12" Padding="14,0" FontSize="12"
-                    VerticalOptions="Center" />
-        </Grid>
+        <controls:PageHeader Grid.Row="0" Title="Statistics">
+            <controls:PageHeader.TrailingContent>
+                <Button x:Name="OpenRecapButton" Text="Wrapped"
+                        Clicked="OnShareWrappedClicked"
+                        Style="{StaticResource TabChipActiveButtonStyle}"
+                        HeightRequest="32" CornerRadius="8" Padding="14,0" FontSize="12"
+                        VerticalOptions="Center" />
+            </controls:PageHeader.TrailingContent>
+        </controls:PageHeader>
 
         <!-- Year / Scope Pill Strip -->
-        <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="14,2,14,10">
-            <HorizontalStackLayout x:Name="ScopeChipsStack" Spacing="8" />
+        <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                    Padding="14,2,14,10">
+            <HorizontalStackLayout x:Name="ScopeChipsStack" Spacing="8" VerticalOptions="Center" />
         </ScrollView>
 
-        <ScrollView Grid.Row="2">
+        <ScrollView Grid.Row="2" x:Name="StatsScroll">
             <VerticalStackLayout Padding="16,4,16,32" Spacing="10">
                 <ActivityIndicator x:Name="LoadingIndicator" IsRunning="True" IsVisible="True"
                                    Color="{DynamicResource EmAccent}" Margin="0,24" />
@@ -94,7 +68,10 @@
                 <VerticalStackLayout x:Name="ContentStack" IsVisible="False" Spacing="10">
                     <!-- KPI GRID -->
                     <VerticalStackLayout Spacing="0">
-                        <Label Text="OVERVIEW" Style="{StaticResource StatsSectionLabel}" Margin="4,8,4,8" />
+                        <Grid ColumnDefinitions="*,Auto" Margin="4,8,4,8" ColumnSpacing="8">
+                            <Label Grid.Column="0" Text="OVERVIEW" FontFamily="InterBold" FontSize="12" CharacterSpacing="1.1" TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" x:Name="SubtitleLabel" Text="All-Time" FontFamily="Inter" FontSize="11.5" TextColor="{StaticResource BrushTextSecondary}" MaxLines="1" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                        </Grid>
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
                             <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource StatsCard}">
                                 <VerticalStackLayout Spacing="3">
@@ -288,5 +265,7 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
+
+        <controls:PullToRefreshIndicator x:Name="PullRefresh" Grid.RowSpan="2" ZIndex="260" />
     </Grid>
 </ContentPage>

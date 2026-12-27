@@ -88,10 +88,11 @@ public partial class LogInPage
             {
                 ShowBusy(true, "Connecting your account…");
             }
+            var pkce = Vm.RegeneratePkceChallenge();
             var oauthUrl = "https://myanimelist.net/v1/oauth2/authorize?response_type=code&"
                 + "client_id=" + Uri.EscapeDataString(MalOAuthSettings.ClientId) + "&"
                 + "state=signin&"
-                + $"code_challenge={Vm.PkceChallenge}&"
+                + $"code_challenge={Uri.EscapeDataString(pkce)}&"
                 + "code_challenge_method=plain";
             Probe("NavigateToOAuthAuthorize: " + oauthUrl);
             AuthWebView.Source = oauthUrl;

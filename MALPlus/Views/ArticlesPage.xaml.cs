@@ -389,7 +389,7 @@ private async void RestoreListScroll()
     }
 
 
-    private void OnBackToList(object sender, EventArgs e)
+    private void OnBackToListTapped(object sender, TappedEventArgs e)
     {
         ReturnToList();
     }
@@ -428,7 +428,7 @@ private async void RestoreListScroll()
         catch { }
     }
 
-    private async void OnShareClicked(object sender, EventArgs e)
+    private async void OnShareTapped(object sender, TappedEventArgs e)
     {
         try
         {

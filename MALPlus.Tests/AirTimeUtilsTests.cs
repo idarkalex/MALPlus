@@ -38,6 +38,24 @@ public class AirTimeUtilsTests
         Assert.Equal(expected, AirTimeUtils.FormatAirCountdown(air, now));
     }
 
+    [Theory]
+    [InlineData(2, 3, 15, 0, "2D")]
+    [InlineData(2, 3, 15, 1, "2D 3H")]
+    [InlineData(2, 0, 15, 1, "2D")]
+    [InlineData(0, 5, 25, 1, "5H")]
+    [InlineData(0, 0, 30, 1, "30M")]
+    [InlineData(2, 3, 15, 2, "2D 3H 15M")]
+    [InlineData(2, 0, 15, 2, "2D 15M")]
+    [InlineData(0, 5, 25, 2, "5H 25M")]
+    [InlineData(0, 0, 30, 2, "30M")]
+    [InlineData(0, 0, 0, 2, "Airing")]
+    public void FormatAirCountdown_Granularity(int days, int hours, int minutes, int granularity, string expected)
+    {
+        var now = new DateTime(2024, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var air = now.AddDays(days).AddHours(hours).AddMinutes(minutes);
+        Assert.Equal(expected, AirTimeUtils.FormatAirCountdown(air, now, granularity));
+    }
+
     [Fact]
     public void FormatAirCountdown_Past()
     {

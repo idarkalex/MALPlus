@@ -31,7 +31,14 @@ public static class HeroSmartCrop
     private static readonly ConcurrentDictionary<(int MalId, bool IsManga), (float X, float Y)> Memory =
         new();
 
+    private static readonly ConcurrentDictionary<string, Task<byte[]>> InFlightBytes =
+        new(StringComparer.Ordinal);
+
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private const string FocalIndexKey = "HeroFocalIndexV1";
+    private const int MaxFocalIndexEntries = 24;
+    private static readonly object FocalIndexLock = new();
+    private static bool _focalIndexLoaded;
 
     /// <summary>
     ///     Shared on-disk location for downloaded banner bytes, used by both
@@ -45,9 +52,146 @@ public static class HeroSmartCrop
             Convert.ToHexString(hash).ToLowerInvariant() + ".img");
     }
 
-    /// <summary>Synchronous memory-cache lookup (for applying the anchor before the source is set).</summary>
+    /// <summary>
+    ///     Shared single-flight banner bytes loader with atomic disk write (.tmp + move).
+    ///     Eliminates duplicate downloads and partial-file races between HeroBannerView
+    ///     and HeroSmartCrop.
+    /// </summary>
+    public static async Task<byte[]> GetOrDownloadBannerBytesAsync(string url, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return null;
+
+        var sharedPath = HeroSmartCrop.BannerBytesPath(url);
+        if (File.Exists(sharedPath))
+        {
+            try
+            {
+                var bytes = await File.ReadAllBytesAsync(sharedPath, ct).ConfigureAwait(false);
+                if (bytes != null && bytes.Length > 0)
+                    return bytes;
+            }
+            catch { }
+        }
+
+        var cachedPath = StringToImageSourceConverter.TryGetCachedFilePath(url);
+        if (!string.IsNullOrEmpty(cachedPath))
+        {
+            try
+            {
+                var bytes = await File.ReadAllBytesAsync(cachedPath, ct).ConfigureAwait(false);
+                if (bytes != null && bytes.Length > 0)
+                    return bytes;
+            }
+            catch { }
+        }
+
+        var downloadTask = InFlightBytes.GetOrAdd(url, static u => DownloadBannerAtomicAsync(u));
+        try
+        {
+            var bytes = await downloadTask.WaitAsync(ct).ConfigureAwait(false);
+            return bytes;
+        }
+        finally
+        {
+            if (downloadTask.IsCompleted)
+                InFlightBytes.TryRemove(url, out _);
+        }
+    }
+
+    private static async Task<byte[]> DownloadBannerAtomicAsync(string url)
+    {
+        try
+        {
+            var sharedPath = BannerBytesPath(url);
+            var bytes = await _http.GetByteArrayAsync(url).ConfigureAwait(false);
+            if (bytes == null || bytes.Length == 0)
+                return null;
+            try
+            {
+                var dir = Path.GetDirectoryName(sharedPath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+                var tmp = sharedPath + ".tmp";
+                await File.WriteAllBytesAsync(tmp, bytes).ConfigureAwait(false);
+                File.Move(tmp, sharedPath, overwrite: true);
+            }
+            catch { }
+            return bytes;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void EnsureFocalIndexLoaded()
+    {
+        lock (FocalIndexLock)
+        {
+            if (_focalIndexLoaded)
+                return;
+            _focalIndexLoaded = true;
+            try
+            {
+                var raw = MALPlus.XShared.ViewModels.ResourceLocator.ApplicationDataService[FocalIndexKey] as string;
+                if (string.IsNullOrWhiteSpace(raw))
+                    return;
+                foreach (var entry in raw.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = entry.Split(',');
+                    if (parts.Length != 4)
+                        continue;
+                    if (!int.TryParse(parts[0], out var id) || id <= 0)
+                        continue;
+                    var isManga = parts[1] == "1";
+                    if (!float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x))
+                        continue;
+                    if (!float.TryParse(parts[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var y))
+                        continue;
+                    Memory[(id, isManga)] = (x, y);
+                }
+            }
+            catch { }
+        }
+    }
+
+    private static void SaveFocalToIndex(int malId, bool isManga, float x, float y)
+    {
+        Memory[(malId, isManga)] = (x, y);
+        lock (FocalIndexLock)
+        {
+            try
+            {
+                var store = MALPlus.XShared.ViewModels.ResourceLocator.ApplicationDataService;
+                var list = new List<string>(MaxFocalIndexEntries);
+                var keyPrefix = $"{malId},{(isManga ? "1" : "0")},";
+                var existingRaw = store[FocalIndexKey] as string;
+                if (!string.IsNullOrWhiteSpace(existingRaw))
+                {
+                    foreach (var entry in existingRaw.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (!entry.StartsWith(keyPrefix, StringComparison.Ordinal))
+                            list.Add(entry);
+                    }
+                }
+                list.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0},{1},{2:0.000},{3:0.000}", malId, isManga ? "1" : "0", x, y));
+                if (list.Count > MaxFocalIndexEntries)
+                    list.RemoveRange(0, list.Count - MaxFocalIndexEntries);
+                store[FocalIndexKey] = string.Join("|", list);
+            }
+            catch { }
+        }
+    }
+
+    /// <summary>
+    ///     Synchronous lookup (memory + compact persisted Preferences index), so cold starts
+    ///     apply the exact focal point BEFORE the very first Skia surface draw.
+    /// </summary>
     public static bool TryGetCached(int malId, bool isManga, out float x, out float y)
     {
+        EnsureFocalIndexLoaded();
         if (Memory.TryGetValue((malId, isManga), out var hit))
         {
             x = hit.X;
@@ -55,15 +199,71 @@ public static class HeroSmartCrop
             return true;
         }
         x = 0.5f;
-        y = 0.5f;
+        y = 0.35f;
         return false;
     }
 
     /// <summary>
-    ///     Resolves (and caches) the focal anchors for a banner URL. Reads the
-    ///     bytes from the shared image cache (polling briefly while the loader
-    ///     downloads them); returns null when nothing usable shows up, in
-    ///     which case the caller keeps its default anchor.
+    ///     Resolves focal coordinates directly from already-loaded banner bytes (zero polling,
+    ///     zero duplicate downloads). Checks memory, persistent index, and disk cache first.
+    /// </summary>
+    public static async Task<(float X, float Y)?> ResolveFromBytesAsync(
+        byte[] bytes, int malId, bool isManga, double heroAspect, CancellationToken ct = default)
+    {
+        if (malId <= 0)
+            return null;
+
+        if (TryGetCached(malId, isManga, out var cx, out var cy))
+            return (cx, cy);
+
+        var diskKey = $"hero_focal3_{malId}_{(isManga ? "m" : "a")}";
+        try
+        {
+            var disk = await DataCache.RetrieveData<CachedFocalPoint>(diskKey, "HomeFeed", 30)
+                .ConfigureAwait(false);
+            if (disk != null)
+            {
+                SaveFocalToIndex(malId, isManga, disk.X, disk.Y);
+                return (disk.X, disk.Y);
+            }
+        }
+        catch { }
+
+        if (bytes == null || bytes.Length == 0 || ct.IsCancellationRequested)
+            return null;
+
+        var computed = await Task.Run(() => Compute(bytes, heroAspect), ct).ConfigureAwait(false);
+        if (computed != null)
+        {
+            SaveFocalToIndex(malId, isManga, computed.Value.X, computed.Value.Y);
+            _ = DataCache.SaveData(
+                new CachedFocalPoint { X = computed.Value.X, Y = computed.Value.Y },
+                diskKey, "HomeFeed");
+        }
+        return computed;
+    }
+
+    /// <summary>
+    ///     Downloads (atomically) the banner bytes and caches its focal point in idle
+    ///     background so tomorrow's Today's Pick paints with 0 network wait and 0 jump.
+    /// </summary>
+    public static async Task PrewarmBannerAndFocalAsync(
+        string url, int malId, bool isManga, double heroAspect, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(url) || malId <= 0 || ct.IsCancellationRequested)
+            return;
+        try
+        {
+            var bytes = await GetOrDownloadBannerBytesAsync(url, ct).ConfigureAwait(false);
+            if (bytes != null && bytes.Length > 0 && !ct.IsCancellationRequested)
+                await ResolveFromBytesAsync(bytes, malId, isManga, heroAspect, ct).ConfigureAwait(false);
+        }
+        catch { }
+    }
+
+    /// <summary>
+    ///     Resolves (and caches) the focal anchors for a banner URL using the shared atomic
+    ///     byte store (no duplicate HTTP download, no polling loop).
     /// </summary>
     public static async Task<(float X, float Y)?> ResolveAsync(
         string url, int malId, bool isManga, double heroAspect, CancellationToken ct = default)
@@ -81,57 +281,14 @@ public static class HeroSmartCrop
                 .ConfigureAwait(false);
             if (disk != null)
             {
-                Memory[(malId, isManga)] = (disk.X, disk.Y);
+                SaveFocalToIndex(malId, isManga, disk.X, disk.Y);
                 return (disk.X, disk.Y);
             }
         }
         catch { }
 
-        // Prefer bytes already on disk (shared image cache, or the banner
-        // view's own download). Poll briefly while the display load is in
-        // flight; after ~1s fall back to downloading once and sharing the
-        // file so the view never fetches the same banner twice.
-        byte[] bytes = null;
-        var sharedPath = BannerBytesPath(url);
-        for (var attempt = 0; attempt < 30 && !ct.IsCancellationRequested && bytes == null; attempt++)
-        {
-            var path = StringToImageSourceConverter.TryGetCachedFilePath(url);
-            if (string.IsNullOrWhiteSpace(path) && File.Exists(sharedPath))
-                path = sharedPath;
-            if (!string.IsNullOrWhiteSpace(path))
-            {
-                try { bytes = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false); }
-                catch { bytes = null; }
-            }
-            if (bytes == null && attempt == 5)
-            {
-                try
-                {
-                    bytes = await _http.GetByteArrayAsync(url, ct).ConfigureAwait(false);
-                    try
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(sharedPath));
-                        await File.WriteAllBytesAsync(sharedPath, bytes, ct).ConfigureAwait(false);
-                    }
-                    catch { }
-                }
-                catch { bytes = null; }
-            }
-            if (bytes == null)
-                await Task.Delay(200, ct).ConfigureAwait(false);
-        }
-        if (bytes == null)
-            return null;
-
-        var computed = await Task.Run(() => Compute(bytes, heroAspect), ct).ConfigureAwait(false);
-        if (computed != null)
-        {
-            Memory[(malId, isManga)] = computed.Value;
-            _ = DataCache.SaveData(
-                new CachedFocalPoint { X = computed.Value.X, Y = computed.Value.Y },
-                diskKey, "HomeFeed");
-        }
-        return computed;
+        var bytes = await GetOrDownloadBannerBytesAsync(url, ct).ConfigureAwait(false);
+        return await ResolveFromBytesAsync(bytes, malId, isManga, heroAspect, ct).ConfigureAwait(false);
     }
 
     /// <summary>

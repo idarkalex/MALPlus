@@ -43,62 +43,68 @@ namespace MALPlus.XShared.ViewModels
                 return;
             _incrementing = true;
             LoadingUpdate = true;
-            var askedStatus = false;
-            if (MyStatus ==  AnimeStatus.PlanToWatch || MyStatus == AnimeStatus.Dropped ||
-                (!Settings.DontAskToMoveOnHoldEntries && MyStatus == AnimeStatus.OnHold))
+            try
             {
-                // Finishing the series outranks being moved to watching, and it is the only thing asked
-                // when this tap is the one that completes it. The two were separate decisions before and
-                // a series of one episode got neither: the question about watching was skipped precisely
-                // on the tap that would have completed it, and the completion prompt was gated behind
-                // there being more than one episode, which is never true of a film or an ONA.
-                var willComplete = AllEpisodesFocused != 0 && MyEpisodesFocused + 1 == AllEpisodesFocused;
-                askedStatus = true;
-                if (willComplete)
-                    PromptForStatusChange(AnimeStatus.Completed);
-                else
-                    PromptForStatusChange(AnimeStatus.Watching);
-            }
-
-            MyEpisodesFocused++;
-            AdjustIncrementButtonsVisibility();
-            var response = await GetAppropriateUpdateQuery().GetRequestResponse();
-            if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
-            {
-                MyEpisodes--; // Shouldn't occur really , but hey shouldn't and MAL api goes along very well.
-                AdjustIncrementButtonsVisibility();
-            }
-            else
-            {
-                ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeEpisodesChanged, new AnimeShareDiff
+                var askedStatus = false;
+                if (MyStatus == AnimeStatus.PlanToWatch || MyStatus == AnimeStatus.Dropped ||
+                    (!Settings.DontAskToMoveOnHoldEntries && MyStatus == AnimeStatus.OnHold))
                 {
-                    Title = Title,
-                    NewEpisodes = MyEpisodesFocused,
-                    TotalEpisodes = AllEpisodesFocused,
-                    NewScore = (int)MyScore,
-                    Id = Id,
-                    IsAnime = ParentAbstraction.RepresentsAnime,
-                    IsVolumes = Settings.MangaFocusVolumes,
-                    ImageUrl = MalImageUrl.Normalize(ImgUrl),
-                    Type = Type,
-                    SeasonTag = ResolveShareSeasonTag(),
-                    GlobalScore = ResolveShareGlobalScore()
-                });
+                    // Finishing the series outranks being moved to watching, and it is the only thing asked
+                    // when this tap is the one that completes it. The two were separate decisions before and
+                    // a series of one episode got neither: the question about watching was skipped precisely
+                    // on the tap that would have completed it, and the completion prompt was gated behind
+                    // there being more than one episode, which is never true of a film or an ONA.
+                    var willComplete = AllEpisodesFocused != 0 && MyEpisodesFocused + 1 == AllEpisodesFocused;
+                    askedStatus = true;
+                    if (willComplete)
+                        PromptForStatusChange(AnimeStatus.Completed);
+                    else
+                        PromptForStatusChange(AnimeStatus.Watching);
+                }
+
+                MyEpisodesFocused++;
+                AdjustIncrementButtonsVisibility();
+                var response = await GetAppropriateUpdateQuery().GetRequestResponse();
+                if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
+                {
+                    MyEpisodesFocused--;
+                    AdjustIncrementButtonsVisibility();
+                }
+                else
+                {
+                    ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeEpisodesChanged, new AnimeShareDiff
+                    {
+                        Title = Title,
+                        NewEpisodes = MyEpisodesFocused,
+                        TotalEpisodes = AllEpisodesFocused,
+                        NewScore = (int)MyScore,
+                        Id = Id,
+                        IsAnime = ParentAbstraction.RepresentsAnime,
+                        IsVolumes = Settings.MangaFocusVolumes,
+                        ImageUrl = MalImageUrl.Normalize(ImgUrl),
+                        Type = Type,
+                        SeasonTag = ResolveShareSeasonTag(),
+                        GlobalScore = ResolveShareGlobalScore()
+                    });
+
+                    ParentAbstraction.LastWatched = DateTime.Now;
+
+                    if (!askedStatus && MyEpisodesFocused == AllEpisodesFocused && AllEpisodesFocused != 0)
+                        PromptForStatusChange(AnimeStatus.Completed);
+                }
+
+                AdjustIncrementButtonsVisibility();
+                ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
             }
-
-            ParentAbstraction.LastWatched = DateTime.Now;
-
-            // The prompt above already handled the completion for an entry that was off to be watched or
-            // dropped, and it asked it before the count changed so it could read the tap correctly.
-            // This is the other case: the entry was already following and this tap finished it.
-            if (!askedStatus && MyEpisodesFocused == AllEpisodesFocused && AllEpisodesFocused != 0)
-                PromptForStatusChange( AnimeStatus.Completed);
-
-            AdjustIncrementButtonsVisibility();
-            ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
-
-            LoadingUpdate = false;
-            _incrementing = false;
+            catch (Exception ex)
+            {
+                CoreLog.Warn("AnimeItem", $"IncrementWatchedEp id={Id} failed: {ex.Message}");
+            }
+            finally
+            {
+                LoadingUpdate = false;
+                _incrementing = false;
+            }
         }
 
         private async void DecrementWatchedEp()
@@ -107,72 +113,16 @@ namespace MALPlus.XShared.ViewModels
                 return;
             _decrementing = true;
             LoadingUpdate = true;
-            MyEpisodesFocused--;
-            AdjustIncrementButtonsVisibility();
-            var response = await GetAppropriateUpdateQuery().GetRequestResponse();
-            if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
+            try
             {
-                MyEpisodesFocused++;
+                MyEpisodesFocused--;
                 AdjustIncrementButtonsVisibility();
-            }
-            else
-            {
-                ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeEpisodesChanged, new AnimeShareDiff
-                {
-                    Title = Title,
-                    NewEpisodes = MyEpisodes,
-                    TotalEpisodes = AllEpisodes,
-                    NewScore = (int)MyScore,
-                    Id = Id,
-                    IsAnime = ParentAbstraction.RepresentsAnime,
-                    IsVolumes = Settings.MangaFocusVolumes,
-                    ImageUrl = MalImageUrl.Normalize(ImgUrl),
-                    Type = Type,
-                    SeasonTag = ResolveShareSeasonTag(),
-                    GlobalScore = ResolveShareGlobalScore()
-                });
-            }
-
-            AdjustIncrementButtonsVisibility();
-            ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
-
-            _decrementing = false;
-            LoadingUpdate = false;
-        }
-
-
-
-
-        public async void ChangeWatchedEps()
-        {
-            int watched;
-            if (!int.TryParse(WatchedEpsInput, out watched))
-            {
-                WatchedEpsInputNoticeVisibility = true;
-                return;
-            }
-            if (watched >= 0 && (_allEpisodes == 0 || watched <= _allEpisodes))
-            {
-                LoadingUpdate = true;
-                WatchedEpsInputNoticeVisibility = false;
-                var prevWatched = MyEpisodesFocused;
-
-                var trigCompleted = true;
-                if (MyStatus == AnimeStatus.PlanToWatch || MyStatus == AnimeStatus.Dropped ||
-                    (!Settings.DontAskToMoveOnHoldEntries && MyStatus == AnimeStatus.OnHold))
-                {
-                    if (MyEpisodesFocused + watched != AllEpisodesFocused || AllEpisodesFocused == 0) //avoid double status change when show is going to be completed immediatelly
-                    {
-                        trigCompleted = AllEpisodes > 1;
-                        PromptForStatusChange(AllEpisodes == 1 ? AnimeStatus.Completed : AnimeStatus.Watching);
-                    }
-                }
-
-                MyEpisodesFocused = watched;
                 var response = await GetAppropriateUpdateQuery().GetRequestResponse();
-                CoreLog.Info("AnimeItem", $"ChangeWatchedEps id={Id} watched={watched} total={_allEpisodes} input='{WatchedEpsInput}' response={response} api={Settings.SelectedApiType}");
                 if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
-                    MyEpisodesFocused = prevWatched;
+                {
+                    MyEpisodesFocused++;
+                    AdjustIncrementButtonsVisibility();
+                }
                 else
                 {
                     ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeEpisodesChanged, new AnimeShareDiff
@@ -190,14 +140,89 @@ namespace MALPlus.XShared.ViewModels
                         GlobalScore = ResolveShareGlobalScore()
                     });
                 }
+
                 AdjustIncrementButtonsVisibility();
-                ParentAbstraction.LastWatched = DateTime.Now;
-
-                if (trigCompleted && MyEpisodesFocused == AllEpisodesFocused && AllEpisodesFocused != 0)
-                    PromptForStatusChange(AnimeStatus.Completed);
-
+                ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
+            }
+            catch (Exception ex)
+            {
+                CoreLog.Warn("AnimeItem", $"DecrementWatchedEp id={Id} failed: {ex.Message}");
+            }
+            finally
+            {
+                _decrementing = false;
                 LoadingUpdate = false;
-                WatchedEpsInput = "";
+            }
+        }
+
+
+
+
+        public async void ChangeWatchedEps()
+        {
+            int watched;
+            if (!int.TryParse(WatchedEpsInput, out watched))
+            {
+                WatchedEpsInputNoticeVisibility = true;
+                return;
+            }
+            if (watched >= 0 && (AllEpisodesFocused == 0 || watched <= AllEpisodesFocused))
+            {
+                LoadingUpdate = true;
+                WatchedEpsInputNoticeVisibility = false;
+                var prevWatched = MyEpisodesFocused;
+                try
+                {
+                    var trigCompleted = true;
+                    if (MyStatus == AnimeStatus.PlanToWatch || MyStatus == AnimeStatus.Dropped ||
+                        (!Settings.DontAskToMoveOnHoldEntries && MyStatus == AnimeStatus.OnHold))
+                    {
+                        if (watched != AllEpisodesFocused || AllEpisodesFocused == 0) //avoid double status change when show is going to be completed immediately
+                        {
+                            trigCompleted = AllEpisodesFocused > 1;
+                            PromptForStatusChange(AllEpisodesFocused == 1 ? AnimeStatus.Completed : AnimeStatus.Watching);
+                        }
+                    }
+
+                    MyEpisodesFocused = watched;
+                    var response = await GetAppropriateUpdateQuery().GetRequestResponse();
+                    CoreLog.Info("AnimeItem", $"ChangeWatchedEps id={Id} watched={watched} total={AllEpisodesFocused} input='{WatchedEpsInput}' response={response} api={Settings.SelectedApiType}");
+                    if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
+                        MyEpisodesFocused = prevWatched;
+                    else
+                    {
+                        ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeEpisodesChanged, new AnimeShareDiff
+                        {
+                            Title = Title,
+                            NewEpisodes = MyEpisodesFocused,
+                            TotalEpisodes = AllEpisodesFocused,
+                            NewScore = (int)MyScore,
+                            Id = Id,
+                            IsAnime = ParentAbstraction.RepresentsAnime,
+                            IsVolumes = Settings.MangaFocusVolumes,
+                            ImageUrl = MalImageUrl.Normalize(ImgUrl),
+                            Type = Type,
+                            SeasonTag = ResolveShareSeasonTag(),
+                            GlobalScore = ResolveShareGlobalScore()
+                        });
+                        ParentAbstraction.LastWatched = DateTime.Now;
+
+                        if (trigCompleted && MyEpisodesFocused == AllEpisodesFocused && AllEpisodesFocused != 0)
+                            PromptForStatusChange(AnimeStatus.Completed);
+                    }
+                    AdjustIncrementButtonsVisibility();
+                    WatchedEpsInput = "";
+                }
+                catch (Exception ex)
+                {
+                    MyEpisodesFocused = prevWatched;
+                    AdjustIncrementButtonsVisibility();
+                    CoreLog.Warn("AnimeItem", $"ChangeWatchedEps id={Id} failed: {ex.Message}");
+                }
+                finally
+                {
+                    LoadingUpdate = false;
+                }
             }
             else
             {
@@ -236,106 +261,148 @@ namespace MALPlus.XShared.ViewModels
         {
             LoadingUpdate = true;
             var myPrevStatus = MyStatus;
-            MyStatus = status;
-            var stat =  status;
-            if (Settings.SetStartDateOnWatching && stat == AnimeStatus.Watching &&
-                (Settings.OverrideValidStartEndDate || ParentAbstraction.MyStartDate == AnimeItemViewModel.InvalidStartEndDate))
-                StartDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
-            else if (Settings.SetEndDateOnDropped && stat == AnimeStatus.Dropped &&
-                     (Settings.OverrideValidStartEndDate || ParentAbstraction.MyEndDate == AnimeItemViewModel.InvalidStartEndDate))
-                EndDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
-            else if (Settings.SetEndDateOnCompleted &&  stat == AnimeStatus.Completed &&
-                     (Settings.OverrideValidStartEndDate || ParentAbstraction.MyEndDate == AnimeItemViewModel.InvalidStartEndDate || string.IsNullOrEmpty(ParentAbstraction.MyEndDate)))
-                EndDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
-
-            //in case of series having one episode
-            if(AllEpisodes == 1 && myPrevStatus == AnimeStatus.PlanToWatch && stat == AnimeStatus.Completed)
-                if(Settings.SetStartDateOnWatching && (Settings.OverrideValidStartEndDate || ParentAbstraction.MyStartDate == "0000-00-00"))
+            var myPrevStart = StartDate;
+            var myPrevEnd = EndDate;
+            var myPrevRewatching = IsRewatching;
+            var myPrevRewatchCount = RewatchingCount;
+            var myPrevEpisodes = MyEpisodes;
+            try
+            {
+                MyStatus = status;
+                var stat = status;
+                if (Settings.SetStartDateOnWatching && stat == AnimeStatus.Watching &&
+                    (Settings.OverrideValidStartEndDate || ParentAbstraction.MyStartDate == AnimeItemViewModel.InvalidStartEndDate))
                     StartDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
+                else if (Settings.SetEndDateOnDropped && stat == AnimeStatus.Dropped &&
+                         (Settings.OverrideValidStartEndDate || ParentAbstraction.MyEndDate == AnimeItemViewModel.InvalidStartEndDate))
+                    EndDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
+                else if (Settings.SetEndDateOnCompleted && stat == AnimeStatus.Completed &&
+                         (Settings.OverrideValidStartEndDate || ParentAbstraction.MyEndDate == AnimeItemViewModel.InvalidStartEndDate || string.IsNullOrEmpty(ParentAbstraction.MyEndDate)))
+                    EndDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
 
-            if (IsRewatching)
-            {
-                if (stat == AnimeStatus.Completed)
+                //in case of series having one episode
+                if (AllEpisodes == 1 && myPrevStatus == AnimeStatus.PlanToWatch && stat == AnimeStatus.Completed)
+                    if (Settings.SetStartDateOnWatching && (Settings.OverrideValidStartEndDate || ParentAbstraction.MyStartDate == "0000-00-00"))
+                        StartDate = DateTimeOffset.Now.ToString("yyyy-MM-dd");
+
+                if (IsRewatching)
                 {
-                    RewatchingCount++;
-                    var label = ParentAbstraction.RepresentsAnime ? "Rewatch" : "Reread";
-                    ResourceLocator.DispatcherAdapter.Run(() =>
-                        ResourceLocator.SnackbarProvider.ShowText($"{label} completed! {label} count set to {RewatchingCount}."));
+                    if (stat == AnimeStatus.Completed)
+                        RewatchingCount++;
+                    if (AllEpisodes != 0 && stat == AnimeStatus.Completed)
+                        MyEpisodes = AllEpisodes;
+                    IsRewatching = false;
                 }
-                if (AllEpisodes != 0 && stat == AnimeStatus.Completed)
-                    MyEpisodes = AllEpisodes;
-                IsRewatching = false;
-            }
 
-            ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
+                ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
 
-            var response = await GetAppropriateUpdateQuery(RewatchingCount).GetRequestResponse();
-            CoreLog.Info("AnimeItem", $"ChangeStatus id={Id} status={MyStatus} prev={myPrevStatus} response={response} api={Settings.SelectedApiType}");
-            if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
-                MyStatus = myPrevStatus;
-            else
-            {
-                ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeStatusChanged, new AnimeShareDiff
+                var response = await GetAppropriateUpdateQuery(RewatchingCount).GetRequestResponse();
+                CoreLog.Info("AnimeItem", $"ChangeStatus id={Id} status={MyStatus} prev={myPrevStatus} response={response} api={Settings.SelectedApiType}");
+                if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
                 {
-                    Title = Title,
-                    NewStatus = MyStatus,
-                    NewScore = (int)MyScore,
-                    Id = Id,
-                    IsAnime = ParentAbstraction.RepresentsAnime,
-                    ImageUrl = MalImageUrl.Normalize(ImgUrl),
-                    Type = Type,
-                    NewEpisodes = MyStatus == AnimeStatus.Completed && AllEpisodesFocused > 0 ? AllEpisodesFocused : MyEpisodesFocused,
-                    TotalEpisodes = AllEpisodesFocused,
-                    SeasonTag = ResolveShareSeasonTag(),
-                    GlobalScore = ResolveShareGlobalScore()
-                });
+                    MyStatus = myPrevStatus;
+                    StartDate = myPrevStart;
+                    EndDate = myPrevEnd;
+                    IsRewatching = myPrevRewatching;
+                    RewatchingCount = myPrevRewatchCount;
+                    MyEpisodes = myPrevEpisodes;
+                    ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
+                }
+                else
+                {
+                    if (myPrevRewatching && stat == AnimeStatus.Completed)
+                    {
+                        var label = ParentAbstraction.RepresentsAnime ? "Rewatch" : "Reread";
+                        ResourceLocator.DispatcherAdapter.Run(() =>
+                            ResourceLocator.SnackbarProvider.ShowText($"{label} completed! {label} count set to {RewatchingCount}."));
+                    }
+                    ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeStatusChanged, new AnimeShareDiff
+                    {
+                        Title = Title,
+                        NewStatus = MyStatus,
+                        NewScore = (int)MyScore,
+                        Id = Id,
+                        IsAnime = ParentAbstraction.RepresentsAnime,
+                        ImageUrl = MalImageUrl.Normalize(ImgUrl),
+                        Type = Type,
+                        NewEpisodes = MyStatus == AnimeStatus.Completed && AllEpisodesFocused > 0 ? AllEpisodesFocused : MyEpisodesFocused,
+                        TotalEpisodes = AllEpisodesFocused,
+                        SeasonTag = ResolveShareSeasonTag(),
+                        GlobalScore = ResolveShareGlobalScore()
+                    });
+
+                    if (MyStatus == AnimeStatus.Completed && _allEpisodes != 0)
+                        PromptForWatchedEpsChange(_allEpisodes);
+
+                    if (Settings.DisplayScoreDialogAfterCompletion && MyStatus == AnimeStatus.Completed && Math.Abs(MyScore) < .001)
+                        PromptForScoreChange();
+                }
             }
-            if (MyStatus == AnimeStatus.Completed && _allEpisodes != 0)
-                 PromptForWatchedEpsChange(_allEpisodes);
-
-            if (Settings.DisplayScoreDialogAfterCompletion && MyStatus == AnimeStatus.Completed && Math.Abs(MyScore) < .001)
-                PromptForScoreChange();
-
-            LoadingUpdate = false;
+            catch (Exception ex)
+            {
+                MyStatus = myPrevStatus;
+                StartDate = myPrevStart;
+                EndDate = myPrevEnd;
+                IsRewatching = myPrevRewatching;
+                RewatchingCount = myPrevRewatchCount;
+                MyEpisodes = myPrevEpisodes;
+                ViewModelLocator.AnimeDetails.UpdateAnimeReferenceUiBindings(Id);
+                CoreLog.Warn("AnimeItem", $"ChangeStatus id={Id} failed: {ex.Message}");
+            }
+            finally
+            {
+                LoadingUpdate = false;
+            }
         }
 
         public async void ChangeScore(object score)
         {
             LoadingUpdate = true;
             var myPrevScore = MyScore;
-            if (Settings.SelectedApiType == ApiType.Hummingbird)
+            try
             {
-                MyScore = (float) Convert.ToDouble(score as string)/2;
-                if (MyScore == myPrevScore)
-                    MyScore = 0;
-            }
-            else
-            {
-                MyScore = Convert.ToInt32(score as string);
-            }
-            var response = await GetAppropriateUpdateQuery().GetRequestResponse();
-            CoreLog.Info("AnimeItem", $"ChangeScore id={Id} score={MyScore} prev={myPrevScore} response={response} api={Settings.SelectedApiType}");
-            if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
-                MyScore = myPrevScore;
-            else
-            {
-                ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeScoreChanged, new AnimeShareDiff
+                if (Settings.SelectedApiType == ApiType.Hummingbird)
                 {
-                    Title = Title,
-                    NewStatus = MyStatus,
-                    NewScore = (int)MyScore,
-                    Id = Id,
-                    IsAnime = ParentAbstraction.RepresentsAnime,
-                    IsVolumes = Settings.MangaFocusVolumes,
-                    ImageUrl = MalImageUrl.Normalize(ImgUrl),
-                    Type = Type,
-                    NewEpisodes = MyEpisodesFocused,
-                    TotalEpisodes = AllEpisodesFocused,
-                    SeasonTag = ResolveShareSeasonTag(),
-                    GlobalScore = ResolveShareGlobalScore()
-                });
+                    MyScore = (float)Convert.ToDouble(score as string) / 2;
+                    if (MyScore == myPrevScore)
+                        MyScore = 0;
+                }
+                else
+                {
+                    MyScore = Convert.ToInt32(score as string);
+                }
+                var response = await GetAppropriateUpdateQuery().GetRequestResponse();
+                CoreLog.Info("AnimeItem", $"ChangeScore id={Id} score={MyScore} prev={myPrevScore} response={response} api={Settings.SelectedApiType}");
+                if (response != "Updated" && Settings.SelectedApiType == ApiType.Mal)
+                    MyScore = myPrevScore;
+                else
+                {
+                    ResourceLocator.ShareManager.EnqueueEvent(ShareEvent.AnimeScoreChanged, new AnimeShareDiff
+                    {
+                        Title = Title,
+                        NewStatus = MyStatus,
+                        NewScore = (int)MyScore,
+                        Id = Id,
+                        IsAnime = ParentAbstraction.RepresentsAnime,
+                        IsVolumes = Settings.MangaFocusVolumes,
+                        ImageUrl = MalImageUrl.Normalize(ImgUrl),
+                        Type = Type,
+                        NewEpisodes = MyEpisodesFocused,
+                        TotalEpisodes = AllEpisodesFocused,
+                        SeasonTag = ResolveShareSeasonTag(),
+                        GlobalScore = ResolveShareGlobalScore()
+                    });
+                }
             }
-            LoadingUpdate = false;
+            catch (Exception ex)
+            {
+                MyScore = myPrevScore;
+                CoreLog.Warn("AnimeItem", $"ChangeScore id={Id} failed: {ex.Message}");
+            }
+            finally
+            {
+                LoadingUpdate = false;
+            }
         }
 
         public async Task ChangeCommentAsync(string value)

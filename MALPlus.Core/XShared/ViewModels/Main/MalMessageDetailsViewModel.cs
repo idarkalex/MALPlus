@@ -149,11 +149,11 @@ namespace MALPlus.XShared.ViewModels.Main
                         return;
                     _prevMsg = null;
                     LoadingVisibility = true;
-                    MessageSet.Clear();
-                    MessageSet =
-                        new SmartObservableCollection<MalMessageModel>(
-                            (await ProfileCommentQueries.GetComToComMessages(arg.ComToCom)));
-                    RaisePropertyChanged(() => MessageSet);
+                    var fetched = await ProfileCommentQueries.GetComToComMessages(arg.ComToCom);
+                    if (fetched != null)
+                        MessageSet.ReplaceRange(fetched);
+                    else
+                        MessageSet.Clear();
                 }
                 _prevArgs = args;
             }

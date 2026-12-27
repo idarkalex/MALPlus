@@ -50,6 +50,8 @@ namespace MALPlus
         public static void DisarmVideoBackCallback() { }
         public static void ArmBackNavCallback() { }
         public static void DisarmBackNavCallback() { }
+        public static void ArmExitBackCallback() { }
+        public static void DisarmExitBackCallback() { }
         public static void SetWindowThemeColors(bool isAmoled) { }
         public static Task ApplyPendingDeepLinkAsync() => Task.CompletedTask;
     }

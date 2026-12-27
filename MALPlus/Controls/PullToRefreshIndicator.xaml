@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="MALPlus.Controls.PullToRefreshIndicator"
+             HorizontalOptions="Center"
+             VerticalOptions="Start"
+             InputTransparent="True"
+             CascadeInputTransparent="True">
+    <Border x:Name="IndicatorBorder"
+            WidthRequest="42"
+            HeightRequest="42"
+            StrokeShape="RoundRectangle 21"
+            BackgroundColor="{DynamicResource EmSheet}"
+            Stroke="{DynamicResource EmBorderBrush}"
+            StrokeThickness="1.5"
+            HorizontalOptions="Center"
+            VerticalOptions="Start"
+            Opacity="0"
+            IsVisible="False"
+            InputTransparent="True">
+        <Border.Shadow>
+            <Shadow Brush="#99000000" Offset="0,4" Radius="10" Opacity="0.6" />
+        </Border.Shadow>
+        <Grid>
+            <Label x:Name="IconLabel"
+                   Text="&#xf021;"
+                   FontFamily="FontAwesome"
+                   FontSize="16"
+                   TextColor="{DynamicResource EmAccent}"
+                   HorizontalOptions="Center"
+                   VerticalOptions="Center"
+                   InputTransparent="True" />
+            <ActivityIndicator x:Name="Spinner"
+                               IsRunning="False"
+                               IsVisible="False"
+                               Color="{DynamicResource EmAccent}"
+                               WidthRequest="22"
+                               HeightRequest="22"
+                               HorizontalOptions="Center"
+                               VerticalOptions="Center"
+                               InputTransparent="True" />
+        </Grid>
+    </Border>
+</ContentView>

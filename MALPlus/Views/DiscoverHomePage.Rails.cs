@@ -238,13 +238,17 @@ public partial class DiscoverHomePage
         if (rail.Id == "continue")
         {
             ContinueHost.Children.Add(root);
+            StartupTrace.TryMarkOnce("discover-continue-bound");
             TryMarkDiscoverReady();
         }
         else
         {
             InsertRailSorted(root);
             if (rail.Id == "foryou")
+            {
+                StartupTrace.TryMarkOnce("discover-foryou-bound");
                 TryMarkDiscoverReady();
+            }
         }
 #else
         var cardsHost = new HorizontalStackLayout
@@ -327,13 +331,17 @@ public partial class DiscoverHomePage
         if (rail.Id == "continue")
         {
             ContinueHost.Children.Add(root);
+            StartupTrace.TryMarkOnce("discover-continue-bound");
             TryMarkDiscoverReady();
         }
         else
         {
             InsertRailSorted(root);
             if (rail.Id == "foryou")
+            {
+                StartupTrace.TryMarkOnce("discover-foryou-bound");
                 TryMarkDiscoverReady();
+            }
         }
         EnsureRailFillsViewport(state);
 #endif

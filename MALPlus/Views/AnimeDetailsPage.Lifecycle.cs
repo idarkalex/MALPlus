@@ -167,19 +167,34 @@ public partial class AnimeDetailsPage
                 await vm.InitAsync(args, fakeDelay: false);
             }
 
-            // The wait is bounded and entry-aware. A load that never clears LoadingGlobal used to
-            // park this continuation forever, so the tab strip and the character/staff bindings
-            // below never ran and the page looked frozen even though the UI thread was idle.
+            // Wait via PropertyChanged instead of 100ms polling so UI updates land immediately
+            // when LoadingGlobal clears.
             var version = _entryVersion;
-            var waitStarted = DateTime.UtcNow;
-            while (vm.LoadingGlobal && DateTime.UtcNow - waitStarted < TimeSpan.FromSeconds(15))
+            if (vm.LoadingGlobal)
             {
-                await Task.Delay(100);
+                var waitStarted = DateTime.UtcNow;
+                var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                PropertyChangedEventHandler handler = (_, e) =>
+                {
+                    if (e.PropertyName == nameof(AnimeDetailsPageViewModel.LoadingGlobal) && !vm.LoadingGlobal)
+                        tcs.TrySetResult(true);
+                };
+                vm.PropertyChanged += handler;
+                try
+                {
+                    if (vm.LoadingGlobal)
+                        await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(15)));
+                }
+                finally
+                {
+                    vm.PropertyChanged -= handler;
+                }
                 if (version != _entryVersion)
                     return;
+                var waitedMs = (DateTime.UtcNow - waitStarted).TotalMilliseconds;
+                if (waitedMs > 100)
+                    AppLog.Warn("Perf", $"details-loadwait {waitedMs:0}ms");
             }
-            if ((DateTime.UtcNow - waitStarted).TotalMilliseconds > 100)
-                AppLog.Warn("Perf", $"details-loadwait {(DateTime.UtcNow - waitStarted).TotalMilliseconds:0}ms");
 
             if (PageScroll != null)
                 await SafeScrollToAsync(PageScroll, 0, 0, false);

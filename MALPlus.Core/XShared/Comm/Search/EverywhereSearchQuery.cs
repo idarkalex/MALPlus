@@ -16,7 +16,6 @@ namespace MALPlus.XShared.Comm.Search
         {
             try
             {
-                var tenraiTasks = new List<Task<List<Item>>>();
                 var categories = new List<Category>();
 
                 try
@@ -33,8 +32,9 @@ namespace MALPlus.XShared.Comm.Search
 
                 try
                 {
+                    var escaped = Uri.EscapeDataString(query ?? string.Empty);
                     var jsonUser = await _client.GetStringAsync(
-                        $"https://myanimelist.net/search/prefix.json?type=user&keyword={query}&v=1");
+                        $"https://myanimelist.net/search/prefix.json?type=user&keyword={escaped}&v=1");
                     var userResponse = JsonSerializer.Deserialize<SearchEverywhereResponse>(jsonUser, AppJson.Options);
                     if (userResponse?.Categories?.Any() == true)
                     {
@@ -49,7 +49,7 @@ namespace MALPlus.XShared.Comm.Search
                     return new SearchEverywhereResponse { Categories = categories };
 
                 var json = await _client.GetStringAsync(
-                    $"https://myanimelist.net/search/prefix.json?type=all&keyword={query}&v=1");
+                    $"https://myanimelist.net/search/prefix.json?type=all&keyword={Uri.EscapeDataString(query ?? string.Empty)}&v=1");
                 return JsonSerializer.Deserialize<SearchEverywhereResponse>(json, AppJson.Options);
             }
             catch (Exception)

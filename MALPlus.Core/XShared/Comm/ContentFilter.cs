@@ -169,7 +169,8 @@ namespace MALPlus.XShared.Comm
             if (string.IsNullOrWhiteSpace(rating))
                 return false;
             if (Settings.ContentFilter == ContentFilterMode.Safe)
-                return true;
+                return rating.StartsWith("Rx", System.StringComparison.OrdinalIgnoreCase)
+                       || rating.StartsWith("R+", System.StringComparison.OrdinalIgnoreCase);
             return rating.StartsWith("Rx", System.StringComparison.OrdinalIgnoreCase);
         }
 

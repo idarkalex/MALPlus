@@ -90,7 +90,7 @@ public partial class DiscoverHomePage
                 Vm = vm,
                 CardWidth = cellWidth,
                 CardHeight = cellHeight,
-                PosterUrl = vm?.ImgUrl ?? item.ImgUrl,
+                PosterUrl = ResolveBestPosterUrl(vm, item),
                 Title = item.Title ?? string.Empty,
                 TypeTag = !string.IsNullOrWhiteSpace(vm?.TypeTag) ? vm.TypeTag : (Settings.ShowFormatTag ? item.Type : null),
                 ScoreTag = !string.IsNullOrWhiteSpace(vm?.CardScore)
@@ -189,7 +189,7 @@ public partial class DiscoverHomePage
             : Colors.White;
 
         posterCard.BindingContext = vm;
-        posterCard.PosterUrl = vm?.ImgUrl ?? item.ImgUrl;
+        posterCard.PosterUrl = ResolveBestPosterUrl(vm, item);
         posterCard.Title = item.Title ?? string.Empty;
         posterCard.TitleOverlay = includeTitleOverlay;
         posterCard.TypeTag = !string.IsNullOrWhiteSpace(vm?.TypeTag) ? vm.TypeTag : (Settings.ShowFormatTag ? item.Type : null);
@@ -254,5 +254,15 @@ public partial class DiscoverHomePage
         {
             card.BadgeAccentColor = accentColor;
         }
+    }
+
+    private static string ResolveBestPosterUrl(AnimeItemViewModel vm, DiscoveryItem item)
+    {
+        var raw = vm?.ImgUrl;
+        if (string.IsNullOrWhiteSpace(raw))
+            raw = !string.IsNullOrWhiteSpace(item?.LargeImgUrl) ? item.LargeImgUrl : item?.ImgUrl;
+        return !string.IsNullOrWhiteSpace(raw) && raw.Contains("myanimelist.net", StringComparison.OrdinalIgnoreCase)
+            ? MalImageUrl.Normalize(raw)
+            : raw;
     }
 }

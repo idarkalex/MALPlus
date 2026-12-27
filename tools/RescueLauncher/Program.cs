@@ -90,7 +90,9 @@ internal static class Program
             {
                 if (!string.IsNullOrWhiteSpace(expected))
                 {
-                    var actual = Convert.ToHexString(SHA256.HashData(File.OpenRead(setupPath)));
+                    string actual;
+                    using (var fs = File.OpenRead(setupPath))
+                        actual = Convert.ToHexString(SHA256.HashData(fs));
                     if (!string.Equals(actual, expected.Trim(), StringComparison.OrdinalIgnoreCase))
                     {
                         Log($"checksum mismatch expected={expected} actual={actual}");
@@ -119,29 +121,36 @@ internal static class Program
             using (var http = new HttpClient())
             {
                 http.Timeout = TimeSpan.FromMinutes(30);
-                var data = await http.GetByteArrayAsync(url);
-                File.WriteAllBytes(setupPath, data);
-                Log($"downloaded {data.Length} bytes");
+                using (var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+                {
+                    resp.EnsureSuccessStatusCode();
+                    await using var src = await resp.Content.ReadAsStreamAsync();
+                    await using var dst = File.Create(setupPath);
+                    await src.CopyToAsync(dst);
+                }
+                Log($"downloaded {new FileInfo(setupPath).Length} bytes");
 
                 if (string.IsNullOrWhiteSpace(expected) && !string.IsNullOrWhiteSpace(version))
                 {
                     try { expected = await FetchAssetDigestAsync(http, version, $"MALPlus-Setup-v{version}.exe"); }
                     catch (Exception ex) { Log("digest lookup failed: " + ex.Message); }
                 }
-                if (!string.IsNullOrWhiteSpace(expected))
+                if (string.IsNullOrWhiteSpace(expected))
                 {
-                    var actual = Convert.ToHexString(SHA256.HashData(File.OpenRead(setupPath)));
-                    if (!string.Equals(actual, expected.Trim(), StringComparison.OrdinalIgnoreCase))
-                    {
-                        Log($"checksum mismatch expected={expected} actual={actual}");
-                        return 3;
-                    }
-                    Log("checksum verified");
+                    Log("no expected digest available; refusing to run unverified installer");
+                    try { File.Delete(setupPath); } catch { }
+                    return 3;
                 }
-                else
+                string actual;
+                using (var fs = File.OpenRead(setupPath))
+                    actual = Convert.ToHexString(SHA256.HashData(fs));
+                if (!string.Equals(actual, expected.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
-                    Log("no expected digest available; proceeding unverified");
+                    Log($"checksum mismatch expected={expected} actual={actual}");
+                    try { File.Delete(setupPath); } catch { }
+                    return 3;
                 }
+                Log("checksum verified");
             }
 
             return LaunchBreakaway(setupPath) ? 0 : 4;

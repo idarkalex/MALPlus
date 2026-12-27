@@ -133,6 +133,25 @@ namespace MALPlus.XShared.ViewModels
             }
         }
 
+        public int AirCountdownGranularityIndex
+        {
+            get => Settings.AirCountdownGranularity;
+            set
+            {
+                if (value < 0 || value > 2) return;
+                Settings.AirCountdownGranularity = value;
+                RaisePropertyChanged(() => AirCountdownGranularityIndex);
+                InvalidateSettings(resetData: false, refreshTitles: false);
+            }
+        }
+
+        public string[] AirCountdownGranularityOptions { get; } = new[]
+        {
+            "Compact (e.g. 1D, 5H, 30M)",
+            "Days & hours (e.g. 1D 5H)",
+            "Days, hours & minutes (e.g. 1D 5H 30M)"
+        };
+
         public bool ShowPosterTags
         {
             get => Settings.ShowPosterTags;

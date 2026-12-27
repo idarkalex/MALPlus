@@ -54,6 +54,18 @@ namespace MALPlus.XShared.ViewModels
             }
         }
 
+        public bool ConfirmExitOnBack
+        {
+            get => Settings.ConfirmExitOnBack;
+            set
+            {
+                if (Settings.ConfirmExitOnBack == value)
+                    return;
+                Settings.ConfirmExitOnBack = value;
+                RaisePropertyChanged(() => ConfirmExitOnBack);
+            }
+        }
+
         public static void InvalidateSettings(bool resetData = false, bool refreshTitles = false)
         {
             SettingsRevision++;

@@ -26,10 +26,10 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Messages
                 new KeyValuePair<string, string>("csrf_token", client.Token),
                 new KeyValuePair<string, string>("sendmessage", "Send Message")
             };
-                var content = new FormUrlEncodedContent(contentPairs);
+                using var content = new FormUrlEncodedContent(contentPairs);
 
-                var response =
-                    await client.PostAsync($"https://myanimelist.net/mymessages.php?go=send&toname={targetUser}", content);
+                using var response =
+                    await client.PostAsync($"https://myanimelist.net/mymessages.php?go=send&toname={Uri.EscapeDataString(targetUser ?? string.Empty)}", content);
 
                 return response.IsSuccessStatusCode;
             }
@@ -59,12 +59,12 @@ namespace MALPlus.XShared.Comm.MagicalRawQueries.Messages
                     new KeyValuePair<string, string>("csrf_token", client.Token),
                     new KeyValuePair<string, string>("sendmessage", "Send Message")
                 };
-                var content = new FormUrlEncodedContent(contentPairs);
+                using var content = new FormUrlEncodedContent(contentPairs);
 
-                var response =
+                using var response =
                     await
                         client.PostAsync(
-                            $"https://myanimelist.net/mymessages.php?go=send&replyid={replyId}&threadid={threadId}&toname={targetUser}",
+                            $"https://myanimelist.net/mymessages.php?go=send&replyid={Uri.EscapeDataString(replyId ?? string.Empty)}&threadid={Uri.EscapeDataString(threadId ?? string.Empty)}&toname={Uri.EscapeDataString(targetUser ?? string.Empty)}",
                             content);
 
                 return response.IsSuccessStatusCode;

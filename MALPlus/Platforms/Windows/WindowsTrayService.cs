@@ -51,6 +51,7 @@ public static class WindowsTrayService
 
     private static IntPtr _hwnd;
     private static IntPtr _hIcon;
+    private static bool _ownsIcon;
     private static IntPtr _prevWndProc;
     private static WndProcDelegate _wndProcDelegate;
     private static bool _added;
@@ -72,10 +73,16 @@ public static class WindowsTrayService
                 icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "appicon.ico");
 
             if (File.Exists(icoPath))
+            {
                 _hIcon = LoadImageW(IntPtr.Zero, icoPath, ImageIcon, 16, 16, LrLoadfromfile | LrDefaultsize);
+                _ownsIcon = _hIcon != IntPtr.Zero;
+            }
 
             if (_hIcon == IntPtr.Zero)
+            {
                 _hIcon = LoadIconW(IntPtr.Zero, (IntPtr)32512); // IDI_APPLICATION
+                _ownsIcon = false;
+            }
 
             _wndProcDelegate = WndProc;
             var newProcPtr = Marshal.GetFunctionPointerForDelegate(_wndProcDelegate);
@@ -122,6 +129,21 @@ public static class WindowsTrayService
             var data = CreateNotifyIconData(string.Empty);
             Shell_NotifyIconW(NimDelete, ref data);
             _added = false;
+        }
+        catch { }
+        try
+        {
+            if (_hwnd != IntPtr.Zero && _prevWndProc != IntPtr.Zero)
+            {
+                SetWindowLongPtrW(_hwnd, GwlpWndproc, _prevWndProc);
+                _prevWndProc = IntPtr.Zero;
+            }
+            if (_ownsIcon && _hIcon != IntPtr.Zero)
+            {
+                DestroyIcon(_hIcon);
+                _hIcon = IntPtr.Zero;
+                _ownsIcon = false;
+            }
         }
         catch { }
     }
@@ -203,9 +225,16 @@ public static class WindowsTrayService
             {
                 _ = System.Threading.Tasks.Task.Run(async () =>
                 {
-                    var mgr = ResourceLocator.NotificationsTaskManager;
-                    if (mgr != null)
-                        await mgr.RunNotificationsCheckNowAsync(true).ConfigureAwait(false);
+                    try
+                    {
+                        var mgr = ResourceLocator.NotificationsTaskManager;
+                        if (mgr != null)
+                            await mgr.RunNotificationsCheckNowAsync(true).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Services.AppLog.Warn("WindowsTray", "Manual check failed: " + ex.Message);
+                    }
                 });
             }
             else if (cmd == CmdExit)
@@ -292,6 +321,9 @@ public static class WindowsTrayService
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     private static extern IntPtr SetWindowLongPtrW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);

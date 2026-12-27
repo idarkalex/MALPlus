@@ -2,22 +2,24 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
              xmlns:local="clr-namespace:MALPlus.Views"
+             xmlns:forumItems="clr-namespace:MALPlus.XShared.ViewModels.Forums.Items;assembly=MALPlus.Core"
+             xmlns:forumModels="clr-namespace:MALPlus.Models.Models.Forums;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.ForumsIndexPage"
              x:Name="ForumsPageRoot"
              BackgroundColor="{DynamicResource EmBackground}">
     <ContentPage.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolVis" />
         <converters:IntEqualityConverter x:Key="IntEq" />
-        <converters:StringToImageSourceConverter x:Key="ImageConverter" />
 
-        <DataTemplate x:Key="BoardGroupTemplate">
+        <DataTemplate x:Key="BoardGroupTemplate" x:DataType="local:ForumBoardGroupHeader">
             <Label Text="{Binding Title}" FontFamily="InterBold" FontSize="11" CharacterSpacing="1.2"
                    TextColor="{DynamicResource TabChipInactiveText}" TextTransform="Uppercase"
                    Margin="16,14,16,6" />
         </DataTemplate>
 
-        <DataTemplate x:Key="BoardItemTemplate">
+        <DataTemplate x:Key="BoardItemTemplate" x:DataType="forumItems:ForumBoardEntryViewModel">
             <Border BackgroundColor="{DynamicResource EmSheet}"
                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                     StrokeShape="RoundRectangle 14" Padding="14,12" Margin="12,2">
@@ -49,14 +51,16 @@
                                WidthRequest="36" HeightRequest="36" HorizontalOptions="Center" VerticalOptions="Center" />
         </Grid>
 
-        <Grid RowDefinitions="Auto,*">
+        <Grid RowDefinitions="Auto,Auto,*">
+            <controls:PageHeader Grid.Row="0" Title="Forums" />
+
             <!-- Tab strip -->
-            <ScrollView Grid.Row="0" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="12,8,12,6">
-                <HorizontalStackLayout x:Name="TabStrip" Spacing="6" />
+            <ScrollView Grid.Row="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" Padding="14,2,14,10">
+                <HorizontalStackLayout x:Name="TabStrip" Spacing="8" />
             </ScrollView>
 
             <!-- Boards tab -->
-            <Grid x:Name="BoardsTabHost" Grid.Row="1"
+            <Grid x:Name="BoardsTabHost" Grid.Row="2"
                   IsVisible="{Binding Source={x:Reference ForumsPageRoot}, Path=ForumsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=0}">
                 <CollectionView x:Name="BoardsCollectionView"
                                 ItemsSource="{Binding Source={x:Reference ForumsPageRoot}, Path=FlatBoards}"
@@ -73,7 +77,7 @@
             </Grid>
 
             <!-- Recent Posts tab -->
-            <Grid x:Name="RecentTabHost" Grid.Row="1"
+            <Grid x:Name="RecentTabHost" Grid.Row="2"
                   IsVisible="{Binding Source={x:Reference ForumsPageRoot}, Path=ForumsTabIndex, Converter={StaticResource IntEq}, ConverterParameter=1}">
                 <CollectionView x:Name="RecentPostsCollectionView"
                                 ItemsSource="{Binding RecentPosts}"
@@ -87,7 +91,7 @@
                                TextColor="{DynamicResource TabChipInactiveText}" HorizontalOptions="Center" VerticalOptions="Center" />
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="forumModels:ForumBoardEntryPeekPost">
                             <Border Margin="12,2" BackgroundColor="{DynamicResource EmSheet}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 14" Padding="12,10">
@@ -106,8 +110,8 @@
                                                 StrokeShape="RoundRectangle 10"
                                                 Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                                 VerticalOptions="Center">
-                                            <Image Source="{Binding User.ImgUrl, Converter={StaticResource ImageConverter}}"
-                                                   Aspect="AspectFill" WidthRequest="20" HeightRequest="20" />
+                                            <controls:RecycledPosterImage ImageUrl="{Binding User.ImgUrl}"
+                                                                          WidthRequest="20" HeightRequest="20" />
                                         </Border>
                                         <Label Text="{Binding User.Name}" FontFamily="InterSemiBold" FontSize="11"
                                                TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />

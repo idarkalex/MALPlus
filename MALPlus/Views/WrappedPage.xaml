@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
              x:Class="MALPlus.Views.WrappedPage"
              Shell.NavBarIsVisible="False"
              BackgroundColor="#0C081E">
@@ -71,7 +72,7 @@
 
         <!-- Story content -->
         <Grid RowDefinitions="Auto,*,Auto" Padding="20,16,20,28" InputTransparent="True" CascadeInputTransparent="False">
-            <!-- Top 8 story progress bars + audio toggle + close button -->
+            <!-- Top 8 story progress bars + audio toggle -->
             <VerticalStackLayout Grid.Row="0" Spacing="12" InputTransparent="False">
                 <Grid ColumnDefinitions="*,*,*,*,*,*,*,*" ColumnSpacing="4">
                     <Grid Grid.Column="0" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill0" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
@@ -84,7 +85,7 @@
                     <Grid Grid.Column="7" HeightRequest="3"><BoxView HeightRequest="3" CornerRadius="2" Color="#44FFFFFF" /><BoxView x:Name="SegFill7" HeightRequest="3" CornerRadius="2" Color="#FFFFFF" AnchorX="0" ScaleX="0" /></Grid>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                     <VerticalStackLayout Grid.Column="0" VerticalOptions="Center" InputTransparent="True">
                         <Label x:Name="StoryBrandLabel" Text="MAL+ RECAP 2026"
                                FontFamily="InterBold" FontSize="13" CharacterSpacing="1.4"
@@ -110,15 +111,6 @@
                         </Border.GestureRecognizers>
                         <Label x:Name="MuteIconLabel" Text="&#xf028;" FontFamily="FontAwesome" FontSize="13"
                                TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
-                    </Border>
-
-                    <Border Grid.Column="3" WidthRequest="34" HeightRequest="34"
-                            BackgroundColor="#44000000" StrokeThickness="0" StrokeShape="RoundRectangle 17">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnCloseTapped" />
-                        </Border.GestureRecognizers>
-                        <Label Text="&#xf00d;" FontFamily="FontAwesome" FontSize="13" TextColor="White"
-                               HorizontalOptions="Center" VerticalOptions="Center" />
                     </Border>
                 </Grid>
             </VerticalStackLayout>
@@ -379,5 +371,7 @@
                        FontFamily="InterBold" FontSize="12" TextColor="#CCFFFFFF" VerticalOptions="Center" />
             </Grid>
         </Grid>
+
+        <controls:PullToRefreshIndicator x:Name="PullRefresh" ZIndex="260" />
     </Grid>
 </ContentPage>

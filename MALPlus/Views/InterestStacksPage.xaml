@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
+             xmlns:models="clr-namespace:MALPlus.Models.Models.Misc;assembly=MALPlus.Core"
+             x:Class="MALPlus.Views.InterestStacksPage"
+             Shell.NavBarIsVisible="False"
+             Title="Interest Stacks"
+             BackgroundColor="{DynamicResource EmBackground}">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <controls:PageHeader Grid.Row="0"
+                             x:Name="StacksHeader"
+                             Title="Interest Stacks"
+                             BackClicked="OnBackClicked" />
+
+        <!-- Filter bar (unified TabChip squircle 8dp standard) -->
+        <HorizontalStackLayout Grid.Row="1" Padding="14,2,14,10" Spacing="8">
+            <Button x:Name="AllFilterButton" Text="All stacks"
+                    Clicked="OnAllFilterClicked"
+                    Style="{StaticResource TabChipActiveButtonStyle}" />
+            <Button x:Name="NotesFilterButton" Text="With notes"
+                    Clicked="OnNotesFilterClicked"
+                    Style="{StaticResource TabChipButtonStyle}" />
+        </HorizontalStackLayout>
+
+        <!-- Content -->
+        <Grid Grid.Row="2">
+            <CollectionView x:Name="StacksList"
+                            Margin="0,4,0,0"
+                            SelectionMode="None"
+                            RemainingItemsThreshold="4"
+                            RemainingItemsThresholdReached="OnRemainingItemsThresholdReached">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:InterestStackSummary">
+                        <Border Margin="12,5" Padding="14,12" Style="{StaticResource PanelStyle}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnStackTapped" CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="5">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Grid.Column="0" Text="{Binding Title}"
+                                           FontFamily="InterBold" FontSize="14.5"
+                                           TextColor="{DynamicResource BrushText}"
+                                           MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Border Grid.Column="1" Padding="7,2" VerticalOptions="Start"
+                                            StrokeShape="RoundRectangle 6"
+                                            BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
+                                            IsVisible="{Binding HasBadge}">
+                                        <Label Text="{Binding BadgeText}" FontFamily="InterBold" FontSize="10"
+                                               TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                                    </Border>
+                                </Grid>
+                                <Label Text="{Binding MetaLine}"
+                                       FontFamily="Inter" FontSize="12"
+                                       TextColor="{DynamicResource EmAccent}"
+                                       MaxLines="1" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Description}"
+                                       FontFamily="Inter" FontSize="12.5"
+                                       TextColor="{DynamicResource TabChipInactiveText}"
+                                       MaxLines="3" LineBreakMode="TailTruncation"
+                                       IsVisible="{Binding HasDescription}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+                <CollectionView.Footer>
+                    <Grid Padding="0,12,0,28" HeightRequest="56">
+                        <ActivityIndicator x:Name="LoadMoreIndicator"
+                                           IsRunning="False" IsVisible="False"
+                                           Color="{DynamicResource EmAccent}"
+                                           HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Grid>
+                </CollectionView.Footer>
+            </CollectionView>
+
+            <ActivityIndicator x:Name="LoadingIndicator"
+                               IsRunning="False" IsVisible="False"
+                               Color="{DynamicResource EmAccent}"
+                               WidthRequest="32" HeightRequest="32"
+                               HorizontalOptions="Center" VerticalOptions="Center" />
+
+            <VerticalStackLayout x:Name="EmptyState" IsVisible="False"
+                                 Padding="28" Spacing="8"
+                                 HorizontalOptions="Center" VerticalOptions="Center">
+                <Label x:Name="EmptyStateLabel"
+                       Text="No interest stacks found."
+                       FontFamily="InterBold" FontSize="14"
+                       TextColor="{DynamicResource TabChipInactiveText}"
+                       HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

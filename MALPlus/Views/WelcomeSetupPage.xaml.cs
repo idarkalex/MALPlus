@@ -92,7 +92,7 @@ public partial class WelcomeSetupPage : ContentPage
         "GridColumnsIndex", "PosterGridSpacingIndex", "PosterScoreDisplayIndex",
         "PosterQuickStepModeIndex", "StartPageOption", "RoundedPosters",
         "PosterTitleBelow", "ShowFormatTag", "DisplaySeasonWithType",
-        "ShowAiredEpisodes", "ShowAiringCountdown", "ShowPosterTags",
+        "ShowAiredEpisodes", "ShowAiringCountdown", "AirCountdownGranularityIndex", "ShowPosterTags",
         "ShowPosterNotes", "ShowPosterProgressBar", "PreferEnglishTitles",
     };
     private readonly Dictionary<string, object> _visualSnapshot = new Dictionary<string, object>();
@@ -150,6 +150,12 @@ public partial class WelcomeSetupPage : ContentPage
     /// </summary>
     public static async Task PresentAsync(bool fromSettings = false)
     {
+        if (!Credentials.Authenticated || string.IsNullOrWhiteSpace(Credentials.UserName))
+        {
+            AppLog.Warn("WelcomeSetup", "MALPLUS WelcomeSetup skipped: user is not logged in");
+            return;
+        }
+
         TaskCompletionSource<bool> tcs;
         lock (SessionLock)
         {
@@ -633,7 +639,13 @@ public partial class WelcomeSetupPage : ContentPage
             // Mirror AnimeItemViewModel.BottomAirTag: bottom-right red pill combining
             // aired episode count and/or broadcast countdown according to settings.
             var epText = showAired && !string.IsNullOrEmpty(s.AiredBadge) ? s.AiredBadge : null;
-            var countdownText = showCountdown && !string.IsNullOrEmpty(s.Countdown) ? s.Countdown : null;
+            string countdownText = null;
+            if (showCountdown && !string.IsNullOrEmpty(s.Countdown))
+            {
+                var sampleNow = DateTime.UtcNow;
+                var sampleAir = sampleNow.AddDays(2).AddHours(5).AddMinutes(30);
+                countdownText = AirTimeUtils.FormatAirCountdown(sampleAir, sampleNow, Settings.AirCountdownGranularity);
+            }
             if (!string.IsNullOrEmpty(epText) && !string.IsNullOrEmpty(countdownText))
                 card.BottomAirTag = $"{epText} · {countdownText}";
             else if (!string.IsNullOrEmpty(epText))
@@ -803,6 +815,20 @@ public partial class WelcomeSetupPage : ContentPage
         var startChips = new[] { StartChip0, StartChip1, StartChip2 };
         for (int i = 0; i < startChips.Length; i++)
             ApplyChipVisual(startChips[i], string.Equals(vm.StartPageOption, startNames[i], StringComparison.OrdinalIgnoreCase));
+
+        var countdownChips = new[] { CountdownChip0, CountdownChip1, CountdownChip2 };
+        var countdownEnabled = vm.ShowAiringCountdown;
+        if (CountdownFormatSection != null)
+        {
+            CountdownFormatSection.IsEnabled = countdownEnabled;
+            CountdownFormatSection.Opacity = countdownEnabled ? 1.0 : 0.4;
+        }
+        for (int i = 0; i < countdownChips.Length; i++)
+        {
+            if (countdownChips[i] != null)
+                countdownChips[i].IsEnabled = countdownEnabled;
+            ApplyChipVisual(countdownChips[i], vm.AirCountdownGranularityIndex == i);
+        }
     }
 
     private static void ApplyChipVisual(Button btn, bool active)
@@ -921,6 +947,15 @@ public partial class WelcomeSetupPage : ContentPage
         }
     }
 
+    private void OnCountdownGranularityChipClicked(object sender, EventArgs e)
+    {
+        if (sender is Button b && b.CommandParameter is string raw && int.TryParse(raw, out var idx) && Vm != null)
+        {
+            Vm.AirCountdownGranularityIndex = idx;
+            RefreshAllVisualState();
+        }
+    }
+
     private void OnStartPageChipClicked(object sender, EventArgs e)
     {
         if (sender is Button b && b.CommandParameter is string opt && Vm != null)
@@ -953,6 +988,7 @@ public partial class WelcomeSetupPage : ContentPage
         vm.DisplaySeasonWithType = false;
         vm.ShowAiredEpisodes = false;
         vm.ShowAiringCountdown = true;
+        vm.AirCountdownGranularityIndex = 0;
         vm.ShowPosterTags = false;
         vm.ShowPosterNotes = false;
         vm.ShowPosterProgressBar = true;

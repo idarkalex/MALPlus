@@ -65,7 +65,7 @@ This document maps the current structure of **MAL+** across `MALPlus` (MAUI UI &
 - **Push Routes (`AppShell.xaml.cs`):**
   `animedetails`, `animelist`, `login`, `search`, `calendar`, `profile`, `settings`, `articles`, `videos`, `forums`, `forumboard`, `forumtopic`, `forumnewtopic`, `history`, `feeds`, `friends`, `messaging`, `messagedetails`, `clubs`, `clubdetails`, `listcomparison`, `notifications`, `recommendations`, `character`, `staff`, `seasonthemes`, `randomtheme`, `welcomesetup`.
 - **Video Playback:** Unified `WebView` player via `VideoOverlayController` + `VideoWebViewHelper*` + `ThemeVideoResolver` (AnimeThemes GraphQL -> YouTube search scrape).
-- **Theme System:** `ThemeService` (`MALPlus/Services/ThemeService.cs`) manages 11 dark-first palettes (`0..10`), updating `EmBackground`, `EmSheet`, `EmBorder`, `EmAccent`, and derived brush resources dynamically at runtime.
+- **Theme System:** `ThemeService` (`MALPlus/Services/ThemeService.cs`) manages 16 dark & AMOLED palettes (`0..15`, 8 palettes × Dark/AMOLED), updating `EmBackground`, `EmSheet`, `EmBorder`, `EmAccent`, and derived brush resources dynamically at runtime.
 
 ---
 

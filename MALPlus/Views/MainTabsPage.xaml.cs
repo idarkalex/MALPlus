@@ -64,6 +64,10 @@ public partial class MainTabsPage : ContentPage
         _sectionLocations["manga"] = "///manga?mode=2&status=0";
         _sectionLocations["more"] = "///more";
 
+        // Populate UserName synchronously from the local encrypted vault mirror so
+        // DiscoverHomePage never starts with UserName == null ("anon" cache keys).
+        Credentials.EnsureLocalUserRestored();
+
         var initialSection = ResolveInitialSection();
         ActiveSection = initialSection;
         AppShell.SetCurrentRootSection(initialSection);
@@ -294,11 +298,21 @@ public partial class MainTabsPage : ContentPage
         var slot = EnsureSlotMounted(ActiveSection, makeVisible: true);
         NotifyHostAppearing(slot?.Page);
         RootBottomNav.RefreshSelectionForSection(ActiveSection, clearOverride: slot?.Page is not AnimeListPage);
+#if ANDROID
+        Dispatcher.Dispatch(() =>
+        {
+            if (Shell.Current?.CurrentPage == this)
+                MainActivity.ArmExitBackCallback();
+        });
+#endif
     }
 
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+#if ANDROID
+        MainActivity.DisarmExitBackCallback();
+#endif
         if (_slots.TryGetValue(ActiveSection, out var slot))
             NotifyHostDisappearing(slot.Page);
     }

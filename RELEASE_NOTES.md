@@ -1,3 +1,33 @@
+# MAL+ v0.9.3
+
+This update brings **Interest Stacks**, a **consistent new look across every screen**, **faster page loading on Windows**, a **smoother pull-to-refresh experience on Android**, and a long list of fixes and reliability improvements across the app.
+
+## ✨ What's New
+- **Interest Stacks (Android & Windows):** Browse curated user collections with notes directly from any anime or manga details page (under **Recommendations**), filter by stacks with notes, and open any stack to explore its entries.
+- **Redesigned Settings & More:** Settings and all of its subpages now share the same clean top bar and navigation, with categories organized into three clearer groups (**Visual & Display**, **Library & Schedule**, and **Alerts, Social & Data**). Rows in **More** now include helpful subtitles for consistent spacing.
+- **Check for Updates Shortcut:** Quickly check for the latest release right from **About & Feedback** on both **More** and **Settings**.
+- **Smarter "What's New" Popup:** Once you dismiss it or open Wrapped, it won't pop up again after future updates.
+- **Better Error & Retry Feedback:** Pages that fail to load now show a clear retry option instead of leaving you stuck on a blank or spinning screen.
+- **Unified Pull-to-Refresh (Android):** A smoother, consistent pull-to-refresh indicator now works across lists and pages.
+- **Important Maintainer Notices:** Added silent support for optional in-app announcements so you can be notified if a manual update from GitHub is ever needed.
+
+## 🎨 Visual Consistency
+- **Unified Headers & Back Navigation:** Secondary pages across the app—including History, Notifications, Messages, Friends, Friends Activity, Videos, Recommendations, Stats, Forums, Clubs, List Comparison, Calendar, Interest Stacks, Profile, Articles, and Settings—now share the same header layout, title sizing, and back button.
+- **Consistent Buttons, Chips & Cards:** Aligned filter chips, action buttons, floating back buttons on hero pages, and theme-aware muted text colors so light accents and AMOLED themes look cohesive everywhere.
+
+## ⚡ Performance & Reliability
+- **Faster Windows Experience:** Improved how posters and artwork are decoded and cached on Windows so pages load much more smoothly and switching tabs feels snappier.
+- **Smoother Discovery & Startup:** Faster Today's Pick refresh on day rollover, sharper discovery artwork, and better background pre-warming without slowing down the first screen.
+- **Forums, Calendar, Stats & Wrapped:** Improved airing schedule accuracy, calendar updates, forum browsing/posting, notification checks, and Wrapped playback & export reliability.
+
+## 🐛 Fixes
+- **Login & First-Run Setup:** Ensured you are always asked to sign in first and that the Visual Setup wizard only appears cleanly **after** login completes.
+- **Android Widgets & Background Alerts:** Reliability fixes for home screen widgets and background notification checks.
+- **Windows Stability & Tray Support:** Fixes for desktop input handling, crash logging, and system tray behavior.
+- **General Security & Bug Fixes:** Hardened API authorization handling, image loading guards, and link parsing.
+
+---
+
 # MAL+ v0.9.2
 
 ## ⚠️ Upgrading from v0.9.0 / v0.9.1 (Android)

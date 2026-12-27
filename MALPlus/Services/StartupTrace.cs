@@ -13,6 +13,18 @@ public static class StartupTrace
     private static bool _logged;
     private static long _startupCompletedMs;
 
+    private static readonly HashSet<string> OnceMarks = new(StringComparer.Ordinal);
+
+    public static void TryMarkOnce(string name)
+    {
+        lock (Gate)
+        {
+            if (!OnceMarks.Add(name))
+                return;
+        }
+        Mark(name);
+    }
+
     public static void Mark(string name)
     {
         lock (Gate)

@@ -69,7 +69,7 @@
 - **Redesigned Details & 3 Hero Layouts:** Choose **Immersive**, **Poster** or **Compact** hero layouts with airing countdowns, cast, franchise relations, reviews and tap-to-zoom artwork.
 - **Built-in AnimeThemes OP/ED Player:** Stream creditless openings and endings inside the app (AnimeThemes & YouTube fallback), or browse the seasonal OP/ED catalog and *Shuffle Themes* roulette.
 - **Stats, Wrapped, Notifications & Widgets (Experimental):** Local **All-Time** & yearly library analytics, animated **Wrapped** story recaps with music and PNG/MP4 export, opt-in episode & MAL notifications (off by default), and **Android Home Screen Widgets** (*Airing Today* & *Continue Watching*).
-- **Discover Hub & Share Cards:** Daily *Today's Pick*, *Continue Watching* with live new-episode pills, *Your Calendar*, *Random Roulette*, personalized recommendations and instant shareable progress cards.
+- **Discover Hub, Interest Stacks & Share Cards:** Daily *Today's Pick*, *Continue Watching* with live new-episode pills, *Your Calendar*, *Random Roulette*, curated **Interest Stacks** with notes, personalized recommendations and instant shareable progress cards.
 - **100% Private & De-Googled Ready:** Zero ads, zero telemetry, built-in GitHub updater and local `.txt` diagnostic export.
 
 ---

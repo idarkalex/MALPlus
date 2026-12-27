@@ -73,7 +73,7 @@ namespace MALPlus.XShared.Comm.Discovery
                 // Caught up but still releasing: tell the reader when the next one lands
                 // ("New EP in 4D") instead of leaving the card silent.
                 var nextIn = airing?.NextAirUtc is DateTime nextUtc && nextUtc > nowUtc
-                    ? AirTimeUtils.FormatAirCountdown(nextUtc, nowUtc)
+                    ? AirTimeUtils.FormatAirCountdownWithSettings(nextUtc, nowUtc)
                     : null;
 
                 var priority = allWatched ? 3 : hasNewEpisode ? 0 : airing != null ? 1 : 2;
@@ -96,12 +96,13 @@ namespace MALPlus.XShared.Comm.Discovery
                     : !string.IsNullOrEmpty(entry.NextIn) ? $"New EP in {entry.NextIn}"
                     : null;
 
+                var bestImg = MalImageUrl.Normalize(entry.Data.ImgUrl);
                 rail.Items.Add(new DiscoveryItem
                 {
                     Id = entry.Data.MalId,
                     Title = entry.Data.Title,
-                    ImgUrl = entry.Data.ImgUrl,
-                    LargeImgUrl = entry.Data.ImgUrl,
+                    ImgUrl = bestImg,
+                    LargeImgUrl = bestImg,
                     Score = entry.Data.GlobalScore > 0 ? Math.Round(entry.Data.GlobalScore, 2) : 0,
                     AllEpisodes = entry.Data.AllEpisodes,
                     IsManga = false,

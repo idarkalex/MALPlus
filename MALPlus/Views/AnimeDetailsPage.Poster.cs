@@ -159,31 +159,61 @@ public partial class AnimeDetailsPage
         return idx >= 0 ? url.Substring(0, idx) : url;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> _posterAspectCache =
+        new(StringComparer.Ordinal);
+
     private void TryApplyPosterAspect(string url)
     {
+        if (string.IsNullOrEmpty(url))
+            return;
+
+        if (_posterAspectCache.TryGetValue(url, out var cachedAspect) && cachedAspect > 0)
+        {
+            ApplyAspectIfChanged(cachedAspect);
+            return;
+        }
+
         var cached = MALPlus.Converters.StringToImageSourceConverter.TryGetCachedFilePath(url);
         if (string.IsNullOrEmpty(cached))
             return;
-        try
+
+        _ = Task.Run(() =>
         {
-            using var bmp = SkiaSharp.SKBitmap.Decode(cached);
-            if (bmp == null || bmp.Width <= 0 || bmp.Height <= 0)
-                return;
-            var aspect = (double)bmp.Width / bmp.Height;
-            if (Math.Abs(aspect - _posterAspect) <= 0.01)
+            try
             {
-                // Width may have been unknown at first layout; sizing again is cheap and fixes F.
-                ApplyHeroPosterSize(HeroLayout.Current);
-                return;
+                using var stream = System.IO.File.OpenRead(cached);
+                using var codec = SkiaSharp.SKCodec.Create(stream);
+                if (codec == null)
+                    return;
+                var info = codec.Info;
+                if (info.Width <= 0 || info.Height <= 0)
+                    return;
+                var aspect = (double)info.Width / info.Height;
+                _posterAspectCache[url] = aspect;
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (_posterAspectUrl == url)
+                        ApplyAspectIfChanged(aspect);
+                });
             }
-            _posterAspect = aspect;
-            ApplyHeroPosterSize(HeroLayout.Current);
-            _lastHeroProgress = double.NaN;
-            ApplyHeroState(PageScroll?.ScrollY ?? 0);
-        }
-        catch
+            catch
+            {
+                // Keep the previous aspect.
+            }
+        });
+    }
+
+    private void ApplyAspectIfChanged(double aspect)
+    {
+        if (Math.Abs(aspect - _posterAspect) <= 0.01)
         {
-            // Keep the previous aspect.
+            // Width may have been unknown at first layout; sizing again is cheap and fixes F.
+            ApplyHeroPosterSize(HeroLayout.Current);
+            return;
         }
+        _posterAspect = aspect;
+        ApplyHeroPosterSize(HeroLayout.Current);
+        _lastHeroProgress = double.NaN;
+        ApplyHeroState(PageScroll?.ScrollY ?? 0);
     }
 }

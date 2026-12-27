@@ -39,10 +39,68 @@ public class MauiDataCache : IDataCache
 
     private static string Root => FileSystem.AppDataDirectory;
     private static readonly HashSet<string> EnsuredDirs = new();
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> FileLocks = new(StringComparer.OrdinalIgnoreCase);
+    private const int LockStripeCount = 64;
+    private static readonly SemaphoreSlim[] FileLocks = CreateLockStripes();
+
+    private static SemaphoreSlim[] CreateLockStripes()
+    {
+        var stripes = new SemaphoreSlim[LockStripeCount];
+        for (int i = 0; i < stripes.Length; i++)
+            stripes[i] = new SemaphoreSlim(1, 1);
+        return stripes;
+    }
 
     private static SemaphoreSlim GetFileLock(string path)
-        => FileLocks.GetOrAdd(path, static _ => new SemaphoreSlim(1, 1));
+    {
+        var hash = StringComparer.OrdinalIgnoreCase.GetHashCode(path ?? string.Empty);
+        return FileLocks[(hash & 0x7FFFFFFF) % LockStripeCount];
+    }
+
+    private static readonly string[] RootApiCachePrefixes =
+    {
+        "anime_data_v",
+        "manga_data_v",
+        "seasonal_data",
+        "top_",
+        "topmanga_",
+        "adapted_",
+        "volatile_data_v"
+    };
+
+    private static bool IsRootApiCacheFile(string filePath)
+    {
+        var name = Path.GetFileName(filePath);
+        if (string.IsNullOrEmpty(name))
+            return false;
+        // Never touch vault files or settings.
+        if (name.StartsWith("vault_", StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+            !name.EndsWith(".json.tmp", StringComparison.OrdinalIgnoreCase))
+            return false;
+        foreach (var prefix in RootApiCachePrefixes)
+        {
+            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static IEnumerable<string> SafeEnumerateRootApiCacheFiles()
+    {
+        try
+        {
+            if (!Directory.Exists(Root))
+                return Array.Empty<string>();
+            return Directory.EnumerateFiles(Root, "*", SearchOption.TopDirectoryOnly)
+                .Where(IsRootApiCacheFile)
+                .ToList();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
 
     private static string Resolve(string filename, string folder)
     {
@@ -60,7 +118,10 @@ public class MauiDataCache : IDataCache
     public async Task SaveData<T>(T data, string filename, string targetFolder)
     {
         var path = Resolve(filename, targetFolder);
-        var json = JsonSerializer.Serialize(data, OptionsFor<T>());
+        var typeInfo = MALPlus.XShared.Utils.AppJson.TryGetTypeInfo<T>();
+        var json = typeInfo != null
+            ? JsonSerializer.Serialize(data, typeInfo)
+            : JsonSerializer.Serialize(data, OptionsFor<T>());
         var gate = GetFileLock(path);
         await gate.WaitAsync().ConfigureAwait(false);
         try
@@ -94,7 +155,10 @@ public class MauiDataCache : IDataCache
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var json = await File.ReadAllTextAsync(path).ConfigureAwait(false);
             var readMs = sw.ElapsedMilliseconds;
-            var result = JsonSerializer.Deserialize<T>(json, OptionsFor<T>());
+            var typeInfo = MALPlus.XShared.Utils.AppJson.TryGetTypeInfo<T>();
+            var result = typeInfo != null
+                ? JsonSerializer.Deserialize(json, typeInfo)
+                : JsonSerializer.Deserialize<T>(json, OptionsFor<T>());
             var totalMs = sw.ElapsedMilliseconds;
             if (totalMs > 80)
                 AppLog.Warn("Perf", $"cache-retrieve {filename} read={readMs}ms deser={totalMs - readMs}ms jsonKB={json.Length / 1024} type={typeof(T).Name}");
@@ -130,6 +194,12 @@ public Task ClearApiRelatedCache()
                 continue;
             TryDeleteDirectory(dir);
         }
+
+        foreach (var file in SafeEnumerateRootApiCacheFiles())
+        {
+            try { File.Delete(file); }
+            catch (Exception ex) { AppLog.Warn("MauiAdapters", "MALPLUS cache delete failed for " + file + ": " + ex.Message); }
+        }
         return Task.CompletedTask;
     }
 
@@ -140,10 +210,6 @@ public Task ClearApiRelatedCache()
     public int CountCachedFiles()
     {
         var total = 0;
-        lock (EnsuredDirs)
-        {
-            EnsuredDirs.Clear();
-        }
 
         foreach (var dir in SafeEnumerateDirectories())
         {
@@ -153,6 +219,7 @@ public Task ClearApiRelatedCache()
                 continue;
             total += CountFilesIn(dir);
         }
+        total += SafeEnumerateRootApiCacheFiles().Count();
         return total;
     }
 

@@ -39,6 +39,7 @@ public sealed class CalendarWidgetProvider : AppWidgetProvider
 
         if (string.Equals(intent.Action, ActionRefresh, StringComparison.Ordinal))
         {
+            var pending = GoAsync();
             _ = Task.Run(async () =>
             {
                 try
@@ -55,6 +56,7 @@ public sealed class CalendarWidgetProvider : AppWidgetProvider
                 finally
                 {
                     NotifyDataChanged(context);
+                    pending?.Finish();
                 }
             });
         }

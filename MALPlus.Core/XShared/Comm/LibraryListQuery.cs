@@ -17,6 +17,22 @@ namespace MALPlus.XShared.Comm
 {
     public class LibraryListQuery : Query
     {
+        private static readonly HttpClient _anonymousLoadClient = CreateAnonymousLoadClient();
+
+        private static HttpClient CreateAnonymousLoadClient()
+        {
+            var client = new HttpClient(new HttpClientHandler
+            {
+                AllowAutoRedirect = true,
+                UseCookies = false
+            })
+            {
+                Timeout = TimeSpan.FromMinutes(1)
+            };
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", Query.DesktopUserAgent);
+            return client;
+        }
+
         private readonly AnimeListWorkModes _mode;
         private string _source;
 
@@ -28,6 +44,14 @@ namespace MALPlus.XShared.Comm
             _mode = mode;
             _source = source;
         }
+
+        /// <summary>
+        ///     Reads the cached library from disk immediately without ever hitting the network.
+        ///     Returns <c>IsStale = true</c> when missing or older than <see cref="Settings.CachePersitence" />.
+        /// </summary>
+        public static Task<(List<ILibraryData> Items, bool IsStale)> LoadStaleFirstAsync(
+            string source, AnimeListWorkModes mode)
+            => DataCache.RetrieveLibraryWithStalenessAsync(source, mode);
 
         public async Task<List<ILibraryData>> GetLibrary(bool force = false, bool forceOtherUser = false,
             bool silentOnFailure = false)
@@ -97,7 +121,7 @@ namespace MALPlus.XShared.Comm
                     {
                         while (loop)
                         {
-                            var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+                            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
                             switch (CurrentApiType)
                             {
                                 case ApiType.Mal:
@@ -108,7 +132,9 @@ namespace MALPlus.XShared.Comm
                                             var userTargetAnime = string.IsNullOrWhiteSpace(_source) || string.Equals(_source, Credentials.UserName, StringComparison.OrdinalIgnoreCase)
                                                 ? "@me"
                                                 : _source;
-                                            var animeResponse = await client.GetAsync(
+                                            int animeStatusCode;
+                                            bool animeIsSuccess;
+                                            using (var animeResponse = await client.GetAsync(
                                                 $"https://api.myanimelist.net/v2/users/{userTargetAnime}/animelist?fields=" +
                                                 $"title," +
                                                 $"alternative_titles," +
@@ -129,9 +155,12 @@ namespace MALPlus.XShared.Comm
                                                 $"priority," +
                                                 $"num_episodes_rewatched," +
                                                 $"num_times_rewatched," +
-                                                $"updated_at}}&limit=1000&offset={offset}&nsfw={ContentFilter.NsfwFlag}", cts.Token);
-
-                                            rawAnime = await animeResponse.Content.ReadAsStringAsync();
+                                                $"updated_at}}&limit=1000&offset={offset}&nsfw={ContentFilter.NsfwFlag}", cts.Token))
+                                            {
+                                                animeStatusCode = (int)animeResponse.StatusCode;
+                                                animeIsSuccess = animeResponse.IsSuccessStatusCode;
+                                                rawAnime = await animeResponse.Content.ReadAsStringAsync();
+                                            }
 
                                             if (string.IsNullOrEmpty(rawAnime))
                                                 return await DataCache.RetrieveDataForUser(_source, _mode, ignoreExpiration: true) ?? output;
@@ -139,14 +168,14 @@ namespace MALPlus.XShared.Comm
                                             Root anime;
                                             try
                                             {
-                                                if (!animeResponse.IsSuccessStatusCode || rawAnime.TrimStart().StartsWith("<"))
-                                                    throw new HttpRequestException($"MAL returned non-JSON response ({animeResponse.StatusCode})");
+                                                if (!animeIsSuccess || rawAnime.TrimStart().StartsWith("<"))
+                                                    throw new HttpRequestException($"MAL returned non-JSON response ({animeStatusCode})");
 
                                                 anime = JsonSerializer.Deserialize<Root>(rawAnime, AppJson.Options);
                                             }
                                             catch (Exception)
                                             {
-                                                ResourceLocator.LocalDiagnostics.LogEvent(rawAnime);
+                                                ResourceLocator.LocalDiagnostics.LogEvent($"AnimeList parse failed (status={animeStatusCode}, len={rawAnime?.Length ?? 0})");
                                                 var cached = await DataCache.RetrieveDataForUser(_source, _mode, ignoreExpiration: true);
                                                 if (cached != null && cached.Count > 0)
                                                     return cached;
@@ -258,7 +287,10 @@ namespace MALPlus.XShared.Comm
                                             var userTargetManga = string.IsNullOrWhiteSpace(_source) || string.Equals(_source, Credentials.UserName, StringComparison.OrdinalIgnoreCase)
                                                 ? "@me"
                                                 : _source;
-                                            var mangaResponse = await client.GetAsync(
+                                            string rawManga;
+                                            int mangaStatusCode;
+                                            bool mangaIsSuccess;
+                                            using (var mangaResponse = await client.GetAsync(
                                                 $"https://api.myanimelist.net/v2/users/{userTargetManga}/mangalist?fields=" +
                                                 $"title," +
                                                 $"alternative_titles," +
@@ -275,9 +307,12 @@ namespace MALPlus.XShared.Comm
                                                 $"comments," +
                                                 $"priority," +
                                                 $"num_times_reread," +
-                                                $"updated_at}}&limit=1000&offset={offset}&nsfw={ContentFilter.NsfwFlag}", cts.Token);
-
-                                            var rawManga = await mangaResponse.Content.ReadAsStringAsync();
+                                                $"updated_at}}&limit=1000&offset={offset}&nsfw={ContentFilter.NsfwFlag}", cts.Token))
+                                            {
+                                                mangaStatusCode = (int)mangaResponse.StatusCode;
+                                                mangaIsSuccess = mangaResponse.IsSuccessStatusCode;
+                                                rawManga = await mangaResponse.Content.ReadAsStringAsync();
+                                            }
 
                                             if (string.IsNullOrEmpty(rawManga))
                                                 return await DataCache.RetrieveDataForUser(_source, _mode, ignoreExpiration: true) ?? output;
@@ -285,14 +320,14 @@ namespace MALPlus.XShared.Comm
                                             Root manga;
                                             try
                                             {
-                                                if (!mangaResponse.IsSuccessStatusCode || rawManga.TrimStart().StartsWith("<"))
-                                                    throw new HttpRequestException($"MAL returned non-JSON response ({mangaResponse.StatusCode})");
+                                                if (!mangaIsSuccess || rawManga.TrimStart().StartsWith("<"))
+                                                    throw new HttpRequestException($"MAL returned non-JSON response ({mangaStatusCode})");
 
                                                 manga = JsonSerializer.Deserialize<Root>(rawManga, AppJson.Options);
                                             }
                                             catch (Exception)
                                             {
-                                                ResourceLocator.LocalDiagnostics.LogEvent(rawManga);
+                                                ResourceLocator.LocalDiagnostics.LogEvent($"MangaList parse failed (status={mangaStatusCode}, len={rawManga?.Length ?? 0})");
                                                 var cached = await DataCache.RetrieveDataForUser(_source, _mode, ignoreExpiration: true);
                                                 if (cached != null && cached.Count > 0)
                                                     return cached;
@@ -387,8 +422,8 @@ namespace MALPlus.XShared.Comm
                     }
                     catch (Exception e)
                     {
-                        ResourceLocator.LocalDiagnostics.TrackExceptionWithAttachment(e, rawAnime + $"\n{e.ToString()}", "GetLibraryApi");
-                        return await GetLibrary(false, true);
+                        ResourceLocator.LocalDiagnostics.TrackExceptionWithAttachment(e, $"len={rawAnime?.Length ?? 0}\n{e}", "GetLibraryApi");
+                        return await GetLibrary(false, true, silentOnFailure);
                     }
                 }
                 else //other user
@@ -399,16 +434,20 @@ namespace MALPlus.XShared.Comm
 
                         try
                         {
-                            var cts = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+                            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(1));
 
                             switch (_mode)
                             {
                                 case AnimeListWorkModes.Anime:
-                                    var animeReponse = await client.GetAsync(
-                                        $"https://myanimelist.net/animelist/{_source}/load.json?offset={offset}&status=7&order=5",
-                                        cts.Token);
+                                    using (var animeReponse = await _anonymousLoadClient.GetAsync(
+                                        $"https://myanimelist.net/animelist/{Uri.EscapeDataString(_source ?? string.Empty)}/load.json?offset={offset}&status=7&order=5",
+                                        cts.Token))
+                                    {
+                                        if (!animeReponse.IsSuccessStatusCode)
+                                            return await DataCache.RetrieveDataForUser(_source, _mode) ?? output;
 
-                                    rawAnime = await animeReponse.Content.ReadAsStringAsync();
+                                        rawAnime = await animeReponse.Content.ReadAsStringAsync();
+                                    }
 
                                     if (string.IsNullOrEmpty(rawAnime))
                                         return await DataCache.RetrieveDataForUser(_source, _mode) ?? output;
@@ -419,6 +458,7 @@ namespace MALPlus.XShared.Comm
                                     if (anime.Count < 300)
                                     {
                                         loop = false;
+                                        fetchedCleanly = true;
                                     }
                                     else
                                     {
@@ -466,11 +506,14 @@ namespace MALPlus.XShared.Comm
                                             title = engTitle;
                                         }
 
-                                        item.anime_image_path =
-                                            Regex.Replace(item.anime_image_path, @"\/r\/\d+x\d+", "");
-                                        item.anime_image_path =
-                                            item.anime_image_path.Substring(0,
-                                                item.anime_image_path.IndexOf('?'));
+                                        if (!string.IsNullOrEmpty(item.anime_image_path))
+                                        {
+                                            item.anime_image_path =
+                                                Regex.Replace(item.anime_image_path, @"\/r\/\d+x\d+", "");
+                                            var qIdx = item.anime_image_path.IndexOf('?');
+                                            if (qIdx >= 0)
+                                                item.anime_image_path = item.anime_image_path.Substring(0, qIdx);
+                                        }
 
                                         if (!string.IsNullOrEmpty(item.start_date_string))
                                         {
@@ -520,11 +563,16 @@ namespace MALPlus.XShared.Comm
 
                                     break;
                                 case AnimeListWorkModes.Manga:
-                                    var reponseManga = await client.GetAsync(
-                                        $"https://myanimelist.net/mangalist/{_source}/load.json?offset={offset}&status=7&order=5",
-                                        cts.Token);
+                                    string rawManga;
+                                    using (var reponseManga = await _anonymousLoadClient.GetAsync(
+                                        $"https://myanimelist.net/mangalist/{Uri.EscapeDataString(_source ?? string.Empty)}/load.json?offset={offset}&status=7&order=5",
+                                        cts.Token))
+                                    {
+                                        if (!reponseManga.IsSuccessStatusCode)
+                                            return await DataCache.RetrieveDataForUser(_source, _mode) ?? output;
 
-                                    var rawManga = await reponseManga.Content.ReadAsStringAsync();
+                                        rawManga = await reponseManga.Content.ReadAsStringAsync();
+                                    }
 
                                     if (string.IsNullOrEmpty(rawManga))
                                         return await DataCache.RetrieveDataForUser(_source, _mode) ?? output;
@@ -535,13 +583,17 @@ namespace MALPlus.XShared.Comm
                                     offset += manga.Count;
 
                                     if (manga.Count < 300)
+                                    {
                                         loop = false;
+                                        fetchedCleanly = true;
+                                    }
 
                                     //on first loop
                                     if (output.Count == 0)
                                     {
                                         var dates = manga.Select(o => o.start_date_string)
-                                            .Concat(manga.Select(o => o.finish_date_string));
+                                            .Concat(manga.Select(o => o.finish_date_string))
+                                            .Where(s => !string.IsNullOrEmpty(s));
                                         foreach (var date in dates)
                                         {
                                             var tokens = date.Split('-');
@@ -577,11 +629,14 @@ namespace MALPlus.XShared.Comm
                                         }
 
 
-                                        item.manga_image_path =
-                                            Regex.Replace(item.manga_image_path, @"\/r\/\d+x\d+", "");
-                                        item.manga_image_path =
-                                            item.manga_image_path.Substring(0,
-                                                item.manga_image_path.IndexOf('?'));
+                                        if (!string.IsNullOrEmpty(item.manga_image_path))
+                                        {
+                                            item.manga_image_path =
+                                                Regex.Replace(item.manga_image_path, @"\/r\/\d+x\d+", "");
+                                            var qIdx = item.manga_image_path.IndexOf('?');
+                                            if (qIdx >= 0)
+                                                item.manga_image_path = item.manga_image_path.Substring(0, qIdx);
+                                        }
 
                                         if (!string.IsNullOrEmpty(item.start_date_string))
                                         {
@@ -680,7 +735,7 @@ namespace MALPlus.XShared.Comm
                 ResourceLocator.LocalDiagnostics.TrackException(e);
             }
 
-            if (fetchedCleanly || output.Count > 0)
+            if (fetchedCleanly)
                 _ = DataCache.SaveDataForUser(_source, output, _mode);
             return output;
         }

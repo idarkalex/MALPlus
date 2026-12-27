@@ -38,21 +38,24 @@ namespace MALPlus.XShared.Utils
         [GeneratedRegex(@"https:\/\/myanimelist\.net\/mymessages\.php\?go=read&id=\d+\|.*")]
         private static partial Regex MessageReadRegex();
 
-        [GeneratedRegex(@"https:\/\/myanimelist\.net\/people/\d+\/.*")]
+        [GeneratedRegex(@"^https:\/\/myanimelist\.net\/people/\d+\/.*")]
         private static partial Regex PeopleRegex();
 
-        [GeneratedRegex(@"https:\/\/myanimelist\.net\/character/\d+\/.*")]
+        [GeneratedRegex(@"^https:\/\/myanimelist\.net\/character/\d+\/.*")]
         private static partial Regex CharacterRegex();
 
-        [GeneratedRegex(@"anime\/\d")]
+        [GeneratedRegex(@"^https:\/\/myanimelist\.net\/anime\/\d+")]
         private static partial Regex AnimePathRegex();
 
-        [GeneratedRegex(@"manga\/\d")]
+        [GeneratedRegex(@"^https:\/\/myanimelist\.net\/manga\/\d+")]
         private static partial Regex MangaPathRegex();
 
         public static Tuple<PageIndex, object> GetNavigationParametersForUrl(string uri)
         {
-            uri = uri.Replace("http://", "https://");
+            if (string.IsNullOrWhiteSpace(uri))
+                return null;
+            if (uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                uri = "https://" + uri.Substring("http://".Length);
             if (SubboardRegex().IsMatch(uri))
             {
                 var id = uri.Split('=').Last();
@@ -88,8 +91,10 @@ namespace MALPlus.XShared.Utils
             else if (ForumMessageRegex().IsMatch(uri))
             {
                 //https://myanimelist.net/forum/message/49205130?goto=topic
-                var id = int.Parse(uri.Replace("?goto=topic","").Substring(10).Split('/')[3]);
-                return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsTopicNavigationArgs(null,id));
+                var parts = uri.Replace("?goto=topic", "").Substring(10).Split('/');
+                if (parts.Length > 3 && int.TryParse(parts[3], out var id))
+                    return new Tuple<PageIndex, object>(PageIndex.PageForumIndex, new ForumsTopicNavigationArgs(null, id));
+                return null;
             }
             else if (TopicIdRegex().IsMatch(uri))
             {
@@ -100,10 +105,14 @@ namespace MALPlus.XShared.Utils
                     uri = uri.Replace("&goto=lastpost", "");
                 }
                 var pos = uri.IndexOf('&');
-                var id = (pos == -1 ? uri : uri.Substring(0,pos)).Split('=').Last();
+                var id = (pos == -1 ? uri : uri.Substring(0, pos)).Split('=').Last();
                 long targetMessage = -1;
-                if (uri.Contains("#"))
-                    long.TryParse(uri.Split('#').Last().Substring(3),out targetMessage);
+                if (uri.Contains('#'))
+                {
+                    var fragment = uri.Split('#').Last();
+                    if (fragment.Length > 3)
+                        long.TryParse(fragment.Substring(3), out targetMessage);
+                }
 
                 return new Tuple<PageIndex, object>(PageIndex.PageForumIndex,
                     new ForumsTopicNavigationArgs(id,
@@ -128,23 +137,33 @@ namespace MALPlus.XShared.Utils
             {
                 var split = uri.Split('|');
                 var data = string.Join("", split.Skip(1));
-                var msg = JsonSerializer.Deserialize<MalMessageModel>(data, AppJson.Options);
-                return new Tuple<PageIndex, object>(PageIndex.PageMessageDetails, new MalMessageDetailsNavArgs
+                try
                 {
-                    WorkMode = MessageDetailsWorkMode.Message,
-                    Arg = msg
-                });
+                    var msg = JsonSerializer.Deserialize<MalMessageModel>(data, AppJson.Options);
+                    if (msg != null)
+                        return new Tuple<PageIndex, object>(PageIndex.PageMessageDetails, new MalMessageDetailsNavArgs
+                        {
+                            WorkMode = MessageDetailsWorkMode.Message,
+                            Arg = msg
+                        });
+                }
+                catch { }
+                return null;
             }
             else if (PeopleRegex().IsMatch(uri))
             {
                 var tokens = uri.Split('/');
-                return new Tuple<PageIndex, object>(PageIndex.PageStaffDetails, new StaffDetailsNaviagtionArgs {Id = int.Parse(tokens[tokens.Length - 2]), ResetNav = true});
+                if (tokens.Length >= 2 && int.TryParse(tokens[tokens.Length - 2], out var personId))
+                    return new Tuple<PageIndex, object>(PageIndex.PageStaffDetails, new StaffDetailsNaviagtionArgs { Id = personId, ResetNav = true });
+                return null;
             }
             else if (CharacterRegex().IsMatch(uri))
             {
                 var tokens = uri.Split('/');
-                return new Tuple<PageIndex, object>(PageIndex.PageCharacterDetails,
-                    new CharacterDetailsNavigationArgs {Id = int.Parse(tokens[tokens.Length - 2]),ResetNav = true});
+                if (tokens.Length >= 2 && int.TryParse(tokens[tokens.Length - 2], out var charId))
+                    return new Tuple<PageIndex, object>(PageIndex.PageCharacterDetails,
+                        new CharacterDetailsNavigationArgs { Id = charId, ResetNav = true });
+                return null;
             }
             else if (uri == "https://myanimelist.net/news")
             {
@@ -176,18 +195,15 @@ namespace MALPlus.XShared.Utils
             if (AnimePathRegex().IsMatch(uri) || MangaPathRegex().IsMatch(uri))
             {
                 var link = uri.Substring(8).Split('/');
-                if (link.Length < 3) //we probably don't have name
+                if (link.Length < 3 || !int.TryParse(link[2], out var id)) //we probably don't have name
                     return null;
-                var id = int.Parse(link[2]);
-                //if (Settings.SelectedApiType == ApiType.Hummingbird) //id switch
-                //    id = await new AnimeDetailsHummingbirdQuery(id).GetHummingbirdId();
                 return new Tuple<PageIndex, object>(PageIndex.PageAnimeDetails,
-                    new AnimeDetailsPageNavigationArgs(id, link.Length == 4 ? link[3].Replace('_',' ').Trim() : null, null, null)
+                    new AnimeDetailsPageNavigationArgs(id, link.Length == 4 ? link[3].Replace('_', ' ').Trim() : null, null, null)
                     {
                         AnimeMode = link[1] == "anime"
                     });
             }
-            if (uri.Contains("/profile/"))
+            if (uri.StartsWith("https://myanimelist.net/profile/", StringComparison.OrdinalIgnoreCase))
             {
                 return new Tuple<PageIndex, object>(PageIndex.PageProfile, new ProfilePageNavigationArgs { TargetUser = uri.Split('/').Last() });
             }

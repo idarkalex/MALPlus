@@ -13,14 +13,17 @@ using SkiaSharp.Views.Maui;
 
 namespace MALPlus.Views;
 
-public partial class StatsPage : ContentPage
+public partial class StatsPage : ContentPage, IPullToRefreshHost
 {
     private LocalStatsReport _report;
     private int? _selectedYear;
 
+    public PullToRefreshIndicator PullRefreshHost => PullRefresh;
+
     public StatsPage()
     {
         InitializeComponent();
+        PullRefresh?.Attach(StatsScroll, RefreshFromPullAsync, topInsetProvider: () => 0);
     }
 
     protected override async void OnAppearing()
@@ -32,13 +35,17 @@ public partial class StatsPage : ContentPage
         await LoadStatsAsync(_selectedYear, forceRefresh: false);
     }
 
-    private async Task LoadStatsAsync(int? year, bool forceRefresh)
+    private async Task<bool> LoadStatsAsync(int? year, bool forceRefresh, bool fromPullRefresh = false)
     {
+        bool succeeded = false;
         try
         {
-            LoadingIndicator.IsVisible = true;
-            EmptyStateCard.IsVisible = false;
-            ContentStack.IsVisible = false;
+            if (!fromPullRefresh)
+            {
+                LoadingIndicator.IsVisible = true;
+                EmptyStateCard.IsVisible = false;
+                ContentStack.IsVisible = false;
+            }
 
             _selectedYear = year;
             _report = await LocalStatsCalculator.ComputeAsync(year, forceRefresh);
@@ -46,6 +53,7 @@ public partial class StatsPage : ContentPage
                 _ = WrappedPage.PreloadThemeAudioAsync(_report);
             BuildScopeChips(_report);
             BindReport(_report);
+            succeeded = true;
         }
         catch (Exception ex)
         {
@@ -58,6 +66,13 @@ public partial class StatsPage : ContentPage
             EmptyStateCard.IsVisible = isEmpty;
             ContentStack.IsVisible = !isEmpty;
         }
+        return succeeded;
+    }
+
+    private async Task RefreshFromPullAsync()
+    {
+        if (await LoadStatsAsync(_selectedYear, forceRefresh: true, fromPullRefresh: true))
+            ResourceLocator.SnackbarProvider?.ShowText("Stats updated");
     }
 
     private void BuildScopeChips(LocalStatsReport r)
@@ -605,12 +620,6 @@ public partial class StatsPage : ContentPage
         await LoadStatsAsync(null, forceRefresh: false);
     }
 
-    private async void OnRefreshTapped(object sender, TappedEventArgs e)
-    {
-        await LoadStatsAsync(_selectedYear, forceRefresh: true);
-        ResourceLocator.SnackbarProvider?.ShowText("Stats updated");
-    }
-
     private void OnHiddenGemTapped(object sender, TappedEventArgs e)
     {
         if (_report?.HiddenGem != null)
@@ -651,15 +660,5 @@ public partial class StatsPage : ContentPage
         {
             AppLog.Warn("StatsPage", "Open WrappedPage failed: " + ex.Message);
         }
-    }
-
-    private async void OnBackTapped(object sender, TappedEventArgs e)
-    {
-        try
-        {
-            if (Shell.Current != null)
-                await Shell.Current.GoToAsync("..");
-        }
-        catch { }
     }
 }

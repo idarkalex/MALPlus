@@ -325,9 +325,29 @@ internal sealed class NativeHorizontalRailAdapter : RecyclerView.Adapter
 
     public void Update(IList items, int cardWidthPx, int cardHeightPx)
     {
+        var sizeChanged = _cardWidthPx != cardWidthPx || _cardHeightPx != cardHeightPx;
+        var prev = _items;
         _items = items;
         _cardWidthPx = cardWidthPx;
         _cardHeightPx = cardHeightPx;
+
+        if (sizeChanged || prev == null || items == null || prev.Count == 0 || items.Count == 0)
+        {
+            NotifyDataSetChanged();
+            return;
+        }
+
+        // Incremental update when list shape matches (avoids full rail flicker on airing/badge refresh).
+        if (prev.Count == items.Count)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (!ReferenceEquals(prev[i], items[i]))
+                    NotifyItemChanged(i);
+            }
+            return;
+        }
+
         NotifyDataSetChanged();
     }
 

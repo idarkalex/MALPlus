@@ -45,10 +45,61 @@ namespace MALPlus.XShared.Utils
             }
         }
 
+        private const string ApiTokenVaultDomain = "MALPlusApiToken";
+        private const string RefreshTokenVaultDomain = "MALPlusRefreshToken";
+
+        private static string GetSecretToken(string prefKey, string vaultDomain)
+        {
+            var vault = ResourceLocator.PasswordVaultProvider;
+            if (vault != null)
+            {
+                try
+                {
+                    var cred = vault.Get(vaultDomain);
+                    if (cred != null)
+                        return string.IsNullOrEmpty(cred.Password) ? null : cred.Password;
+                }
+                catch (Exception)
+                {
+                    // Fall through to one-time migration from legacy plaintext preferences.
+                }
+
+                var legacy = (string)(ApplicationDataService[prefKey] ?? null);
+                if (!string.IsNullOrEmpty(legacy))
+                {
+                    try
+                    {
+                        vault.Add(new MALPlus.Models.AdapterModels.VaultCredential(vaultDomain, "token", legacy));
+                        ApplicationDataService[prefKey] = null;
+                    }
+                    catch (Exception) { }
+                    return legacy;
+                }
+                return null;
+            }
+            return (string)(ApplicationDataService[prefKey] ?? null);
+        }
+
+        private static void SetSecretToken(string prefKey, string vaultDomain, string value)
+        {
+            var vault = ResourceLocator.PasswordVaultProvider;
+            if (vault != null)
+            {
+                try
+                {
+                    vault.Add(new MALPlus.Models.AdapterModels.VaultCredential(vaultDomain, "token", value ?? string.Empty));
+                    ApplicationDataService[prefKey] = null;
+                    return;
+                }
+                catch (Exception) { }
+            }
+            ApplicationDataService[prefKey] = value;
+        }
+
         public static string ApiToken
         {
-            get => (string)(ApplicationDataService[nameof(ApiToken)] ?? null);
-            set => ApplicationDataService[nameof(ApiToken)] = value;
+            get => GetSecretToken(nameof(ApiToken), ApiTokenVaultDomain);
+            set => SetSecretToken(nameof(ApiToken), ApiTokenVaultDomain, value);
         }
 
         public static long ApiTokenExpires
@@ -59,8 +110,8 @@ namespace MALPlus.XShared.Utils
 
         public static string RefreshToken
         {
-            get => (string)(ApplicationDataService[nameof(RefreshToken)] ?? null);
-            set => ApplicationDataService[nameof(RefreshToken)] = value;
+            get => GetSecretToken(nameof(RefreshToken), RefreshTokenVaultDomain);
+            set => SetSecretToken(nameof(RefreshToken), RefreshTokenVaultDomain, value);
         }
 
         public static int CachePersitence
@@ -556,10 +607,32 @@ namespace MALPlus.XShared.Utils
             set => ApplicationDataService["ShowAiringCountdown"] = value;
         }
 
+        /// <summary>
+        ///     Granularity of the airing countdown badge:
+        ///     0 = Compact (single unit: 1D / 5H / 30M),
+        ///     1 = Days &amp; hours (1D 5H / 5H / 30M),
+        ///     2 = Days, hours &amp; minutes (1D 5H 30M / 5H 30M / 30M).
+        /// </summary>
+        public static int AirCountdownGranularity
+        {
+            get => (int)(ApplicationDataService[nameof(AirCountdownGranularity)] ?? 0);
+            set => ApplicationDataService[nameof(AirCountdownGranularity)] = Math.Clamp(value, 0, 2);
+        }
+
         public static bool HideUnwatchedSpoilers
         {
             get => (bool)(ApplicationDataService[nameof(HideUnwatchedSpoilers)] ?? true);
             set => ApplicationDataService[nameof(HideUnwatchedSpoilers)] = value;
+        }
+
+        /// <summary>
+        ///     When true, pressing back at the root screen prompts to press back again to exit.
+        ///     Disabled by default.
+        /// </summary>
+        public static bool ConfirmExitOnBack
+        {
+            get => (bool)(ApplicationDataService[nameof(ConfirmExitOnBack)] ?? false);
+            set => ApplicationDataService[nameof(ConfirmExitOnBack)] = value;
         }
 
         public static bool ShowPosterTags

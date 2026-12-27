@@ -500,6 +500,19 @@
                         </Grid>
                         <BoxView Style="{StaticResource SetupDivider}" />
 
+                        <VerticalStackLayout x:Name="CountdownFormatSection" Spacing="8" Padding="16,10,16,10">
+                            <Label Text="Countdown timer format" Style="{StaticResource SetupTitle}" />
+                            <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Center">
+                                <Button x:Name="CountdownChip0" Text="Compact (1D)" Clicked="OnCountdownGranularityChipClicked" CommandParameter="0"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="CountdownChip1" Text="D · H (1D 5H)" Clicked="OnCountdownGranularityChipClicked" CommandParameter="1"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,6,4" />
+                                <Button x:Name="CountdownChip2" Text="D · H · M" Clicked="OnCountdownGranularityChipClicked" CommandParameter="2"
+                                        Style="{StaticResource TabChipButtonStyle}" HeightRequest="32" Padding="12,0" FontSize="12" Margin="0,2,0,4" />
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                        <BoxView Style="{StaticResource SetupDivider}" />
+
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                             <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                 <Label Text="Poster progress bar" Style="{StaticResource SetupTitle}" />

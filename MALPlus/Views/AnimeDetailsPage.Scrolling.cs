@@ -136,6 +136,17 @@ public partial class AnimeDetailsPage
     }
 
 
+    private ImageViewerOverlay _imageViewer;
+    private ImageViewerOverlay EnsureImageViewer()
+    {
+        if (_imageViewer == null)
+        {
+            _imageViewer = new ImageViewerOverlay { ZIndex = 400 };
+            PageRoot?.Children.Add(_imageViewer);
+        }
+        return _imageViewer;
+    }
+
     /// <summary>
     ///     Opens the cover at its original size, with the save action.
     /// </summary>
@@ -146,7 +157,7 @@ public partial class AnimeDetailsPage
         var vm = Vm;
         if (vm == null || string.IsNullOrWhiteSpace(vm.DetailImage))
             return;
-        ImageViewer.Show(vm.DetailImage, vm.Title);
+        EnsureImageViewer().Show(vm.DetailImage, vm.Title);
     }
 
     /// <summary>
@@ -157,9 +168,9 @@ public partial class AnimeDetailsPage
 
     protected override bool OnBackButtonPressed()
     {
-        if (ImageViewer != null && ImageViewer.IsOpen)
+        if (_imageViewer != null && _imageViewer.IsOpen)
         {
-            ImageViewer.Hide();
+            _imageViewer.Hide();
             return true;
         }
         return base.OnBackButtonPressed();

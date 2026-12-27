@@ -166,13 +166,22 @@ public partial class AnimeDetailsPage
         }
     }
 
+    private ScrollView _episodeRangesScroll;
+    private GraphicsView _episodeScoreChart;
+
+    private void BindLazyEpisodeControls(View episodesPanel)
+    {
+        _episodeRangesScroll = episodesPanel.FindByName<ScrollView>("EpisodeRangesScroll");
+        _episodeScoreChart = episodesPanel.FindByName<GraphicsView>("EpisodeScoreChart");
+    }
+
     private void ScrollRangePillIntoView(EpisodeRangeItem range)
     {
-        if (EpisodeRangesScroll == null || range == null) return;
+        if (_episodeRangesScroll == null || range == null) return;
         var idx = EpisodeRanges.IndexOf(range);
         if (idx < 0) return;
         var targetX = Math.Max(0, idx * 86 - 40);
-        _ = SafeScrollToAsync(EpisodeRangesScroll, targetX, 0, true);
+        _ = SafeScrollToAsync(_episodeRangesScroll, targetX, 0, true);
     }
 
     private void PopulateRangeEpisodes(EpisodeRangeItem range)
@@ -370,8 +379,38 @@ public partial class AnimeDetailsPage
 
     public EpisodeScoreChartDrawable EpisodeChartDrawable { get; } = new();
     private bool _showEpisodeScoreChart;
+    private Grid _episodeAnalyticsOverlay;
+    private EpisodeAnalyticsOverlay _episodeAnalyticsSheet;
     private EpisodeAnalyticsController _analytics;
-    private EpisodeAnalyticsController Analytics => _analytics ??= new EpisodeAnalyticsController(EpisodeAnalyticsOverlay, EpisodeAnalyticsSheet);
+    private EpisodeAnalyticsController Analytics => _analytics ??= EnsureEpisodeAnalyticsController();
+
+    private EpisodeAnalyticsController EnsureEpisodeAnalyticsController()
+    {
+        if (_episodeAnalyticsOverlay == null)
+        {
+            _episodeAnalyticsSheet = new EpisodeAnalyticsOverlay
+            {
+                SheetMaxWidth = 480,
+                SheetPadding = new Thickness(16),
+                ScrollMaxHeight = 560,
+                VerticalOptions = LayoutOptions.Center,
+                HorizontalOptions = LayoutOptions.Fill
+            };
+            _episodeAnalyticsOverlay = new Grid
+            {
+                ZIndex = 310,
+                IsVisible = false,
+                BackgroundColor = Color.FromArgb("#99000000"),
+                Padding = new Thickness(16, 28),
+                Children = { _episodeAnalyticsSheet }
+            };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += OnCloseEpisodeAnalyticsTapped;
+            _episodeAnalyticsOverlay.GestureRecognizers.Add(tap);
+            PageRoot?.Children.Add(_episodeAnalyticsOverlay);
+        }
+        return new EpisodeAnalyticsController(_episodeAnalyticsOverlay, _episodeAnalyticsSheet);
+    }
 
     public bool HasEpisodeScores => Vm?.Episodes?.Count(e => e != null && e.HasScore) >= 2;
     public bool ShowEpisodeScoreChart => _showEpisodeScoreChart && HasEpisodeScores;
@@ -406,14 +445,14 @@ public partial class AnimeDetailsPage
     {
         EpisodeChartDrawable.SetEpisodes(DisplayedEpisodes);
         OnPropertyChanged(nameof(EpisodeChartSummary));
-        EpisodeScoreChart?.Invalidate();
+        _episodeScoreChart?.Invalidate();
     }
 
     private async void OnEpisodeChartTapped(object sender, TappedEventArgs e)
     {
-        if (EpisodeScoreChart == null)
+        if (_episodeScoreChart == null)
             return;
-        var pos = e.GetPosition(EpisodeScoreChart);
+        var pos = e.GetPosition(_episodeScoreChart);
         if (!pos.HasValue)
             return;
         var ep = EpisodeChartDrawable.HitTest((float)pos.Value.X, (float)pos.Value.Y);

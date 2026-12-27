@@ -56,9 +56,20 @@
                         </Border>
                         <Border Padding="7,2" StrokeShape="RoundRectangle 6"
                                 BackgroundColor="{DynamicResource EmAccent}" Stroke="Transparent"
-                                IsVisible="{Binding DetailedAirTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
-                            <Label Text="{Binding DetailedAirTag}" FontFamily="InterBold" FontSize="10"
+                                IsVisible="{Binding DetailedEpisodesTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                            <Label Text="{Binding DetailedEpisodesTag}" FontFamily="InterBold" FontSize="10"
                                    TextColor="White" MaxLines="1" LineBreakMode="NoWrap" />
+                        </Border>
+                        <Border Padding="7,2" StrokeShape="RoundRectangle 6"
+                                BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                Stroke="{DynamicResource EmAccent}" StrokeThickness="1"
+                                IsVisible="{Binding DetailedCountdownTag, Converter={StaticResource BoolVis}, ConverterParameter=nonempty}">
+                            <HorizontalStackLayout Spacing="3" VerticalOptions="Center">
+                                <Label Text="&#xf017;" FontFamily="FontAwesome" FontSize="9"
+                                       TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
+                                <Label Text="{Binding DetailedCountdownTag}" FontFamily="InterBold" FontSize="10"
+                                       TextColor="{DynamicResource EmAccent}" MaxLines="1" LineBreakMode="NoWrap" />
+                            </HorizontalStackLayout>
                         </Border>
                     </HorizontalStackLayout>
                     <HorizontalStackLayout Grid.Row="2" Spacing="5" IsVisible="{Binding HasTagsOrNote}">

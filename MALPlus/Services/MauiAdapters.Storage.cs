@@ -26,7 +26,7 @@ public class MauiApplicationDataService : IApplicationDataService
     private static readonly HashSet<string> CredentialKeys = new HashSet<string>
     {
         "Auth", "UserId", "HummingbirdToken", "ApiToken", "ApiTokenExpires",
-        "RefreshToken", "SelectedApiType", "MALPlus_vault_key"
+        "RefreshToken", "SelectedApiType"
     };
 
     private static global::Android.Content.ISharedPreferences CredentialPreferences =>
@@ -179,14 +179,17 @@ public class MauiPasswordVault : IPasswordVault
     private static readonly object Sync = new();
     private static readonly Dictionary<string, VaultCredential> Cache = new();
     private static readonly HashSet<string> FailedDomains = new();
+    private static int _resetGeneration;
     private static bool _primed;
 
     public void Add(VaultCredential credential)
     {
         if (credential == null)
             return;
+        int gen;
         lock (Sync)
         {
+            gen = _resetGeneration;
             Cache[credential.Domain] = credential;
             FailedDomains.Remove(credential.Domain);
         }
@@ -199,6 +202,11 @@ public class MauiPasswordVault : IPasswordVault
         {
             for (var attempt = 0; attempt < 3; attempt++)
             {
+                lock (Sync)
+                {
+                    if (gen != _resetGeneration)
+                        return;
+                }
                 try
                 {
                     await SecureStorage.Default.SetAsync(credential.Domain + "_user", credential.UserName ?? string.Empty);
@@ -317,42 +325,48 @@ public class MauiPasswordVault : IPasswordVault
 
     private static byte[] FallbackKey()
     {
-        if (_fallbackKey != null)
-            return _fallbackKey;
+        lock (Sync)
+        {
+            if (_fallbackKey != null)
+                return _fallbackKey;
 
-        // Read defensively rather than with Preferences.Get: if any other part of the app ever wrote
-        // this name with a different overload, GetString throws through JNI and a key lookup can no
-        // longer fail into a crash.
-        string stored = null;
-        try
-        {
-            stored = Preferences.Get(FallbackKeyPrefName, (string)null);
-        }
-        catch (Exception)
-        {
-            stored = null;
-        }
-
-        if (!string.IsNullOrEmpty(stored))
-        {
+            // Read defensively rather than with Preferences.Get: if any other part of the app ever wrote
+            // this name with a different overload, GetString throws through JNI and a key lookup can no
+            // longer fail into a crash.
+            string stored = null;
             try
             {
-                _fallbackKey = Convert.FromBase64String(stored);
-                if (_fallbackKey.Length == 32)
-                    return _fallbackKey;
+                stored = Preferences.Get(FallbackKeyPrefName, (string)null);
             }
             catch (Exception)
             {
-                // Corrupt entry: fall through and mint a fresh key. The old file can no longer be
-                // decrypted, so it is replaced on the next write.
+                stored = null;
             }
-        }
 
-        var key = new byte[32];
-        System.Security.Cryptography.RandomNumberGenerator.Fill(key);
-        Preferences.Set(FallbackKeyPrefName, Convert.ToBase64String(key));
-        _fallbackKey = key;
-        return key;
+            if (!string.IsNullOrEmpty(stored))
+            {
+                try
+                {
+                    var decoded = Convert.FromBase64String(stored);
+                    if (decoded.Length == 32)
+                    {
+                        _fallbackKey = decoded;
+                        return decoded;
+                    }
+                }
+                catch (Exception)
+                {
+                    // Corrupt entry: fall through and mint a fresh key. The old file can no longer be
+                    // decrypted, so it is replaced on the next write.
+                }
+            }
+
+            var key = new byte[32];
+            System.Security.Cryptography.RandomNumberGenerator.Fill(key);
+            Preferences.Set(FallbackKeyPrefName, Convert.ToBase64String(key));
+            _fallbackKey = key;
+            return key;
+        }
     }
 
     private static byte[] EncryptFallback(byte[] plaintext)
@@ -447,16 +461,15 @@ public class MauiPasswordVault : IPasswordVault
     {
         try
         {
-            foreach (var domain in new[] {"MALPlus", "MALPlusHum"})
+            foreach (var domain in new[] { "MALPlus", "MALPlusHum", "MALPlusWebSession", "MALPlusApiToken", "MALPlusRefreshToken" })
             {
                 var path = FallbackPath(domain);
                 if (File.Exists(path))
                     File.Delete(path);
-                // The per-install key goes with the data, so a re-login mints a fresh one.
-                if (domain == "MALPlus")
-                    Preferences.Remove(FallbackKeyPrefName);
             }
-            _fallbackKey = null;
+            Preferences.Remove(FallbackKeyPrefName);
+            lock (Sync)
+                _fallbackKey = null;
         }
         catch (Exception ex)
         {
@@ -533,6 +546,7 @@ public class MauiPasswordVault : IPasswordVault
     {
         lock (Sync)
         {
+            _resetGeneration++;
             Cache.Clear();
             FailedDomains.Clear();
         }

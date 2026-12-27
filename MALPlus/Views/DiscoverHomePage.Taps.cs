@@ -61,6 +61,7 @@ public partial class DiscoverHomePage
 
         try
         {
+            var previewImg = !string.IsNullOrWhiteSpace(item.LargeImgUrl) ? item.LargeImgUrl : item.ImgUrl;
             var args = new AnimeDetailsPageNavigationArgs(
                 item.Id,
                 item.Title ?? string.Empty,
@@ -69,7 +70,9 @@ public partial class DiscoverHomePage
                 null)
             {
                 AnimeMode = !item.IsManga,
-                Source = PageIndex.PageDiscover
+                Source = PageIndex.PageDiscover,
+                PreviewImageUrl = previewImg,
+                PreviewBannerUrl = item.BannerUrl
             };
 
             var qs = item.IsManga ? "&manga=true" : "";

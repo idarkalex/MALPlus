@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "0.8.3"
+    [string]$Version = "0.9.3"
 )
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -59,7 +59,7 @@ Remove-Item (Join-Path $winObjDir "mauimanifest.stamp") -Force -ErrorAction Sile
 Remove-Item (Join-Path $winObjDir "resizetizer\m\Package.appxmanifest") -Force -ErrorAction SilentlyContinue
 
 Write-Host "=== 2. Publishing SingleFile v$Version ===" -ForegroundColor Cyan
-& $dotnet publish $csproj -f net11.0-windows10.0.19041.0 -c Release -p:TargetFrameworksOverride=net11.0-windows10.0.19041.0 -p:WindowsPackageType=None -p:SelfContained=true -r win-x64 -p:PublishSingleFile=true -p:ApplicationDisplayVersion=$Version -o $outDir
+& $dotnet publish $csproj -f net11.0-windows10.0.19041.0 -c Release -p:TargetFrameworksOverride=net11.0-windows10.0.19041.0 -p:WindowsPackageType=None -p:SelfContained=true -r win-x64 -p:PublishSingleFile=true -p:PublishReadyToRun=true -p:ApplicationDisplayVersion=$Version -o $outDir
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Publish failed with exit code $LASTEXITCODE" -ForegroundColor Red

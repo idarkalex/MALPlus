@@ -3,6 +3,7 @@
              x:Name="SettingsPageRoot"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:converters="clr-namespace:MALPlus.Converters"
+             xmlns:controls="clr-namespace:MALPlus.Controls"
              xmlns:vm="clr-namespace:MALPlus.XShared.ViewModels;assembly=MALPlus.Core"
              x:Class="MALPlus.Views.SettingsPage"
              x:DataType="vm:SettingsViewModelBase"
@@ -11,27 +12,10 @@
         <ResourceDictionary>
             <converters:BoolToVisibilityConverter x:Key="BoolVis" />
 
-            <!-- Cabecera de seccion -->
-            <Style x:Key="SectionHeader" TargetType="HorizontalStackLayout">
-                <Setter Property="Spacing" Value="8" />
-                <Setter Property="Margin" Value="4,18,4,8" />
-                <Setter Property="VerticalOptions" Value="Center" />
-            </Style>
-            <Style x:Key="SectionAccent" TargetType="BoxView">
-                <Setter Property="WidthRequest" Value="3" />
-                <Setter Property="HeightRequest" Value="14" />
-                <Setter Property="Color" Value="{DynamicResource EmAccent}" />
-                <Setter Property="VerticalOptions" Value="Center" />
-            </Style>
-            <Style x:Key="SectionLabel" TargetType="Label">
-                <Setter Property="FontFamily" Value="InterBold" />
-                <Setter Property="FontSize" Value="11" />
-                <Setter Property="CharacterSpacing" Value="1.2" />
-                <Setter Property="TextTransform" Value="Uppercase" />
-                <Setter Property="TextColor" Value="{DynamicResource TabChipInactiveText}" />
-                <Setter Property="VerticalOptions" Value="Center" />
-                <Setter Property="HorizontalOptions" Value="Start" />
-            </Style>
+            <!-- Cabecera de seccion (hereda de estilos globales en App.xaml) -->
+            <Style x:Key="SectionHeader" TargetType="HorizontalStackLayout" BasedOn="{StaticResource SectionHeaderStyle}" />
+            <Style x:Key="SectionAccent" TargetType="BoxView" BasedOn="{StaticResource SectionAccentBarStyle}" />
+            <Style x:Key="SectionLabel" TargetType="Label" BasedOn="{StaticResource SectionHeaderLabelStyle}" />
 
             <!-- Tarjeta de ajustes -->
             <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource PanelStyle}">
@@ -39,11 +23,7 @@
             </Style>
 
             <!-- Grupo de categorias para el Hub -->
-            <Style x:Key="SectionGroup" TargetType="Border">
-                <Setter Property="BackgroundColor" Value="{DynamicResource EmSheet}" />
-                <Setter Property="Stroke" Value="{DynamicResource EmBorderBrush}" />
-                <Setter Property="StrokeThickness" Value="1" />
-                <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Style x:Key="SectionGroup" TargetType="Border" BasedOn="{StaticResource PanelStyle}">
                 <Setter Property="Padding" Value="0" />
             </Style>
 
@@ -122,19 +102,18 @@
         <!-- ================================================================= -->
         <!-- 1. HUB VIEW (Pantalla Principal de Settings)                      -->
         <!-- ================================================================= -->
-        <ScrollView x:Name="HubScrollView" IsVisible="True">
-            <VerticalStackLayout Padding="14,18,14,36" Spacing="0">
+        <Grid x:Name="HubViewContainer" RowDefinitions="Auto,*" IsVisible="True">
+            <controls:PageHeader Grid.Row="0"
+                                 Title="Settings"
+                                 Subtitle="Preferences, display &amp; personalization" />
 
-                <Label Text="Settings" FontFamily="InterBold" FontSize="24"
-                       TextColor="{StaticResource BrushText}" />
-                <Label Text="Preferences, display, and personalization"
-                       FontFamily="Inter" FontSize="13"
-                       TextColor="{DynamicResource TabChipInactiveText}" Margin="0,4,0,14" />
+            <ScrollView Grid.Row="1" x:Name="HubScrollView">
+                <VerticalStackLayout Padding="14,6,14,36" Spacing="0">
 
                 <!-- Featured Quick Visual Customizer Card -->
                 <Border BackgroundColor="{DynamicResource EmSheet}"
                         Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1.5"
-                        StrokeShape="RoundRectangle 14" Padding="14,12" Margin="0,0,0,14">
+                        StrokeShape="RoundRectangle 14" Padding="14,12" Margin="0,2,0,4">
                     <Border.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnOpenVisualSetupClicked" />
                     </Border.GestureRecognizers>
@@ -170,12 +149,16 @@
                     </Grid>
                 </Border>
 
-                <!-- Grupo de Categorias Principales -->
+                <!-- Grupo 1: Visual & Display -->
+                <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                    <BoxView Style="{StaticResource SectionAccent}" />
+                    <Label Text="VISUAL &amp; DISPLAY" Style="{StaticResource SectionLabel}" />
+                </HorizontalStackLayout>
+
                 <Border Style="{StaticResource SectionGroup}">
                     <VerticalStackLayout Spacing="0">
-
                         <!-- Categoria 1: Apariencia & Visualizacion -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                             <Grid.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnCategoryAppearanceTapped" />
                             </Grid.GestureRecognizers>
@@ -183,21 +166,22 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf1fc;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf1fc;" FontFamily="FontAwesome" FontSize="15"
                                        TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                 <Label Text="Appearance &amp; Display" Style="{StaticResource RowLabel}" />
                                 <Label Text="Theme, details hero, start page, content filter" Style="{StaticResource SettingDesc}" />
                             </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
                         </Grid>
                         <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
 
                         <!-- Categoria 2: Tarjetas & Pildoras en Poster -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                             <Grid.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnCategoryPostersTapped" />
                             </Grid.GestureRecognizers>
@@ -205,21 +189,31 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf02b;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf02b;" FontFamily="FontAwesome" FontSize="15"
                                        TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                 <Label Text="Library View &amp; Posters" Style="{StaticResource RowLabel}" />
                                 <Label Text="{OnPlatform WinUI='List layout, spacing, score chip &amp; badges', Default='List layout, columns, spacing, score chip &amp; badges'}" Style="{StaticResource SettingDesc}" />
                             </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
                         </Grid>
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
+                    </VerticalStackLayout>
+                </Border>
 
+                <!-- Grupo 2: Library & Schedule -->
+                <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                    <BoxView Style="{StaticResource SectionAccent}" />
+                    <Label Text="LIBRARY &amp; SCHEDULE" Style="{StaticResource SectionLabel}" />
+                </HorizontalStackLayout>
+
+                <Border Style="{StaticResource SectionGroup}">
+                    <VerticalStackLayout Spacing="0">
                         <!-- Categoria 3: Biblioteca & Seguimiento -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                             <Grid.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnCategoryLibraryTapped" />
                             </Grid.GestureRecognizers>
@@ -227,21 +221,22 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf02d;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf02d;" FontFamily="FontAwesome" FontSize="15"
                                        TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                 <Label Text="Library &amp; Tracking" Style="{StaticResource RowLabel}" />
                                 <Label Text="List sort, per-list ordering, auto-dates" Style="{StaticResource SettingDesc}" />
                             </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
                         </Grid>
                         <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
 
                         <!-- Categoria 4: Calendario de Emision -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                             <Grid.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnCategoryCalendarTapped" />
                             </Grid.GestureRecognizers>
@@ -249,65 +244,31 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf073;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf073;" FontFamily="FontAwesome" FontSize="15"
                                        TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                 <Label Text="Broadcast Calendar" Style="{StaticResource RowLabel}" />
                                 <Label Text="Time zone, week start, day filters and limits" Style="{StaticResource SettingDesc}" />
                             </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
                         </Grid>
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
+                    </VerticalStackLayout>
+                </Border>
 
-                        <!-- Categoria 5: Compartir & Redes -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
-                            <Grid.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnCategorySharingTapped" />
-                            </Grid.GestureRecognizers>
-                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
-                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf1e0;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{DynamicResource EmAccent}"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Sharing &amp; Social" Style="{StaticResource RowLabel}" />
-                                <Label Text="Floating share button, post templates" Style="{StaticResource SettingDesc}" />
-                            </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
-                        </Grid>
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
+                <!-- Grupo 3: Alerts, Social & Data -->
+                <HorizontalStackLayout Style="{StaticResource SectionHeader}">
+                    <BoxView Style="{StaticResource SectionAccent}" />
+                    <Label Text="ALERTS, SOCIAL &amp; DATA" Style="{StaticResource SectionLabel}" />
+                </HorizontalStackLayout>
 
-                        <!-- Categoria 6: Datos & Diagnosticos -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
-                            <Grid.GestureRecognizers>
-                                <TapGestureRecognizer Tapped="OnCategoryDataTapped" />
-                            </Grid.GestureRecognizers>
-                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
-                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf013;" FontFamily="FontAwesome" FontSize="16"
-                                       TextColor="{DynamicResource EmAccent}"
-                                       HorizontalOptions="Center" VerticalOptions="Center" />
-                            </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Text="Data &amp; Storage" Style="{StaticResource RowLabel}" />
-                                <Label Text="Clear caches, local logs, updates" Style="{StaticResource SettingDesc}" />
-                            </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
-                        </Grid>
-                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
-
+                <Border Style="{StaticResource SectionGroup}">
+                    <VerticalStackLayout Spacing="0">
                         <!-- Categoria 7: Notificaciones -->
-                        <Grid HeightRequest="66" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
                             <Grid.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnCategoryNotificationsTapped" />
                             </Grid.GestureRecognizers>
@@ -315,18 +276,64 @@
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 10" VerticalOptions="Center">
-                                <Label Text="&#xf0f3;" FontFamily="FontAwesome" FontSize="16"
+                                <Label Text="&#xf0f3;" FontFamily="FontAwesome" FontSize="15"
                                        TextColor="{DynamicResource EmAccent}"
                                        HorizontalOptions="Center" VerticalOptions="Center" />
                             </Border>
-                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
                                 <Label Text="Notifications &amp; Alerts" Style="{StaticResource RowLabel}" />
                                 <Label Text="Background checks, airing alerts, refresh interval" Style="{StaticResource SettingDesc}" />
                             </VerticalStackLayout>
-                            <Image Grid.Column="2" Source="icon_chevron_right" WidthRequest="16" HeightRequest="16"
-                                   Opacity="0.4" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
                         </Grid>
+                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
 
+                        <!-- Categoria 5: Compartir & Redes -->
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCategorySharingTapped" />
+                            </Grid.GestureRecognizers>
+                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
+                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                                <Label Text="&#xf1e0;" FontFamily="FontAwesome" FontSize="15"
+                                       TextColor="{DynamicResource EmAccent}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                <Label Text="Sharing &amp; Social" Style="{StaticResource RowLabel}" />
+                                <Label Text="Floating share button, post templates" Style="{StaticResource SettingDesc}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
+                        </Grid>
+                        <BoxView Style="{StaticResource SettingDivider}" Margin="68,0,16,0" />
+
+                        <!-- Categoria 6: Datos & Diagnosticos -->
+                        <Grid HeightRequest="62" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Padding="16,0">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnCategoryDataTapped" />
+                            </Grid.GestureRecognizers>
+                            <Border Grid.Column="0" WidthRequest="38" HeightRequest="38"
+                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 10" VerticalOptions="Center">
+                                <Label Text="&#xf1c0;" FontFamily="FontAwesome" FontSize="15"
+                                       TextColor="{DynamicResource EmAccent}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                <Label Text="Data &amp; Storage" Style="{StaticResource RowLabel}" />
+                                <Label Text="Clear caches, local logs, updates" Style="{StaticResource SettingDesc}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2" Text="&#xf054;" FontFamily="FontAwesome" FontSize="11"
+                                   TextColor="{DynamicResource TabChipInactiveText}" Opacity="0.55"
+                                   VerticalOptions="Center" InputTransparent="True" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 
@@ -468,15 +475,40 @@
                                 </Grid>
                             </Border>
 
-                            <!-- 5. Support on Ko-fi -->
-                            <Border Grid.Row="2" Grid.ColumnSpan="2"
+                            <!-- 5. Check for updates -->
+                            <Border Grid.Row="2" Grid.Column="0"
+                                    BackgroundColor="{DynamicResource TabChipInactiveBg}"
+                                    Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 12" Padding="11,10">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnCheckUpdatesClicked" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" InputTransparent="True">
+                                    <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
+                                            BackgroundColor="{DynamicResource EmAccentSoft}" Stroke="{DynamicResource EmAccentBorderBrush}" StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 8" VerticalOptions="Center">
+                                        <Label Text="&#xf021;" FontFamily="FontAwesome" FontSize="14"
+                                               TextColor="{DynamicResource EmAccent}"
+                                               HorizontalOptions="Center" VerticalOptions="Center" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                        <Label Text="Updates" FontFamily="InterSemiBold" FontSize="13"
+                                               TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
+                                        <Label Text="Check latest" FontFamily="Inter" FontSize="10.5"
+                                               TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+
+                            <!-- 6. Support on Ko-fi -->
+                            <Border Grid.Row="2" Grid.Column="1"
                                     BackgroundColor="{DynamicResource TabChipInactiveBg}"
                                     Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
                                     StrokeShape="RoundRectangle 12" Padding="11,10">
                                 <Border.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnDonateClicked" />
                                 </Border.GestureRecognizers>
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" InputTransparent="True">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" InputTransparent="True">
                                     <Border Grid.Column="0" WidthRequest="32" HeightRequest="32"
                                             BackgroundColor="#1AFF5E5B" Stroke="#33FF5E5B" StrokeThickness="1"
                                             StrokeShape="RoundRectangle 8" VerticalOptions="Center">
@@ -485,13 +517,11 @@
                                                HorizontalOptions="Center" VerticalOptions="Center" />
                                     </Border>
                                     <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
-                                        <Label Text="Support MAL+ on Ko-fi" FontFamily="InterSemiBold" FontSize="13"
+                                        <Label Text="Ko-fi" FontFamily="InterSemiBold" FontSize="13"
                                                TextColor="{StaticResource BrushText}" LineBreakMode="TailTruncation" />
-                                        <Label Text="Optional tip to support development" FontFamily="Inter" FontSize="10.5"
+                                        <Label Text="Support MAL+" FontFamily="Inter" FontSize="10.5"
                                                TextColor="{DynamicResource TabChipInactiveText}" LineBreakMode="TailTruncation" />
                                     </VerticalStackLayout>
-                                    <Label Grid.Column="2" Text="&#xf08e;" FontFamily="FontAwesome" FontSize="12"
-                                           TextColor="{DynamicResource TabChipInactiveText}" VerticalOptions="Center" />
                                 </Grid>
                             </Border>
                         </Grid>
@@ -541,36 +571,22 @@
                 </Border>
 
             </VerticalStackLayout>
-        </ScrollView>
+            </ScrollView>
+        </Grid>
 
         <!-- ================================================================= -->
         <!-- 2. DETAIL VIEW (Subcategoria Seleccionada)                        -->
         <!-- ================================================================= -->
-        <ScrollView x:Name="DetailScrollView" IsVisible="False">
-            <VerticalStackLayout Padding="14,14,14,36" Spacing="0">
+        <Grid x:Name="DetailViewContainer" RowDefinitions="Auto,*" IsVisible="False">
+            <controls:PageHeader Grid.Row="0"
+                                 x:Name="DetailHeader"
+                                 Title="Category Title"
+                                 Subtitle="Category description"
+                                 ShowBottomBorder="True"
+                                 BackClicked="OnBackToHubClicked" />
 
-                <!-- Boton Volver a Settings -->
-                <HorizontalStackLayout Spacing="8" Margin="0,4,0,14" VerticalOptions="Center">
-                    <Border BackgroundColor="{DynamicResource TabChipInactiveBg}"
-                            Stroke="{DynamicResource EmBorderBrush}" StrokeThickness="1"
-                            StrokeShape="RoundRectangle 8" HeightRequest="36" Padding="12,0"
-                            VerticalOptions="Center">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnBackToHubClicked" />
-                        </Border.GestureRecognizers>
-                        <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                            <Label Text="&#xf060;" FontFamily="FontAwesome" FontSize="12"
-                                   TextColor="{DynamicResource EmAccent}" VerticalOptions="Center" />
-                            <Label Text="Settings" FontFamily="InterSemiBold" FontSize="13"
-                                   TextColor="{StaticResource BrushText}" VerticalOptions="Center" />
-                        </HorizontalStackLayout>
-                    </Border>
-                </HorizontalStackLayout>
-
-                <Label x:Name="DetailTitleLabel" Text="Category Title" FontFamily="InterBold" FontSize="22"
-                       TextColor="{StaticResource BrushText}" />
-                <Label x:Name="DetailDescLabel" Text="Category description" FontFamily="Inter" FontSize="13"
-                       TextColor="{DynamicResource TabChipInactiveText}" Margin="0,3,0,10" />
+            <ScrollView Grid.Row="1" x:Name="DetailScrollView">
+                <VerticalStackLayout Padding="14,6,14,36" Spacing="0">
 
                 <!-- ==================== SUBCATEGORIA 1: APARIENCIA ==================== -->
                 <VerticalStackLayout x:Name="CategoryAppearanceContent" IsVisible="False" Spacing="0">
@@ -640,6 +656,17 @@
                                         <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
                                     </HorizontalStackLayout>
                                 </Border>
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Confirm exit on back press -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Confirm exit on back press" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Require pressing back twice to close the app" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding ConfirmExitOnBack}"
+                                        SemanticProperties.Description="Confirm exit on back press" />
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
 
@@ -879,10 +906,28 @@
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
                                 <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                     <Label Text="Show airing countdown badge" Style="{StaticResource SettingTitle}" />
-                                    <Label Text="Display broadcast countdown or 'Airing' tag on posters (e.g. '1D', 'Airing')" Style="{StaticResource SettingDesc}" />
+                                    <Label Text="Display broadcast countdown or 'Airing' tag (e.g. '1D', 'Airing')" Style="{StaticResource SettingDesc}" />
                                 </VerticalStackLayout>
                                 <Switch Grid.Column="1" IsToggled="{Binding ShowAiringCountdown}"
                                         SemanticProperties.Description="Show airing countdown badge" />
+                            </Grid>
+                            <BoxView Style="{StaticResource SettingDivider}" />
+
+                            <!-- Countdown timer format -->
+                            <Grid x:Name="CountdownGranularityRow" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,12">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnPickCountdownGranularityClicked" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center" InputTransparent="True">
+                                    <Label Text="Countdown timer format" Style="{StaticResource SettingTitle}" />
+                                    <Label Text="Choose how detailed the airing countdown appears" Style="{StaticResource SettingDesc}" />
+                                </VerticalStackLayout>
+                                <Border Grid.Column="1" Style="{StaticResource SettingSelectChip}" InputTransparent="True">
+                                    <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                                        <Label x:Name="CountdownGranularityValueLabel" Style="{StaticResource SettingChipText}" />
+                                        <Label Text="▾" Style="{StaticResource SettingChipChevron}" />
+                                    </HorizontalStackLayout>
+                                </Border>
                             </Grid>
                             <BoxView Style="{StaticResource SettingDivider}" />
 
@@ -1483,6 +1528,7 @@
                 </VerticalStackLayout>
 
             </VerticalStackLayout>
-        </ScrollView>
+            </ScrollView>
+        </Grid>
     </Grid>
 </ContentPage>

@@ -236,9 +236,11 @@ namespace MALPlus.XShared.BL
 
                     DateTime? airUtc = null;
                     if (airing.TryGetDeclaredNextAirDate(malId, out var declaredUtc))
-                        airUtc = declaredUtc;
+                        airUtc = declaredUtc.Kind == DateTimeKind.Utc ? declaredUtc : DateTime.SpecifyKind(declaredUtc, DateTimeKind.Utc);
                     else if (airing.TryGetNextAirDate(malId, todayLocal, out var nextDate))
-                        airUtc = DateTime.SpecifyKind(nextDate, DateTimeKind.Local).ToUniversalTime();
+                        airUtc = nextDate.Kind == DateTimeKind.Local
+                            ? nextDate.ToUniversalTime()
+                            : DateTime.SpecifyKind(nextDate, DateTimeKind.Utc);
 
                     if (!airUtc.HasValue)
                         continue;
@@ -247,7 +249,12 @@ namespace MALPlus.XShared.BL
                     if (airLocal < todayLocal || airLocal > todayLocal.AddDays(7))
                         continue;
 
-                    airing.TryGetCurrentEpisode(malId, out var ep, airLocal);
+                    int ep;
+                    if (!airing.TryGetNextEpisodeNumber(malId, out ep))
+                    {
+                        airing.TryGetCurrentEpisode(malId, out var airedEp, airLocal);
+                        ep = airedEp > 0 ? airedEp + 1 : 0;
+                    }
                     var displayEp = ep > 0 ? ep : 1;
 
                     var title = titleById.TryGetValue(malId, out var t) && !string.IsNullOrWhiteSpace(t)
@@ -413,18 +420,24 @@ namespace MALPlus.XShared.BL
             var windowStartUtc = nowUtc.AddHours(-12);
             var windowEndUtc = nowUtc.AddHours(Math.Max(0, offsetHours)).AddMinutes(30);
 
+            var todayInZone = CalendarTimeZone.ToZone(nowUtc, CalendarTimeZone.Resolved).Date;
             foreach (var item in watching)
             {
                 if (!airing.TryGetDeclaredNextAirDate(item.Id, out var airUtc))
                 {
-                    if (!airing.TryGetEpisodeOnLocalDay(item.Id, DateTime.Today, out airUtc, out var hasEntry) || !hasEntry)
+                    if (!airing.TryGetEpisodeOnLocalDay(item.Id, todayInZone, out airUtc, out var hasEntry) || !hasEntry)
                         continue;
                 }
 
                 if (airUtc < windowStartUtc || airUtc > windowEndUtc)
                     continue;
 
-                airing.TryGetCurrentEpisode(item.Id, out var ep, airUtc.ToLocalTime());
+                int ep;
+                if (!airing.TryGetNextEpisodeNumber(item.Id, out ep))
+                {
+                    airing.TryGetCurrentEpisode(item.Id, out var airedEp, airUtc.ToLocalTime());
+                    ep = airedEp > 0 ? airedEp + 1 : 0;
+                }
                 var episodeNum = ep > 0 ? ep : item.MyEpisodes + 1;
                 var key = $"{item.Id}:{episodeNum}";
                 if (!seenAiring.Add(key))

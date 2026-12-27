@@ -9,6 +9,7 @@ namespace MALPlus.XShared.Interfaces
     public interface IAiringInfoProvider
     {
         Task Init(bool cacheOnly, bool force = false);
+        bool TryGetNextEpisodeNumber(int id, out int episode);
         bool TryGetCurrentEpisode(int id, out int episode, DateTime? forDay = null);
         bool TryGetLastEpisode(int id, out int ep);
         bool TryGetNextAirDate(int id, DateTime forDay, out DateTime date);
