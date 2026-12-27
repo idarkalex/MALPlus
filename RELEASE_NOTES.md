@@ -1,6 +1,10 @@
 # MAL+ v0.9.3
 
-> **Updating from a version older than v0.9.2 (Android)?** If the in-app updater stops at 100% or doesn't open the installer, please download and install the latest APK manually once from [GitHub Releases](https://github.com/idarkalex/MALPlus/releases/latest). Your login and data will be kept (no need to uninstall first).
+> [!WARNING]
+> **Updating from a version older than v0.9.2 on Android?**
+> If the in-app updater stops at 100% or doesn't open the installer, download and install the latest APK **manually once** from **[GitHub Releases](https://github.com/idarkalex/MALPlus/releases/latest)**.
+>
+> Your login and data are safe — **no need to uninstall first.** From v0.9.2 onward, in-app updates work normally.
 
 This update brings **Interest Stacks**, a **consistent new look across every screen**, **faster page loading on Windows**, a **smoother pull-to-refresh experience on Android**, and a long list of fixes and reliability improvements across the app.
 
