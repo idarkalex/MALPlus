@@ -791,6 +791,8 @@ base.OnStart();
             }
             await MainActivity.ApplyPendingDeepLinkAsync();
 
+            AirCountdownClock.Start();
+
             _ = Task.Run(async () =>
             {
                 await InitializationRoutines.AwaitPrimaryTabReadyAsync(3500);
@@ -811,9 +813,17 @@ base.OnStart();
     ///     one and the switch had no effect on a list that was not already showing English titles.
     ///     Nothing else in the app ever saved it: the provider had no caller at all.
     /// </remarks>
+    protected override void OnResume()
+    {
+        base.OnResume();
+        AirCountdownClock.Start();
+        AirCountdownClock.RefreshNow();
+    }
+
     protected override void OnSleep()
     {
         base.OnSleep();
+        AirCountdownClock.Stop();
         try
         {
             // Started and left running rather than waited on. Blocking here on GetResult is the

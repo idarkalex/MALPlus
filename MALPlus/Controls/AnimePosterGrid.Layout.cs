@@ -21,6 +21,8 @@ public partial class AnimePosterGrid
             notifier.CollectionChanged += OnItemsSourceCollectionChanged;
         }
 #if ANDROID
+        Services.AirCountdownClock.CountdownsChanged -= OnCountdownsChanged;
+        Services.AirCountdownClock.CountdownsChanged += OnCountdownsChanged;
         if (UseNativeAndroidGrid)
             EnsureNativeAdapterAttached();
 #endif
@@ -33,9 +35,18 @@ public partial class AnimePosterGrid
         if (_logicalItemsSource is INotifyCollectionChanged notifier)
             notifier.CollectionChanged -= OnItemsSourceCollectionChanged;
 #if ANDROID
+        Services.AirCountdownClock.CountdownsChanged -= OnCountdownsChanged;
         _nativeAdapter?.UnsubscribeSettings();
 #endif
     }
+
+#if ANDROID
+    private void OnCountdownsChanged()
+    {
+        if (UseNativeAndroidGrid)
+            _nativeAdapter?.NotifyDataSetChanged();
+    }
+#endif
 
     public new void InvalidateLayout()
     {

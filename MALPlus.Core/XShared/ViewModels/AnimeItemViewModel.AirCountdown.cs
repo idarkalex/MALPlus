@@ -135,6 +135,51 @@ namespace MALPlus.XShared.ViewModels
                 }
             }
         }
+        /// <summary>
+        ///     Recomputes the cached countdown text against the current system clock
+        ///     without making any network call. Raises PropertyChanged only when the
+        ///     visible string actually changes (e.g. "1D 45M" -> "1D 44M").
+        /// </summary>
+        public bool RefreshCountdownFromClock()
+        {
+            var malId = ParentAbstraction?.MalId ?? Id;
+            var now = DateTime.UtcNow;
+            string expected = null;
+
+            if (DataCache.TryRetrieveDataForId(malId, out var vd))
+            {
+                if (!string.IsNullOrEmpty(vd.LastKnownStatus) && !AirTimeUtils.IsCurrentlyAiringStatus(vd.LastKnownStatus))
+                {
+                    expected = "";
+                }
+                else if (vd.NextAirUtc.HasValue)
+                {
+                    expected = (vd.NextAirUtc.Value > now || AirTimeUtils.IsInAiringWindow(vd.NextAirUtc.Value, now))
+                        ? AirTimeUtils.FormatAirCountdownWithSettings(vd.NextAirUtc.Value, now)
+                        : "";
+                }
+            }
+            else if (ResourceLocator.AiringInfoProvider != null &&
+                     ResourceLocator.AiringInfoProvider.TryGetDeclaredNextAirDate(malId, out var declared))
+            {
+                expected = (declared > now || AirTimeUtils.IsInAiringWindow(declared, now))
+                    ? AirTimeUtils.FormatAirCountdownWithSettings(declared, now)
+                    : "";
+            }
+
+            if (expected == null || string.Equals(_timeTillNextAirCache ?? "", expected, StringComparison.Ordinal))
+                return false;
+
+            _timeTillNextAirCache = expected;
+            RaisePropertyChanged(() => TimeTillNextAirCache);
+            RaisePropertyChanged(() => AirDayTillBind);
+            RaisePropertyChanged(() => BottomAirTag);
+            RaisePropertyChanged(() => DetailedAirTag);
+            RaisePropertyChanged(() => DetailedEpisodesTag);
+            RaisePropertyChanged(() => DetailedCountdownTag);
+            return true;
+        }
+
         public async Task<DateTime?> GetTimeTillNextAirAsync(bool force = false)
         {
             var malIdLog = ParentAbstraction?.MalId ?? Id;

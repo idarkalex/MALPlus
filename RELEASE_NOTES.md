@@ -7,6 +7,7 @@
 This update brings **Interest Stacks**, a **consistent new look across every screen**, **faster page loading on Windows**, a **smoother pull-to-refresh experience on Android**, and a long list of fixes and reliability improvements across the app.
 
 ## ✨ What's New
+- **Live Airing Countdowns:** Episode countdown timers now tick down live every minute using your device's clock (zero extra network calls, paused automatically in the background).
 - **Interest Stacks (Android & Windows):** Browse curated user collections with notes directly from any anime or manga details page (under **Recommendations**), filter by stacks with notes, and open any stack to explore its entries.
 - **Redesigned Settings & More:** Settings and all of its subpages now share the same clean top bar and navigation, with categories organized into three clearer groups (**Visual & Display**, **Library & Schedule**, and **Alerts, Social & Data**). Rows in **More** now include helpful subtitles for consistent spacing.
 - **Check for Updates Shortcut:** Quickly check for the latest release right from **About & Feedback** on both **More** and **Settings**.
