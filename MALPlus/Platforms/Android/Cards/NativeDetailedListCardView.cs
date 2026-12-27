@@ -135,6 +135,12 @@ internal sealed class NativeDetailedListCardView : global::Android.Views.View, G
         Invalidate();
     }
 
+    private void DetachVmSubscription()
+    {
+        if (_vm != null)
+            _vm.PropertyChanged -= OnVmPropertyChanged;
+    }
+
     private void UnsubscribeVm()
     {
         if (_vm != null)
@@ -155,7 +161,7 @@ internal sealed class NativeDetailedListCardView : global::Android.Views.View, G
     protected override void OnDetachedFromWindow()
     {
         base.OnDetachedFromWindow();
-        UnsubscribeVm();
+        DetachVmSubscription();
     }
 
     protected override void OnAttachedToWindow()
@@ -165,6 +171,7 @@ internal sealed class NativeDetailedListCardView : global::Android.Views.View, G
         {
             _vm.PropertyChanged -= OnVmPropertyChanged;
             _vm.PropertyChanged += OnVmPropertyChanged;
+            Invalidate();
         }
     }
 
@@ -273,12 +280,12 @@ internal sealed class NativeDetailedListCardView : global::Android.Views.View, G
         float chipFontPx = 10f * d;
         float chipPadX = 7f * d;
         float chipPadY = 2f * d;
-        float chipRadius = 6f * d;
         float chipGap = 5f * d;
         text.SetTypeface(NativePosterDrawHelper.InterBold);
         text.TextSize = chipFontPx;
         var cFm = text.GetFontMetrics();
         float chipH = (cFm.Descent - cFm.Ascent) + chipPadY * 2f;
+        float chipRadius = Math.Min(6f * d, chipH * 0.30f);
         float cx = contentLeft;
 
         var fmt = vm.DetailedFormatTag;

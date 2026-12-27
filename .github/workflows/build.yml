@@ -74,8 +74,10 @@ jobs:
         id: cache-nuget
         uses: actions/cache@v5
         with:
-           path: ${{ github.workspace }}\.nuget\packages
-           key: nuget-${{ hashFiles('**/*.csproj') }}-v4
+          path: ${{ github.workspace }}\.nuget\packages
+          key: nuget-${{ hashFiles('**/*.csproj') }}-v4
+          restore-keys: |
+            nuget-
 
       - name: Cache Android SDK platforms
         id: cache-sdk
@@ -324,6 +326,8 @@ jobs:
     runs-on: windows-2022
     permissions:
       contents: read
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}\.nuget\packages
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -332,6 +336,16 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
+
+      - name: Cache NuGet packages
+        id: cache-nuget-win
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}\.nuget\packages
+          key: nuget-win-${{ hashFiles('**/*.csproj') }}-v1
+          restore-keys: |
+            nuget-win-
+            nuget-
 
       - name: Install MAUI Windows workload
         shell: pwsh

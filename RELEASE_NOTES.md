@@ -1,3 +1,13 @@
+# MAL+ v0.9.4 (Hotfix)
+
+> **Hotfix for Android:** Fixes a critical issue introduced in **v0.9.3** where list entries could disappear while scrolling back up. All changes from **v0.9.3** are included below.
+
+## 🐛 Hotfix
+- **Android List Scrolling Glitch:** Fixed an issue where entries in detailed list view could vanish into blank space when scrolling back up and reappear randomly later.
+- **Live Updates While Scrolling (Android):** Poster cards now stay reliably up to date with progress, score, and status changes after scrolling past them and returning.
+
+---
+
 # MAL+ v0.9.3
 
 ## ⚠️ Updating from a version older than v0.9.2 (Android)

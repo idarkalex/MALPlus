@@ -132,6 +132,12 @@ internal sealed class NativePosterCardView : global::Android.Views.View, Gesture
         _hasMinusHit = false;
     }
 
+    private void DetachVmSubscription()
+    {
+        if (_subscribedVm != null)
+            _subscribedVm.PropertyChanged -= OnVmPropertyChanged;
+    }
+
     private void UnsubscribeVm()
     {
         if (_subscribedVm != null)
@@ -221,7 +227,7 @@ internal sealed class NativePosterCardView : global::Android.Views.View, Gesture
     protected override void OnDetachedFromWindow()
     {
         base.OnDetachedFromWindow();
-        UnsubscribeVm();
+        DetachVmSubscription();
     }
 
     protected override void OnAttachedToWindow()
@@ -231,6 +237,10 @@ internal sealed class NativePosterCardView : global::Android.Views.View, Gesture
         {
             _subscribedVm.PropertyChanged -= OnVmPropertyChanged;
             _subscribedVm.PropertyChanged += OnVmPropertyChanged;
+            if (_isDiscoveryMode && _customBinder != null)
+                ApplyData(_customBinder(_data.Tag), forceImage: false);
+            else if (!_isDiscoveryMode)
+                ApplyData(PosterCardData.FromViewModel(_subscribedVm, _showIndicators, _quickStepEnabled, _centerTitle), forceImage: false);
         }
     }
 

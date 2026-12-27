@@ -11,8 +11,8 @@
     <Nullable>disable</Nullable>
     <ApplicationTitle>MAL+</ApplicationTitle>
     <ApplicationId>com.idarkalex.malplus</ApplicationId>
-    <ApplicationDisplayVersion>0.9.3</ApplicationDisplayVersion>
-    <ApplicationVersion>222</ApplicationVersion>
+    <ApplicationDisplayVersion>0.9.4</ApplicationDisplayVersion>
+    <ApplicationVersion>223</ApplicationVersion>
 
     <!-- MAUI servicing release (SR1). -->
     <MauiVersion>11.0.10</MauiVersion>
